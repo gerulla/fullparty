@@ -148,13 +148,10 @@ const leaveGroup = async () => {
 
 			return await new Promise<boolean>((resolve) => {
 				router.post(route("groups.leave", group.slug), {
-					redirect_to: "back",
+					redirect_to: "groups",
 				}, {
-					preserveState: true,
-					onSuccess: () => {
-						emit("refresh-group", group.slug);
-						resolve(true);
-					},
+					preserveState: false,
+					onSuccess: () => resolve(true),
 					onError: () => {
 						resolve(false);
 					},

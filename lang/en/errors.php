@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'guest_already_registered' => 'This guest account already has a registration for this run.',
+    'guest_identity_taken' => 'Those details already belong to a FullParty account. Your guest account is still available.',
+    'guest_session_expired' => 'This guest session has ended. Reopen the claim page in the browser you used to sign up.',
+    'guest_character_now_linked' => 'A character from this guest account has since been linked to a FullParty account. The claim could not be completed.',
+    'guest_character_linked' => 'This character is linked to a FullParty account. Sign in to use it.',
     'run_access_settings_locked' => 'Audience and guest access are fixed when the run is created. Create or duplicate a run to use different settings.',
     'image_dimensions_exceeded' => 'Images must be at most :dimension pixels on each side and :megapixels megapixels in total.',
     'this_application_cannot_be_withdrawn' => 'This application cannot be withdrawn.',
@@ -88,7 +93,7 @@ return [
     'archived_activities_cannot_accept_self_assigned_roster_changes' => 'Archived activities cannot accept self-assigned roster changes.',
     'only_free_slots_can_be_self_assigned' => 'Only free slots can be self-assigned.',
     'you_are_already_assigned_to_this_run' => 'You are already assigned to this run.',
-    'please_choose_one_of_your_verified_characters' => 'Please choose one of your verified characters.',
+    'please_choose_one_of_your_characters' => 'Choose one of your characters to continue.',
     'only_filled_roster_slots_can_be_removed' => 'Only filled roster slots can be removed.',
     'only_self_assigned_roster_slots_can_be_removed_from_this_page' => 'Only self-assigned roster slots can be removed from this page.',
     'archived_activities_cannot_review_roster_warnings' => 'Archived activities cannot review roster warnings.',

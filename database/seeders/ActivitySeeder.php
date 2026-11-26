@@ -741,18 +741,16 @@ class ActivitySeeder extends Seeder
         ));
 
         $selectedApplicants = $applicantPool->take($applicationCount);
+        $assignedCharacters = ActivitySlot::where('activity_id', $activityId)->whereNotNull('assigned_character_id')
+            ->pluck('assigned_character_id')->flip();
         $applicationRows = [];
         $submittedAtByUserId = [];
         $timestampsByUserId = [];
 
         foreach ($selectedApplicants as $user) {
-            $status = fake()->randomElement([
-                ActivityApplication::STATUS_PENDING,
-                ActivityApplication::STATUS_PENDING,
-                ActivityApplication::STATUS_PENDING,
-                ActivityApplication::STATUS_APPROVED,
-                ActivityApplication::STATUS_DECLINED,
-            ]);
+            $status = $assignedCharacters->has($user->primaryCharacter->id)
+                ? ActivityApplication::STATUS_APPROVED
+                : (fake()->boolean(25) ? ActivityApplication::STATUS_DECLINED : ActivityApplication::STATUS_PENDING);
 
             $reviewerId = null;
             $reviewedAt = null;

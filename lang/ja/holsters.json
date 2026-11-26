@@ -1,4 +1,5 @@
 {
+    "saved_unavailable": "このホルスターは現在利用できません（{ids}）。",
     "read_guide": "ガイドを読む",
     "load_failed": "ホルダーの構成を読み込めませんでした。",
     "any": "どれでも可",

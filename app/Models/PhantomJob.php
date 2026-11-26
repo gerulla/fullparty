@@ -23,6 +23,13 @@ class PhantomJob extends Model
         'max_level' => 'integer',
     ];
 
+    public function lodestoneLevelKey(): string
+    {
+        $name = preg_replace('/^phantom\s+/i', '', trim($this->name));
+
+        return 'phantom.'.str_replace(' ', '_', strtolower($name)).'.level';
+    }
+
     public function characters(): BelongsToMany
     {
         return $this->belongsToMany(Character::class, 'character_phantom_job')

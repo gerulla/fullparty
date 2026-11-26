@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { computed, shallowReactive } from 'vue'
-import { usePage } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import { route } from 'ziggy-js'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
@@ -11,16 +11,20 @@ const savedChanges = shallowReactive(new Map<string, boolean>())
 const pendingChanges = shallowReactive(new Set<string>())
 
 export function useRunBookmark(run: () => RunCardData) {
-    const page = usePage<{ auth?: { user?: { id: number } | null } }>()
+    const page = usePage<{ auth?: { user?: { id: number } | null }; guestAccount?: string | null }>()
     const { t } = useI18n()
     const toast = useToast()
     const key = computed(() => `${page.props.auth?.user?.id}:${run().id}`)
     const saved = computed(() => savedChanges.get(key.value) ?? run().is_saved)
     const pending = computed(() => pendingChanges.has(key.value))
-    const visible = computed(() => Boolean(page.props.auth?.user && (saved.value || run().can_bookmark)))
+    const visible = computed(() => Boolean(page.props.guestAccount || (page.props.auth?.user && (saved.value || run().can_bookmark))))
 
     async function toggle(): Promise<boolean | undefined> {
         if (!visible.value || pending.value) return
+        if (page.props.guestAccount) {
+            router.visit(route('login'))
+            return
+        }
 
         const requestKey = key.value
         const params = { activity: run().id }

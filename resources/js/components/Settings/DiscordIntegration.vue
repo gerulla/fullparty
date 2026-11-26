@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useConfirmationModal } from "@/composables/useConfirmationModal";
+import DiscordInstallFeedback from "@/components/Shared/DiscordInstallFeedback.vue";
 import type { SettingsUser } from "@/Types/Settings";
 import { router, usePage } from "@inertiajs/vue3";
 import { useToast } from "@nuxt/ui/composables";
@@ -94,6 +95,7 @@ watch(
 <template>
     <UCard class="w-full bg-elevation-1 dark:bg-elevation-2">
         <div class="space-y-6">
+            <DiscordInstallFeedback />
             <header class="space-y-1">
                 <h3 class="font-semibold text-highlighted">{{ t('settings.discord_integration.title') }}</h3>
                 <p class="text-sm leading-relaxed text-muted">{{ t('settings.discord_integration.description') }}</p>

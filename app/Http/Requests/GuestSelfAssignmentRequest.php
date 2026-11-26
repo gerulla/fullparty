@@ -31,7 +31,7 @@ final class GuestSelfAssignmentRequest extends FormRequest
     {
         return [
             'guest_applicant' => ['required', 'array:lodestone_id,name,world,datacenter,avatar_url'],
-            'guest_applicant.lodestone_id' => ['required', 'string', 'regex:/^[0-9]{1,20}$/'],
+            'guest_applicant.lodestone_id' => ['required', 'string', 'regex:/\A[1-9][0-9]{0,19}\z/'],
             'guest_applicant.name' => ['required', 'string', 'max:255'],
             'guest_applicant.world' => ['required', 'string', 'max:255'],
             'guest_applicant.datacenter' => ['required', 'string', 'max:255'],

@@ -1,6 +1,13 @@
 {
     "title": "Membres du groupe",
     "subtitle": "Consultez la liste des membres de votre groupe, leurs personnages liés et les actions de gestion au même endroit.",
+    "past_participants": {
+      "subtitle": "Joueurs extérieurs au groupe ayant participé à une sortie terminée de ce groupe.",
+      "count": "{count} participants",
+      "search_placeholder": "Rechercher un ancien participant",
+      "last_attended": "Dernière participation : {date}",
+      "empty": "Aucun ancien participant pour le moment."
+    },
     "roster": {
         "title": "Liste des membres",
         "subtitle": "Voyez qui fait partie du groupe, quels personnages ils ont liés et quelles actions sont disponibles.",

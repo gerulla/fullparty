@@ -143,7 +143,7 @@ test('default layouts are loaded lazily and failed page imports remain retryable
 });
 
 test('admin, calculator and planner dictionaries stay out of ordinary page groups', () => {
-    for (const page of ['Home', 'auth/Login', 'Dashboard/Runs/MyRuns']) {
+    for (const page of ['Home', 'auth/Login', 'Dashboard/Account/MyCalendar']) {
         assert.ok(pageNamespaces(page).every(ns => !ns.startsWith('admin/') && !['calculator', 'planner'].includes(ns)));
     }
     assert.deepEqual(pageNamespaces('Home', 'calculator'), ['auth', 'calculator', 'navigation']);

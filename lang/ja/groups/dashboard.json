@@ -12,6 +12,7 @@
     "descriptions": {
       "activities": "予定されたランとグループのカレンダーを確認",
       "members": "グループメンバーとその役割を確認",
+      "past_participants": "グループの活動に参加したプレイヤーを確認",
       "availability": "メンバーがプレイできる時間を確認",
       "statistics": "グループのラン履歴と活動状況を確認",
       "leaderboard": "メンバーのランキングと貢献を確認",

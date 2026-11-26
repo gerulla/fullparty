@@ -1,5 +1,9 @@
 {
   "browse": {
+    "guest_access": {
+      "allowed": "Invités acceptés",
+      "sign_in_required": "Connexion requise"
+    },
     "bookmark_error": "Impossible de modifier ce favori. Réessayez.",
     "title": "Trouver des runs",
     "search_placeholder": "Rechercher des runs, groupes ou activités",

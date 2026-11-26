@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import type { ActivityApplicationCharacterOption, ActivityApplicationRecord, ApplicationQuestion, GuestCharacterSearchResult, GuestWorldOption, RememberedApplicationDefaults } from "@/Types/ActivityApplications";
 import { computed, ref } from "vue";
+import axios from "axios";
 import { router, useForm } from "@inertiajs/vue3";
 import { route } from "ziggy-js";
 import { useI18n } from "vue-i18n";
 import { useToast } from "@nuxt/ui/composables";
+import GuestCharacterSearch from "./GuestCharacterSearch.vue";
+import CharacterPickerRow from "@/components/Characters/CharacterPickerRow.vue";
 import ApplicationQuestionField from "@/components/Groups/Activities/ApplicationQuestionField.vue";
 import { activityTextLimits } from "@/utils/activityTextLimits";
+import { orderApplicationQuestions } from "@/utils/applicationQuestionLayout";
 
 const props = defineProps<{
 	groupSlug: string
@@ -24,23 +28,18 @@ const props = defineProps<{
 	canWithdrawApplication?: boolean
 	requiresLogin: boolean
 	guestWorlds: GuestWorldOption[]
+	embedded?: boolean
 }>();
 
 const emit = defineEmits<{
-	cancel: []
 	withdraw: []
+	saving: [value: boolean]
+	editFinished: [saved: boolean]
 }>();
 
 const { t } = useI18n();
 const toast = useToast();
 
-const characterItems = computed(() => props.characters.map((character) => ({
-	label: character.world ? `${character.name} • ${character.world}` : character.name,
-	value: character.id,
-	avatar_url: character.avatar_url,
-})));
-
-const guestWorldItems = computed(() => props.guestWorlds);
 const showRememberChoicesOption = computed(() => props.application === null && props.canApply);
 const rememberedDefaults = computed(() => showRememberChoicesOption.value
 	? props.rememberedApplicationDefaults
@@ -62,41 +61,7 @@ const form = useForm({
 });
 
 const selectedCharacter = computed(() => props.characters.find((character) => character.id === form.selected_character_id) || null);
-const leftQuestionRank = (question: ApplicationQuestion): number => {
-	if (question.source === 'character_classes') {
-		return 0;
-	}
-
-	if (question.source === 'phantom_jobs') {
-		return 1;
-	}
-
-	return -1;
-};
-const isLeftQuestion = (question: ApplicationQuestion): boolean => leftQuestionRank(question) !== -1;
-const isRaidPositionQuestion = (question: ApplicationQuestion): boolean => question.source === 'raid_positions' || question.key.includes('raid_position');
-const isCheckboxQuestion = (question: ApplicationQuestion): boolean => question.type === 'boolean';
-const isHolsterQuestion = (question: ApplicationQuestion): boolean => question.source === 'bozja_holsters' && !isCheckboxQuestion(question);
-const holsterQuestions = computed(() => props.questions.filter(isHolsterQuestion));
-
-const leftQuestions = computed(() => props.questions
-	.filter((question) => !isCheckboxQuestion(question) && isLeftQuestion(question))
-	.slice()
-	.sort((left, right) => leftQuestionRank(left) - leftQuestionRank(right)));
-
-const leftQuestionKeys = computed(() => new Set(leftQuestions.value.map((question) => question.key)));
-const otherInputQuestions = computed(() => props.questions
-	.map((question, index) => ({ question, index }))
-	.filter(({ question }) => !isCheckboxQuestion(question) && !isHolsterQuestion(question) && !leftQuestionKeys.value.has(question.key))
-	.sort((left, right) => {
-		const leftRank = isRaidPositionQuestion(left.question) ? 0 : 1;
-		const rightRank = isRaidPositionQuestion(right.question) ? 0 : 1;
-
-		return leftRank - rightRank || left.index - right.index;
-	})
-	.map(({ question }) => question));
-const checkboxQuestions = computed(() => props.questions.filter(isCheckboxQuestion));
-const hasInputQuestions = computed(() => leftQuestions.value.length > 0 || otherInputQuestions.value.length > 0);
+const orderedQuestions = computed(() => orderApplicationQuestions(props.questions));
 
 const favoriteOptionKeysForQuestion = (question: ApplicationQuestion): string[] => {
 	if (!selectedCharacter.value) {
@@ -118,9 +83,6 @@ const guestModeEnabled = computed(() => props.acceptsApplications && !props.canA
 const applicationLocked = computed(() => props.acceptsApplications && props.application !== null && !props.canEditApplication);
 const showLoginRequiredAlert = computed(() => props.requiresLogin);
 const showNoCharactersAlert = computed(() => props.acceptsApplications && props.canApply && props.characters.length === 0);
-const guestSearchName = ref(props.application?.applicant_character?.name ?? '');
-const guestSearchWorld = ref(props.application?.applicant_character?.world ?? '');
-const guestSearchResults = ref<GuestCharacterSearchResult[]>([]);
 const selectedGuestCharacter = ref<GuestCharacterSearchResult | null>(props.application?.applicant_character
 	? {
 		lodestone_id: props.application.applicant_character.lodestone_id,
@@ -131,9 +93,6 @@ const selectedGuestCharacter = ref<GuestCharacterSearchResult | null>(props.appl
 		profile_url: null,
 	}
 	: null);
-const guestSearchError = ref<string | null>(null);
-const guestSearchAttempted = ref(false);
-const guestSearchLoading = ref(false);
 const canSubmit = computed(() => {
 	if (form.processing) {
 		return false;
@@ -166,63 +125,8 @@ const goToCharacters = () => {
 	router.get(route('account.characters'));
 };
 
-const searchGuestCharacters = async () => {
-	guestSearchAttempted.value = true;
-	guestSearchError.value = null;
-	selectedGuestCharacter.value = null;
-	guestSearchResults.value = [];
-
-	if (guestSearchName.value.trim() === '' || guestSearchWorld.value.trim() === '') {
-		guestSearchError.value = t('groups.activities.application.form.guest_search_missing_fields');
-		return;
-	}
-
-	guestSearchLoading.value = true;
-
-	try {
-		const response = await window.axios.get(route('groups.activities.application.search-characters', {
-			group: props.groupSlug,
-			activity: props.activityId,
-			secretKey: props.secretKey || undefined,
-			name: guestSearchName.value.trim(),
-			world: guestSearchWorld.value,
-		}), {
-			headers: {
-				Accept: 'application/json',
-			},
-		});
-
-		guestSearchResults.value = Array.isArray(response.data?.data)
-			? response.data.data
-			: [];
-	} catch (error: any) {
-		guestSearchResults.value = [];
-
-		if (error?.response?.status === 422) {
-			guestSearchError.value = error.response.data?.message
-				|| t('groups.activities.application.form.guest_search_invalid');
-		} else {
-			guestSearchError.value = error?.response?.data?.message
-				|| t('groups.activities.application.form.guest_search_failed');
-		}
-
-		toast.add({
-			title: t('general.error'),
-			description: guestSearchError.value,
-			icon: 'i-lucide-circle-alert',
-			color: 'error',
-		});
-	} finally {
-		guestSearchLoading.value = false;
-	}
-};
-
-const selectGuestCharacter = (character: GuestCharacterSearchResult) => {
-	selectedGuestCharacter.value = character;
-};
-
-const submit = () => {
-	if (form.processing) {
+const submit = async () => {
+	if (!canSubmit.value) {
 		return;
 	}
 
@@ -242,7 +146,8 @@ const submit = () => {
 		routeParams.accessToken = props.guestAccessToken;
 	}
 
-	form.transform((data) => ({
+	const data = form.data();
+	const payload = {
 		...data,
 		selected_character_id: props.canApply ? data.selected_character_id : null,
 		remember_application_defaults: showRememberChoicesOption.value
@@ -257,30 +162,56 @@ const submit = () => {
 				avatar_url: selectedGuestCharacter.value.avatar_url,
 			}
 			: undefined,
-	}));
+	};
 
-	if (props.application) {
-		form.put(route(targetRoute, routeParams), {
-		});
-
+	const url = route(targetRoute, routeParams);
+	if (props.embedded && props.application) {
+		form.processing = true;
+		form.clearErrors();
+		emit('saving', true);
+		try {
+			const response = await axios.put(url, { ...payload, application_id: props.application.id }, {
+				headers: { Accept: 'application/json' },
+			});
+			emit('editFinished', response.data?.updated === true);
+		} catch (error) {
+			if (axios.isAxiosError(error) && error.response?.status === 422) {
+				const { errors, message } = error.response.data;
+				const fieldErrors = Object.fromEntries(Object.entries(errors ?? {}).map(([key, messages]) =>
+					[key, Array.isArray(messages) ? messages[0] : messages]));
+				form.setError(fieldErrors);
+				toast.add({ color: 'error', title: t('groups.activities.application.form.update_failed'),
+					description: Object.values(fieldErrors)[0] || message });
+			} else {
+				emit('editFinished', false);
+			}
+		} finally {
+			form.processing = false;
+			emit('saving', false);
+		}
 		return;
 	}
 
-	form.post(route(targetRoute, routeParams), {
-	});
+	form.transform(() => payload);
+	if (props.application) {
+		form.put(url);
+	} else {
+		form.post(url, { preserveState: 'errors' });
+	}
 };
 </script>
 
 <template>
-	<UCard class="dark:bg-elevated/25">
-		<template #header>
+	<UCard :class="embedded ? 'rounded-none bg-transparent ring-0' : 'dark:bg-elevated/25'"
+		:ui="embedded ? { body: 'p-0 sm:p-0' } : undefined">
+		<template v-if="!embedded" #header>
 			<div class="flex flex-col gap-1">
 				<p class="font-semibold text-md">{{ t('groups.activities.application.form.title') }}</p>
 				<p class="text-sm text-muted">{{ t('groups.activities.application.form.subtitle') }}</p>
 			</div>
 		</template>
 
-		<form class="flex flex-col gap-8" @submit.prevent="submit">
+		<form class="@container flex min-w-0 flex-col gap-8" @submit.prevent="submit">
 			<UAlert
 				v-if="applicationsClosed"
 				color="neutral"
@@ -373,226 +304,57 @@ const submit = () => {
 
 			<section v-if="canApply" class="space-y-5">
 				<UFormField
-					:label="t('groups.activities.application.form.character_field')"
-					:description="t('groups.activities.application.form.character_description')"
+					name="selected_character_id"
 					:error="form.errors.selected_character_id"
 				>
 					<USelectMenu
 						v-model="form.selected_character_id"
+						:aria-label="t('groups.activities.application.form.character_field')"
 						size="lg"
-						class="w-full"
-						:items="characterItems"
-						value-key="value"
-						:avatar="selectedCharacter?.avatar_url ? { src: selectedCharacter.avatar_url, loading: 'lazy' } : undefined"
+						variant="none"
+						class="w-full rounded-lg bg-elevation-1 py-3 ps-4 pe-10 shadow-md hover:bg-elevation-2 focus-visible:ring-2 focus-visible:ring-primary dark:bg-elevation-3 dark:hover:bg-elevation-4"
+						:class="{ 'ring-1 ring-error': form.errors.selected_character_id }"
+						:items="characters"
+						value-key="id"
+						label-key="name"
+						:filter-fields="['name', 'world', 'datacenter']"
+						trailing-icon="i-lucide-chevron-down"
+						:ui="{
+							content: 'rounded-xl bg-elevation-1 shadow-lg dark:bg-elevation-3',
+							item: 'items-center rounded-lg p-3 data-highlighted:not-data-disabled:before:bg-elevation-3 dark:data-highlighted:not-data-disabled:before:bg-elevation-5',
+							trailingIcon: 'transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none',
+						}"
 						:disabled="applicationLocked || !canApply || characters.length === 0"
 						:placeholder="t('groups.activities.application.form.character_placeholder')"
-					/>
+					>
+						<template v-if="selectedCharacter" #default>
+							<CharacterPickerRow :character="selectedCharacter" selected />
+						</template>
+						<template #item-label="{ item }">
+							<CharacterPickerRow :character="item" />
+						</template>
+					</USelectMenu>
 				</UFormField>
 			</section>
 
-			<section v-else-if="canApplyAsGuest" class="space-y-5">
-				<div class="flex flex-row items-end justify-items-stretch justify-between gap-3">
-					<UFormField
-						:label="t('groups.activities.application.form.guest_name_field')"
-						:description="t('groups.activities.application.form.guest_name_description')"
-						class="w-full"
-					>
-						<UInput
-							v-model="guestSearchName"
-							size="lg"
-							class="w-full"
-							:maxlength="activityTextLimits.applicationAnswerText"
-							:disabled="applicationLocked"
-							:placeholder="t('groups.activities.application.form.guest_name_placeholder')"
-						/>
-					</UFormField>
+			<GuestCharacterSearch v-else-if="canApplyAsGuest" v-model="selectedGuestCharacter"
+				:group-slug="groupSlug" :activity-id="activityId" :secret-key="secretKey" :worlds="guestWorlds" :disabled="applicationLocked" />
 
-					<UFormField
-						:label="t('groups.activities.application.form.guest_world_field')"
-						:description="t('groups.activities.application.form.guest_world_description')"
-						class="w-full"
-					>
-						<USelectMenu
-							v-model="guestSearchWorld"
-							size="lg"
-							class="w-full"
-							:items="guestWorldItems"
-							value-key="value"
-							:disabled="applicationLocked"
-							:placeholder="t('groups.activities.application.form.guest_world_placeholder')"
-						/>
-					</UFormField>
-
-					<div class="flex items-end">
-						<UButton
-							type="button"
-							color="neutral"
-							size="lg"
-							icon="i-lucide-search"
-							class="w-full justify-center"
-							:label="t('groups.activities.application.form.guest_search_button')"
-							:disabled="applicationLocked"
-							:loading="guestSearchLoading"
-							@click="searchGuestCharacters"
-						/>
-					</div>
-				</div>
-
-				<UAlert
-					v-if="guestSearchError"
-					color="warning"
-					variant="soft"
-					icon="i-lucide-circle-alert"
-					:title="t('groups.activities.application.form.guest_search_error_title')"
-					:description="guestSearchError"
-				/>
-
-				<div
-					v-if="guestSearchResults.length > 0"
-					class="space-y-3"
-				>
-					<div class="flex items-center justify-between gap-3">
-						<div class="flex flex-col gap-1">
-							<p class="font-medium text-toned">{{ t('groups.activities.application.form.guest_results_title') }}</p>
-							<p class="text-sm text-muted">{{ t('groups.activities.application.form.guest_results_description') }}</p>
-						</div>
-						<UBadge
-							color="neutral"
-							variant="soft"
-							:label="t('groups.activities.application.form.guest_results_count', { count: guestSearchResults.length })"
-						/>
-					</div>
-
-					<div class="grid grid-cols-1 gap-3">
-						<button
-							v-for="character in guestSearchResults"
-							:key="character.lodestone_id"
-							type="button"
-							class="guest-search-result"
-							:class="{ 'guest-search-result--selected': selectedGuestCharacter?.lodestone_id === character.lodestone_id }"
-							@click="selectGuestCharacter(character)"
-						>
-							<div class="guest-search-result__body">
-								<img
-									v-if="character.avatar_url"
-									:src="character.avatar_url"
-									:alt="t('general.image_alt.avatar', { name: character.name })"
-									class="guest-search-result__avatar"
-								>
-								<div
-									v-else
-									class="guest-search-result__avatar guest-search-result__avatar--placeholder"
-								>
-									<UIcon name="i-lucide-user-round" class="size-5 text-muted" />
-								</div>
-
-								<div class="min-w-0 flex-1">
-									<p class="truncate font-medium text-toned">{{ character.name }}</p>
-									<p class="text-sm text-muted">{{ character.world }}<span v-if="character.datacenter"> - {{ character.datacenter }}</span></p>
-								</div>
-
-								<UBadge
-									:color="selectedGuestCharacter?.lodestone_id === character.lodestone_id ? 'success' : 'neutral'"
-									:variant="selectedGuestCharacter?.lodestone_id === character.lodestone_id ? 'solid' : 'soft'"
-									:label="selectedGuestCharacter?.lodestone_id === character.lodestone_id
-										? t('groups.activities.application.form.guest_result_selected')
-										: t('groups.activities.application.form.guest_result_select')"
-								/>
-							</div>
-						</button>
-					</div>
-				</div>
-
-				<UAlert
-					v-else-if="guestSearchAttempted && !guestSearchLoading && !guestSearchError"
-					color="neutral"
-					variant="soft"
-					icon="i-lucide-search-x"
-					:title="t('groups.activities.application.form.guest_no_results_title')"
-					:description="t('groups.activities.application.form.guest_no_results_description')"
-				/>
-			</section>
-
-			<div
-				v-if="questions.length > 0"
-				class="border-t border-default"
-			></div>
-
-			<section
-				v-if="questions.length > 0"
-				class="space-y-5"
-			>
-				<div
-					v-if="hasInputQuestions"
-					class="grid grid-cols-1 gap-5 md:grid-cols-2"
-				>
-					<div
-						v-if="leftQuestions.length > 0"
-						class="space-y-5"
-					>
-						<ApplicationQuestionField
-							v-for="question in leftQuestions"
-							:key="question.key"
-							v-model="form.answers[question.key]"
-							:question="question"
-							:error="form.errors[`answers.${question.key}`] || form.errors[question.key]"
-							:disabled="applicationLocked || !canSubmit"
-							:favorite-option-keys="favoriteOptionKeysForQuestion(question)"
-						/>
-					</div>
-
-					<div
-						v-if="otherInputQuestions.length > 0"
-						class="space-y-5"
-					>
-						<ApplicationQuestionField
-							v-for="question in otherInputQuestions"
-							:key="question.key"
-							v-model="form.answers[question.key]"
-							:question="question"
-							:error="form.errors[`answers.${question.key}`] || form.errors[question.key]"
-							:disabled="applicationLocked || !canSubmit"
-							:favorite-option-keys="favoriteOptionKeysForQuestion(question)"
-						/>
-					</div>
-				</div>
-
-				<div
-					v-if="holsterQuestions.length > 0"
-					class="w-full space-y-5"
-				>
+			<USeparator />
+			<template v-if="orderedQuestions.length">
+				<section class="flex min-w-0 flex-col gap-6">
 					<ApplicationQuestionField
-						v-for="question in holsterQuestions"
+						v-for="question in orderedQuestions"
 						:key="question.key"
 						v-model="form.answers[question.key]"
 						:question="question"
 						:error="form.errors[`answers.${question.key}`] || form.errors[question.key]"
 						:disabled="applicationLocked || !canSubmit"
+						:favorite-option-keys="favoriteOptionKeysForQuestion(question)"
 					/>
-				</div>
-
-				<div
-					v-if="checkboxQuestions.length > 0"
-					class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-				>
-					<div
-						v-for="question in checkboxQuestions"
-						:key="question.key"
-						class="py-1"
-					>
-						<ApplicationQuestionField
-							v-model="form.answers[question.key]"
-							:question="question"
-							:error="form.errors[`answers.${question.key}`] || form.errors[question.key]"
-							:disabled="applicationLocked || !canSubmit"
-							:favorite-option-keys="favoriteOptionKeysForQuestion(question)"
-							boolean-control="toggle"
-						/>
-					</div>
-				</div>
-			</section>
-
-			<div class="border-t border-default"></div>
+				</section>
+				<USeparator />
+			</template>
 
 			<section class="space-y-5">
 				<UFormField
@@ -612,29 +374,16 @@ const submit = () => {
 				</UFormField>
 			</section>
 
-			<div class="border-t border-default pt-4">
+			<template v-if="showRememberChoicesOption">
+				<USeparator />
 				<UCheckbox
-					v-if="showRememberChoicesOption"
 					v-model="form.remember_application_defaults"
 					:label="t('groups.activities.application.form.remember_defaults_label')"
+					:description="t('groups.activities.application.form.remember_defaults_description')"
 				/>
-				<p
-					v-if="showRememberChoicesOption"
-					class="mt-1 text-sm text-muted"
-				>
-					{{ t('groups.activities.application.form.remember_defaults_description') }}
-				</p>
-			</div>
+			</template>
 
-			<div class="flex items-center gap-3 pt-2">
-				<UButton
-					type="button"
-					color="neutral"
-					variant="outline"
-					size="lg"
-					:label="t('groups.activities.application.form.cancel')"
-					@click="emit('cancel')"
-				/>
+			<div class="flex flex-wrap items-center gap-3">
 				<UButton
 					v-if="!applicationLocked"
 					type="submit"
@@ -661,31 +410,3 @@ const submit = () => {
 		</form>
 	</UCard>
 </template>
-
-<style scoped>
-@reference '../../../../css/app.css';
-
-.guest-search-result {
-	@apply w-full rounded-sm border border-default bg-default px-4 py-3 text-left transition;
-}
-
-.guest-search-result:hover {
-	@apply border-primary/50 bg-elevated/40;
-}
-
-.guest-search-result--selected {
-	@apply border-primary bg-primary/5;
-}
-
-.guest-search-result__body {
-	@apply flex items-center gap-3;
-}
-
-.guest-search-result__avatar {
-	@apply h-12 w-12 rounded-sm border border-default object-cover object-center;
-}
-
-.guest-search-result__avatar--placeholder {
-	@apply flex items-center justify-center bg-muted/30;
-}
-</style>

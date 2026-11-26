@@ -54,11 +54,11 @@ function createAccountApplicationsActivity(): Activity
     ]);
 }
 
-it('shows the authenticated users applications by upcoming run time', function () {
+it('orders the users applications by submission time independently of run time', function () {
     $activity = createAccountApplicationsActivity();
     $secondActivity = createAccountApplicationsActivity();
-    $activity->update(['starts_at' => now()->addDays(3)]);
-    $secondActivity->update(['starts_at' => now()->addDay()]);
+    $activity->update(['starts_at' => now()->subDays(3)]);
+    $secondActivity->update(['starts_at' => now()->subDay()]);
     $user = User::factory()->create();
     $character = Character::factory()->primary()->create([
         'user_id' => $user->id,
@@ -86,12 +86,10 @@ it('shows the authenticated users applications by upcoming run time', function (
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard/Account/MyApplications')
-            ->where('featuredApplication.id', $latest->id)
-            ->where('featuredApplication.can_edit', true)
-            ->where('featuredApplication.can_withdraw', true)
-            ->where('activeApplications.0.id', $later->id)
-            ->where('cancelledApplications', [])
-            ->where('hasHistoricalApplications', false));
+            ->where('applications.data.0.id', $latest->id)
+            ->where('applications.data.0.can_withdraw', true)
+            ->where('applications.data.1.id', $later->id)
+            ->where('applications.next_cursor', null));
 });
 
 it('allows users to withdraw their own pending application', function () {
@@ -250,7 +248,7 @@ it('does not allow users to withdraw declined applications', function () {
     expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_DECLINED);
 });
 
-it('shows withdrawn future applications as cancelled until the run time passes', function () {
+it('keeps the withdrawn status on future applications', function () {
     $activity = createAccountApplicationsActivity();
     $user = User::factory()->create();
     $character = Character::factory()->primary()->create([
@@ -273,11 +271,9 @@ it('shows withdrawn future applications as cancelled until the run time passes',
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard/Account/MyApplications')
-            ->where('featuredApplication', null)
-            ->where('activeApplications', [])
-            ->where('cancelledApplications.0.id', $withdrawn->id)
-            ->where('cancelledApplications.0.status', ActivityApplication::STATUS_WITHDRAWN)
-            ->where('hasHistoricalApplications', false));
+            ->has('applications.data', 1)
+            ->where('applications.data.0.id', $withdrawn->id)
+            ->where('applications.data.0.participation_status', ActivityApplication::STATUS_WITHDRAWN));
 });
 
 it('includes moderator review reasons in application history', function () {
@@ -303,16 +299,11 @@ it('includes moderator review reasons in application history', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard/Account/MyApplications')
-            ->where('hasHistoricalApplications', true)
-            ->where('cancelledApplications', []));
-
-    $this->getJson(route('account.applications.history'))
-        ->assertOk()
-        ->assertJsonPath('data.0.id', $declined->id)
-        ->assertJsonPath('data.0.review_reason', 'The roster is already final for this run.');
+            ->where('applications.data.0.id', $declined->id)
+            ->where('applications.data.0.review_reason', 'The roster is already final for this run.'));
 });
 
-it('paginates application history with roster snapshots when present', function () {
+it('includes roster snapshots in application tickets', function () {
     $activity = createAccountApplicationsActivity();
     $activity->update(['starts_at' => now()->subDay()]);
     $user = User::factory()->create();
@@ -326,6 +317,7 @@ it('paginates application history with roster snapshots when present', function 
         'selected_character_id' => $character->id,
     ]);
     $slot = $activity->slots()->firstOrFail();
+    $slot->update(['assigned_character_id' => $character->id]);
 
     ActivitySlotAssignment::query()->create([
         'activity_id' => $activity->id,
@@ -354,11 +346,40 @@ it('paginates application history with roster snapshots when present', function 
 
     $this->actingAs($user);
 
-    $this->getJson(route('account.applications.history', ['per_page' => 10]))
+    $this->getJson(route('account.applications.feed'))
         ->assertOk()
-        ->assertJsonPath('meta.per_page', 10)
         ->assertJsonPath('data.0.id', $application->id)
+        ->assertJsonPath('data.0.participation_status', 'assigned')
         ->assertJsonPath('data.0.assignment.character_class.name', 'White Mage')
         ->assertJsonPath('data.0.assignment.phantom_job.name', 'Phantom Bard')
         ->assertJsonPath('data.0.assignment.raid_position.label.en', 'H1');
+});
+
+it('pages recent personal submissions in stable batches and searches beyond the first batch', function () {
+    $activity = createAccountApplicationsActivity();
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $time = now()->startOfSecond();
+    $records = collect(range(1, 45))->map(fn ($i) => [
+        'user_id' => $user->id, 'activity_id' => $activity->id, 'status' => ActivityApplication::STATUS_WITHDRAWN,
+        'submitted_at' => $i === 1 ? null : $time, 'created_at' => $time->copy()->subDay(),
+        'applicant_character_name' => $i === 1 ? 'Oldest Adventurer' : 'Tie Breaker',
+    ]);
+    ActivityApplication::insert($records->all());
+    ActivityApplication::insert([...$records->last(), 'user_id' => $other->id]);
+    $expected = ActivityApplication::where('user_id', $user->id)->orderByDesc('id')->pluck('id');
+    $first = $this->actingAs($user)->get(route('account.applications'))->assertOk()
+        ->inertiaProps('applications');
+    expect(collect($first['data'])->pluck('id')->all())->toBe($expected->take(20)->values()->all());
+
+    // A new application at the head must not shift the next two pages.
+    ActivityApplication::insert([...$records->last(), 'submitted_at' => $time->copy()->addMinute()]);
+    $second = $this->getJson(route('account.applications.feed', $first['next_cursor']))->assertOk()->json();
+    $last = $this->getJson(route('account.applications.feed', $second['next_cursor']))->assertOk()->json();
+    expect(collect($second['data'])->pluck('id')->all())->toBe($expected->slice(20, 20)->values()->all())
+        ->and(collect($last['data'])->pluck('id')->all())->toBe($expected->slice(40)->values()->all())
+        ->and($last['next_cursor'])->toBeNull();
+
+    $this->getJson(route('account.applications.feed', ['search' => 'oldest adventurer']))
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $expected->last());
 });

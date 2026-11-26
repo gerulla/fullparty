@@ -1,10 +1,10 @@
 <script lang="ts" setup>
 import { Link } from '@inertiajs/vue3'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppearance } from '@/composables/useAppearance'
 import { useRunBookmark } from '@/composables/useRunBookmark'
-import { getActivityStatusMeta } from '@/utils/activityStatusMeta'
+import { BOOKMARKED_RUN_META, getActivityStatusMeta } from '@/utils/activityStatusMeta'
 import { getRunParticipationMeta } from '@/utils/runParticipationMeta'
 import { localizedValue } from '@/utils/localizedValue'
 import type { RunCardData, RunCardType } from '@/Types/RunCards'
@@ -21,6 +21,8 @@ const emit = defineEmits<{ ready: []; 'bookmark-changed': [saved: boolean] }>()
 const { t, locale } = useI18n()
 const { isDark } = useAppearance()
 const usesDateLayout = computed(() => props.type !== 'default')
+const guestBadgeId = useId()
+const guestAccess = computed(() => props.type === 'finder' ? props.run.guest_access : null)
 const { saved, visible: showBookmark, pending: savingBookmark, toggle } = useRunBookmark(() => props.run)
 const bookmarkLabel = computed(() => t(saved.value
     ? 'runs.discovery.results.placeholder_item.actions.unsave_run'
@@ -32,7 +34,9 @@ async function toggleBookmark() {
 const { formatDateTime, formatDateTimeParts, displayTimeZoneLabel } = useDateTimeFormat()
 const badgeVariant = computed(() => isDark.value ? 'outline' : 'solid')
 const status = computed(() => getActivityStatusMeta(props.run.status))
-const participation = computed(() => getRunParticipationMeta(props.run.participation_status))
+// Previously loaded cards can still contain the raw application decision.
+const participationStatus = computed(() => props.run.participation_status === 'approved' ? 'pending' : props.run.participation_status)
+const participation = computed(() => getRunParticipationMeta(participationStatus.value))
 const activityName = computed(() => localizedValue(props.run.activity_type.name, locale.value)
     || t('groups.activities.cards.unknown_type'))
 const title = computed(() => props.run.title || activityName.value)
@@ -69,9 +73,10 @@ const applicantAvatars = computed(() => (props.run.applicant_avatars ?? []).slic
         :class="[
             usesDateLayout ? 'w-full min-w-0 max-w-md' : 'w-72 max-w-full',
             carousel ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+            { 'grayscale': guestAccess === 'sign_in_required' },
         ]"
         class="group/run-card relative font-roboto flex flex-col items-stretch justify-start p-2 gap-1 rounded-2xl transition-all duration-100 hover:scale-105">
-        <Link :href="run.href" :draggable="false"
+        <Link :href="run.href" :draggable="false" :aria-describedby="guestAccess ? guestBadgeId : undefined"
             class="flex min-w-0 flex-col gap-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
 		<div class="relative w-full h-36 overflow-hidden rounded-2xl bg-elevation-3 dark:bg-elevation-5 ">
 			<img v-if="imageUrl" :key="imageUrl" ref="heroImage" :src="imageUrl" alt="" :loading="eagerImage ? 'eager' : 'lazy'" decoding="async"
@@ -102,13 +107,19 @@ const applicantAvatars = computed(() => (props.run.applicant_avatars ?? []).slic
             :target-progress="targetProgress" />
         </Link>
         <div class="pointer-events-none absolute end-4 top-4 flex flex-col items-end gap-1.5">
-            <UBadge v-if="participation" :label="t(`runs.participation.statuses.${run.participation_status}`)"
+            <UBadge v-if="run.is_bookmark_only && saved" :label="t(BOOKMARKED_RUN_META.labelKey)"
+                :color="BOOKMARKED_RUN_META.color" :icon="BOOKMARKED_RUN_META.icon" :variant="badgeVariant" size="md"
+                class="rounded-md dark:bg-elevation-3/95" />
+            <UBadge v-else-if="participation" :label="t(`runs.participation.statuses.${participationStatus}`)"
                 :color="participation.color" :icon="participation.icon" :variant="badgeVariant" size="md"
                 class="rounded-md dark:bg-elevation-3/95" />
+            <UBadge v-else-if="guestAccess" :id="guestBadgeId" :label="t(`runs.browse.guest_access.${guestAccess}`)"
+                :icon="guestAccess === 'allowed' ? 'i-lucide-door-open' : 'i-lucide-lock-keyhole'"
+                :color="guestAccess === 'allowed' ? 'success' : 'neutral'" :variant="badgeVariant" size="md" class="rounded-md dark:bg-elevation-3/95" />
             <UBadge v-else :label="t(`groups.dashboard.upcoming_runs.${run.is_public ? 'public' : 'private'}`)"
                 color="neutral" variant="soft" size="md" class="rounded-md bg-elevation-1 text-default dark:bg-elevation-3" />
             <UButton v-if="showBookmark" type="button" color="neutral" variant="link"
-                :icon="saved ? 'i-lucide-bookmark-check' : 'i-lucide-bookmark'"
+                :icon="saved ? BOOKMARKED_RUN_META.icon : 'i-lucide-bookmark'"
                 :aria-label="`${bookmarkLabel} · ${title}`" :title="bookmarkLabel" :aria-pressed="saved"
                 :loading="savingBookmark" :disabled="savingBookmark"
                 class="pointer-events-auto size-9 justify-center rounded-md focus-visible:ring-white"

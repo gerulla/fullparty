@@ -80,26 +80,15 @@ class GroupActivitySelfAssignmentController extends Controller
             ]);
         }
 
-        $existingUserAssignment = $activity->slots()
-            ->whereHas('assignedCharacter', fn ($query) => $query->where('user_id', $user->id))
-            ->exists();
-
-        if ($existingUserAssignment) {
-            throw ValidationException::withMessages([
-                'slot' => __('errors.you_are_already_assigned_to_this_run'),
-            ]);
-        }
-
         /** @var Character|null $character */
         $character = Character::query()
             ->with(['user', 'classes', 'phantomJobs'])
             ->where('user_id', $user->id)
-            ->whereNotNull('verified_at')
             ->find((int) $validated['character_id']);
 
         if (! $character) {
             throw ValidationException::withMessages([
-                'character_id' => __('errors.please_choose_one_of_your_verified_characters'),
+                'character_id' => __('errors.please_choose_one_of_your_characters'),
             ]);
         }
 
@@ -113,6 +102,7 @@ class GroupActivitySelfAssignmentController extends Controller
             $validated['field_values'] ?? [],
             $fieldDefinitions,
             (int) $user->id,
+            selfAssignment: true,
         );
 
         $slot->load(['assignedCharacter', 'fieldValues', 'assignments']);

@@ -10,11 +10,6 @@ final class AccountFlagService
     /** Flags are derived from unresolved domain state; viewing them never dismisses them. */
     public function forUser(User $user): array
     {
-        // Character onboarding and its resolution routes are currently local-only.
-        if (! app()->environment('local')) {
-            return [];
-        }
-
         return CharacterTransfer::query()
             ->where('to_user_id', $user->id)
             ->whereNull('completed_at')

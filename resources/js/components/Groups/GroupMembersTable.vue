@@ -6,6 +6,7 @@ import type {
 	GroupMemberCharacter,
 	GroupMemberNotesController,
 	GroupMemberRecord,
+	GroupPastParticipantRecord,
 	GroupMembersTableModerationController,
 	GroupRole,
 } from "@/Types/Groups";
@@ -18,12 +19,14 @@ import MemberNotesButton from "@/components/Shared/Notes/MemberNotesButton.vue";
 const pageSize = 15;
 const fallbackProfileBackground = "/default-homepage-bg.jpg";
 
+type DirectoryEntry = GroupMemberRecord | GroupPastParticipantRecord;
+
 type ViewMode = "list" | "grid";
 
 type ActiveMemberCard = {
 	kind: "active"
 	id: string
-	member: GroupMemberRecord
+	member: DirectoryEntry
 	displayName: string
 	avatarUrl: string | null
 	backgroundUrl: string | null
@@ -53,12 +56,13 @@ type MemberActivitySummaryState = {
 
 const props = withDefaults(defineProps<{
 	groupSlug: string
-	members: GroupMemberRecord[]
+	members: DirectoryEntry[]
+	pastParticipants?: boolean
 	bannedMembers?: GroupBannedMemberRecord[]
 	canViewBans?: boolean
 	canViewActivitySummary: boolean
 	notes: GroupMemberNotesController
-	moderation: GroupMembersTableModerationController & GroupBannedMembersTableModerationController
+	moderation?: GroupMembersTableModerationController & GroupBannedMembersTableModerationController
 }>(), {
 	bannedMembers: () => [],
 	canViewBans: false,
@@ -72,7 +76,7 @@ const showBannedMembers = ref(false);
 const visibleCount = ref(pageSize);
 const loadMoreSentinel = ref<HTMLElement | null>(null);
 const activitySummaryModalOpen = ref(false);
-const activitySummaryModalMember = ref<GroupMemberRecord | null>(null);
+const activitySummaryModalMember = ref<DirectoryEntry | null>(null);
 const memberActivitySummaries = ref<Record<number, MemberActivitySummaryState>>({});
 let observer: IntersectionObserver | null = null;
 
@@ -114,21 +118,15 @@ const bannedBadge = computed(() => ({
 	icon: "i-lucide-ban",
 }));
 
-const currentTitle = computed(() => showBannedMembers.value
-	? t("groups.members.bans.title")
-	: t("groups.members.roster.title"));
-const currentSubtitle = computed(() => showBannedMembers.value
-	? t("groups.members.bans.subtitle")
-	: t("groups.members.roster.subtitle"));
-const currentCountLabel = computed(() => showBannedMembers.value
-	? t("groups.members.bans.count", { count: props.bannedMembers.length })
-	: t("groups.members.roster.count", { count: props.members.length }));
-const currentSearchPlaceholder = computed(() => showBannedMembers.value
-	? t("groups.members.bans.search_placeholder")
-	: t("groups.members.roster.search_placeholder"));
-const emptyLabel = computed(() => showBannedMembers.value
-	? t("groups.members.bans.empty")
-	: t("groups.members.roster.empty"));
+const sectionKey = computed(() => {
+	if (props.pastParticipants) return "groups.members.past_participants";
+	return showBannedMembers.value ? "groups.members.bans" : "groups.members.roster";
+});
+const currentTitle = computed(() => props.pastParticipants ? t("groups.index.navigation.past_participants") : t(`${sectionKey.value}.title`));
+const currentSubtitle = computed(() => t(`${sectionKey.value}.subtitle`));
+const currentCountLabel = computed(() => t(`${sectionKey.value}.count`, { count: showBannedMembers.value ? props.bannedMembers.length : props.members.length }));
+const currentSearchPlaceholder = computed(() => t(`${sectionKey.value}.search_placeholder`));
+const emptyLabel = computed(() => t(`${sectionKey.value}.empty`));
 
 const formatRelativeTime = (value: string | null) => {
 	if (!value) {
@@ -158,9 +156,9 @@ const formatRelativeTime = (value: string | null) => {
 	return relativeTimeFormatter.value.format(Math.round(diffSeconds / 60), "minute");
 };
 
-const joinedLabel = (member: GroupMemberRecord) => t("groups.members.roster.joined_at", {
-	date: formatRelativeTime(member.joined_at),
-});
+const directoryDateLabel = (member: DirectoryEntry) => "last_attended_at" in member
+	? t("groups.members.past_participants.last_attended", { date: formatRelativeTime(member.last_attended_at) })
+	: t("groups.members.roster.joined_at", { date: formatRelativeTime(member.joined_at) });
 
 const bannedAtLabel = (member: GroupBannedMemberRecord) => t("groups.members.bans.banned_at_relative", {
 	date: formatRelativeTime(member.banned_at),
@@ -212,9 +210,9 @@ const activeCards = computed<ActiveMemberCard[]>(() => props.members.map((member
 	characters: member.characters,
 	searchText: [
 		member.name,
-		roleBadge(member.role).label,
+		member.role ? roleBadge(member.role).label : "",
 		String(member.participated_run_count),
-		joinedLabel(member),
+		directoryDateLabel(member),
 		summarizeCharacters(member.characters),
 	].join(" ").toLowerCase(),
 })));
@@ -321,15 +319,15 @@ const nextDemotedRole = (role: GroupRole) => {
 	return "member";
 };
 
-const canShowActiveActions = (member: GroupMemberRecord) => props.canViewActivitySummary
+const canShowActiveActions = (member: DirectoryEntry) => props.canViewActivitySummary
 	|| member.note_summary.can_view
-	|| member.permissions.can_promote
-	|| member.permissions.can_demote
-	|| member.permissions.can_kick
-	|| member.permissions.can_ban;
+	|| member.permissions?.can_promote
+	|| member.permissions?.can_demote
+	|| member.permissions?.can_kick
+	|| member.permissions?.can_ban;
 
 const canShowBannedActions = (member: GroupBannedMemberRecord) => Boolean(member.user_id)
-	&& (member.note_summary.can_view || member.permissions.can_unban);
+	&& (member.note_summary.can_view || member.permissions?.can_unban);
 
 const canShowCardActions = (card: MemberCard) => card.kind === "active"
 	? canShowActiveActions(card.member)
@@ -353,7 +351,7 @@ const setActivitySummaryState = (memberId: number, state: MemberActivitySummaryS
 	};
 };
 
-const loadActivitySummary = async (member: GroupMemberRecord, force = false) => {
+const loadActivitySummary = async (member: DirectoryEntry, force = false) => {
 	const currentState = activitySummaryState(member.id);
 
 	if (!force && (currentState.loading || currentState.loaded)) {
@@ -367,7 +365,7 @@ const loadActivitySummary = async (member: GroupMemberRecord, force = false) => 
 	});
 
 	try {
-		const response = await axios.get<{ data: GroupMemberActivitySummary }>(route("groups.dashboard.members.activity-summary", {
+		const response = await axios.get<{ data: GroupMemberActivitySummary }>(route(props.pastParticipants ? "groups.dashboard.past-participants.activity-summary" : "groups.dashboard.members.activity-summary", {
 			group: props.groupSlug,
 			user: member.id,
 		}));
@@ -388,11 +386,11 @@ const loadActivitySummary = async (member: GroupMemberRecord, force = false) => 
 	}
 };
 
-const retryActivitySummary = (member: GroupMemberRecord) => {
+const retryActivitySummary = (member: DirectoryEntry) => {
 	void loadActivitySummary(member, true);
 };
 
-const openActivitySummaryModal = (member: GroupMemberRecord) => {
+const openActivitySummaryModal = (member: DirectoryEntry) => {
 	activitySummaryModalMember.value = member;
 	activitySummaryModalOpen.value = true;
 	void loadActivitySummary(member);
@@ -519,7 +517,7 @@ watch(activitySummaryModalOpen, (open) => {
 										{{ card.displayName }}
 									</p>
 									<p v-if="card.kind === 'active'" class="truncate text-xs text-muted sm:text-sm">
-										{{ joinedLabel(card.member) }}
+										{{ directoryDateLabel(card.member) }}
 									</p>
 									<div v-else class="space-y-0.5 text-xs text-muted sm:text-sm">
 										<p class="truncate">{{ bannedAtLabel(card.member) }}</p>
@@ -532,6 +530,7 @@ watch(activitySummaryModalOpen, (open) => {
 								<div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
 									<template v-if="card.kind === 'active'">
 									<UBadge class="rounded-md"
+										v-if="card.member.role"
 										:label="roleBadge(card.member.role).label"
 										:color="roleBadge(card.member.role).color"
 										:icon="roleBadge(card.member.role).icon"
@@ -634,7 +633,7 @@ watch(activitySummaryModalOpen, (open) => {
 										@open="props.notes.openMemberNotes"
 									/>
 									<UButton
-										v-if="card.member.permissions.can_promote"
+										v-if="props.moderation && card.member.permissions?.can_promote"
 										class="min-h-8 justify-center px-2 sm:min-h-9 xl:min-h-10 xl:px-3"
 										color="primary"
 										variant="outline"
@@ -645,7 +644,7 @@ watch(activitySummaryModalOpen, (open) => {
 										@click="props.moderation.updateMemberRole(card.member, nextPromotedRole(card.member.role))"
 									/>
 									<UButton
-										v-if="card.member.permissions.can_demote"
+										v-if="props.moderation && card.member.permissions?.can_demote"
 										class="min-h-8 justify-center px-2 sm:min-h-9 xl:min-h-10 xl:px-3"
 										color="neutral"
 										variant="outline"
@@ -656,7 +655,7 @@ watch(activitySummaryModalOpen, (open) => {
 										@click="props.moderation.updateMemberRole(card.member, nextDemotedRole(card.member.role))"
 									/>
 									<UButton
-										v-if="card.member.permissions.can_kick"
+										v-if="props.moderation && card.member.permissions?.can_kick"
 										class="min-h-8 justify-center px-2 sm:col-start-2 sm:min-h-9 xl:min-h-10 xl:px-3"
 										color="error"
 										variant="outline"
@@ -667,7 +666,7 @@ watch(activitySummaryModalOpen, (open) => {
 										@click="props.moderation.openKickConfirmation(card.member)"
 									/>
 									<UButton
-										v-if="card.member.permissions.can_ban"
+										v-if="props.moderation && card.member.permissions?.can_ban"
 										class="min-h-8 justify-center px-2 sm:min-h-9 xl:min-h-10 xl:px-3"
 										color="error"
 										variant="outline"
@@ -691,7 +690,7 @@ watch(activitySummaryModalOpen, (open) => {
 									@open="props.notes.openMemberNotes"
 								/>
 								<UButton
-									v-if="card.member.permissions.can_unban && card.member.user_id"
+									v-if="props.moderation && card.member.permissions?.can_unban && card.member.user_id"
 									class="min-h-8 justify-center px-2 sm:min-h-9 xl:min-h-10 xl:px-3"
 									color="success"
 									variant="outline"
@@ -729,7 +728,7 @@ watch(activitySummaryModalOpen, (open) => {
 							@open="props.notes.openMemberNotes"
 						/>
 						<UButton
-							v-if="card.member.permissions.can_promote"
+							v-if="props.moderation && card.member.permissions?.can_promote"
 							class="min-h-10 justify-center"
 							color="primary"
 							variant="outline"
@@ -740,7 +739,7 @@ watch(activitySummaryModalOpen, (open) => {
 							@click="props.moderation.updateMemberRole(card.member, nextPromotedRole(card.member.role))"
 						/>
 						<UButton
-							v-if="card.member.permissions.can_demote"
+							v-if="props.moderation && card.member.permissions?.can_demote"
 							class="min-h-10 justify-center"
 							color="neutral"
 							variant="outline"
@@ -751,7 +750,7 @@ watch(activitySummaryModalOpen, (open) => {
 							@click="props.moderation.updateMemberRole(card.member, nextDemotedRole(card.member.role))"
 						/>
 						<UButton
-							v-if="card.member.permissions.can_kick"
+							v-if="props.moderation && card.member.permissions?.can_kick"
 							class="min-h-10 justify-center"
 							color="error"
 							variant="outline"
@@ -762,7 +761,7 @@ watch(activitySummaryModalOpen, (open) => {
 							@click="props.moderation.openKickConfirmation(card.member)"
 						/>
 						<UButton
-							v-if="card.member.permissions.can_ban"
+							v-if="props.moderation && card.member.permissions?.can_ban"
 							class="min-h-10 justify-center"
 							color="error"
 							variant="outline"
@@ -789,7 +788,7 @@ watch(activitySummaryModalOpen, (open) => {
 							@open="props.notes.openMemberNotes"
 						/>
 						<UButton
-							v-if="card.member.permissions.can_unban && card.member.user_id"
+							v-if="props.moderation && card.member.permissions?.can_unban && card.member.user_id"
 							class="min-h-10 justify-center"
 							color="success"
 							variant="outline"
@@ -835,6 +834,7 @@ watch(activitySummaryModalOpen, (open) => {
 							<div class="flex flex-wrap items-center justify-center gap-2">
 								<template v-if="card.kind === 'active'">
 									<UBadge class="rounded-md"
+										v-if="card.member.role"
 										:label="roleBadge(card.member.role).label"
 										:color="roleBadge(card.member.role).color"
 										:icon="roleBadge(card.member.role).icon"
@@ -849,7 +849,7 @@ watch(activitySummaryModalOpen, (open) => {
 										size="sm"
 									/>
 									<UBadge class="rounded-md"
-										:label="joinedLabel(card.member)"
+										:label="directoryDateLabel(card.member)"
 										color="neutral"
 										variant="outline"
 										icon="i-lucide-calendar-days"
@@ -933,7 +933,7 @@ watch(activitySummaryModalOpen, (open) => {
 											@open="props.notes.openMemberNotes"
 										/>
 										<UButton
-											v-if="card.member.permissions.can_promote"
+											v-if="props.moderation && card.member.permissions?.can_promote"
 											color="primary"
 											variant="subtle"
 											icon="i-lucide-arrow-up"
@@ -943,7 +943,7 @@ watch(activitySummaryModalOpen, (open) => {
 											@click="props.moderation.updateMemberRole(card.member, nextPromotedRole(card.member.role))"
 										/>
 										<UButton
-											v-if="card.member.permissions.can_demote"
+											v-if="props.moderation && card.member.permissions?.can_demote"
 											color="neutral"
 											variant="subtle"
 											icon="i-lucide-arrow-down"
@@ -956,7 +956,7 @@ watch(activitySummaryModalOpen, (open) => {
 
 									<div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center">
 										<UButton
-											v-if="card.member.permissions.can_kick"
+											v-if="props.moderation && card.member.permissions?.can_kick"
 											color="error"
 											variant="ghost"
 											icon="i-lucide-user-round-x"
@@ -966,7 +966,7 @@ watch(activitySummaryModalOpen, (open) => {
 											@click="props.moderation.openKickConfirmation(card.member)"
 										/>
 										<UButton
-											v-if="card.member.permissions.can_ban"
+											v-if="props.moderation && card.member.permissions?.can_ban"
 											color="error"
 											variant="subtle"
 											icon="i-lucide-ban"
@@ -1000,7 +1000,7 @@ watch(activitySummaryModalOpen, (open) => {
 										@open="props.notes.openMemberNotes"
 									/>
 									<UButton
-										v-if="card.member.permissions.can_unban && card.member.user_id"
+										v-if="props.moderation && card.member.permissions?.can_unban && card.member.user_id"
 										color="success"
 										variant="subtle"
 										icon="i-lucide-undo-2"

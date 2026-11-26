@@ -2,11 +2,11 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { ActivityStatus } from '@/Types/ActivityCore';
-import { getActivityStatusMeta } from '@/utils/activityStatusMeta';
+import { BOOKMARKED_RUN_META, getActivityStatusMeta } from '@/utils/activityStatusMeta';
 import { RUN_PARTICIPATION_META } from '@/utils/runParticipationMeta';
 
 const { t } = useI18n();
-withDefaults(defineProps<{ dots?: boolean }>(), { dots: false });
+const props = defineProps<{ dots?: boolean; showBookmarked?: boolean }>();
 const activityStatuses: ActivityStatus[] = ['draft', 'scheduled', 'upcoming', 'assigned', 'ongoing', 'complete', 'cancelled'];
 const items = computed(() => [
     ...activityStatuses.map((status) => ({
@@ -15,11 +15,12 @@ const items = computed(() => [
         icon: getActivityStatusMeta(status).icon,
         color: getActivityStatusMeta(status).color,
     })),
-    ...(['pending', 'approved', 'on_bench'] as const).map((status) => ({
-        key: status,
+    ...(['pending', 'assigned', 'on_bench'] as const).map((status) => ({
+        key: `participation-${status}`,
         label: t(`runs.participation.statuses.${status}`),
         ...RUN_PARTICIPATION_META[status],
     })),
+    ...(props.showBookmarked ? [{ key: 'bookmarked', label: t(BOOKMARKED_RUN_META.labelKey), ...BOOKMARKED_RUN_META }] : []),
 ]);
 </script>
 

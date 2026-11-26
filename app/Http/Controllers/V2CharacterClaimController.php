@@ -110,7 +110,6 @@ class V2CharacterClaimController extends Controller
 
     private function authorizeAccess(Request $request, Character $character): void
     {
-        abort_unless(app()->environment('local'), 404);
         abort_unless($character->user_id !== null && $this->access->allows($request->user(), $character), 404);
     }
 }

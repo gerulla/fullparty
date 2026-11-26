@@ -1,5 +1,7 @@
 import type { LocalizedText } from "@/Types/Common"
+import type { CharacterPickerOption } from "./Characters"
 import type { RunParticipationPermissions } from "@/Types/RunAccess"
+import type { RunParticipationStatus } from "./RunParticipation"
 
 export type ActivityApplicationPermissions = RunParticipationPermissions & {
     can_edit_application: boolean
@@ -56,11 +58,7 @@ export type ActivityApplicantCharacter = {
 	avatar_url: string | null
 }
 
-export type ActivityApplicationCharacterOption = {
-	id: number
-	name: string
-	avatar_url: string | null
-	world: string | null
+export type ActivityApplicationCharacterOption = CharacterPickerOption & {
 	preferred_character_class_ids: string[]
 	preferred_phantom_job_ids: string[]
 }
@@ -81,4 +79,27 @@ export type RememberedApplicationDefaults = {
 	selected_character_id: number | null
 	notes: string | null
 	answers: Record<string, unknown>
+}
+
+export type RunApplicationFormData = {
+	application: ActivityApplicationRecord | null
+	applicationSchema: ApplicationQuestion[]
+	rememberedApplicationDefaults: RememberedApplicationDefaults | null
+	characters: ActivityApplicationCharacterOption[]
+	guestCharacterSearch: { worlds: GuestWorldOption[] }
+	permissions: ActivityApplicationPermissions
+	acceptsApplications: boolean
+}
+
+export type SubmittedApplicationData = {
+    applicationSchema: ApplicationQuestion[]
+    application: ActivityApplicationRecord
+    participationStatus?: RunParticipationStatus | null
+    confirmation: {
+        view: 'status' | 'confirmation'
+        mode: 'submitted' | 'updated'
+        show_edit: boolean
+        can_edit: boolean
+        can_withdraw: boolean
+    }
 }

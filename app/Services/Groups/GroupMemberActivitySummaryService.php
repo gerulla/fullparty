@@ -66,6 +66,18 @@ final class GroupMemberActivitySummaryService
             ->all();
     }
 
+    public function forAttendee(Group $group, Collection $assignmentIds): array
+    {
+        $assignments = ActivitySlotAssignment::query()->where('group_id', $group->id)->whereKey($assignmentIds)
+            ->with(['activity.group', 'activity.activityTypeVersion', 'character', 'slot.fieldValues'])->get()->keyBy('id');
+        $recent = $assignmentIds->map(fn ($id) => $assignments->get($id))->filter()
+            ->map(fn ($assignment) => $this->serializeRun($assignment->activity, $assignment->character,
+                $assignment->field_values_snapshot ?? $this->slotFieldValueSnapshot($assignment->slot), $group))
+            ->filter()->values();
+
+        return ['last_group_run' => $recent->first(), 'last_run' => $recent->first(), 'recent_runs' => $recent->all()];
+    }
+
     /**
      * @param  array<int, int>  $characterIds
      * @return Collection<int, array{activity_id: int, activity: Activity|null, character: Character|null, snapshot: array<string, mixed>, timestamp: int, source_priority: int, record_id: int}>

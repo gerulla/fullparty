@@ -37,7 +37,7 @@ class GroupActivitySlotMissingController extends Controller
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
-        if ($activity->isArchived()) {
+        if ($activity->status === Activity::STATUS_CANCELLED) {
             throw ValidationException::withMessages([
                 'activity' => __('errors.archived_activities_cannot_be_updated_for_attendance'),
             ]);
@@ -116,7 +116,7 @@ class GroupActivitySlotMissingController extends Controller
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
-        if ($activity->isArchived()) {
+        if ($activity->status === Activity::STATUS_CANCELLED) {
             throw ValidationException::withMessages([
                 'activity' => __('errors.archived_activities_cannot_be_updated_for_attendance'),
             ]);

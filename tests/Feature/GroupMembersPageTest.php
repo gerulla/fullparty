@@ -1,20 +1,101 @@
 <?php
 
 use App\Models\Activity;
+use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
 use App\Models\Character;
 use App\Models\CharacterClass;
+use App\Models\CharacterTransfer;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\PhantomJob;
 use App\Models\User;
 use App\Services\Groups\ActivitySlotBench;
+use App\Services\Groups\GroupUserNoteVisibilityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
+
+it('gives group staff an attendance-only directory with activity and scoped notes for outside players', function () {
+    $group = Group::factory()->create();
+    $runner = User::factory()->create();
+    $waiting = User::factory()->create();
+    $member = User::factory()->create();
+    $group->memberships()->create(['user_id' => $member->id, 'role' => 'member', 'joined_at' => now()]);
+    $run = Activity::factory()->complete()->create(['group_id' => $group->id]);
+    $character = Character::factory()->for($runner)->create();
+    createAssignmentForMemberCount($run, $character, ActivitySlotAssignment::STATUS_LATE);
+    createAssignmentForMemberCount($run, Character::factory()->for($runner)->create(), ActivitySlotAssignment::STATUS_CHECKED_IN);
+    createAssignmentForMemberCount($run, Character::factory()->for($member)->create(), ActivitySlotAssignment::STATUS_CHECKED_IN);
+    createAssignmentForMemberCount($run, Character::factory()->for($waiting)->create(), ActivitySlotAssignment::STATUS_ASSIGNED);
+    createAssignmentForMemberCount($run, Character::factory()->for($waiting)->create(), ActivitySlotAssignment::STATUS_CHECKED_IN, isBench: true);
+    $unattended = Activity::factory()->complete()->create(['group_id' => $group->id]);
+    createAssignmentForMemberCount($unattended, $character, ActivitySlotAssignment::STATUS_MISSING);
+
+    $path = route('groups.dashboard.past-participants', $group);
+    $history = route('groups.dashboard.past-participants.activity-summary', [$group, $runner]);
+    $notes = route('groups.members.notes.show', [$group, $runner]);
+    $this->actingAs($member)->get($path)->assertForbidden();
+    $this->getJson($history)->assertForbidden();
+    $this->getJson($notes)->assertForbidden();
+    $this->actingAs($group->owner)->get($path)->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Groups/Members/PastParticipants')->has('participants', 1)
+        ->where('participants.0.id', $runner->id)->where('participants.0.participated_run_count', 1)
+        ->has('participants.0.characters', 2)->missing('participants.0.permissions'));
+    $this->getJson($history)->assertOk()->assertJsonCount(1, 'data.recent_runs')->assertJsonPath('data.recent_runs.0.id', $run->id);
+    $this->getJson(route('groups.members.notes.show', [$group, $waiting]))->assertNotFound();
+    $this->post(route('groups.members.notes.store', [$group, $waiting]), ['severity' => 'info', 'body' => 'Private'])->assertNotFound();
+    $this->post(route('groups.members.notes.store', [$group, $runner]), ['severity' => 'info', 'body' => 'Covered a fill-in spot.'])->assertSessionHasNoErrors();
+    $this->getJson($notes)->assertJsonPath('member.notes.current_group.0.body', 'Covered a fill-in spot.')
+        ->assertJsonPath('member.notes.current_group.0.is_shared_with_groups', false);
+
+    $other = Group::factory()->create();
+    $otherRun = Activity::factory()->complete()->create(['group_id' => $other->id]);
+    createAssignmentForMemberCount($otherRun, $character, ActivitySlotAssignment::STATUS_CHECKED_IN);
+    $otherNotes = route('groups.members.notes.show', [$other, $runner]);
+    $this->actingAs($other->owner)->getJson($otherNotes)->assertJsonCount(0, 'member.notes.shared');
+    $note = $group->userNotes()->sole();
+    $note->update(['is_shared_with_groups' => true]);
+    $this->getJson($otherNotes)->assertJsonPath('member.notes.can_share', false)->assertJsonCount(0, 'member.notes.shared');
+    expect(app(GroupUserNoteVisibilityService::class)->canViewNote($note->fresh(), $other->owner))->toBeFalse();
+    config(['group_notes.sharing_enabled' => true]);
+    $this->getJson($otherNotes)->assertJsonPath('member.notes.shared.0.source_group.id', $group->id);
+    expect(app(GroupUserNoteVisibilityService::class)->canViewNote($note->fresh(), $other->owner))->toBeTrue();
+    $group->memberships()->create(['user_id' => $runner->id, 'role' => 'member', 'joined_at' => now()]);
+    $this->actingAs($group->owner)->get($path)->assertInertia(fn (Assert $page) => $page->has('participants', 0));
+    $this->getJson($notes)->assertJsonPath('member.notes.current_group.0.id', $note->id);
+});
+
+it('keeps attendance attached to the player after a character transfer and excludes guest applications', function () {
+    $group = Group::factory()->create();
+    $run = Activity::factory()->complete()->create(['group_id' => $group->id]);
+    $attendee = User::factory()->create();
+    $recipient = User::factory()->create();
+    $character = Character::factory()->for($attendee)->create();
+    $assignment = createAssignmentForMemberCount($run, $character, ActivitySlotAssignment::STATUS_CHECKED_IN);
+    $transfer = CharacterTransfer::create([
+        'character_id' => $character->id, 'from_user_id' => $attendee->id,
+        'to_user_id' => $recipient->id, 'method' => 'manual',
+    ]);
+    $transfer->runs()->create([
+        'character_id' => $character->id, 'activity_id' => $run->id, 'category' => 'history',
+        'slot_ids' => [$assignment->activity_slot_id], 'assignment_ids' => [$assignment->id],
+    ]);
+    $character->update(['user_id' => $recipient->id]);
+    $guestCharacter = Character::factory()->for($recipient)->create();
+    $guestApplication = ActivityApplication::factory()->create([
+        'activity_id' => $run->id, 'user_id' => null, 'selected_character_id' => $guestCharacter->id,
+    ]);
+    createAssignmentForMemberCount($run, $guestCharacter, ActivitySlotAssignment::STATUS_CHECKED_IN)
+        ->update(['application_id' => $guestApplication->id, 'assignment_source' => ActivitySlotAssignment::SOURCE_APPLICATION]);
+
+    $this->actingAs($group->owner)->get(route('groups.dashboard.past-participants', $group))
+        ->assertInertia(fn (Assert $page) => $page->has('participants', 1)->where('participants.0.id', $attendee->id));
+    $this->getJson(route('groups.members.notes.show', [$group, $recipient]))->assertNotFound();
+});
 
 it('shows group-specific completed run participation counts for members', function () {
     $owner = User::factory()->create();

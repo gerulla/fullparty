@@ -121,7 +121,8 @@
         }
     },
     "legend": {
-        "title": "Légende des statuts"
+        "title": "Légende des statuts",
+        "bookmarked": "Enregistré"
     },
     "cards": {
         "unknown_type": "Type d'activité inconnu",
@@ -633,7 +634,6 @@
         "participation": {
             "your_application": "Votre candidature",
             "your_slot": "Votre place dans la composition",
-            "no_placement": "Aucune place attribuée",
             "pending_count": "{count} candidature en attente | {count} candidatures en attente",
             "guest_welcome": "Candidatures invitées acceptées",
             "choose_slot": "Choisir une place",
@@ -724,17 +724,28 @@
             "no_fill_in_slots": "Aucune place de renfort pour le moment."
         },
         "self_signup": {
+            "guest": {
+                "change": "Changer de personnage",
+                "search_hint": "L’inscription en tant qu’invité est réservée aux personnages sans compte FullParty associé.",
+                "loading_jobs": "Vérification des jobs sur The Lodestone…",
+                "manual_jobs": "Choisissez vos jobs manuellement",
+                "character_classes": "The Lodestone n’a pas permis de vérifier vos classes. Vous pouvez choisir dans la liste complète des classes.",
+                "phantom_jobs": "The Lodestone n’a pas permis de vérifier vos jobs fantômes. Vous pouvez choisir dans la liste complète des jobs fantômes.",
+                "manage_title": "Votre place en tant qu’invité",
+                "manage_description": "Conservez ce lien privé pour consulter ou annuler votre inscription depuis un autre navigateur.",
+                "copy": "Copier le lien privé"
+            },
             "alerts": {
                 "assigned_title": "Vous êtes déjà inscrit",
                 "assigned_description": "Vous occupez actuellement un emplacement dans ce run en tant que {character}. Retirez-vous de ce emplacement avant d'en prendre un autre.",
-                "no_characters_title": "Aucun personnage vérifié disponible",
-                "no_characters_description": "Vérifiez au moins un personnage sur votre compte avant de vous inscrire à un emplacement."
+                "no_characters_title": "Aucun personnage disponible",
+                "no_characters_description": "Ajoutez un personnage à votre compte avant de vous inscrire."
             },
             "actions": {
                 "claim": "Prendre le emplacement",
                 "remove": "Me retirer",
                 "already_assigned": "Déjà assigné",
-                "no_verified_characters": "Aucun personnage vérifié"
+                "no_characters": "Aucun personnage disponible"
             },
             "messages": {
                 "assign_success": "Vous avez été assigné au emplacement sélectionné.",
@@ -745,8 +756,8 @@
             "modal": {
                 "title": "Vous assigner",
                 "character": "Votre personnage",
-                "select_character": "Sélectionnez un de vos personnages vérifiés",
-                "select_character_warning": "Choisissez un de vos personnages vérifiés pour continuer.",
+                "select_character": "Choisissez un de vos personnages",
+                "select_character_warning": "Choisissez un de vos personnages pour continuer.",
                 "incompatible_fields": "Le personnage sélectionné n'a pas d'options compatibles avec cet emplacement.",
                 "confirm": "Prendre le emplacement"
             }
@@ -805,6 +816,7 @@
             "character_description": "Les candidats pourront choisir avec lequel de leurs personnages ils souhaitent postuler.",
             "character_field": "Personnage",
             "character_placeholder": "Sélectionnez un personnage",
+            "load_failed": "Impossible de charger le formulaire de candidature.",
             "guest_mode_title": "Un compte FullParty vous apporte plus",
             "guest_mode_description": "Vous pouvez quand même postuler en tant qu'invité, mais avec un compte vous conservez vos personnages liés, modifiez plus facilement vos candidatures et construisez votre historique de runs entre plusieurs groupes.",
             "guest_name_field": "Nom du personnage",
@@ -845,9 +857,10 @@
             "closed_title": "Candidatures fermées",
             "closed_description": "Ce run n'accepte plus de candidatures car la composition a déjà été publiée ou le run est terminé.",
             "no_characters_title": "Aucun personnage disponible",
-            "no_characters_description": "Ajoutez ou vérifiez un personnage sur votre compte avant de postuler.",
+            "no_characters_description": "Ajoutez un personnage à votre compte avant de postuler.",
             "locked_title": "Candidature verrouillée",
-            "locked_description": "Cette candidature ne peut plus être modifiée car elle n'est plus en attente d'examen."
+            "locked_description": "Vous pouvez toujours consulter vos réponses. Cette candidature est désormais en lecture seule.",
+            "update_failed": "Impossible de mettre à jour votre candidature"
         },
         "confirmation": {
             "submitted_title": "Candidature envoyée",

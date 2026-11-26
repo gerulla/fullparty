@@ -29,10 +29,10 @@ const compactActions = useBreakpoints(breakpointsTailwind).smaller('xl')
             </h1>
         </template>
         <template #actions>
-            <TimeDisplayModeToggle v-if="user && !compactActions" compact />
-            <NotificationBell v-if="user" :touch-target="compactActions" />
+            <TimeDisplayModeToggle v-if="(user || page.props.guestAccount) && !compactActions" compact />
+            <NotificationBell v-if="user || (page.props.guestAccount && !compactActions)" :touch-target="compactActions" />
             <AppLocaleSelect v-if="!compactActions" variant="ghost" flag-only />
-            <UserMenuV2 v-if="compactActions" compact mobile />
+            <UserMenuV2 v-if="compactActions || page.props.guestAccount" :compact="compactActions" :mobile="compactActions" />
             <UserMenu v-else />
         </template>
     </SearchableTopbar>

@@ -45,6 +45,7 @@ final class CharacterApplicationClaimService
                 'user_id' => $user->id,
                 'selected_character_id' => $character->id,
                 'guest_access_token' => null,
+                'guest_account_id' => null,
             ]);
             $conflictingActivityIds[] = $application->activity_id;
         }

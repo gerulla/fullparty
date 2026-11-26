@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import type { GroupDashboardGroup } from '@/Types/Groups'
+import type { GroupHomeProfile } from '@/Types/Groups'
 import GroupDiscoveryBadge from '@/components/Groups/GroupDiscoveryBadge.vue'
 import { useGroupInfo } from '@/composables/useGroupInfo'
 
-const props = defineProps<{ group: GroupDashboardGroup }>()
+const props = defineProps<{ group: GroupHomeProfile }>()
 const { t } = useI18n()
 const { descriptionText, languagesText, primaryBadges, tagBadges, activeDaysText, activeHoursText, activityWindowText, resolveBadgeLabel } =
     useGroupInfo(() => props.group)

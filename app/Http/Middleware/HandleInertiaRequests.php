@@ -8,6 +8,7 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\UserOnboardingState;
 use App\Services\AccountFlagService;
+use App\Services\Auth\GuestAccountSession;
 use App\Services\Changelog\ChangelogReader;
 use App\Services\DeploymentVersion;
 use App\Services\Groups\GroupDashboardHeaderPresenter;
@@ -31,6 +32,7 @@ class HandleInertiaRequests extends Middleware
         private readonly ChangelogReader $changelogReader,
         private readonly AccountFlagService $accountFlagService,
         private readonly GroupDashboardHeaderPresenter $groupDashboardHeader,
+        private readonly GuestAccountSession $guestSessions,
     ) {}
 
     /**
@@ -147,6 +149,7 @@ class HandleInertiaRequests extends Middleware
 
         return array_merge(parent::share($request), [
             'theme_preview_enabled' => app()->environment(['local', 'development']),
+            'guestAccount' => Inertia::always(fn () => $this->guestSessions->current($request)?->name),
             'group_dashboard' => fn () => $request->routeIs('groups.dashboard', 'groups.dashboard.*')
                 && $request->route('group') instanceof Group
                     ? $this->groupDashboardHeader->forUser($request->route('group'), $request->user())

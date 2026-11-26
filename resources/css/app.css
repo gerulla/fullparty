@@ -82,6 +82,7 @@
 @layer theme {
     :root:not(.dark) {
         --ui-imminent: var(--color-orange-700);
+        --ui-bookmarked: var(--color-teal-700);
     }
 
     :root,
@@ -106,6 +107,7 @@
     }
 
     .dark {
+        --ui-bookmarked: var(--color-teal-300);
         --ui-text-dimmed: var(--color-neutral-500);
         --ui-text-muted: var(--color-neutral-400);
         --ui-text-toned: var(--color-neutral-300);

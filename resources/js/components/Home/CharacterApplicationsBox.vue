@@ -9,7 +9,7 @@ import { useAppearance } from '@/composables/useAppearance'
 import { formatRelativeTime } from '@/utils/formatRelativeTime'
 import { getRunParticipationColor, getRunParticipationMeta } from '@/utils/runParticipationMeta'
 import { localizedValue } from '@/utils/localizedValue'
-import type { V2HomeApplication, V2HomeCharacter } from '../../Types/V2Home'
+import type { GuestHomeApplicationPage, V2HomeApplication, V2HomeCharacter } from '../../Types/V2Home'
 import { useDateTimeFormat } from '@/composables/useDateTimeFormat'
 
 const { t, locale } = useI18n()
@@ -28,14 +28,16 @@ const props = defineProps<{
 	character?: V2HomeCharacter | null
 	loading?: boolean
 	historyLoading?: boolean
+    guestUpcoming?: GuestHomeApplicationPage
+    guestHistory?: GuestHomeApplicationPage
 }>()
 
 const forCharacter = (applications: V2HomeApplication[] | undefined) => (
 	applications?.filter(application => application.selected_character_id === props.character?.id).slice(0, applicationLimit.value) ?? []
 )
 const tabs = computed(() => [
-	{ label: t('dashboard.runs_tabs.upcoming'), value: 'upcoming', slot: 'upcoming', applications: forCharacter(props.applications), loading: props.loading ?? props.applications === undefined },
-	{ label: t('dashboard.runs_tabs.history'), value: 'history', slot: 'history', applications: forCharacter(props.history), loading: props.historyLoading ?? props.history === undefined },
+	{ label: t('dashboard.runs_tabs.upcoming'), value: 'upcoming', slot: 'upcoming', applications: props.guestUpcoming?.items ?? forCharacter(props.applications), page: props.guestUpcoming, loading: props.loading ?? props.applications === undefined },
+	{ label: t('dashboard.runs_tabs.history'), value: 'history', slot: 'history', applications: props.guestHistory?.items ?? forCharacter(props.history), page: props.guestHistory, loading: props.historyLoading ?? props.history === undefined },
 ])
 
 const runTitle = (application: V2HomeApplication) => (
@@ -103,7 +105,7 @@ const fullStart = (application: V2HomeApplication) => formatDateTime(application
 					v-for="application in tab.loading ? [] : tab.applications"
 					:key="application.id"
 					:is="application.can_view_run === false ? 'div' : Link"
-					:href="application.can_view_run === false ? undefined : application.run.href"
+					:href="application.can_view_run === false ? undefined : (tab.page && application.href) || application.run.href"
 					class="run">
 					<div class="flex w-full min-w-0 flex-row items-center gap-2 p-2">
 						<img v-if="application.run.activity_type.small_image_url" :src="application.run.activity_type.small_image_url" alt="" class="hidden rounded-lg w-16 h-16 shrink-0 object-fill md:block xl:hidden 2xl:block">
@@ -121,9 +123,22 @@ const fullStart = (application: V2HomeApplication) => formatDateTime(application
 					</div>
 				</component>
 			</div>
-            <UButton v-if="tab.value === 'upcoming'" :to="route('dashboard.runs.index')" icon="i-lucide-search"
-                color="primary" variant="ghost" size="xs" class="mt-3 rounded-md"
-                :label="t('dashboard.find_more_runs')" />
+            <nav v-if="tab.page?.previous || tab.page?.next" class="mt-2 flex items-center justify-between gap-3">
+                <Link v-if="tab.page.previous" :href="tab.page.previous" preserve-state preserve-scroll
+                    :only="['guestUpcoming', 'guestHistory']" class="link inline-flex min-h-10 items-center gap-1">
+                    <UIcon name="i-lucide-chevron-left" />{{ t('general.previous') }}
+                </Link>
+                <Link v-if="tab.page.next" :href="tab.page.next" preserve-state preserve-scroll
+                    :only="['guestUpcoming', 'guestHistory']" class="link ms-auto inline-flex min-h-10 items-center gap-1">
+                    {{ t('general.next') }}<UIcon name="i-lucide-chevron-right" />
+                </Link>
+            </nav>
+            <div v-if="tab.value === 'upcoming'" class="mt-3 flex flex-wrap items-center gap-2">
+                <UButton :to="route('dashboard.runs.index')" icon="i-lucide-search" color="primary" variant="ghost"
+                    size="xs" class="rounded-md" :label="t('dashboard.find_more_runs')" />
+                <UButton :to="route('account.runs.index')" icon="i-lucide-calendar-days" color="primary" variant="ghost"
+                    size="xs" class="ms-auto rounded-md" :label="t('navigation.sidebar.my_runs')" />
+            </div>
 		</template>
 	</UTabs>
 </template>

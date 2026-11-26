@@ -16,6 +16,7 @@ import { getRunParticipationMeta } from '@/utils/runParticipationMeta'
 import { previewRunApplication } from '@/utils/runOverviewApplicationPreview'
 import AddToCalendarMenu from './AddToCalendarMenu.vue'
 import RunOverviewPlacementDetails from './RunOverviewPlacementDetails.vue'
+import RunApplicationSlideover from './RunApplicationSlideover.vue'
 
 const props = withDefaults(defineProps<{
     activity: AttendeeActivity
@@ -77,16 +78,16 @@ const assignedSlot = computed(() => viewer.value?.placement
     : props.selfAssignedSlot)
 const hasParticipation = computed(() => Boolean(application.value || placement.value))
 const archived = computed(() => isArchivedActivityStatus(props.activity.status))
-const showViewApplication = computed(() => !archived.value && application.value?.status !== 'declined' && Boolean(application.value?.view_url))
+const showViewApplication = computed(() => Boolean(application.value?.view_url))
 const applicationsOpen = computed(() => props.activity.needs_application && canAcceptActivityApplications(props.activity.status)
     && (!start.value || start.value.getTime() > now.value))
 const canApply = computed(() => applicationsOpen.value && (props.previewState !== 'live' || props.permissions.can_apply || props.permissions.can_apply_as_guest)
-    && (!application.value || application.value.status === 'withdrawn') && !placement.value)
+    && !hasParticipation.value)
 const loginRequired = computed(() => props.previewState === 'live' && props.permissions.requires_login && !archived.value && (!props.activity.needs_application || applicationsOpen.value))
 const showApplicationCount = computed(() => !hasParticipation.value && props.activity.needs_application && (canApply.value || loginRequired.value))
 const needsCharacter = computed(() => !props.activity.needs_application && props.permissions.can_self_assign && !archived.value
     && !props.hasSelfAssignmentCharacters && !placement.value)
-const chooseSlot = computed(() => !props.activity.needs_application && !archived.value && props.permissions.can_self_assign
+const chooseSlot = computed(() => !props.activity.needs_application && !archived.value && (props.permissions.can_self_assign || props.permissions.can_self_assign_as_guest)
     && props.hasSelfAssignmentCharacters && !placement.value && props.activity.slots.some(slot => !slot.assigned_character_id && !slot.is_fill_in))
 
 const placementCharacter = computed(() => assignedSlot.value?.assigned_character)
@@ -107,17 +108,14 @@ const displayStatus = computed(() => {
         return placement.value.slot_kind === 'bench' ? 'on_bench' : 'assigned'
     }
     if (application.value?.marked_missing) return 'missing'
-    return application.value?.status
+    const status = application.value?.status
+    return status === 'approved' || status === 'on_bench' ? 'pending' : status
 })
 const badge = computed(() => {
     const status = displayStatus.value
-    if (status === 'approved' || (status === 'on_bench' && !placement.value)) {
-        return { color: 'neutral' as const, icon: 'i-lucide-user-round-minus', label: t('groups.activities.overview.participation.no_placement') }
-    }
     const meta = getRunParticipationMeta(status)
     if (!meta) return null
-    const label = status === 'pending' ? t('groups.activities.application.confirmation.statuses.pending') : t(`runs.participation.statuses.${status}`)
-    return { color: meta.color, icon: meta.icon, label }
+    return { color: meta.color, icon: meta.icon, label: t(`runs.participation.statuses.${status}`) }
 })
 </script>
 
@@ -190,9 +188,12 @@ const badge = computed(() => {
             :description="t('groups.activities.overview.self_signup.alerts.no_characters_description')" />
 
         <div v-if="showViewApplication || canApply || loginRequired || chooseSlot" class="mt-4 grid gap-2">
-            <UButton v-if="showViewApplication" :to="previewing ? undefined : application?.view_url" :aria-disabled="previewing || undefined" color="primary" block size="lg" class="min-h-11 rounded-lg"
-                :label="t('groups.activities.overview.participation.view_application')" />
-            <UButton v-else-if="canApply" :to="previewing ? undefined : links.apply" :aria-disabled="previewing || undefined" color="primary" block size="lg" icon="i-lucide-user-round-plus" class="min-h-11 rounded-lg" :label="t('groups.activities.overview.open_application')" />
+            <RunApplicationSlideover v-if="canApply" :group-slug="group.slug" :activity-id="activity.id"
+                :secret-key="secretKey" :disabled="previewing" />
+            <RunApplicationSlideover v-else-if="showViewApplication" :group-slug="group.slug" :activity-id="activity.id"
+                :secret-key="secretKey" :view-url="application?.view_url"
+                :guest-access-token="application?.guest_access_token"
+                :disabled="previewing" />
             <UButton v-else-if="loginRequired" :to="route('login')" color="primary" block size="lg" icon="i-lucide-log-in" class="min-h-11 rounded-lg" :label="t('auth.login')" />
             <UButton v-else-if="chooseSlot" block color="primary" size="lg" class="min-h-11 rounded-lg"
                 :label="t('groups.activities.overview.participation.choose_slot')"

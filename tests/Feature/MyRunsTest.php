@@ -5,47 +5,47 @@ use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
 use App\Models\Character;
 use App\Models\Group;
-use App\Models\GroupMembership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('includes only the viewers applied and assigned run times even outside selected groups', function () {
+it('shows hosted, applied, placed and bookmarked runs once in the requested calendar grid', function () {
     $user = User::factory()->create();
     $character = Character::factory()->for($user)->create();
-    $applied = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED, 'duration_hours' => 2.5]);
+    $run = fn (array $attributes = []) => Activity::factory()->create([
+        'status' => Activity::STATUS_SCHEDULED, 'starts_at' => '2026-11-10 18:00:00', ...$attributes,
+    ]);
+    $hosted = $run(['organized_by_user_id' => $user->id]);
+    $applied = $run();
     ActivityApplication::factory()->for($applied)->for($user)->create();
-    $assigned = Activity::factory()->create(['status' => Activity::STATUS_ASSIGNED]);
-    ActivitySlot::factory()->for($assigned)->assignedTo($character)->create(['slot_key' => 'my-runs-assignment']);
-
-    $withdrawn = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED]);
-    ActivityApplication::factory()->for($withdrawn)->for($user)->create(['status' => ActivityApplication::STATUS_WITHDRAWN]);
-    $otherUsersRun = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED]);
-    ActivityApplication::factory()->for($otherUsersRun)->create();
-    ActivitySlot::factory()->for($otherUsersRun)->assignedTo(Character::factory()->create())->create(['slot_key' => 'my-runs-other-assignment']);
-    foreach ([Activity::STATUS_COMPLETE, Activity::STATUS_CANCELLED] as $status) {
-        $archived = Activity::factory()->create(['status' => $status]);
-        ActivityApplication::factory()->for($archived)->for($user)->create();
-        ActivitySlot::factory()->for($archived)->assignedTo($character)->create(['slot_key' => 'my-runs-archived-assignment']);
+    $bench = $run();
+    ActivitySlot::factory()->for($bench)->assignedTo($character)->create([
+        'slot_key' => 'calendar-bench', 'slot_kind' => ActivitySlot::SLOT_KIND_BENCH,
+    ]);
+    $bookmarked = $run(['starts_at' => '2026-10-31 23:30:00']);
+    $lastSunday = $run(['starts_at' => '2027-01-17 18:00:00']);
+    $later = $run(['starts_at' => '2027-01-19 00:00:00']);
+    $user->savedActivities()->attach([$bookmarked->id, $applied->id, $hosted->id, $bench->id, $lastSunday->id, $later->id]);
+    $unrelated = $run();
+    $user->runListGroups()->attach($unrelated->group_id);
+    foreach ([ActivityApplication::STATUS_WITHDRAWN, ActivityApplication::STATUS_DECLINED] as $status) {
+        ActivityApplication::factory()->for($run())->for($user)->create(['status' => $status]);
     }
 
-    $this->actingAs($user)->get(route('account.runs.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('groups', 0)
-            ->has('activities', 0)
-            ->has('commitments', 2)
-            ->where('commitments', function ($items) use ($applied, $assigned): bool {
-                $rows = collect($items)->keyBy('id');
-                expect($rows->keys()->sort()->values()->all())->toBe(collect([$applied->id, $assigned->id])->sort()->values()->all());
-                expect(array_keys($rows[$applied->id]))->toBe(['id', 'starts_at', 'duration_hours']);
-                expect((float) $rows[$applied->id]['duration_hours'])->toBe(2.5);
-                expect($rows[$applied->id]['starts_at'])->toBe($applied->starts_at->toIso8601String());
+    $rows = $this->actingAs($user)->getJson(route('account.runs.index', ['start' => '2026-11-01']))
+        ->assertOk()->assertJsonPath('range_start', '2026-10-26')->json('activities');
+    expect(collect($rows)->pluck('id')->all())->toBe([$bookmarked->id, $hosted->id, $applied->id, $bench->id]);
+    $byRun = collect($rows)->keyBy('id');
+    expect($byRun[$bookmarked->id]['is_saved'])->toBeTrue()
+        ->and(collect($rows)->where('is_bookmark_only', true)->pluck('id')->all())->toBe([$bookmarked->id])
+        ->and($byRun[$applied->id]['participation_status'])->toBe('pending')
+        ->and($byRun[$bench->id]['participation_status'])->toBe('on_bench');
 
-                return true;
-            }));
+    $this->getJson(route('account.runs.index', ['start' => '2026-12-21']))->assertOk()
+        ->assertJsonCount(1, 'activities')->assertJsonPath('activities.0.id', $lastSunday->id);
 });
 
 it('lets users add and remove an accessible group from my runs', function () {
@@ -91,56 +91,18 @@ it('does not let users add an inaccessible group to my runs', function () {
     ]);
 });
 
-it('shows visible runs from selected groups with their host group metadata', function () {
+it('renders the personal calendar with the hosting group and its management permissions', function () {
+    $this->travelTo(Carbon::parse('2026-11-25 12:00:00', 'UTC'));
     $user = User::factory()->create();
-    $selectedGroup = Group::factory()->inviteOnly()->create(['name' => 'Selected Static']);
-    $otherGroup = Group::factory()->open()->create(['name' => 'Other Group']);
+    $group = Group::factory()->create(['owner_id' => $user->id]);
+    $run = Activity::factory()->for($group)->create(['starts_at' => now('UTC'), 'status' => Activity::STATUS_DRAFT]);
 
-    $selectedGroup->memberships()->create([
-        'user_id' => $user->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
-
-    $host = Character::factory()->create([
-        'user_id' => $selectedGroup->owner_id, 'name' => 'Genesis Govette',
-        'world' => 'Lich', 'datacenter' => 'Light', 'avatar_url' => '/host-avatar.png',
-    ]);
-    $scheduledRun = Activity::factory()->for($selectedGroup)->create([
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Selected Run',
-        'organized_by_character_id' => $host->id,
-        'datacenter' => 'Chaos',
-    ]);
-
-    Activity::factory()->for($selectedGroup)->create([
-        'status' => Activity::STATUS_DRAFT,
-        'title' => 'Hidden Draft',
-    ]);
-
-    Activity::factory()->for($otherGroup)->create([
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Unselected Run',
-    ]);
-
-    $user->runListGroups()->attach($selectedGroup->id);
-
-    $this->actingAs($user)
-        ->get(route('account.runs.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Runs/MyRuns')
-            ->has('groups', 1)
-            ->where('groups.0.id', $selectedGroup->id)
-            ->where('groups.0.slug', $selectedGroup->slug)
+    $this->actingAs($user)->get(route('account.runs.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Dashboard/Account/MyCalendar')
+            ->where('range_start', '2026-11-23')
             ->has('activities', 1)
-            ->where('activities.0.id', $scheduledRun->id)
-            ->where('activities.0.organized_by_character.name', 'Genesis Govette')
-            ->where('activities.0.organized_by_character.avatar_url', '/host-avatar.png')
-            ->where('activities.0.organized_by_character.world', 'Lich')
-            ->where('activities.0.organized_by_character.datacenter', 'Light')
-            ->where('activities.0.group.id', $selectedGroup->id)
-            ->where('activities.0.group.name', 'Selected Static')
-            ->where('activities.0.group.slug', $selectedGroup->slug)
-            ->where('activities.0.group.can_manage_activities', false));
+            ->where('activities.0.id', $run->id)
+            ->where('activities.0.group.slug', $group->slug)
+            ->where('activities.0.group.can_manage_activities', true)
+            ->where('group_dashboard', null));
 });

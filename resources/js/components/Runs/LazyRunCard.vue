@@ -7,6 +7,7 @@ import type { RunCardData, RunCardType } from '@/Types/RunCards'
 import RunCardSkeleton from '@/components/Runs/RunCardSkeleton.vue'
 
 withDefaults(defineProps<{ run: RunCardData; type?: RunCardType }>(), { type: 'default' })
+const emit = defineEmits<{ bookmarkChanged: [saved: boolean] }>()
 const { t } = useI18n()
 const container = ref<HTMLElement | null>(null)
 const card = shallowRef<Component | null>(null)
@@ -35,7 +36,7 @@ onMounted(() => { if (!isSupported.value) void load() })
         <component :is="card" v-if="card" :run="run" :type="type" eager-image
             class="transition-opacity duration-200 motion-reduce:transition-none"
             :class="ready ? 'opacity-100' : 'pointer-events-none opacity-0'"
-            :inert="!ready" @ready="ready = true" />
+            :inert="!ready" @ready="ready = true" @bookmark-changed="emit('bookmarkChanged', $event)" />
         <RunCardSkeleton v-if="!ready && !failed" :type="type" :class="card ? 'absolute inset-0' : ''" />
         <span v-if="!ready && !failed" class="sr-only" role="status">{{ t('general.loading') }}</span>
         <div v-if="failed" class="flex min-h-64 items-center justify-center rounded-xl bg-elevation-1 dark:bg-elevation-2">

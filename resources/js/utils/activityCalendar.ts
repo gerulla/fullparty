@@ -2,6 +2,11 @@ import type { ActivityCalendarDay, ActivityIndexItem } from "@/Types/ActivityCor
 
 export const createMonthStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1)
 
+export const addCalendarDays = (date: Date, days: number) =>
+	new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+
+export const startOfCalendarWeek = (date: Date) => addCalendarDays(date, -((date.getDay() + 6) % 7))
+
 export const toLocalDateKey = (date: Date) => {
 	const year = date.getFullYear()
 	const month = `${date.getMonth() + 1}`.padStart(2, '0')
@@ -63,41 +68,31 @@ export const buildMonthCalendarDays = (
 	todayKey = toLocalDateKey(new Date()),
 ): ActivityCalendarDay[] => {
 	const monthStart = createMonthStart(monthCursor)
-	const startOffset = (monthStart.getDay() + 6) % 7
-	const rangeStart = new Date(monthStart.getFullYear(), monthStart.getMonth(), 1 - startOffset)
-
-	return Array.from({ length: 42 }, (_, index) => {
-		const date = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate() + index)
-		const key = toLocalDateKey(date)
-
-		return {
-			key,
-			date,
-			isCurrentMonth: date.getMonth() === monthStart.getMonth(),
-			isToday: key === todayKey,
-			activities: sortActivitiesByStart(activityMap[key] ?? []),
-		}
-	})
+	return buildCalendarWeeks(activityMap, monthStart, 6, todayKey, monthStart.getMonth())
 }
 
-export const buildWeekCalendarDays = (
+export function buildCalendarWeeks(
 	activityMap: Record<string, ActivityIndexItem[]>,
 	anchorDate: Date,
+	weeks: number,
 	todayKey = toLocalDateKey(new Date()),
-): ActivityCalendarDay[] => {
-	const startOffset = (anchorDate.getDay() + 6) % 7
-	const rangeStart = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate() - startOffset)
+	highlightMonth?: number,
+): ActivityCalendarDay[] {
+	const rangeStart = startOfCalendarWeek(anchorDate)
 
-	return Array.from({ length: 7 }, (_, index) => {
-		const date = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate() + index)
+	return Array.from({ length: weeks * 7 }, (_, index) => {
+		const date = addCalendarDays(rangeStart, index)
 		const key = toLocalDateKey(date)
 
 		return {
 			key,
 			date,
-			isCurrentMonth: true,
+			isCurrentMonth: highlightMonth == null || date.getMonth() === highlightMonth,
 			isToday: key === todayKey,
 			activities: sortActivitiesByStart(activityMap[key] ?? []),
 		}
 	})
 }
+
+export const buildWeekCalendarDays = (activities: Record<string, ActivityIndexItem[]>, anchor: Date, todayKey?: string) =>
+	buildCalendarWeeks(activities, anchor, 1, todayKey)

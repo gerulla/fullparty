@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { useForm, usePage } from "@inertiajs/vue3";
 import AuthLayoutV2 from "@/Layouts/AuthLayoutV2.vue";
+import XivPluginConnectionSuccess from "@/components/Auth/XivPluginConnectionSuccess.vue";
 import SeoHead from "@/components/Shared/SeoHead.vue";
 import { route } from "ziggy-js";
 import { useI18n } from "vue-i18n";
@@ -9,6 +10,7 @@ const props = defineProps<{
 	prefilledUserCode?: string
 	status?: string | null
 	codeError?: string | null
+	preview?: boolean
 }>();
 
 const { t } = useI18n({ useScope: "global" });
@@ -16,10 +18,14 @@ const { t } = useI18n({ useScope: "global" });
 const form = useForm({
 	user_code: props.prefilledUserCode ?? "",
 });
+const page = usePage();
+const initialError = props.codeError ?? page.props.errors?.user_code;
+if (typeof initialError === "string") form.setError("user_code", initialError);
 
 const submit = () => {
 	form.get(route("xivplugin.device.authorize"), {
 		preserveScroll: false,
+		preserveState: true,
 	});
 };
 
@@ -30,22 +36,13 @@ defineOptions({
 
 <template>
 	<SeoHead
-		:title="t('xivplugin.device.title')"
+		:title="t(status === 'authorization-approved' ? 'xivplugin.device.approved_title' : 'xivplugin.device.title')"
 		:description="t('xivplugin.device.description')"
 		noindex
 	/>
 
-	<div>
-		<UAlert
-			v-if="status === 'authorization-approved'"
-			color="success"
-			variant="subtle"
-			icon="i-lucide-circle-check"
-			:title="t('xivplugin.device.approved_title')"
-			:description="t('xivplugin.device.approved_description')"
-			class="mb-4 bg-success-50 text-success-800 ring-success-200 dark:bg-success/10 dark:text-success dark:ring-success/25"
-		/>
-
+	<XivPluginConnectionSuccess v-if="status === 'authorization-approved'" :preview="preview" />
+	<div v-else>
 		<UAlert
 			v-if="status === 'authorization-denied'"
 			color="warning"
@@ -65,13 +62,15 @@ defineOptions({
 		</div>
 
 		<form class="space-y-4" @submit.prevent="submit">
-			<UFormField name="user_code" :label="t('xivplugin.device.code_label')" :error="form.errors.user_code || codeError">
+			<UFormField name="user_code" :label="t('xivplugin.device.code_label')" :error="form.errors.user_code">
 				<UInput
 					v-model="form.user_code"
 					size="xl"
 					class="w-full"
 					:placeholder="t('xivplugin.device.code_placeholder')"
 					autocomplete="one-time-code"
+					required
+					@update:model-value="form.clearErrors('user_code')"
 				/>
 			</UFormField>
 

@@ -34,7 +34,7 @@ export function useGroupMembershipActions(group: MaybeRefOrGetter<GroupMembershi
                     patch({ confirmLoading: true })
                     return await new Promise<boolean>(resolve => {
                         router.post(route('groups.leave', currentGroup.slug), {
-                            redirect_to: currentGroup.is_visible ? 'profile' : 'groups',
+                            redirect_to: 'groups',
                         }, {
                             onSuccess: () => resolve(true),
                             onError: () => resolve(false),

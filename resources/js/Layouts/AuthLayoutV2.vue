@@ -6,6 +6,8 @@ import { usePersistentLocale } from "@/composables/usePersistentLocale";
 import { useUiTheme } from '@/composables/useUiTheme'
 import { useAppearance } from '@/composables/useAppearance'
 import AuthPreviewMenu from '@/components/Auth/AuthPreviewMenu.vue'
+import { Link } from '@inertiajs/vue3'
+import { route } from 'ziggy-js'
 import { useAuthPreview } from '@/composables/useAuthPreview'
 import { watch } from 'vue'
 
@@ -43,10 +45,12 @@ watch(previewStandalone, standalone => previewTheme(standalone ? 'classic' : 'me
 					<div class="w-full max-w-md border border-default bg-elevation-2 p-5 shadow-2xl shadow-neutral-950/30 backdrop-blur-md sm:p-7 lg:max-w-lg lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none dark:bg-default/82 dark:lg:bg-transparent">
 						<div class="mb-6 w-full text-center lg:text-left">
 							<h1 class="mx-auto w-56 max-w-full sm:w-64 lg:mx-0">
-								<span class="flex w-full" :class="{ 'bg-brand-950 mask-contain mask-center mask-no-repeat': !isDark }"
-									:style="isDark ? undefined : { maskImage: `url(${logoUrl})` }">
-									<img :src="logoUrl" :alt="t('meta.title')" class="h-auto w-full object-contain" :class="{ 'opacity-0': !isDark }">
-								</span>
+								<Link :href="route('home')" class="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+									<span class="flex w-full" :class="{ 'bg-brand-950 mask-contain mask-center mask-no-repeat': !isDark }"
+										:style="isDark ? undefined : { maskImage: `url(${logoUrl})` }">
+										<img :src="logoUrl" :alt="t('meta.title')" class="h-auto w-full object-contain" :class="{ 'opacity-0': !isDark }">
+									</span>
+								</Link>
 							</h1>
 						</div>
 						<template v-if="previewActive">

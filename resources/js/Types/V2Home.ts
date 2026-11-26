@@ -93,12 +93,20 @@ export type V2HomeApplication = {
 }
 
 // Deferred props are absent until their individual Inertia requests finish.
+export type GuestHomeApplicationPage = {
+    items: V2HomeApplication[]
+    previous: string | null
+    next: string | null
+}
+
 export type V2HomeProps = {
     user?: V2HomeUser
     applications?: V2HomeApplication[]
     applicationHistory?: V2HomeApplication[]
     groups?: V2HomeGroup[]
-    upcomingRuns?: V2HomeRunCard[]
+    upcomingRuns?: RunCardData[]
+    guestUpcoming?: GuestHomeApplicationPage
+    guestHistory?: GuestHomeApplicationPage
     hostedRuns?: V2HomeRunCard[]
     groupRuns?: V2HomeGroupRuns[]
 }

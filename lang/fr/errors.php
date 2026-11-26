@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'guest_already_registered' => 'Ce compte invité a déjà une inscription pour cette sortie.',
+    'guest_identity_taken' => 'Ces identifiants sont déjà associés à un compte FullParty. Votre compte invité reste disponible.',
+    'guest_session_expired' => 'Cette session invitée a pris fin. Rouvrez la page dans le navigateur utilisé pour votre inscription.',
+    'guest_character_now_linked' => 'Un personnage de ce compte invité a depuis été associé à un compte FullParty. La récupération n’a pas pu aboutir.',
+    'guest_character_linked' => 'Ce personnage est associé à un compte FullParty. Connectez-vous pour l’utiliser.',
     'run_access_settings_locked' => 'Le public et l’accès des invités sont définis à la création du run. Créez ou dupliquez un run pour utiliser d’autres paramètres.',
     'image_dimensions_exceeded' => 'Les images ne doivent pas dépasser :dimension pixels par côté et :megapixels mégapixels au total.',
     'this_application_cannot_be_withdrawn' => 'Cette candidature ne peut pas être retirée.',
@@ -88,7 +93,7 @@ return [
     'archived_activities_cannot_accept_self_assigned_roster_changes' => 'Les activités archivées ne permettent plus de modifier les affectations personnelles.',
     'only_free_slots_can_be_self_assigned' => 'Vous ne pouvez vous affecter qu’à un emplacement libre.',
     'you_are_already_assigned_to_this_run' => 'Vous êtes déjà affecté à cette sortie.',
-    'please_choose_one_of_your_verified_characters' => 'Veuillez choisir l’un de vos personnages vérifiés.',
+    'please_choose_one_of_your_characters' => 'Choisissez un de vos personnages pour continuer.',
     'only_filled_roster_slots_can_be_removed' => 'Seuls les emplacements occupés peuvent être retirés.',
     'only_self_assigned_roster_slots_can_be_removed_from_this_page' => 'Seules les affectations personnelles peuvent être retirées depuis cette page.',
     'archived_activities_cannot_review_roster_warnings' => 'Les activités archivées ne permettent plus de traiter les avertissements des effectifs.',

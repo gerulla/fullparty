@@ -1,4 +1,11 @@
 {
+  "guest_account": {
+    "title": "Votre compte invité",
+    "widget": "Compte invité",
+    "claim": "Récupérer le compte",
+    "notice": "Votre inscription est enregistrée dans ce navigateur sous le nom {name}. Récupérez votre compte pour conserver vos candidatures et les retrouver sur vos autres appareils.",
+    "register": "Pour récupérer {name}, inscrivez-vous avec de nouveaux identifiants ou utilisez un compte social encore inutilisé sur FullParty."
+  },
   "account_flags": {
     "preview": "Prévisualiser les alertes du compte",
     "end_preview": "Afficher les vraies alertes",

@@ -531,3 +531,37 @@ it('does not serve a moderated upload through the shared image response used by 
     $image = new GroupResourceImage(['moderation_hidden_at' => now(), 'path' => 'hidden.png']);
     expect(fn () => app(ResourceImageService::class)->response($image))->toThrow(HttpException::class);
 });
+
+it('pages only my pending reports and shows only decisions sent to me in resolved history', function () {
+    $this->get(route('reports.index'))->assertRedirect(route('login'));
+    $case = moderation_report($this);
+    moderation_action($this, $case, 'claim')->assertOk();
+    $this->actingAs($this->reporter)->get(route('reports.index'))->assertInertia(fn (Assert $page) => $page
+        ->component('Reports/Index')->where('reports.data.0.status', 'in_review'));
+    moderation_action($this, $case, 'dismiss')->assertOk();
+    $this->actingAs($this->reporter)->get(route('reports.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('reports.data.0.status', 'awaiting_feedback')->where('reports.data.0.decision', null));
+    moderation_resolve($this, $case)->assertOk();
+    foreach (['reporter', 'owner'] as $audience) {
+        $private = $case->feedback()->create(['template' => 'other', 'item_title' => 'Private notice', 'message' => 'Private', 'audience' => $audience]);
+        $private->recipients()->create(['user_id' => $audience === 'owner' ? $this->reporter->id : $this->author->id]);
+    }
+    $this->actingAs($this->reporter)->get(route('reports.index', ['view' => 'resolved']))->assertInertia(fn (Assert $page) => $page
+        ->has('reports.data', 1)->where('reports.data.0.decision.template', 'no_violation')
+        ->missing('reports.data.0.snapshot')->missing('reports.data.0.moderation_case_id'));
+    expect(ReportFeedbackRecipient::whereNotNull('acknowledged_at')->exists())->toBeFalse();
+
+    $ids = [];
+    foreach (range(1, 22) as $i) {
+        $pending = ModerationCase::create(['target_type' => 'group', 'target_id' => $i, 'title' => 'Group '.$i]);
+        $id = $pending->reports()->create(['reporter_id' => $i === 22 ? $this->author->id : $this->reporter->id,
+            'reason' => 'spam', 'snapshot' => []])->id;
+        if ($i < 22) {
+            $ids[] = $id;
+        }
+    }
+    $page = $this->get(route('reports.index'))->assertInertia(fn (Assert $page) => $page
+        ->has('reports.data', 20)->where('reports.data.0.id', end($ids)));
+    $this->get($page->inertiaProps('reports.next_page_url'))->assertInertia(fn (Assert $page) => $page
+        ->has('reports.data', 1)->where('reports.data.0.id', $ids[0])->where('reports.next_cursor', null));
+});

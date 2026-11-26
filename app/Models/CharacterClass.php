@@ -26,6 +26,11 @@ class CharacterClass extends Model
         'role',
     ];
 
+    public function lodestoneLevelKey(): string
+    {
+        return 'job.'.strtolower($this->shorthand).'.level';
+    }
+
     public function characters(): BelongsToMany
     {
         return $this->belongsToMany(Character::class, 'character_class_character')

@@ -50,21 +50,21 @@ it('filters group preview counts and recent run limits for the viewer', function
     'banned' => ['banned', 0, 0],
 ]);
 
-it('keeps selected groups public runs in my runs after the group becomes invite only', function () {
+it('rechecks calendar bookmark access for private runs, drafts and group bans', function () {
     $viewer = User::factory()->create();
     $group = Group::factory()->inviteOnly()->create();
-    $viewer->runListGroups()->attach($group);
-    $public = Activity::factory()->for($group)->create(['status' => Activity::STATUS_SCHEDULED]);
-    Activity::factory()->for($group)->private()->create(['status' => Activity::STATUS_SCHEDULED]);
-    Activity::factory()->for($group)->create(['status' => Activity::STATUS_DRAFT]);
+    $public = Activity::factory()->for($group)->create(['status' => Activity::STATUS_SCHEDULED, 'starts_at' => now()]);
+    $private = Activity::factory()->for($group)->private()->create(['status' => Activity::STATUS_SCHEDULED, 'starts_at' => now()]);
+    $draft = Activity::factory()->for($group)->create(['status' => Activity::STATUS_DRAFT, 'starts_at' => now()]);
+    $viewer->savedActivities()->attach([$public->id, $private->id, $draft->id]);
 
     $this->actingAs($viewer)->get(route('account.runs.index'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->has('activities', 1)
-            ->where('activities.0.id', $public->id)->has('groups', 1));
+            ->where('activities.0.id', $public->id));
 
     $group->bans()->create(['user_id' => $viewer->id, 'banned_by_user_id' => $group->owner_id]);
     $this->get(route('account.runs.index'))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->has('activities', 0)->has('groups', 0));
+        ->assertInertia(fn (Assert $page) => $page->has('activities', 0));
 });
 
 it('lets users remove their own saved runs after losing access without exposing or changing other bookmarks', function (string $reason) {
@@ -119,6 +119,11 @@ it('shares participant actions between run overview and application responses', 
             $response->assertSessionHas('url.intended', route('groups.activities.application', [$run->group, $run]));
         }
     }
+
+    $this->getJson(route('groups.activities.application', [$run->group, $run]))->assertOk()
+        ->assertJsonPath('acceptsApplications', ! $closed)
+        ->assertJsonPath('permissions.can_apply', $expected['can_apply'])
+        ->assertJsonPath('permissions.can_apply_as_guest', $expected['can_apply_as_guest']);
 })->with([false, true])->with([false, true])->with([false, true]);
 
 it('offers guest slot selection only when guests are enabled', function (bool $guests) {

@@ -1,5 +1,6 @@
 import type { ActivityRosterSummaryPreset, ActivitySlot } from "@/Types/ActivityRoster"
 import type { LocalizedText } from "@/Types/Common"
+import type { RunVerificationStatus } from "@/Types/Characters"
 import type { ActivityProgressPoint } from "@/Types/ActivityCore"
 import type { ActivityProgressionMilestoneRecord } from "@/Types/ActivityProgression"
 import type { RunParticipationPermissions } from "@/Types/RunAccess"
@@ -41,6 +42,7 @@ export type AttendeeOrganizerCharacter = {
 }
 
 export type AttendeeActivity = {
+    verification_status?: RunVerificationStatus | null
 	id: number
 	activity_type: AttendeeActivityType
 	activity_type_version_id: number
@@ -95,6 +97,7 @@ export type RunOverviewViewerParticipation = {
 		can_edit: boolean
 		url: string | null
 		view_url: string | null
+		guest_access_token?: string
 	} | null
 	placement: {
 		slot_id: number

@@ -12,7 +12,7 @@ import { usePersistentLocale } from '@/composables/usePersistentLocale'
 withDefaults(defineProps<{ desktopLogo?: boolean }>(), { desktopLogo: true })
 const page = usePage()
 const { t } = useI18n()
-const signedIn = computed(() => Boolean(page.props.auth?.user))
+const hasHome = computed(() => Boolean(page.props.auth?.user || page.props.guestAccount))
 const { currentLocale } = usePersistentLocale()
 const { isDark } = useAppearance()
 const { onFindRuns, draft, appliedSearch, lookups, optionsLoading, optionsFailed, loadOptions, submit, backToBrowse } = useGlobalRunSearch()
@@ -25,13 +25,13 @@ watch(() => page.url, () => searchBar.value?.close())
     <header data-run-search-header data-account-flags-header
         class="sticky top-0 z-40 shrink-0"
         :class="[onFindRuns ? 'bg-elevation-2 dark:bg-elevation-1' : 'border-b border-default bg-elevation-1 dark:bg-elevation-2',
-            { 'md:pb-[5.25rem]': desktopPickerOpen && signedIn && !onFindRuns }]">
-        <div data-run-search-row class="topbar-grid" :class="{ 'with-search': signedIn && !onFindRuns, 'search-open': desktopPickerOpen, 'finder': signedIn && onFindRuns }">
+            { 'md:pb-[5.25rem]': desktopPickerOpen && !onFindRuns }]">
+        <div data-run-search-row class="topbar-grid" :class="{ 'with-search': !onFindRuns, 'search-open': desktopPickerOpen, 'finder': onFindRuns }">
             <div class="col-start-1 row-start-1 flex min-w-0 items-center gap-1 sm:gap-2">
                 <slot name="leading" />
-                <UButton v-if="signedIn && appliedSearch" type="button" color="neutral" variant="ghost" icon="i-lucide-arrow-left"
+                <UButton v-if="appliedSearch" type="button" color="neutral" variant="ghost" icon="i-lucide-arrow-left"
                     class="size-11 shrink-0 justify-center rounded-full md:hidden" :aria-label="t('runs.search.back_to_browse')" @click="backToBrowse" />
-                <Link :href="route('dashboard', { locale: currentLocale })" aria-label="FullParty"
+                <Link :href="route(hasHome ? 'dashboard' : 'dashboard.runs.index', { locale: currentLocale })" aria-label="FullParty"
                     class="topbar-logo" :class="{ 'md:hidden': !desktopLogo }">
                     <span class="block" :class="{ 'bg-brand-950 mask-contain mask-center mask-no-repeat': !isDark }"
                         :style="isDark ? undefined : { maskImage: 'url(/logos/full.png)' }">
@@ -42,13 +42,13 @@ watch(() => page.url, () => searchBar.value?.close())
                     <slot name="context" />
                 </div>
             </div>
-            <div v-if="signedIn" class="topbar-search flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+            <div class="topbar-search flex min-w-0 items-center gap-1.5 sm:gap-2.5">
                 <RunSearchBar ref="searchBar" v-model="draft" :pinned="onFindRuns" :applied-search="appliedSearch" :lookups="lookups"
                     :options-loading="optionsLoading" :options-failed="optionsFailed" class="min-w-0 flex-1" :class="{ 'max-w-[850px]': onFindRuns }"
                     @open="loadOptions" @retry-options="loadOptions" @search="submit" @update:expanded="desktopPickerOpen = $event" />
                 <div id="run-search-filters-trigger" class="shrink-0 empty:hidden" />
             </div>
-            <FinderNavigation v-if="signedIn && onFindRuns" />
+            <FinderNavigation v-if="onFindRuns" />
             <div class="col-start-3 row-start-1 flex min-w-0 items-center justify-end gap-0.5 sm:gap-1.5">
                 <slot name="actions" />
             </div>

@@ -1,4 +1,11 @@
 {
+  "guest_account": {
+    "title": "Dein Gastkonto",
+    "widget": "Gastkonto",
+    "claim": "Konto übernehmen",
+    "notice": "Deine Run-Anmeldung ist in diesem Browser unter {name} gespeichert. Übernimm dein Konto, um deine Bewerbungen zu behalten und auf anderen Geräten zu öffnen.",
+    "register": "Registriere dich mit neuen Zugangsdaten oder verwende ein noch nicht bei FullParty genutztes soziales Konto, um {name} zu übernehmen."
+  },
   "account_flags": {
     "preview": "Kontohinweise testen",
     "end_preview": "Echte Kontohinweise anzeigen",

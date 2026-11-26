@@ -116,6 +116,7 @@ const activityTypeName = computed(() => {
 
 const activityTitle = computed(() => currentActivity.value?.title || activityTypeName.value);
 const isActivityArchived = computed(() => isArchivedActivityStatus(currentActivity.value?.status));
+const canCorrectAttendance = computed(() => Boolean(currentActivity.value) && currentActivity.value?.status !== 'cancelled');
 const canOpenApplicationPage = computed(() => Boolean(
 	currentActivity.value?.needs_application
 	&& !isActivityArchived.value
@@ -1439,7 +1440,7 @@ const markGroupStaffRaidLeaders = async () => {
 };
 
 const updateSlotAttendance = async (slotId: number, mode: 'check_in' | 'late') => {
-	if (!currentActivity.value || isActivityArchived.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
+	if (!currentActivity.value || !canCorrectAttendance.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
 		return;
 	}
 
@@ -1553,7 +1554,7 @@ const updateSlotDesignation = async (slotId: number, designation: SlotDesignatio
 };
 
 const checkInGroup = async (groupKey: string) => {
-	if (!currentActivity.value || isActivityArchived.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
+	if (!currentActivity.value || !canCorrectAttendance.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
 		return;
 	}
 
@@ -1613,7 +1614,7 @@ const checkInGroup = async (groupKey: string) => {
 };
 
 const markSlotMissing = async (slotId: number) => {
-	if (!currentActivity.value || isActivityArchived.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
+	if (!currentActivity.value || !canCorrectAttendance.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
 		return;
 	}
 
@@ -1667,7 +1668,7 @@ const markSlotMissing = async (slotId: number) => {
 };
 
 const undoMissingAssignment = async (assignmentId: number) => {
-	if (!currentActivity.value || isActivityArchived.value || pendingMissingUndoIds.value.includes(assignmentId)) {
+	if (!currentActivity.value || !canCorrectAttendance.value || pendingMissingUndoIds.value.includes(assignmentId)) {
 		return;
 	}
 
@@ -2103,8 +2104,8 @@ onBeforeUnmount(() => {
 					:pending-swap-slot-ids="pendingSwapSlotIds"
 					:cut-slot-id="cutSlotId"
 					:can-return-to-queue="!isActivityArchived"
-					:can-mark-missing="!isActivityArchived"
-					:can-check-in="!isActivityArchived"
+					:can-mark-missing="canCorrectAttendance"
+					:can-check-in="canCorrectAttendance"
 					@swap-slots="handleSlotSwap"
 					@cut-slot="cutSlot"
 					@paste-cut-slot="pasteCutSlotToSlot"
@@ -2191,7 +2192,7 @@ onBeforeUnmount(() => {
 									color="neutral"
 									size="sm"
 									:loading="pendingMissingUndoIds.includes(entry.id)"
-									:disabled="isActivityArchived"
+									:disabled="!canCorrectAttendance"
 									@click="undoMissingAssignment(entry.id)"
 								/>
 							</div>

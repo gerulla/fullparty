@@ -45,14 +45,6 @@ it('keeps group creation reference controls disabled in production', function ()
             ->where('theme_preview_enabled', false));
 });
 
-it('does not expose unreleased character previews in production', function (string $routeName) {
-    app()->instance('env', 'production');
-
-    $this->actingAs(User::factory()->create())
-        ->get(route($routeName, ['locale' => 'en']))
-        ->assertNotFound();
-})->with(['characters.create']);
-
 it('only enables theme preview controls in development environments', function (string $environment, bool $enabled) {
     app()->instance('env', $environment);
 

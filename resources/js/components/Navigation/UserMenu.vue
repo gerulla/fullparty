@@ -42,6 +42,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
 		},
 	],
 	[
+		{ label: t('reports.mine.title'), icon: 'i-lucide-flag', onSelect: () => router.visit(route('reports.index')) },
 		...adminMenuItems.value,
 		{
 			label: t('navigation.topbar.menu.logout'),

@@ -15,6 +15,7 @@ const page = usePage()
 const props = defineProps<{ compact?: boolean; mobile?: boolean }>()
 
 const user = computed(() => page.props.auth?.user)
+const guestName = computed(() => page.props.guestAccount as string | null)
 const adminMenuItems = useAdminMenuItems()
 const { t } = useI18n();
 const { isDark, toggleAppearance } = useAppearance()
@@ -53,7 +54,7 @@ const preferences = computed<DropdownMenuItem[]>(() => [
             onSelect: () => { void updateLocale(locale.code) },
         })),
     },
-    ...(user.value ? [{
+    ...(user.value || guestName.value ? [{
         label: t('navigation.topbar.time_display.label'),
         icon: 'i-lucide-clock',
         slot: 'time',
@@ -65,13 +66,13 @@ const preferences = computed<DropdownMenuItem[]>(() => [
     }] : []),
 ])
 
-const items = computed<DropdownMenuItem[][]>(() => user.value ? [
+const items = computed<DropdownMenuItem[][]>(() => user.value || guestName.value ? [
 	[
 		{
 			label: t('navigation.topbar.menu.profile'),
 			icon: 'i-lucide-user',
 			onSelect(){
-				if (user.value) router.get(route('profile.show', { user: user.value.id }));
+				router.get(user.value ? route('profile.show', { user: user.value.id }) : route('login'));
 			}
 		},
 		{
@@ -83,6 +84,11 @@ const items = computed<DropdownMenuItem[][]>(() => user.value ? [
 		},
 	],
 	[
+        ...(guestName.value && props.mobile ? [{
+            label: t('navigation.sidebar.notifications'),
+            icon: 'i-lucide-bell',
+            onSelect: () => router.visit(route('account.notifications.index')),
+        }] : []),
 		{
 			label: t('navigation.topbar.menu.my_characters'),
 			icon: 'i-lucide-user-circle',
@@ -97,9 +103,17 @@ const items = computed<DropdownMenuItem[][]>(() => user.value ? [
 				router.get(route('groups.index'));
 			}
 		},
+        ...(user.value ? [{
+            label: t('reports.mine.title'),
+            icon: 'i-lucide-flag',
+            onSelect: () => router.visit(route('reports.index')),
+        }] : []),
 	],
     ...(props.mobile ? [preferences.value] : []),
 	[
+        ...(guestName.value ? [
+            { label: t('general.guest_account.claim'), icon: 'i-lucide-user-round-plus', onSelect: goToRegister },
+        ] : []),
 		...adminMenuItems.value,
 		{
 			label: t('navigation.topbar.menu.logout'),
@@ -125,7 +139,7 @@ const items = computed<DropdownMenuItem[][]>(() => user.value ? [
 
 <template>
 	<UDropdownMenu
-        v-if="user || mobile"
+        v-if="user || guestName || mobile"
         arrow
         :items="items"
         :content="{ side: 'bottom', align: 'end', collisionPadding: 8 }"
@@ -143,8 +157,8 @@ const items = computed<DropdownMenuItem[][]>(() => user.value ? [
                 color="neutral"
                 variant="ghost"
                 class="gap-2 rounded-md px-1.5 py-1.5 sm:px-2 sm:py-2 hover:bg-elevated focus-visible:bg-transparent focus-visible:hover:bg-elevated focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-                :class="{ 'bg-elevation-1': open, 'size-11 justify-center': mobile }"
-                :aria-label="t('navigation.topbar.menu.label')"
+                :class="{ 'bg-elevation-1': open, 'size-11 justify-center': mobile && !guestName, 'min-h-11': mobile && guestName }"
+                :aria-label="guestName || t('navigation.topbar.menu.label')"
             >
 			<div v-if="user" class="relative" :class="compact ? '' : 'sm:hidden'">
 				<UAvatar
@@ -170,7 +184,8 @@ const items = computed<DropdownMenuItem[][]>(() => user.value ? [
 					position: 'top-right'
 				}"
 			/>
-            <UIcon v-if="!user" name="i-lucide-circle-user" class="size-6" />
+            <span v-if="guestName" class="text-xs font-semibold max-[380px]:text-right max-[380px]:leading-tight sm:text-sm">Guest-<span class="max-[380px]:block">{{ guestName.slice(6) }}</span></span>
+            <UIcon v-else-if="!user" name="i-lucide-circle-user" class="size-6" />
 			<UIcon v-if="!mobile" name="i-lucide-chevron-down" class="h-4 w-4" />
             </UButton>
         </template>

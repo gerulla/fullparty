@@ -5,6 +5,7 @@ import { router, usePage } from "@inertiajs/vue3";
 import { route } from "ziggy-js";
 import { useI18n } from "vue-i18n";
 import { useToast } from "@nuxt/ui/composables";
+import RunOverviewLayout from "@/Layouts/RunOverviewLayout.vue";
 import SeoHead from "@/components/Shared/SeoHead.vue";
 import { localizedValue } from "@/utils/localizedValue";
 import { getActivityStatusMeta } from "@/utils/activityStatusMeta";
@@ -13,6 +14,8 @@ import ActivityApplicationForm from "@/components/Groups/Activities/ActivityAppl
 import { formatRelativeTime } from "@/utils/formatRelativeTime";
 import { useMinuteTicker } from "@/composables/useMinuteTicker";
 import { useDateTimeFormat } from "@/composables/useDateTimeFormat";
+
+defineOptions({ layout: RunOverviewLayout });
 
 const { formatDateTime } = useDateTimeFormat();
 
@@ -263,7 +266,7 @@ const withdrawApplication = () => {
 </script>
 
 <template>
-	<div class="w-full">
+	<div class="mx-auto w-full max-w-[100rem] p-4 sm:p-6 lg:p-8">
 		<SeoHead
 			:title="activityTitle"
 			:description="seoDescription"
@@ -369,7 +372,6 @@ const withdrawApplication = () => {
 				:can-withdraw-application="permissions.can_withdraw_application"
 				:requires-login="permissions.requires_login"
 				:guest-worlds="guestCharacterSearch.worlds"
-				@cancel="goBack"
 				@withdraw="openWithdrawalModal"
 			/>
 		</div>

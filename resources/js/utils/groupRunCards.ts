@@ -16,7 +16,7 @@ export function groupRunCard(
         is_public: activity.is_public,
         is_saved: activity.is_saved,
         can_bookmark: activity.can_bookmark,
-        participation_status: 'participation_status' in activity ? activity.participation_status : null,
+        participation_status: activity.participation_status ?? null,
         host_name: activity.organized_by?.name ?? null,
         image_urls: activity.image_urls,
         target_prog_point_key: activity.target_prog_point_key,

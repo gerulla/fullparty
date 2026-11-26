@@ -1,5 +1,9 @@
 {
   "browse": {
+    "guest_access": {
+      "allowed": "Guests allowed",
+      "sign_in_required": "Sign-in required"
+    },
     "bookmark_error": "Couldn’t update this bookmark. Try again.",
     "title": "Find Runs",
     "search_placeholder": "Search runs, groups or activities",

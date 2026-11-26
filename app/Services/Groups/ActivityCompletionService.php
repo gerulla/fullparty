@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\ActivityProgressMilestone;
 use App\Models\ActivityTypeVersion;
 use App\Models\User;
+use App\Services\Characters\ParticipationVerification;
 use App\Services\Integrations\DiscordGuildRunsChangedService;
 use App\Services\Notifications\RunNotificationService;
 use Illuminate\Support\Collection;
@@ -21,6 +22,7 @@ class ActivityCompletionService
     public function __construct(
         private readonly DiscordGuildRunsChangedService $discordRunsChanged,
         private readonly ActivityGroupFollowUpService $groupFollowUps,
+        private readonly ParticipationVerification $verification,
         private readonly GroupActivityAuditService $activityAuditService,
         private readonly RunNotificationService $runNotificationService,
     ) {}
@@ -88,6 +90,7 @@ class ActivityCompletionService
                     'progress_recorded_at' => now(),
                 ]);
 
+                $this->verification->complete($activity);
                 $this->groupFollowUps->prepare($activity, $recordedByUserId);
                 $this->discordRunsChanged->notifyChanged($activity);
 
@@ -175,6 +178,7 @@ class ActivityCompletionService
                 'progress_recorded_at' => now(),
             ]);
 
+            $this->verification->complete($activity);
             $this->groupFollowUps->prepare($activity, $recordedByUserId);
             $this->discordRunsChanged->notifyChanged($activity);
 

@@ -4,9 +4,12 @@ namespace Database\Seeders;
 
 use App\Models\Activity;
 use App\Models\ActivityApplication;
+use App\Models\ActivitySlot;
 use App\Models\ActivityType;
 use App\Models\Character;
 use App\Models\Group;
+use App\Services\Groups\ActivityBenchSlotBackfillService;
+use App\Services\Groups\ActivitySlotAttendanceService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -101,6 +104,19 @@ class HomePreviewSeeder extends Seeder
 
     private function application(Activity $activity, Character $character, string $status): void
     {
+        if (in_array($status, [ActivityApplication::STATUS_APPROVED, ActivityApplication::STATUS_ON_BENCH], true)) {
+            $bench = $status === ActivityApplication::STATUS_ON_BENCH;
+            if ($bench) {
+                app(ActivityBenchSlotBackfillService::class)->ensureBenchSlots($activity);
+            }
+            $slot = $activity->slots()->whereNull('assigned_character_id')
+                ->where('slot_kind', $bench ? ActivitySlot::SLOT_KIND_BENCH : ActivitySlot::SLOT_KIND_ROSTER)->first();
+            if ($slot) {
+                $slot->update(['assigned_character_id' => $character->id, 'assigned_by_user_id' => $activity->organized_by_user_id]);
+            } else {
+                $status = ActivityApplication::STATUS_PENDING;
+            }
+        }
         ActivityApplication::create([
             'activity_id' => $activity->id,
             'user_id' => $character->user_id,
@@ -115,5 +131,8 @@ class HomePreviewSeeder extends Seeder
             'reviewed_at' => $status === ActivityApplication::STATUS_PENDING ? null : now(),
             'reviewed_by_user_id' => $status === ActivityApplication::STATUS_PENDING ? null : $activity->organized_by_user_id,
         ]);
+        if (isset($slot)) {
+            app(ActivitySlotAttendanceService::class)->ensureActiveAssignments($activity);
+        }
     }
 }

@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'guest_already_registered' => 'このゲストアカウントは、すでにこの募集に申し込んでいます。',
+    'guest_identity_taken' => 'この情報はすでにFullPartyの別のアカウントで使用されています。ゲストアカウントは引き続き利用できます。',
+    'guest_session_expired' => 'ゲストセッションが終了しました。申し込みに使用したブラウザで本登録ページを開き直してください。',
+    'guest_character_now_linked' => 'このゲストアカウントで使用したキャラクターが別のFullPartyアカウントに紐づけられたため、本登録できませんでした。',
+    'guest_character_linked' => 'このキャラクターはFullPartyアカウントに紐づいています。ログインしてご利用ください。',
     'run_access_settings_locked' => '公開範囲とゲスト参加の設定は開催を作成した時点で確定します。別の設定を使う場合は、新しく作成するか複製してください。',
     'image_dimensions_exceeded' => '画像は各辺 :dimension ピクセル以下、合計 :megapixels メガピクセル以下にしてください。',
     'this_application_cannot_be_withdrawn' => 'この申請は取り下げられません。',
@@ -88,7 +93,7 @@ return [
     'archived_activities_cannot_accept_self_assigned_roster_changes' => 'アーカイブ済みのアクティビティでは自分の割り当てを変更できません。',
     'only_free_slots_can_be_self_assigned' => '空いている枠にのみ自分を割り当てられます。',
     'you_are_already_assigned_to_this_run' => 'あなたは既にこの開催回に割り当てられています。',
-    'please_choose_one_of_your_verified_characters' => '自分の認証済みキャラクターを選択してください。',
+    'please_choose_one_of_your_characters' => '続行するには自分のキャラクターを選択してください。',
     'only_filled_roster_slots_can_be_removed' => '割り当て済みの名簿枠のみ解除できます。',
     'only_self_assigned_roster_slots_can_be_removed_from_this_page' => 'このページでは自分で割り当てた枠のみ解除できます。',
     'archived_activities_cannot_review_roster_warnings' => 'アーカイブ済みのアクティビティでは名簿の警告を確認できません。',

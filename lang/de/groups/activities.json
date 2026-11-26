@@ -121,7 +121,8 @@
         }
     },
     "legend": {
-        "title": "Statuslegende"
+        "title": "Statuslegende",
+        "bookmarked": "Gemerkt"
     },
     "cards": {
         "unknown_type": "Unbekannter Aktivitätstyp",
@@ -633,7 +634,6 @@
         "participation": {
             "your_application": "Deine Bewerbung",
             "your_slot": "Dein Platz in der Aufstellung",
-            "no_placement": "Kein aktueller Platz",
             "pending_count": "{count} offene Bewerbung | {count} offene Bewerbungen",
             "guest_welcome": "Gastbewerbungen willkommen",
             "choose_slot": "Platz auswählen",
@@ -724,17 +724,28 @@
             "no_fill_in_slots": "Es gibt noch keine Fill-in-Plätze."
         },
         "self_signup": {
+            "guest": {
+                "change": "Charakter wechseln",
+                "search_hint": "Die Gastanmeldung ist für Charaktere ohne verknüpftes FullParty-Konto verfügbar.",
+                "loading_jobs": "Jobs werden auf dem Lodestone geprüft…",
+                "manual_jobs": "Jobs manuell auswählen",
+                "character_classes": "Deine Klassen konnten auf dem Lodestone nicht ermittelt werden. Wähle aus der vollständigen Klassenliste.",
+                "phantom_jobs": "Deine Phantomjobs konnten auf dem Lodestone nicht ermittelt werden. Wähle aus der vollständigen Liste der Phantomjobs.",
+                "manage_title": "Dein Platz als Gast",
+                "manage_description": "Bewahre diesen privaten Link auf, um deine Anmeldung in einem anderen Browser anzusehen oder zurückzuziehen.",
+                "copy": "Privaten Link kopieren"
+            },
             "alerts": {
                 "assigned_title": "Du bist bereits eingetragen",
                 "assigned_description": "Du hast in diesem Run aktuell einen Slot als {character}. Entferne dich aus diesem Slot, bevor du einen anderen übernimmst.",
-                "no_characters_title": "Keine verifizierten Charaktere verfügbar",
-                "no_characters_description": "Verifiziere mindestens einen Charakter in deinem Account, bevor du dich selbst für einen Slot eintraegst."
+                "no_characters_title": "Keine Charaktere verfügbar",
+                "no_characters_description": "Füge deinem Konto einen Charakter hinzu, bevor du dich einträgst."
             },
             "actions": {
                 "claim": "Slot übernehmen",
                 "remove": "Mich entfernen",
                 "already_assigned": "Bereits zugewiesen",
-                "no_verified_characters": "Keine verifizierten Charaktere"
+                "no_characters": "Keine Charaktere verfügbar"
             },
             "messages": {
                 "assign_success": "Du wurdest dem ausgewählten Slot zugewiesen.",
@@ -745,8 +756,8 @@
             "modal": {
                 "title": "Dich selbst eintragen",
                 "character": "Dein Charakter",
-                "select_character": "Wähle einen deiner verifizierten Charaktere",
-                "select_character_warning": "Wähle einen deiner verifizierten Charaktere, um fortzufahren.",
+                "select_character": "Wähle einen deiner Charaktere",
+                "select_character_warning": "Wähle einen deiner Charaktere, um fortzufahren.",
                 "incompatible_fields": "Der ausgewählte Charakter hat keine kompatiblen Optionen für diesen Slot.",
                 "confirm": "Slot übernehmen"
             }
@@ -805,6 +816,7 @@
             "character_description": "Bewerber können auswählen, mit welchem ihrer Charaktere sie sich bewerben möchten.",
             "character_field": "Charakter",
             "character_placeholder": "Charakter auswählen",
+            "load_failed": "Das Anmeldeformular konnte nicht geladen werden.",
             "guest_mode_title": "Mit einem FullParty-Konto bekommst du mehr",
             "guest_mode_description": "Du kannst dich trotzdem als Gast bewerben, aber mit einem Login behältst du verknüpfte Charaktere, kannst Bewerbungen leichter bearbeiten und baust deine Run-Historie gruppenübergreifend auf.",
             "guest_name_field": "Charaktername",
@@ -845,9 +857,10 @@
             "closed_title": "Bewerbungen geschlossen",
             "closed_description": "Dieser Run akzeptiert keine Bewerbungen mehr, weil das Roster bereits veröffentlicht wurde oder der Run beendet ist.",
             "no_characters_title": "Keine Charaktere verfügbar",
-            "no_characters_description": "Füge deinem Account vor der Bewerbung einen Charakter hinzu oder verifiziere ihn.",
+            "no_characters_description": "Füge deinem Konto vor der Bewerbung einen Charakter hinzu.",
             "locked_title": "Bewerbung gesperrt",
-            "locked_description": "Diese Bewerbung kann nicht mehr bearbeitet werden, da sie nicht mehr auf Prüfung wartet."
+            "locked_description": "Du kannst deine Angaben weiterhin einsehen. Änderungen an dieser Bewerbung sind gesperrt.",
+            "update_failed": "Deine Bewerbung konnte nicht aktualisiert werden"
         },
         "confirmation": {
             "submitted_title": "Bewerbung gesendet",

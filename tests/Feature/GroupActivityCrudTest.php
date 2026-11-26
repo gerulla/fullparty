@@ -591,6 +591,7 @@ it('shows guests public runs and excludes members-only runs', function () {
             ->component('Dashboard/Groups/Activities/Index')
             ->where('group_dashboard.id', $group->id)
             ->where('group_dashboard.current_user_role', null)
+            ->where('group_dashboard.permissions.can_join', true)
             ->where('group_dashboard.permissions.can_view_members', false)
             ->where('group_dashboard.permissions.can_manage_activities', false)
             ->where('group_dashboard.permissions.can_toggle_notifications', false)

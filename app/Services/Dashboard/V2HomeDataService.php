@@ -4,17 +4,19 @@ namespace App\Services\Dashboard;
 
 use App\Models\Activity;
 use App\Models\ActivityApplication;
-use App\Models\ActivitySlot;
 use App\Models\Character;
 use App\Models\CharacterTransferRun;
 use App\Models\Group;
 use App\Models\GroupMembership;
+use App\Models\GuestAccount;
 use App\Models\User;
 use App\Services\Runs\RunAccessService;
 use App\Services\Runs\RunBookmarkState;
+use App\Services\Runs\RunCardPresenter;
 use App\Services\Runs\RunParticipationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class V2HomeDataService
@@ -22,6 +24,7 @@ final class V2HomeDataService
     public function __construct(
         private readonly RunAccessService $runAccess,
         private readonly RunParticipationService $participation,
+        private readonly RunCardPresenter $cards,
     ) {}
 
     private const UPCOMING_STATUSES = [
@@ -105,7 +108,7 @@ final class V2HomeDataService
                 'activity.group',
                 'activity.activityTypeVersion',
                 'activity.slots' => fn ($query) => $query->whereIn('assigned_character_id', $characterIds)
-                    ->select('id', 'activity_id', 'assigned_character_id', 'slot_kind'),
+                    ->select('id', 'activity_id', 'assigned_character_id', 'slot_kind', 'group_key'),
                 'activity.slotAssignments' => fn ($query) => $query
                     ->whereIn('character_id', $characterIds)->orderByDesc('assigned_at')->orderByDesc('id')
                     ->select('id', 'activity_id', 'character_id', 'activity_slot_id', 'attendance_status', 'assigned_at', 'ended_at'),
@@ -114,22 +117,85 @@ final class V2HomeDataService
             ->orderBy('activities.starts_at', $direction)
             ->orderBy('activity_applications.id', $direction)
             ->get()
-            ->map(fn (ActivityApplication $application): array => [
-                'id' => $application->id,
-                'status' => $application->status,
-                'display_status' => $this->participation->applicationStatus($application, $history),
-                'submitted_at' => $application->submitted_at?->toIso8601String(),
-                'selected_character_id' => $application->selected_character_id,
-                'character' => [
-                    'name' => $application->applicant_character_name,
-                    'world' => $application->applicant_world,
-                    'avatar_url' => $application->applicant_avatar_url,
-                ],
-                'run' => $this->serializeRun($application->activity),
-                'can_view_run' => $this->runAccess
-                    ->canView($application->activity->group, $application->activity, $user->id),
-                'href' => $this->applicationHref($application, $user),
-            ])->all();
+            ->map(fn (ActivityApplication $application): array => $this->applicationSummary(
+                $application, $this->participation->applicationStatus($application, $history), $this->applicationHref($application, $user),
+            ))->all();
+    }
+
+    private function applicationSummary(ActivityApplication $application, string $status, ?string $href): array
+    {
+        return [
+            'id' => $application->id,
+            'status' => $application->status,
+            'display_status' => $status,
+            'submitted_at' => $application->submitted_at?->toIso8601String(),
+            'selected_character_id' => $application->selected_character_id,
+            'character' => [
+                'name' => $application->applicant_character_name,
+                'world' => $application->applicant_world,
+                'avatar_url' => $application->applicant_avatar_url,
+            ],
+            'run' => $this->serializeRun($application->activity),
+            'can_view_run' => $href !== null,
+            'href' => $href,
+        ];
+    }
+
+    public function guestApplicationPage(GuestAccount $guest, bool $history): array
+    {
+        $page = $this->guestApplications($guest, $history)
+            ->with(['activity.group', 'activity.activityTypeVersion'])
+            ->simplePaginate(4, pageName: $history ? 'history_page' : 'upcoming_page')->withQueryString();
+
+        return [
+            'items' => $page->getCollection()->map(function (ActivityApplication $application) use ($history): array {
+                $run = $application->activity;
+                $params = ['group' => $run->group, 'activity' => $run];
+                if ($run->needs_application && $run->allow_guest_applications && ! $run->isArchived()
+                    && $application->guest_access_token && in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true)) {
+                    $params += ['view' => 'application', 'application_id' => $application->id];
+                }
+
+                return $this->applicationSummary($application, $this->participation->guestApplicationStatus($application, $history),
+                    route('groups.activities.overview', $params, false));
+            })->all(),
+            'previous' => $page->previousPageUrl(),
+            'next' => $page->nextPageUrl(),
+        ];
+    }
+
+    public function guestUpcomingRuns(GuestAccount $guest): array
+    {
+        $applications = $this->guestApplications($guest, history: false)
+            ->whereIn('activity_applications.status', ActivityApplication::ACTIVE_STATUSES)
+            ->with('activity')->limit(10)->get();
+        $runs = new Collection($applications->pluck('activity')->all());
+        $cards = $this->cards->cards($runs, null);
+
+        return $applications->map(fn (ActivityApplication $application) => [
+            ...$cards[$application->activity_id],
+            'participation_status' => $this->participation->guestApplicationStatus($application, false),
+            'group' => [...$cards[$application->activity_id]['group'], 'dashboard_href' => route('login', absolute: false)],
+        ])->all();
+    }
+
+    private function guestApplications(GuestAccount $guest, bool $history): Builder
+    {
+        $direction = $history ? 'desc' : 'asc';
+        $visible = $this->runAccess->scopeVisibleTo(Activity::query(), null)->select('activities.id');
+
+        return $guest->applications()->getQuery()->select('activity_applications.*')
+            ->join('activities', 'activities.id', '=', 'activity_applications.activity_id')
+            ->whereIn('activities.id', $visible)
+            ->when($history,
+                fn ($query) => $query->where(fn ($runs) => $runs->where('activities.starts_at', '<', now())
+                    ->orWhereIn('activities.status', Activity::ARCHIVED_STATUSES)->orWhere('activities.is_completed', true)),
+                fn ($query) => $query->where(fn ($dates) => $dates->whereNull('activities.starts_at')->orWhere('activities.starts_at', '>=', now()))
+                    ->whereNotIn('activities.status', Activity::ARCHIVED_STATUSES)
+                    ->where('activities.is_completed', false))
+            ->with('latestPlacement.slot:id,slot_kind,group_key,assigned_character_id')
+            ->orderByRaw('CASE WHEN activities.starts_at IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('activities.starts_at', $direction)->orderBy('activity_applications.id', $direction);
     }
 
     private function applicationHref(ActivityApplication $application, User $user): ?string
@@ -217,28 +283,13 @@ final class V2HomeDataService
                     ->whereIn('status', ActivityApplication::ACTIVE_STATUSES))
                 ->orWhereHas('slots.assignedCharacter', fn (Builder $characters) => $characters
                     ->where('user_id', $user->id)))
-            ->with(['slots' => fn ($slots) => $slots
-                ->whereHas('assignedCharacter', fn (Builder $characters) => $characters->where('user_id', $user->id))
-                ->select('id', 'activity_id', 'assigned_character_id', 'slot_kind')])
             ->orderBy('starts_at')
             ->orderBy('id')
             ->limit(10)
             ->get();
         $statuses = $this->participation->statusesFor($activities, $user->id);
 
-        return $activities->map(function (Activity $activity) use ($user, $statuses): array {
-            $status = $statuses[$activity->id] ?? null;
-            // Manual roster placements can exist without an application.
-            if ($status === null && ($slot = $activity->slots->first())) {
-                $status = match ($slot->slot_kind) {
-                    ActivitySlot::SLOT_KIND_BENCH => ActivityApplication::STATUS_ON_BENCH,
-                    ActivitySlot::SLOT_KIND_FILL_IN => 'filled_in',
-                    default => 'assigned',
-                };
-            }
-
-            return $this->serializeRunCard($activity, $user, $status);
-        })->all();
+        return $activities->map(fn (Activity $activity): array => $this->serializeRunCard($activity, $user, $statuses[$activity->id] ?? null))->all();
     }
 
     /** @return array<int, array<string, mixed>> */

@@ -233,6 +233,14 @@
         }
     },
     "discord_integration": {
+        "feedback": {
+            "discord_app_user_installed": "Dein Discord-Konto ist jetzt mit FullParty verbunden.",
+            "discord_app_guild_installed": "FullParty wurde deinem Discord-Server hinzugefügt.",
+            "cancelled": "Die Discord-Autorisierung wurde abgebrochen. Du kannst es hier erneut versuchen.",
+            "discord_app_oauth_invalid_state": "Die Discord-Anfrage ist abgelaufen oder ungültig. Starte die Autorisierung auf dieser Seite erneut.",
+            "discord_app_oauth_failed": "FullParty konnte die Discord-Autorisierung nicht abschließen. Bitte versuche es erneut.",
+            "discord_app_already_linked": "Dieses Discord-Konto ist bereits mit einem anderen FullParty-Konto verbunden. Versuche es mit einem anderen Discord-Konto."
+        },
         "title": "Bleib in Discord über deine Runs informiert",
         "description": "Verbinde die FullParty-App und erhalte hilfreiche Updates dort, wo du bereits mit deiner Gruppe chattest.",
         "benefits": {

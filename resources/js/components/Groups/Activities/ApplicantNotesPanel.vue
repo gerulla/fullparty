@@ -16,7 +16,7 @@ defineEmits<{ retry: [] }>();
 const { t, locale } = useI18n();
 const sections = computed(() => [
     { key: 'current_group', items: props.notes?.current_group ?? [] },
-    { key: 'shared', items: props.notes?.shared ?? [] },
+    ...(props.notes?.can_share ? [{ key: 'shared', items: props.notes.shared }] : []),
 ]);
 const date = (value: string | null) => value
     ? createDateTimeFormatter(locale.value, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value))

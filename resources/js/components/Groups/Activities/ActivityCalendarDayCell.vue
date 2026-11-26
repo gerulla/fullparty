@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RunVerificationBadge from '@/components/Characters/RunVerificationBadge.vue';
 import type { ContextMenuItem } from "@nuxt/ui";
 import type { ActivityCalendarDay, ActivityIndexItem, GroupQuickCreateShortcut } from "@/Types/ActivityCore";
 import { computed } from "vue";
@@ -7,7 +8,8 @@ import { Link, router, usePage } from "@inertiajs/vue3";
 import { route } from "ziggy-js";
 import ActivityContextMenu from "@/components/Groups/Activities/ActivityContextMenu.vue";
 import { localizedValue } from "@/utils/localizedValue";
-import { getActivityStatusMeta } from "@/utils/activityStatusMeta";
+import { getCalendarRunStatus } from "@/utils/activityStatusMeta";
+import { isActiveRunParticipation } from "@/utils/runParticipationMeta";
 import { quickCreateTimeModeLabel, resolveQuickCreateStartsAt } from "@/utils/groupQuickCreateShortcuts";
 import { useDateTimeFormat } from "@/composables/useDateTimeFormat";
 
@@ -37,6 +39,10 @@ const visibleActivities = computed(() => props.expandSelected && props.isSelecte
 	? props.day.activities
 	: props.day.activities.slice(0, 3));
 const hiddenCount = computed(() => Math.max(0, props.day.activities.length - visibleActivities.value.length));
+const entries = computed(() => visibleActivities.value.map(activity => ({
+	activity,
+	status: getCalendarRunStatus(activity),
+})));
 
 const activityTypeName = (activity: ActivityIndexItem) => {
 	return localizedValue(activity.activity_type?.draft_name, locale.value, fallbackLocale.value)
@@ -45,6 +51,9 @@ const activityTypeName = (activity: ActivityIndexItem) => {
 };
 
 const activityLabel = (activity: ActivityIndexItem) => activity.title || activityTypeName(activity);
+const pinLabel = (activity: ActivityIndexItem) => activity.participation_status
+	? t(`runs.participation.statuses.${activity.participation_status}`)
+	: t('groups.dashboard.upcoming_runs.view_application');
 
 const activityMemberCount = (activity: ActivityIndexItem) => activity.assigned_slot_count > 0
 	? t('groups.activities.calendar.assigned_count', {
@@ -64,9 +73,8 @@ const activityAvatar = (activity: ActivityIndexItem) => ({
 	icon: 'i-lucide-user-round',
 });
 
-const activityBorderColor = (activity: ActivityIndexItem) => {
+const activityBorderColor = (activity: ActivityIndexItem, color: string) => {
 	const groupColor = activity.group ? props.groupColors?.[activity.group.id] : undefined;
-	const { color } = getActivityStatusMeta(activity.status);
 	return groupColor || (color === 'neutral' ? 'var(--ui-text-highlighted)' : `var(--ui-${color})`);
 };
 
@@ -139,7 +147,7 @@ const dayContextMenuItems = computed<ContextMenuItem[][]>(() => (
 
 			<div class="flex min-w-0 flex-1 flex-col gap-3">
 				<ActivityContextMenu
-					v-for="activity in visibleActivities"
+					v-for="{ activity, status } in entries"
 					:key="activity.id"
 					:group-slug="activityGroupSlug(activity)"
 					:can-manage-activities="canManageActivity(activity)"
@@ -148,7 +156,7 @@ const dayContextMenuItems = computed<ContextMenuItem[][]>(() => (
 					<Link
 						:href="activityHref(activity)"
 						class="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-sm border-l-3 bg-elevation-1 py-2 pl-2 text-xs shadow-md outline-offset-2 transition duration-150 hover:z-10 hover:scale-105 hover:bg-elevation-1 focus-visible:outline-2 focus-visible:outline-primary dark:bg-elevation-4 dark:shadow-none dark:hover:bg-elevation-5 motion-reduce:transition-none motion-reduce:hover:scale-100"
-						:style="{ borderLeftColor: activityBorderColor(activity) }"
+						:style="{ borderLeftColor: activityBorderColor(activity, status.color) }"
 						tabindex="0"
 						aria-haspopup="dialog"
 						:aria-label="activityLabel(activity)"
@@ -164,10 +172,10 @@ const dayContextMenuItems = computed<ContextMenuItem[][]>(() => (
 						@contextmenu="emit('closePreview')"
 					>
 						<div
-							v-if="activity.has_existing_application"
+							v-if="!activity.is_bookmark_only && (activity.has_existing_application || isActiveRunParticipation(activity.participation_status))"
 							class="pointer-events-none absolute -left-1.5 -top-2 z-20 flex h-5 w-5 items-center justify-center"
-							:aria-label="t('groups.dashboard.upcoming_runs.view_application')"
-							:title="t('groups.dashboard.upcoming_runs.view_application')"
+							:aria-label="pinLabel(activity)"
+							:title="pinLabel(activity)"
 						>
 							<UIcon
 								name="i-lucide-pin"
@@ -195,15 +203,16 @@ const dayContextMenuItems = computed<ContextMenuItem[][]>(() => (
 
 						<div class="flex shrink-0 flex-col items-end gap-1 whitespace-nowrap text-right">
 							<UBadge
-								:label="t(`groups.activities.statuses.${activity.status}`)"
-								:icon="getActivityStatusMeta(activity.status).icon"
-								:color="getActivityStatusMeta(activity.status).color"
+								:label="t(status.labelKey)"
+								:icon="status.icon"
+								:color="status.color"
 								variant="soft"
 								size="xs"
 								class="rounded-md"
 							/>
 							<span class="text-xs leading-5 text-muted xl:hidden">{{ activityMemberCount(activity) }}</span>
 						</div>
+                        <RunVerificationBadge v-if="activity.verification_status" :status="activity.verification_status" class="col-span-full" />
 					</Link>
 				</ActivityContextMenu>
 

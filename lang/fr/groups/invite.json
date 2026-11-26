@@ -1,4 +1,5 @@
 {
+  "members": "{count} membre | {count} membre | {count} membres",
     "title": "Invitation de groupe",
     "subtitle": "Vous avez été invité à rejoindre ce groupe.",
     "states": {

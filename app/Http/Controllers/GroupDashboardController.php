@@ -8,13 +8,12 @@ use App\Models\ActivitySlot;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\GroupMembershipApplication;
-use App\Models\User;
+use App\Services\Groups\GroupHomeProfilePresenter;
 use App\Services\Groups\GroupHostedRunUpdatesService;
 use App\Services\Notifications\NotificationPreferenceSettingsService;
 use App\Services\Runs\RunAccessService;
 use App\Services\Runs\RunBookmarkState;
 use App\Services\Runs\RunParticipationService;
-use App\Support\Groups\GroupDiscoveryBadgePalette;
 use App\Support\Seo\ServerMeta;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -25,7 +24,7 @@ class GroupDashboardController extends Controller
     public function __construct(
         private readonly RunAccessService $runAccess,
         private readonly RunParticipationService $participation,
-        private readonly GroupDiscoveryBadgePalette $groupDiscoveryBadgePalette,
+        private readonly GroupHomeProfilePresenter $profile,
         private readonly NotificationPreferenceSettingsService $notificationPreferenceSettingsService,
         private readonly ServerMeta $serverMeta,
         private readonly GroupHostedRunUpdatesService $hostedRunUpdates,
@@ -150,29 +149,7 @@ class GroupDashboardController extends Controller
 
         return Inertia::render('Dashboard/Groups/CommunityDashboard', [
             'group' => [
-                'id' => $group->id,
-                'name' => $group->name,
-                'description' => $group->description,
-                'profile_picture_url' => $group->profile_picture_url,
-                'banner_image_url' => $group->banner_image_url,
-                'discord_invite_url' => $group->discord_invite_url,
-                'datacenter' => $group->datacenter,
-                'region' => $group->inferredRegion(),
-                'is_visible' => $group->is_visible,
-                'slug' => $group->slug,
-                'group_type' => $group->group_type,
-                'join_mode' => $group->join_mode,
-                'primary_focuses' => $group->primary_focuses ?? [],
-                'experience_expectation' => $group->experience_expectation,
-                'voice_expectation' => $group->voice_expectation,
-                'preferred_languages' => $group->preferred_languages ?? [],
-                'tags' => $group->tags ?? [],
-                'active_timezone' => $group->active_timezone,
-                'active_days' => $group->active_days ?? [],
-                'active_start_time' => $group->active_start_time,
-                'active_end_time' => $group->active_end_time,
-                'badge_meta' => $this->groupDiscoveryBadgePalette->badgeMetaForGroup($group),
-                'owner' => $this->serializeGroupUserIdentity($group->owner),
+                ...$this->profile->forGroup($group),
                 'is_in_my_runs' => $isInMyRuns,
                 'current_user_role' => $group->memberships
                     ->firstWhere('user_id', $currentUserId)
@@ -552,19 +529,5 @@ class GroupDashboardController extends Controller
         }
 
         return null;
-    }
-
-    /**
-     * @return array{id: int|null, name: string|null, avatar_url: string|null}
-     */
-    private function serializeGroupUserIdentity(?User $user): array
-    {
-        $primaryCharacter = $user?->primaryCharacter;
-
-        return [
-            'id' => $user?->id,
-            'name' => $primaryCharacter?->name ?? $user?->name,
-            'avatar_url' => $primaryCharacter?->avatar_url ?? $user?->avatar_url,
-        ];
     }
 }

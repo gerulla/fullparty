@@ -1,6 +1,13 @@
 {
     "title": "Gruppenmitglieder",
     "subtitle": "Überprüfe die Mitgliederliste deiner Gruppe, verknüpfte Charaktere und Mitgliedschaftsaktionen an einem Ort.",
+    "past_participants": {
+      "subtitle": "Personen ohne Gruppenmitgliedschaft, die an einem abgeschlossenen Gruppenrun teilgenommen haben.",
+      "count": "{count} Teilnehmende",
+      "search_placeholder": "Frühere Teilnehmende suchen",
+      "last_attended": "Zuletzt teilgenommen: {date}",
+      "empty": "Noch keine früheren Teilnehmenden."
+    },
     "roster": {
         "title": "Mitgliederliste",
         "subtitle": "Sieh, wer in der Gruppe ist, welche Charaktere verknüpft sind und welche Aktionen dir zur Verfügung stehen.",

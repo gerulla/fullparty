@@ -11,6 +11,7 @@ import type { V2HomeGroup } from '../../Types/V2Home'
 const props = defineProps<{
 	groups?: V2HomeGroup[]
 	loading?: boolean
+    guest?: boolean
 }>()
 const { t, locale } = useI18n()
 const now = useNow({ interval: 30_000 })
@@ -26,7 +27,7 @@ const activityLabel = (group: V2HomeGroup) => group.last_activity_at
 	<div class="panel-shape panel-style">
 		<div class="flex flex-row gap-4 items-center justify-between">
 			<div class="flex flex-row gap-4">
-				<p class="item">{{ t('dashboard.home_sections.groups.title') }}</p>
+				<p class="item inline-flex items-center gap-2"><UIcon v-if="guest" name="i-lucide-lock-keyhole" class="size-4 text-muted" />{{ t('dashboard.home_sections.groups.title') }}</p>
 			</div>
 			<div>
 				<Link :href="route('groups.index')" class="link">
@@ -51,8 +52,8 @@ const activityLabel = (group: V2HomeGroup) => group.last_activity_at
 				</div>
 			</template>
 			<HomeEmptyState v-else-if="!groups.length"
-				:title="t('dashboard.empty_states.groups.title')"
-				:description="t('dashboard.empty_states.groups.description')"
+				:title="t(guest ? 'dashboard.empty_states.groups.guest' : 'dashboard.empty_states.groups.title')"
+				:description="guest ? undefined : t('dashboard.empty_states.groups.description')"
 				:action-label="t('dashboard.empty_states.explore_groups')"
 				:action-to="route('groups.index')" />
 			<div v-for="g in loading ? [] : groups" :key="g.id" class="group">
@@ -60,7 +61,9 @@ const activityLabel = (group: V2HomeGroup) => group.last_activity_at
 				<div v-else class="rounded-lg size-12 shrink-0 bg-muted flex items-center justify-center xl:max-2xl:size-10" aria-hidden="true"><UIcon name="i-lucide-users" class="size-6 text-muted" /></div>
 				<div class="w-full min-w-0 flex flex-row items-center justify-between gap-2">
 					<div class="w-full min-w-0 flex flex-col items-start justify-center">
-						<p class="text-md min-w-0 break-words">{{ g.name }}</p>
+						<Link :href="g.href" class="max-w-full break-words underline-offset-2 hover:underline focus-visible:underline">
+							{{ g.name }}
+						</Link>
 						<p class="text-muted text-xs">{{ activityLabel(g) }}</p>
 					</div>
 					<div class="flex shrink-0 flex-row items-center gap-x-2 gap-y-1 opacity-90 dark:opacity-75">

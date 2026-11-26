@@ -1,0 +1,22 @@
+{
+  "subtitle": "Suche einen Charakter und übertrage ihn auf ein anderes FullParty-Konto.",
+  "character": "Charakter",
+  "search_character": "Nach Lodestone-ID oder Charakternamen suchen",
+  "current_owner": "Aktueller Besitzer",
+  "unowned": "Kein verknüpftes Konto",
+  "new_owner": "Neuer Besitzer",
+  "search_user": "Nach Kontoname, E-Mail oder Benutzer-ID suchen",
+  "effects": "Verifizierungsstatus und Run-Verlauf bleiben beim Charakter. Anmeldungen und Plätze für kommende Runs werden übertragen. Private Bewerbungsantworten und Gruppennotizen bleiben den ursprünglichen Konten zugeordnet.",
+  "review": "{character} · {from} → {to}",
+  "submit": "Charakter übertragen",
+  "success": "{character} gehört jetzt {user}.",
+  "no_matches": "Keine Treffer.",
+  "lookup_failed": "Suche fehlgeschlagen. Versuche es erneut.",
+  "errors": {
+    "ownership_changed": "Der Besitzer hat gewechselt. Suche den Charakter erneut, um das aktuelle Konto zu prüfen.",
+    "invalid_recipient": "Wähle ein anderes aktives Konto.",
+    "duplicate": "Das Zielkonto ist für Run #{run} bereits angemeldet oder eingeteilt. Löse den Konflikt und versuche es erneut.",
+    "ineligible": "Das Zielkonto kann an Run #{run} nicht teilnehmen. Prüfe zuerst die Zugriffsrechte.",
+    "generic": "Der Transfer konnte nicht bestätigt werden. Suche den Charakter erneut, um den aktuellen Besitzer zu prüfen."
+  }
+}

@@ -18,9 +18,11 @@ import DevelopmentPreviewHost from '@/components/Shared/DevelopmentPreviewHost.v
 import { usePersistentLocale } from '@/composables/usePersistentLocale'
 import { useUiTheme } from '@/composables/useUiTheme'
 import { provideDevelopmentPreviewMenu } from '@/composables/useDevelopmentPreviewMenu'
+import { useXivAuthConflictToast } from '@/composables/useXivAuthConflictToast'
 
 useUiTheme('medas')
 provideDevelopmentPreviewMenu()
+useXivAuthConflictToast()
 
 defineProps<{ showSystemBanner?: boolean; fullBleed?: boolean }>()
 const page = usePage()
@@ -32,12 +34,12 @@ const isMobileOrTablet = breakpoints.smaller('xl')
 const isSmallDesktop = breakpoints.between('xl', '2xl')
 const compactAccountMenu = breakpoints.smaller('2xl')
 const dashboardGroup = computed<GroupDashboardHeaderGroup | null>(() =>
-    page.component.startsWith('Dashboard/Groups/') && page.props.group_dashboard
+    (page.component.startsWith('Dashboard/Groups/') || page.component === 'Groups/Invite') && page.props.group_dashboard
         ? page.props.group_dashboard as GroupDashboardHeaderGroup
         : null,
 )
 const isResourceWorkspace = computed(() => page.component === 'Dashboard/Groups/Resources/Manage')
-const isGroupHomepage = computed(() => page.component === 'Dashboard/Groups/CommunityDashboard')
+const isGroupHomepage = computed(() => ['Dashboard/Groups/CommunityDashboard', 'Groups/Invite'].includes(page.component))
 </script>
 
 <template>
@@ -53,9 +55,9 @@ const isGroupHomepage = computed(() => page.component === 'Dashboard/Groups/Comm
                     <DevelopmentPreviewHost v-if="page.props.theme_preview_enabled === true" />
                 </template>
                 <template #actions>
-                    <TimeDisplayModeToggle v-if="user && !isMobileOrTablet" :compact="isSmallDesktop" />
+                    <TimeDisplayModeToggle v-if="(user || page.props.guestAccount) && !isMobileOrTablet" :compact="isSmallDesktop" />
                     <AppearanceToggle v-if="!isMobileOrTablet" />
-                    <NotificationBell v-if="user" :touch-target="isMobileOrTablet" />
+                    <NotificationBell v-if="user || (page.props.guestAccount && !isMobileOrTablet)" :touch-target="isMobileOrTablet" />
                     <AppLocaleSelect v-if="!isMobileOrTablet" variant="ghost" :flag-only="isSmallDesktop" />
                     <UserMenuV2 :compact="compactAccountMenu" :mobile="isMobileOrTablet" />
                 </template>

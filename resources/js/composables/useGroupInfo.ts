@@ -1,12 +1,12 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { GroupDashboardGroup } from '@/Types/Groups'
+import type { GroupHomeProfile } from '@/Types/Groups'
 
 const languageLabels: Record<string, string> = {
     en: 'English', de: 'Deutsch', fr: 'Français', ja: '日本語',
 }
 
-export function useGroupInfo(group: () => GroupDashboardGroup) {
+export function useGroupInfo(group: () => GroupHomeProfile) {
     const { t } = useI18n()
     const languagesText = computed(() => (group().preferred_languages ?? [])
         .map(value => languageLabels[value] ?? value.toUpperCase()).join(', '))

@@ -40,11 +40,26 @@ class Character extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'verification_generation' => 'integer',
+        'qualifying_run_count' => 'integer',
         'expires_at' => 'datetime',
         'verified_at' => 'datetime',
         'claimed_at' => 'datetime',
         'lodestone_refreshed_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (Character $character) {
+            if ($character->isDirty('user_id')) {
+                if ($character->qualifying_run_count === 3 && ! $character->isClaimed()) {
+                    $character->verified_at = null;
+                }
+                $character->verification_generation = (int) $character->getOriginal('verification_generation') + 1;
+                $character->qualifying_run_count = 0;
+            }
+        });
+    }
 
     /**
      * Get the user that owns the character.

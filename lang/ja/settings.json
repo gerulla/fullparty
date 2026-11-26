@@ -233,6 +233,14 @@
         }
     },
     "discord_integration": {
+        "feedback": {
+            "discord_app_user_installed": "DiscordアカウントをFullPartyに連携しました。",
+            "discord_app_guild_installed": "DiscordサーバーにFullPartyを追加しました。",
+            "cancelled": "Discordの認可をキャンセルしました。このページからもう一度試せます。",
+            "discord_app_oauth_invalid_state": "Discordの認可リクエストは期限切れか無効です。このページからやり直してください。",
+            "discord_app_oauth_failed": "Discordの認可を完了できませんでした。もう一度お試しください。",
+            "discord_app_already_linked": "このDiscordアカウントは別のFullPartyアカウントと連携済みです。別のDiscordアカウントでお試しください。"
+        },
         "title": "Discordでランの最新情報を確認",
         "description": "FullPartyアプリを連携すると、パーティとの会話に使っているDiscordで便利な更新情報を受け取れます。",
         "benefits": {

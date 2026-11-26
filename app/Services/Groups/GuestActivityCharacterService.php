@@ -3,14 +3,20 @@
 namespace App\Services\Groups;
 
 use App\Models\Character;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 final class GuestActivityCharacterService
 {
+    public function protectedCharacters(): Builder
+    {
+        return Character::query()->where(fn (Builder $query) => $query
+            ->whereNotNull('user_id')->orWhereNotNull('verified_at')->orWhereNotNull('claimed_at'));
+    }
+
     public function ensureEligible(array $applicant): void
     {
-        if (Character::query()->where('lodestone_id', $applicant['lodestone_id'])
-            ->where(fn ($query) => $query->whereNotNull('verified_at')->orWhereNotNull('claimed_at'))->exists()) {
+        if ($this->protectedCharacters()->where('lodestone_id', $applicant['lodestone_id'])->exists()) {
             $this->rejectOwnedCharacter();
         }
     }
@@ -29,7 +35,7 @@ final class GuestActivityCharacterService
         ]);
 
         $character = Character::query()->where('lodestone_id', $applicant['lodestone_id'])->lockForUpdate()->firstOrFail();
-        if ($character->verified_at !== null || $character->claimed_at !== null) {
+        if ($character->user_id !== null || $character->verified_at !== null || $character->claimed_at !== null) {
             $this->rejectOwnedCharacter();
         }
 
@@ -49,7 +55,7 @@ final class GuestActivityCharacterService
     private function rejectOwnedCharacter(): never
     {
         throw ValidationException::withMessages([
-            'guest_applicant.lodestone_id' => __('errors.this_character_is_already_claimed_by_a_verified_fullparty_account'),
+            'guest_applicant.lodestone_id' => __('errors.guest_character_linked'),
         ]);
     }
 }

@@ -22,13 +22,12 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    app()->instance('env', 'local');
+    app()->instance('env', 'production');
     Queue::fake();
     Http::preventStrayRequests();
     Cache::flush();
     $this->user = User::factory()->create();
     $this->actingAs($this->user);
-    // Local preview routes need local mode, so the usual testing-only CSRF bypass is off.
     $this->withSession(['_token' => 'onboarding-test-csrf'])->withHeader('X-CSRF-TOKEN', 'onboarding-test-csrf');
 });
 
@@ -60,6 +59,7 @@ function linkOnboardingXivAuth(User $user): void
 it('groups the home world picker by datacenter without losing available worlds', function () {
     $this->get(route('characters.create'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('V2/Characters/Create')
+        ->where('theme_preview_enabled', false)
         ->where('worldGroups', function ($groups) {
             $groups = collect($groups);
             expect($groups->pluck('datacenter')->all())->toContain('Light', 'Chaos')
@@ -273,12 +273,7 @@ it('restricts refresh and the claim placeholder to the character owner', functio
     $this->get(route('characters.claim', $owned))->assertOk()->assertInertia(fn (Assert $page) => $page->component('V2/Characters/Claim'));
 });
 
-it('protects onboarding endpoints from guests and production access', function () {
-    app()->instance('env', 'production');
-    $this->getJson(route('characters.onboarding.search', ['name' => 'Tester']))->assertNotFound();
-    $this->getJson(route('characters.onboarding.xivauth'))->assertNotFound();
-    $this->postJson(route('characters.onboarding.store'), ['method' => 'lodestone', 'lodestone_id' => '12345678'])->assertNotFound();
-    app()->instance('env', 'local');
+it('requires sign-in to search and add characters', function () {
     auth()->logout();
     $this->getJson(route('characters.onboarding.search', ['name' => 'Tester']))->assertUnauthorized();
     $this->postJson(route('characters.onboarding.store'), ['method' => 'lodestone', 'lodestone_id' => '12345678'])->assertUnauthorized();

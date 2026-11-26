@@ -8,9 +8,9 @@ import { availableActivityTypes } from '@/utils/activityTypes'
 import { groupDashboardDays } from '@/utils/groupDashboardSchedule'
 import { groupRunCard } from '@/utils/groupRunCards'
 import { isActiveRunParticipation } from '@/utils/runParticipationMeta'
-import type { GroupDashboardGroup } from '@/Types/Groups'
+import type { GroupHomeGroup } from '@/Types/Groups'
 
-const props = defineProps<{ group: GroupDashboardGroup; now: Date }>()
+const props = defineProps<{ group: GroupHomeGroup; now: Date }>()
 const { t } = useI18n()
 const { displayTimeZone, displayTimeZoneLabel } = useDateTimeFormat()
 const selectedTypeId = ref<number | null>(null)

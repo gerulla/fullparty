@@ -322,7 +322,7 @@ class CharacterProfileRefreshService
             ->get()
             ->mapWithKeys(function (CharacterClass $characterClass) use ($existingProgress, $extraData) {
                 $existing = $existingProgress->get($characterClass->id);
-                $level = (int) ($extraData[sprintf('job.%s.level', strtolower($characterClass->shorthand))] ?? 0);
+                $level = (int) ($extraData[$characterClass->lodestoneLevelKey()] ?? 0);
 
                 return [
                     $characterClass->id => [
@@ -346,7 +346,7 @@ class CharacterProfileRefreshService
             ->get()
             ->mapWithKeys(function (PhantomJob $phantomJob) use ($existingProgress, $extraData) {
                 $existing = $existingProgress->get($phantomJob->id);
-                $currentLevel = (int) ($extraData[sprintf('phantom.%s.level', $this->normalizeOccultSlug($phantomJob->name))] ?? 0);
+                $currentLevel = (int) ($extraData[$phantomJob->lodestoneLevelKey()] ?? 0);
 
                 return [
                     $phantomJob->id => [
@@ -427,13 +427,5 @@ class CharacterProfileRefreshService
                 ['key' => 'index', 'kills' => 0, 'progress' => 0],
             ],
         ];
-    }
-
-    private function normalizeOccultSlug(string $value): string
-    {
-        $normalized = strtolower(trim($value));
-        $normalized = preg_replace('/^phantom\s+/i', '', $normalized);
-
-        return str_replace(' ', '_', $normalized);
     }
 }

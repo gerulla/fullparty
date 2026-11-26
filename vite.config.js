@@ -22,13 +22,14 @@ export default defineConfig({
         ui({
             router: 'inertia',
             theme: {
-                colors: ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral', 'brand', 'imminent']
+                colors: ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral', 'brand', 'imminent', 'bookmarked']
             },
             ui: {
                 colors: {
                     primary: 'brand',
                     brand: 'brand',
                     imminent: 'orange',
+                    bookmarked: 'teal',
                     neutral: 'neutral'
                 },
                 card: {

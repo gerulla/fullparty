@@ -27,6 +27,7 @@ it('creates and displays a commendation and records an informational audit event
 
     $note = GroupUserNote::query()->sole();
     expect($note->severity)->toBe(GroupUserNote::SEVERITY_COMMENDATION);
+    expect($note->is_shared_with_groups)->toBeFalse();
     $this->getJson(route('groups.members.notes.show', [$this->group, $this->member]))
         ->assertOk()->assertJsonPath('member.notes.current_group.0.severity', 'commendation');
     $audit = AuditLog::query()->where('action', 'group.member.note.created')->sole();
@@ -37,7 +38,7 @@ it('creates and displays a commendation and records an informational audit event
 it('allows authors to change an existing note to and from a commendation', function () {
     $note = GroupUserNote::create([
         'group_id' => $this->group->id, 'user_id' => $this->member->id, 'author_user_id' => $this->owner->id,
-        'severity' => 'info', 'body' => 'Original context.', 'is_shared_with_groups' => false,
+        'severity' => 'info', 'body' => 'Original context.', 'is_shared_with_groups' => true,
     ]);
     foreach (['commendation', 'info'] as $severity) {
         $this->actingAs($this->owner)->put(route('groups.members.notes.update', [$this->group, $note]), [
@@ -46,9 +47,13 @@ it('allows authors to change an existing note to and from a commendation', funct
         expect($note->fresh()->severity)->toBe($severity);
     }
     expect(AuditLog::query()->where('action', 'group.member.note.updated')->count())->toBe(2);
+    expect($note->fresh()->is_shared_with_groups)->toBeTrue();
+    $this->getJson(route('groups.members.notes.show', [$this->group, $this->member]))
+        ->assertJsonPath('member.notes.current_group.0.is_shared_with_groups', false);
 });
 
 it('shares only explicitly shared commendations from other groups', function () {
+    config(['group_notes.sharing_enabled' => true]);
     $other = Group::factory()->create();
     foreach ([true, false] as $shared) {
         GroupUserNote::create([

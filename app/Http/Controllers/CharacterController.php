@@ -510,6 +510,7 @@ class CharacterController extends Controller
             'lodestone_id' => $character->lodestone_id,
             'avatar_url' => $character->avatar_url,
             'verified_at' => $character->verified_at,
+            'qualifying_run_count' => $character->qualifying_run_count,
             'claimed_at' => $character->claimed_at,
             'add_method' => $character->add_method,
             'classes' => $characterClasses->map(function (CharacterClass $characterClass) use ($character, $classProgress) {

@@ -33,6 +33,7 @@ export function useAdminNavigation() {
         {
             label: t('navigation.admin_panel.community'), icon: 'i-lucide-users',
             links: [
+                link('navigation.sidebar.character_transfer', 'admin.character-transfer.index', 'i-lucide-arrow-right-left'),
                 link('navigation.sidebar.system_notifications', 'admin.system-notifications.index', 'i-lucide-megaphone', ['admin.system-notifications.*']),
                 link('changelog.title', 'admin.changelog.index', 'i-lucide-scroll-text', ['admin.changelog.*']),
                 link('forms.title', 'admin.forms.index', 'i-lucide-clipboard-list', ['admin.forms.*']),

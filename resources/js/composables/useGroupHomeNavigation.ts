@@ -50,6 +50,8 @@ export function useGroupHomeNavigation(group: () => GroupNavigationContext) {
             add('settings', 'groups.dashboard.settings', 'i-lucide-settings-2', t('groups.index.navigation.settings'))
         }
         const availability = links.get('availability')
+        const participants = links.get('past_participants')
+        if (participants) participants.badge = t('groups.dashboard.navigation.staff_only')
         if (availability && current.features?.availability_minimum_role === 'moderator') {
             availability.badge = t('groups.dashboard.navigation.staff_only')
         }
@@ -71,7 +73,7 @@ export function useGroupHomeNavigation(group: () => GroupNavigationContext) {
             ...direct('home').map(link => ({ ...link, icon: 'i-lucide-house' })),
             ...direct('activities').map(link => ({ ...link, label: t('groups.dashboard.navigation.run_calendar'), icon: 'i-lucide-calendar-days' })),
             ...direct('resources'),
-            ...menu('members', 'i-lucide-users', pick('members', 'availability'), t('groups.dashboard.navigation.community')),
+            ...menu('members', 'i-lucide-users', pick('members', 'past_participants', 'availability'), t('groups.dashboard.navigation.community')),
             ...menu('insights', 'i-lucide-chart-no-axes-combined', pick('statistics', 'leaderboard', 'legacy_leaderboard')),
             ...menu('manage', 'i-lucide-settings', pick('manage_resources', 'content_customization', 'membership_applications', 'application_form', 'audit_log', 'settings')),
         ]

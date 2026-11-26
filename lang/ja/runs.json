@@ -1,5 +1,9 @@
 {
   "browse": {
+    "guest_access": {
+      "allowed": "ゲスト参加可",
+      "sign_in_required": "ログイン必須"
+    },
     "bookmark_error": "ブックマークを更新できませんでした。もう一度お試しください。",
     "title": "募集を探す",
     "search_placeholder": "募集、グループ、コンテンツを検索",

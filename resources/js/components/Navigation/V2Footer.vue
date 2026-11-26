@@ -50,7 +50,7 @@ const sections = computed(() => [
     <footer class="shrink-0 border-t border-default bg-elevation-1 px-4 py-8 text-sm text-muted dark:bg-elevation-2 sm:px-6 lg:px-8">
         <div class="grid grid-cols-2 gap-6 md:grid-cols-3 md:gap-8 lg:grid-cols-4">
             <div class="flex min-w-0 items-center justify-center max-md:col-start-2 max-md:row-start-1 md:col-span-3 lg:col-span-1">
-                <Link :href="route('dashboard', { locale })" class="inline-flex w-64 max-w-full rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:w-72">
+                <Link :href="route(page.props.auth?.user || page.props.guestAccount ? 'dashboard' : 'dashboard.runs.index', { locale })" class="inline-flex w-64 max-w-full rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:w-72">
                     <span class="inline-flex w-full" :class="{ 'bg-brand-950 mask-contain mask-center mask-no-repeat': !isDark }"
                         :style="isDark ? undefined : { maskImage: `url(${logoUrl})` }">
                         <img :src="logoUrl" alt="FullParty" class="h-auto w-full object-contain" :class="{ 'opacity-0': !isDark }">

@@ -137,7 +137,7 @@ it('keeps upcoming application decisions distinct from active roster placement',
     $row = app(V2HomeDataService::class)->applications($this->user)[0];
     expect($row['status'])->toBe($status)->and($row['display_status'])->toBe($expected);
 })->with([
-    'approved without a placement' => ['approved', null, 'approved'],
+    'approved without a placement' => ['approved', null, 'pending'],
     'assigned to roster' => ['approved', 'roster', 'assigned'],
     'assigned to bench' => ['on_bench', 'bench', 'on_bench'],
     'pending' => ['pending', null, 'pending'],
@@ -158,7 +158,7 @@ it('shows recorded historical participation without assuming every approved appl
     'missing fill in' => ['missing', 'fill_in', true, 'missing'],
     'standby' => ['assigned', 'bench', false, 'on_bench'],
     'no attendance recorded' => ['assigned', 'roster', false, 'assigned'],
-    'removed without attendance' => ['assigned', 'roster', true, 'approved'],
+    'removed without attendance' => ['assigned', 'roster', true, 'pending'],
 ]);
 
 it('uses the latest assignment for the selected character rather than earlier missing or another characters attendance', function () {

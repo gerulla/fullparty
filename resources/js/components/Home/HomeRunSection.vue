@@ -4,12 +4,12 @@ import { computed } from 'vue'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
-import type { V2HomeRunCard } from '../../Types/V2Home'
+import type { RunCardData } from '@/Types/RunCards'
 import RunCarousel from '@/components/Runs/RunCarousel.vue'
 import RunCarouselSkeleton from '@/components/Home/RunCarouselSkeleton.vue'
 
 const props = defineProps<{
-	runs?: V2HomeRunCard[]
+	runs?: RunCardData[]
 	loading?: boolean
     title: string
     loadingLabel?: string

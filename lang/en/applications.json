@@ -1,5 +1,8 @@
 {
   "title": "My Applications",
+  "search": "Search applications",
+  "load_more": "Load more",
+  "load_error": "Couldn’t load applications.",
   "subtitle": "Keep track of the runs you’ve applied for and what’s coming up next.",
   "empty_title": "No applications yet",
   "empty_description": "Once you apply to runs, they will show up here from newest to oldest.",

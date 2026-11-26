@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
+use App\Services\Characters\ParticipationVerification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +16,7 @@ class ActivitySlotAttendanceService
     public function __construct(
         private readonly ActivityRosterLock $rosterLock,
         private readonly ActivitySlotStateTokenService $stateTokens,
+        private readonly ParticipationVerification $verification,
     ) {}
 
     /**
@@ -245,6 +247,7 @@ class ActivitySlotAttendanceService
                 'marked_missing_by_user_id' => $markedByUserId,
                 'ended_at' => now(),
             ]);
+            $this->verification->attendance($slot, $assignment, null);
 
             $slot->update([
                 'assigned_character_id' => null,
@@ -322,6 +325,7 @@ class ActivitySlotAttendanceService
                 'checked_in_at' => null,
                 'checked_in_by_user_id' => null,
             ]);
+            $this->verification->attendance($slot, $assignment, null);
 
             return $assignment->fresh();
         });
@@ -370,6 +374,7 @@ class ActivitySlotAttendanceService
                 'checked_in_at' => now(),
                 'checked_in_by_user_id' => $checkedInByUserId,
             ]);
+            $this->verification->attendance($slot, $assignment, $checkedInByUserId);
 
             return $assignment->fresh();
         });

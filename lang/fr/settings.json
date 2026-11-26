@@ -233,6 +233,14 @@
         }
     },
     "discord_integration": {
+        "feedback": {
+            "discord_app_user_installed": "Votre compte Discord est maintenant connecté à FullParty.",
+            "discord_app_guild_installed": "FullParty a été ajouté à votre serveur Discord.",
+            "cancelled": "L’autorisation Discord a été annulée. Vous pouvez réessayer ici.",
+            "discord_app_oauth_invalid_state": "Cette demande d’autorisation Discord a expiré ou n’est plus valide. Recommencez depuis cette page.",
+            "discord_app_oauth_failed": "FullParty n’a pas pu terminer l’autorisation Discord. Veuillez réessayer.",
+            "discord_app_already_linked": "Ce compte Discord est déjà associé à un autre compte FullParty. Réessayez avec un autre compte Discord."
+        },
         "title": "Suivez vos runs depuis Discord",
         "description": "Connectez l’application FullParty pour recevoir des informations utiles là où vous discutez déjà avec votre groupe.",
         "benefits": {

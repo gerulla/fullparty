@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppearance } from '@/composables/useAppearance'
 import { characterTowerSummary } from '@/utils/characterTowerSummary'
 import { characterVerificationStatus } from '@/utils/characterVerificationStatus'
+import ParticipationProgress from './ParticipationProgress.vue'
 import { characterClassTranslationKey, translateJobName } from '@/utils/characterJobTranslations'
 import type { AccountCharacter } from '../../Types/Characters'
 
@@ -43,6 +44,7 @@ const towers = computed(() => [
             <p class="mt-1 text-sm text-muted">{{ [character.world, character.datacenter].filter(Boolean).join(' · ') }}</p>
         </div>
 
+        <ParticipationProgress v-if="!character.claimed_at" :count="character.qualifying_run_count" class="mb-4" />
         <dl class="space-y-3 border-y border-elevation-3 py-4 text-sm dark:border-elevation-7">
             <div class="flex items-start justify-between gap-3">
                 <dt class="text-muted">{{ t('characters.card.knowledge_level') }}</dt>

@@ -1,3 +1,5 @@
+export type RunVerificationStatus = 'valid' | 'pending' | 'invalid'
+
 export type CharacterIdentity = {
     id: number
     name: string
@@ -9,6 +11,8 @@ export type CharacterIdentity = {
     verified_at: string | null
     claimed_at: string | null
 }
+
+export type CharacterPickerOption = Omit<CharacterIdentity, 'lodestone_id'>
 
 export type CharacterClassProgress = {
     id: number
@@ -38,6 +42,7 @@ export type CharacterTowerProgress = {
 }
 
 export type AccountCharacter = CharacterIdentity & {
+    qualifying_run_count: number
     add_method: string | null
     classes: CharacterClassProgress[]
     occult: {

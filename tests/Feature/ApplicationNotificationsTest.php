@@ -237,9 +237,10 @@ it('notifies the run host and applicant when an authenticated user submits an ap
         'answers' => [
             'experience' => 'Ready to prog.',
         ],
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     $event = NotificationEvent::query()->where('type', 'applications.new_for_review')->sole();
@@ -321,9 +322,10 @@ it('aggregates moderator new-application notifications per activity until they a
         'answers' => [
             'experience' => 'Fresh applicant.',
         ],
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     $this->actingAs($secondApplicant);
@@ -336,9 +338,10 @@ it('aggregates moderator new-application notifications per activity until they a
         'answers' => [
             'experience' => 'Second applicant.',
         ],
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     expect(NotificationEvent::query()->where('type', 'applications.new_for_review')->count())->toBe(2)
@@ -375,9 +378,10 @@ it('aggregates moderator new-application notifications per activity until they a
         'answers' => [
             'experience' => 'Third applicant.',
         ],
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     expect(NotificationEvent::query()->where('type', 'applications.new_for_review')->count())->toBe(3)

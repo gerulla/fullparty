@@ -233,6 +233,14 @@
     }
   },
   "discord_integration": {
+    "feedback": {
+      "discord_app_user_installed": "Your Discord account is now connected to FullParty.",
+      "discord_app_guild_installed": "FullParty was added to your Discord server.",
+      "cancelled": "Discord authorization was cancelled. You can try again here.",
+      "discord_app_oauth_invalid_state": "This Discord authorization request expired or is no longer valid. Start again from this page.",
+      "discord_app_oauth_failed": "FullParty couldn’t complete Discord authorization. Please try again.",
+      "discord_app_already_linked": "This Discord account is already connected to another FullParty account. Try again with a different Discord account."
+    },
     "title": "Keep up with your runs in Discord",
     "description": "Connect the FullParty app to receive useful updates where you already chat with your party.",
     "benefits": {

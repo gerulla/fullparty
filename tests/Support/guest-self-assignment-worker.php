@@ -34,7 +34,7 @@ DB::statement("SET lock_timeout TO '15s'");
 
 try {
     $run = Activity::findOrFail($input['activity_id']);
-    app(GuestSelfAssignmentService::class)->assign($run->group, $run, ActivitySlot::findOrFail($input['slot_id']), $input['input']);
+    app(GuestSelfAssignmentService::class)->assign($run->group, $run, ActivitySlot::findOrFail($input['slot_id']), $input['input'], hash('sha256', random_bytes(32)));
     echo json_encode(['status' => 201]);
 } catch (ValidationException $exception) {
     echo json_encode(['status' => 422]);

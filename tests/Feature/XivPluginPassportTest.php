@@ -6,7 +6,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Contracts\ApprovedDeviceAuthorizationResponse;
+use Laravel\Passport\Passport;
 
 uses(RefreshDatabase::class);
 
@@ -28,22 +30,37 @@ it('sends plugin user codes into Passport device authorization', function () {
         ]));
 });
 
-it('keeps invalid plugin user codes on the xivplugin page', function () {
+it('redisplays an expired code with a field error so it can be corrected', function () {
     $this->actingAs(User::factory()->create());
+    $client = app(ClientRepository::class)->createDeviceAuthorizationGrantClient('FullParty XIV Plugin', false);
+    Passport::deviceCode()->forceFill([
+        'id' => str_repeat('a', 80),
+        'client_id' => $client->id,
+        'user_code' => 'BCDFGHJK',
+        'scopes' => ['xivplugin:read'],
+        'revoked' => false,
+        'expires_at' => now()->subMinute(),
+    ])->save();
 
-    $this->get(route('xivplugin.device.authorize', ['user_code' => 'BAD-CODE']))
-        ->assertRedirect(route('xivplugin.device'))
-        ->assertSessionHasErrors(['user_code']);
+    $this->get(route('xivplugin.device.authorize', ['user_code' => 'BCDF-GHJK']))
+        ->assertRedirect(route('xivplugin.device'));
+
+    $this->get(route('xivplugin.device'))->assertInertia(fn (Assert $page) => $page
+        ->component('auth/XivPlugin/DeviceCode')
+        ->where('prefilledUserCode', 'BCDF-GHJK')
+        ->where('errors.user_code', __('xivplugin.device.invalid_code')));
 });
 
-it('sends approved plugin connections to the user dashboard', function () {
+it('returns approved plugin connections to the confirmation screen', function () {
     $request = Request::create(route('xivplugin.device.authorize'), 'POST');
     $request->setLaravelSession(app('session.store'));
 
     $response = app(ApprovedDeviceAuthorizationResponse::class)->toResponse($request);
 
-    expect($response->getTargetUrl())->toBe(route('dashboard'))
-        ->and($request->session()->get('status'))->toBe('authorization-approved');
+    expect($response->getTargetUrl())->toBe(route('xivplugin.device'));
+    $this->get($response->getTargetUrl())->assertInertia(fn (Assert $page) => $page
+        ->component('auth/XivPlugin/DeviceCode')
+        ->where('status', 'authorization-approved'));
 });
 
 it('returns the authenticated plugin user summary', function () {

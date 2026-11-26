@@ -5,7 +5,7 @@ import { usePage } from '@inertiajs/vue3';
 import type { QueueApplication } from '@/Types/ActivityQueue';
 import type { LocalizedText } from '@/Types/Common';
 import { localizedValue } from '@/utils/localizedValue';
-import { preferredClassChips } from '@/utils/preferredClassChips';
+import ApplicationJobAnswer from './ApplicationJobAnswer.vue';
 import { translateCharacterClassName, translatePhantomJobName, translateRaidPositionName } from '@/utils/characterJobTranslations';
 
 const props = defineProps<{ application: QueueApplication }>();
@@ -83,50 +83,17 @@ const positionAnswer = computed(() => props.application?.answers.find((answer) =
 	(answer.source === 'raid_positions' || answer.source === 'static_options')
 	&& answer.question_key.toLowerCase().includes('position')
 )) ?? null);
-const classDisplayItems = computed(() => preferredClassChips(classAnswer.value?.display_items ?? [], classAnswer.value?.complete_roles).map((item) => ({
-	...item,
-	label: item.omniKey ? t(`groups.activities.management.queue.modal.inspector.omni.${item.omniKey}`) : translateCharacterClassName(t, { name: item.label }, item.label),
-    tooltip: item.omniKey ? item.classNames.map(name => translateCharacterClassName(t, { name }, name)).join(', ') : undefined,
-})));
-const phantomDisplayItems = computed(() => (phantomAnswer.value?.display_items ?? []).map((item) => ({
-	...item,
-	label: translatePhantomJobName(t, { name: item.label }, item.label),
-})));
 
 </script>
 
 <template>
     <div class="space-y-5 text-sm">
-        <section v-if="classAnswer" class="space-y-3">
-            <h3 class="text-xs font-medium text-muted">{{ localizedText(classAnswer.question_label, classAnswer.question_key) }}</h3>
-            <div class="flex flex-wrap gap-1.5">
-                <UTooltip v-for="item in classDisplayItems" :key="item.key" :text="item.tooltip" :disabled="!item.tooltip">
-                    <UBadge color="neutral" variant="outline" :class="item.border" class="max-w-full gap-1.5 px-2 py-1 font-normal whitespace-normal" :tabindex="item.omniKey ? 0 : undefined">
-                        <img v-if="item.icon" :src="item.icon" alt="" class="size-4 shrink-0 object-contain">
-                        <span class="[overflow-wrap:anywhere]">{{ item.label }}</span>
-                    </UBadge>
-                </UTooltip>
-                <span v-if="!classDisplayItems.length" class="text-muted">{{ classAnswer.display_values.join(', ') || '-' }}</span>
-            </div>
-        </section>
-        <UCollapsible v-if="phantomAnswer" :default-open="phantomDisplayItems.length > 0 || phantomAnswer.display_values.length > 0" class="border-y border-default">
-            <UButton color="neutral" variant="ghost" class="group w-full justify-between px-0 py-3 text-left font-normal whitespace-normal">
-                <span class="min-w-0 [overflow-wrap:anywhere]">{{ localizedText(phantomAnswer.question_label, phantomAnswer.question_key) }}</span>
-                <span class="flex shrink-0 items-center gap-2">
-                    <UBadge :label="String(phantomDisplayItems.length || phantomAnswer.display_values.length)" color="neutral" variant="soft" size="xs" />
-                    <UIcon name="i-lucide-chevron-down" class="size-4 transition-transform group-data-[state=open]:rotate-180" />
-                </span>
-            </UButton>
-            <template #content>
-                <div class="grid grid-cols-2 gap-x-4 gap-y-3 pb-4 text-xs">
-                    <div v-for="item in phantomDisplayItems" :key="item.label" class="flex min-w-0 items-center gap-2">
-                        <img v-if="item.transparent_icon_url || item.icon_url" :src="item.transparent_icon_url || item.icon_url || undefined" alt="" class="size-4 shrink-0 object-contain">
-                        <span class="[overflow-wrap:anywhere]">{{ item.label }}</span>
-                    </div>
-                    <p v-if="!phantomDisplayItems.length" class="col-span-2">{{ phantomAnswer.display_values.join(', ') || '-' }}</p>
-                </div>
-            </template>
-        </UCollapsible>
+        <ApplicationJobAnswer v-if="classAnswer" source="character_classes"
+            :label="localizedText(classAnswer.question_label, classAnswer.question_key)" :items="classAnswer.display_items"
+            :complete-roles="classAnswer.complete_roles" :fallback-values="classAnswer.display_values" />
+        <ApplicationJobAnswer v-if="phantomAnswer" source="phantom_jobs"
+            :label="localizedText(phantomAnswer.question_label, phantomAnswer.question_key)" :items="phantomAnswer.display_items"
+            :fallback-values="phantomAnswer.display_values" />
         <dl class="grid grid-cols-2 gap-x-6 gap-y-5">
             <div v-if="positionAnswer" class="min-w-0">
                 <dt class="mb-1.5 text-xs text-muted">{{ localizedText(positionAnswer.question_label, positionAnswer.question_key) }}</dt>

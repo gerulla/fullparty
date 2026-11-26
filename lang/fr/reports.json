@@ -1,4 +1,23 @@
 {
+  "acknowledge": "J’ai pris connaissance",
+  "mine": {
+    "details": "Votre explication",
+    "title": "Mes signalements",
+    "description": "Suivez vos signalements et consultez les décisions de la modération.",
+    "pending": "En cours",
+    "resolved": "Traités",
+    "load_more": "Charger plus de signalements",
+    "empty_pending": "Vous n’avez aucun signalement en cours.",
+    "empty_resolved": "Vous n’avez aucun signalement traité.",
+    "submitted": "Envoyé le {date}",
+    "decision": "Décision du {date}",
+    "stage": {
+      "new": "Reçu",
+      "in_review": "En cours d’examen",
+      "awaiting_feedback": "Réponse en préparation",
+      "resolved": "Traité"
+    }
+  },
   "owner_notice_title": "Une mise à jour concernant votre contenu",
   "owner_notice_description": "Un administrateur a modifié la visibilité d’un contenu que vous gérez.",
   "hidden_editor_notice": "Cette ressource est masquée par un administrateur. Vous pouvez enregistrer et publier des corrections, mais seul un administrateur peut la rendre à nouveau visible.",
@@ -87,7 +106,7 @@
     "feedback_mismatch": "Choisissez une réponse correspondant à la mesure de modération enregistrée.",
     "rate_limit": "Trop de signalements. Veuillez réessayer plus tard.",
     "submit": "Votre signalement n'a pas pu être envoyé. Vérifiez que le contenu est toujours disponible et réessayez.",
-    "acknowledge": "Votre confirmation n'a pas pu être enregistrée. Veuillez essayer de fermer ce message à nouveau.",
+    "acknowledge": "Votre confirmation n’a pas pu être enregistrée. Veuillez réessayer.",
     "load": "Impossible de charger ce dossier. Veuillez réessayer.",
     "action": "L'action n'a pas pu être effectuée. Rechargez le dossier et vérifiez votre sélection.",
     "session_expired": "Votre session a expiré. Actualisez cette page et réessayez."

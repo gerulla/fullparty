@@ -25,7 +25,7 @@ export function useGroupDashboardNavigation(group: () => GroupNavigationContext)
             const targetPath = href.split('?')[0]
             return {
                 key, label: t(`groups.index.navigation.${key}`), icon, href,
-                active: (path === targetPath || (!exact && path.startsWith(`${targetPath}/`)))
+                    active: (path === targetPath || (key === 'home' && page.component === 'Groups/Invite') || (!exact && path.startsWith(`${targetPath}/`)))
                     && (!contentType || new URLSearchParams(page.url.split('?')[1]).get('type') === contentType),
             }
         }
@@ -37,6 +37,7 @@ export function useGroupDashboardNavigation(group: () => GroupNavigationContext)
                     link('home', 'groups.dashboard', 'i-lucide-layout-dashboard', true),
                     link('activities', 'groups.dashboard.activities.index', 'i-lucide-calendar-range'),
                     ...(permissions.can_view_members ? [link('members', 'groups.dashboard.members', 'i-lucide-users')] : []),
+                    ...(permissions.can_manage_members ? [link('past_participants', 'groups.dashboard.past-participants', 'i-lucide-history')] : []),
                     ...(resources ? [link('resources', 'groups.dashboard.resources.index', 'i-lucide-book-open-text')] : []),
                     ...(availability ? [link('availability', 'groups.dashboard.availability', 'i-lucide-calendar-clock')] : []),
                 ],

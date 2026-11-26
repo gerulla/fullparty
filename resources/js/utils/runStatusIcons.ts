@@ -19,8 +19,9 @@ const RUN_STATUS_ICONS = {
     missing: 'i-lucide-user-round-x',
     declined: 'i-lucide-circle-x',
     withdrawn: 'i-lucide-undo-2',
+    bookmarked: 'i-lucide-bookmark-check',
     unknown: 'i-lucide-calendar-range',
-} as const satisfies Record<ActivityStatus | RunParticipationStatus | 'unknown', string>
+} as const satisfies Record<ActivityStatus | RunParticipationStatus | 'bookmarked' | 'unknown', string>
 
 export function getRunStatusIcon(status: string | null | undefined): string {
     return status && Object.hasOwn(RUN_STATUS_ICONS, status)

@@ -40,6 +40,36 @@ it('generates a separate user install authorization url', function () {
         ->and($location)->toContain('redirect_uri=http%3A%2F%2Ffullparty.test%2Fauth%2Fdiscord-app%2Fuser%2Fcallback');
 });
 
+it('returns a cancelled Discord request to its originating settings section', function (string $flow) {
+    Http::fake();
+    $settings = $flow === 'user'
+        ? route('settings', ['section' => 'discord'])
+        : route('groups.dashboard.settings', ['group' => 'starlight', 'section' => 'discord']);
+
+    $this->actingAs(User::factory()->create())
+        ->withSession([
+            "discord_app_{$flow}_install_state" => 'state-token',
+            "discord_app_{$flow}_install_return_to" => $settings,
+        ])->get(route("discord-app.{$flow}.callback", ['state' => 'state-token', 'error' => 'access_denied']))
+        ->assertRedirect($settings)
+        ->assertSessionHas('flash_data.discord_install_cancelled', true);
+
+    Http::assertNothingSent();
+})->with(['user', 'guild']);
+
+it('returns a Discord connection error to settings when the provider is unreachable', function () {
+    Http::fake(['discord.com/*' => Http::failedConnection()]);
+    $settings = route('settings', ['section' => 'discord']);
+
+    $this->actingAs(User::factory()->create())
+        ->withSession([
+            'discord_app_user_install_state' => 'state-token',
+            'discord_app_user_install_return_to' => $settings,
+        ])->get(route('discord-app.user.callback', ['state' => 'state-token', 'code' => 'example']))
+        ->assertRedirect($settings)
+        ->assertSessionHasErrors(['error' => 'discord_app_oauth_failed']);
+});
+
 it('stores a user install from the discord app callback and advances onboarding', function () {
     $user = User::factory()->create();
 

@@ -15,7 +15,7 @@ const props = defineProps<{
 	groupSlug: string
 	canSelfAssign: boolean
 	previewOnly: boolean
-	hasVerifiedCharacters: boolean
+	hasCharacters: boolean
 	viewerAssignedSlotId: number | null
 	pendingSlotId: number | null
 }>()
@@ -212,7 +212,7 @@ watch(
 									:role-highlights="!plainDpsEnabled"
 									:can-self-assign="canSelfAssign"
 									:preview-only="previewOnly"
-									:has-verified-characters="hasVerifiedCharacters"
+									:has-characters="hasCharacters"
 									:viewer-assigned-slot-id="viewerAssignedSlotId"
 									:is-pending="pendingSlotId === slot.id"
 									@assign="emit('assign', $event)"
@@ -259,7 +259,7 @@ watch(
 									:role-highlights="!plainDpsEnabled"
 									:can-self-assign="canSelfAssign"
 									:preview-only="previewOnly"
-									:has-verified-characters="hasVerifiedCharacters"
+									:has-characters="hasCharacters"
 									:viewer-assigned-slot-id="viewerAssignedSlotId"
 									:is-pending="pendingSlotId === group.slots[rowIndex - 1].id"
 									@assign="emit('assign', $event)"
@@ -291,7 +291,7 @@ watch(
 				:role-highlights="roleHighlights"
 				:can-self-assign="canSelfAssign"
 				:preview-only="previewOnly"
-				:has-verified-characters="hasVerifiedCharacters"
+				:has-characters="hasCharacters"
 				:viewer-assigned-slot-id="viewerAssignedSlotId"
 				:is-pending="pendingSlotId === slot.id"
 				@assign="emit('assign', $event)"

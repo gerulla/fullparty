@@ -12,7 +12,6 @@ final class CharacterTransferCompletionController extends Controller
 {
     public function store(Request $request, CharacterTransfer $transfer, CharacterTransferCompletionService $completion): JsonResponse
     {
-        abort_unless(app()->environment('local'), 404);
         abort_unless((int) $transfer->to_user_id === (int) $request->user()->id
             && (int) $transfer->character?->user_id === (int) $request->user()->id, 404);
         $data = $request->validate([

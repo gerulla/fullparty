@@ -40,6 +40,6 @@ class GroupPersonalInvitationController extends Controller
         $this->invitations->decline($invite, $request->user());
 
         return $request->expectsJson() ? response()->json(['status' => 'declined'])
-            : redirect()->route('groups.invites.show', $token);
+            : redirect()->route('groups.index');
     }
 }

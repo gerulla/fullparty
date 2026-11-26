@@ -56,7 +56,7 @@ it('lets moderators publish persistent party finder info to placed run users', f
     $this->actingAs($approvedUser)
         ->get(route('account.applications'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('featuredApplication.activity.party_finder_info', null));
+            ->where('applications.data.0.activity.party_finder_info', null));
 
     $response = $this->actingAs($owner)->postJson(route('groups.dashboard.activities.party-finder-info.store', [
         'group' => $group,
@@ -102,13 +102,13 @@ it('lets moderators publish persistent party finder info to placed run users', f
     $this->actingAs($approvedUser)
         ->get(route('account.applications'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('featuredApplication.activity.party_finder_info.password', '0042')
-            ->where('featuredApplication.activity.party_finder_info.character_name', 'Giki Chomusuke'));
+            ->where('applications.data.0.activity.party_finder_info.password', '0042')
+            ->where('applications.data.0.activity.party_finder_info.character_name', 'Giki Chomusuke'));
 
     $this->actingAs($pendingUser)
         ->get(route('account.applications'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('featuredApplication.activity.party_finder_info', null));
+            ->where('applications.data.0.activity.party_finder_info', null));
 });
 
 it('rejects party finder publishing by users without management access', function () {

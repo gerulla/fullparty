@@ -62,6 +62,83 @@ function pendingCharacterTransfer($test): CharacterTransfer
     return CharacterTransfer::sole();
 }
 
+it('restricts ownership lookups and lets an administrator transfer a claimed character with its runs', function () {
+    $admin = User::factory()->create(['is_admin' => true]);
+    $date = now()->subMonths(2)->startOfSecond();
+    $this->character->update(['name' => 'Transfer Lookup', 'is_primary' => true, 'verified_at' => $date, 'claimed_at' => $date]);
+    $alternate = Character::factory()->for($this->owner)->create();
+    $payload = ['expected_owner_id' => $this->owner->id, 'recipient_id' => $this->recipient->id];
+    $store = route('admin.character-transfer.store', $this->character);
+    $byId = route('admin.character-transfer.characters', ['q' => $this->character->lodestone_id]);
+    $byEmail = route('admin.character-transfer.users', ['q' => $this->recipient->email]);
+    $this->get(route('admin.character-transfer.index'))->assertForbidden();
+    $this->getJson($byId)->assertForbidden();
+    $this->getJson($byEmail)->assertForbidden();
+    $this->postJson($store, $payload)->assertForbidden();
+
+    $this->actingAs($admin)->get(route('admin.character-transfer.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Admin/CharacterTransfer'));
+    foreach ([$byId, route('admin.character-transfer.characters', ['q' => 'FER LOOK'])] as $lookup) {
+        $this->getJson($lookup)->assertOk()->assertJsonPath('data.0.id', $this->character->id)
+            ->assertJsonPath('data.0.user.email', $this->owner->email)->assertJsonMissingPath('data.0.token');
+    }
+    $this->getJson($byEmail)->assertOk()->assertJsonPath('data.0.id', $this->recipient->id);
+    $this->postJson($store, $payload)->assertOk()->assertJsonPath('user.id', $this->recipient->id);
+    $character = $this->character->fresh();
+    expect($character->user_id)->toBe($this->recipient->id)
+        ->and($character->claimed_at->equalTo($date))->toBeTrue()->and($character->verified_at->equalTo($date))->toBeTrue()
+        ->and($character->token)->toBeNull()->and((bool) $character->is_primary)->toBeTrue()
+        ->and((bool) $alternate->fresh()->is_primary)->toBeTrue()
+        ->and(AuditLog::where('action', 'character.transferred')->sole()->actor_user_id)->toBe($admin->id)
+        ->and(app(V2HomeDataService::class)->applicationHistory($this->recipient))->toHaveCount(1);
+    $newApp = ActivityApplication::where('user_id', $this->recipient->id)->sole();
+    expect($newApp->answers()->exists())->toBeFalse()->and($newApp->notes)->toBeNull()
+        ->and($this->futureApp->fresh()->status)->toBe('withdrawn')
+        ->and($this->assignment->fresh()->ended_at)->not->toBeNull();
+    $this->assertDatabaseHas('activity_slot_assignments', ['activity_slot_id' => $this->slot->id, 'application_id' => $newApp->id, 'ended_at' => null]);
+    $this->postJson($store, $payload)->assertUnprocessable()->assertJsonPath('errors.transfer.0', 'ownership_changed');
+    expect(CharacterTransfer::sole()->method)->toBe('admin');
+});
+
+it('rolls the change of owner back when a retained run conflicts with the destination account', function () {
+    $other = Character::factory()->for($this->recipient)->create();
+    ActivityApplication::factory()->create(['activity_id' => $this->upcoming->id, 'user_id' => $this->recipient->id,
+        'selected_character_id' => $other->id, 'applicant_lodestone_id' => $other->lodestone_id]);
+    $this->actingAs(User::factory()->create(['is_admin' => true]))
+        ->postJson(route('admin.character-transfer.store', $this->character), [
+            'expected_owner_id' => $this->owner->id, 'recipient_id' => $this->recipient->id,
+        ])->assertUnprocessable()->assertJsonPath('errors.transfer.0', 'duplicate')
+        ->assertJsonPath('errors.activity_id.0', (string) $this->upcoming->id);
+    expect($this->character->fresh()->user_id)->toBe($this->owner->id)->and(CharacterTransfer::count())->toBe(0)
+        ->and($this->futureApp->fresh()->status)->toBe('approved')->and($this->assignment->fresh()->ended_at)->toBeNull()
+        ->and(AuditLog::where('action', 'character.transferred')->exists())->toBeFalse();
+});
+
+it('carries previously inherited history and an outstanding roster decision through an admin transfer', function () {
+    $first = pendingCharacterTransfer($this);
+    $newOwner = User::factory()->create();
+    $this->actingAs(User::factory()->create(['is_admin' => true]))
+        ->postJson(route('admin.character-transfer.store', $this->character), [
+            'expected_owner_id' => $this->recipient->id, 'recipient_id' => $newOwner->id,
+        ])->assertOk();
+    expect($first->fresh()->completed_at)->not->toBeNull()
+        ->and(app(V2HomeDataService::class)->applicationHistory($newOwner))->toHaveCount(1)
+        ->and($this->slot->fresh()->assigned_character_id)->toBe($this->character->id)
+        ->and(ActivityApplication::where('user_id', $newOwner->id)->sole()->status)->toBe('approved');
+});
+
+it('links an ownerless character without granting verification or replacing an existing primary', function () {
+    $guest = Character::factory()->provisional()->create();
+    $primary = Character::factory()->for($this->recipient)->primary()->create();
+    $this->actingAs(User::factory()->create(['is_admin' => true]))
+        ->postJson(route('admin.character-transfer.store', $guest), [
+            'expected_owner_id' => null, 'recipient_id' => $this->recipient->id,
+        ])->assertOk();
+    expect($guest->fresh()->user_id)->toBe($this->recipient->id)
+        ->and($guest->fresh()->isVerified())->toBeFalse()->and($guest->fresh()->isClaimed())->toBeFalse()
+        ->and($this->recipient->primaryCharacter()->sole()->id)->toBe($primary->id);
+});
+
 it('persists an unresolved step and resumes it on the claim page without leaking private data', function () {
     $transfer = pendingCharacterTransfer($this);
     expect($transfer->completed_at)->toBeNull()->and($transfer->runs()->count())->toBe(2);

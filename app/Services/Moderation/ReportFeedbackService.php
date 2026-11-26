@@ -54,7 +54,7 @@ class ReportFeedbackService
                 type: 'reports.feedback', category: NotificationCategory::SYSTEM_NOTICES,
                 titleKey: 'reports.feedback_title', bodyKey: 'reports.feedback.'.$template,
                 messageParams: ['item' => $case->title, 'message' => $feedback->message ?? ''],
-                actionUrl: route('account.notifications.index', [], false),
+                actionUrl: route('reports.index', ['view' => 'resolved'], false),
                 actor: $admin, subject: $feedback, isMandatory: true, topic: NotificationTopic::SYSTEM_ANNOUNCEMENTS,
             );
             $this->notifications->sendInAppNotifications($event, $users);

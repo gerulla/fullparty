@@ -9,6 +9,7 @@ use App\Models\UserOnboardingState;
 use App\Services\AuditLogger;
 use App\Support\Audit\AuditScope;
 use App\Support\Audit\AuditSeverity;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -52,6 +53,10 @@ class DiscordAppInstallController extends Controller
             return redirect()
                 ->to($returnTo)
                 ->withErrors(['error' => 'discord_app_oauth_invalid_state']);
+        }
+
+        if ($request->query('error') === 'access_denied') {
+            return redirect()->to($returnTo)->with('flash_data', ['discord_install_cancelled' => true]);
         }
 
         $discordUser = $this->fetchDiscordUser(
@@ -146,6 +151,10 @@ class DiscordAppInstallController extends Controller
                 ->withErrors(['error' => 'discord_app_oauth_invalid_state']);
         }
 
+        if ($request->query('error') === 'access_denied') {
+            return redirect()->to($returnTo)->with('flash_data', ['discord_install_cancelled' => true]);
+        }
+
         $discordUser = $this->fetchDiscordUser(
             code: (string) $request->query('code'),
             redirectUri: config('services.discord_app.guild_redirect')
@@ -209,25 +218,26 @@ class DiscordAppInstallController extends Controller
             return null;
         }
 
-        $tokenResponse = Http::asForm()->post(self::DISCORD_TOKEN_URL, [
-            'client_id' => config('services.discord_app.client_id'),
-            'client_secret' => config('services.discord_app.client_secret'),
-            'grant_type' => 'authorization_code',
-            'code' => $code,
-            'redirect_uri' => $redirectUri,
-        ]);
+        try {
+            $tokenResponse = Http::asForm()->post(self::DISCORD_TOKEN_URL, [
+                'client_id' => config('services.discord_app.client_id'),
+                'client_secret' => config('services.discord_app.client_secret'),
+                'grant_type' => 'authorization_code',
+                'code' => $code,
+                'redirect_uri' => $redirectUri,
+            ]);
 
-        if (! $tokenResponse->successful()) {
+            $accessToken = $tokenResponse->json('access_token');
+            if (! $tokenResponse->successful() || ! is_string($accessToken) || blank($accessToken)) {
+                return null;
+            }
+
+            $userResponse = Http::withToken($accessToken)->get(self::DISCORD_USER_URL);
+        } catch (ConnectionException $exception) {
+            report($exception);
+
             return null;
         }
-
-        $accessToken = $tokenResponse->json('access_token');
-
-        if (! is_string($accessToken) || blank($accessToken)) {
-            return null;
-        }
-
-        $userResponse = Http::withToken($accessToken)->get(self::DISCORD_USER_URL);
 
         if (! $userResponse->successful()) {
             return null;

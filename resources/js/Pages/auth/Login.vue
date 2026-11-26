@@ -94,7 +94,8 @@ defineOptions({
 
 		<div class="flex w-full flex-col items-center justify-center gap-2 pt-4 text-center text-sm">
 			<Link :href="route('password.request')" class="text-brand">{{ t('auth.forgot_password') }}</Link>
-			<p>{{ t('auth.no_account') }} <Link :href="route('register')" class="text-brand">{{ t('auth.sign_up_now') }}</Link></p>
+            <Link v-if="page.props.guestAccount" :href="route('register')" class="font-semibold text-brand-700 dark:text-brand-400">{{ t('general.guest_account.claim') }}</Link>
+			<p v-else>{{ t('auth.no_account') }} <Link :href="route('register')" class="text-brand">{{ t('auth.sign_up_now') }}</Link></p>
 		</div>
 	</div>
 </template>

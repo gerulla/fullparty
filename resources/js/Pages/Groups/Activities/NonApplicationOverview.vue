@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import axios from "axios";
-import { computed, ref } from "vue";
-import { usePage } from "@inertiajs/vue3";
+import { computed, ref, watch } from "vue";
+import { router, usePage } from "@inertiajs/vue3";
+import { useClipboard } from '@vueuse/core';
 import { route } from "ziggy-js";
 import { useI18n } from "vue-i18n";
 import { useToast } from "@nuxt/ui/composables";
@@ -13,7 +14,8 @@ import { isArchivedActivityStatus } from "@/utils/activityLifecycle";
 import type { ActivityOverviewPermissions, AttendeeActivity, RunOverviewGroup } from "@/Types/ActivityAttendee";
 import type { ActivitySlot } from "@/Types/ActivityRoster";
 import type { ManualAssignmentCharacter, QueueFilterField } from "@/Types/ActivityQueue";
-import type { ActivitySlotFieldSelection } from "@/Types/ActivityHolsters";
+import type { GuestWorldOption } from '@/Types/ActivityApplications';
+import type { GuestSlotRegistration, SelfAssignmentSelection } from '@/Types/GuestSlot';
 
 defineOptions({ layout: RunOverviewLayout });
 
@@ -24,11 +26,15 @@ const props = defineProps<{
 	secretKey?: string | null
 	slotFieldDefinitions: QueueFilterField[]
 	selfAssignmentCharacters: ManualAssignmentCharacter[]
+	guestWorlds: GuestWorldOption[]
+	guestRegistration: GuestSlotRegistration | null
 }>()
 
 const { t } = useI18n();
 const page = usePage();
 const toast = useToast();
+const { copy, copied } = useClipboard({ legacy: true });
+const registration = ref(props.guestRegistration);
 const activityData = ref<AttendeeActivity>({
 	...props.activity,
 	slots: [...props.activity.slots],
@@ -44,17 +50,21 @@ const viewerUserId = computed<number | null>(() => {
 });
 
 const currentActivity = computed(() => activityData.value);
+watch(() => props.activity, value => { activityData.value = { ...value, slots: [...value.slots] }; });
+watch(() => props.guestRegistration, value => { registration.value = value; });
+const guestSearch = computed(() => props.permissions.can_self_assign_as_guest
+	? { groupSlug: props.group.slug, activityId: props.activity.id, worlds: props.guestWorlds } : undefined);
 
 const canSelfAssign = computed(() => (
-	props.permissions.can_self_assign
+	(props.permissions.can_self_assign || props.permissions.can_self_assign_as_guest)
 	&& !isArchivedActivityStatus(currentActivity.value.status)
 ));
-const viewerAssignedSlot = computed(() => currentActivity.value.slots.find((slot) => (
+const viewerAssignedSlot = computed(() => viewerUserId.value === null ? registration.value?.slot ?? null : currentActivity.value.slots.find((slot) => (
 	slot.assigned_character !== null
 	&& slot.assigned_character.user_id !== null
 	&& slot.assigned_character.user_id === viewerUserId.value
 )) ?? null);
-const hasSelfAssignmentCharacters = computed(() => props.selfAssignmentCharacters.length > 0);
+const hasSelfAssignmentCharacters = computed(() => Boolean(guestSearch.value) || props.selfAssignmentCharacters.length > 0);
 const selfAssignmentRouteParameters = computed(() => ({
 	group: props.group.slug,
 	activity: currentActivity.value.id,
@@ -99,7 +109,7 @@ const closeSelfAssignModal = () => {
 	selfAssignSlot.value = null;
 };
 
-const confirmSelfAssign = async (payload: { characterId: number, slotId: number, fieldValues: Record<string, ActivitySlotFieldSelection> }) => {
+const confirmSelfAssign = async (payload: SelfAssignmentSelection) => {
 	if (!selfAssignSlot.value || isSelfAssignmentPending.value) {
 		return;
 	}
@@ -108,16 +118,27 @@ const confirmSelfAssign = async (payload: { characterId: number, slotId: number,
 	pendingSlotId.value = payload.slotId;
 
 	try {
-		const response = await axios.post(route("groups.activities.self-assignments.store", {
+		const guest = 'guest' in payload ? payload.guest : null;
+		const endpoint = guest ? 'groups.activities.guest-self-assignments.store' : 'groups.activities.self-assignments.store';
+		const response = await axios.post(route(endpoint, {
 			...selfAssignmentRouteParameters.value,
 			slot: payload.slotId,
 		}), {
-			character_id: payload.characterId,
+			...('characterId' in payload ? { character_id: payload.characterId } : {
+				guest_applicant: {
+					lodestone_id: payload.guest.lodestone_id, name: payload.guest.name,
+					world: payload.guest.world, datacenter: payload.guest.datacenter, avatar_url: payload.guest.avatar_url,
+				},
+			}),
 			field_values: payload.fieldValues,
 			expected_slot_state_token: selfAssignSlot.value.state_token,
 		});
 
 		patchSlot(response.data.slot);
+		if (guest) {
+			registration.value = response.data;
+			router.reload({ only: ['guestAccount'] });
+		}
 		closeSelfAssignModal();
 
 		toast.add({
@@ -127,6 +148,10 @@ const confirmSelfAssign = async (payload: { characterId: number, slotId: number,
 			icon: "i-lucide-check",
 		});
 	} catch (error: any) {
+		if (error.response?.status === 409) {
+			closeSelfAssignModal();
+			router.reload({ only: ['activity', 'guestRegistration'] });
+		}
 		toast.add({
 			title: t("general.error"),
 			description: firstValidationErrorMessage(error)
@@ -141,25 +166,26 @@ const confirmSelfAssign = async (payload: { characterId: number, slotId: number,
 	}
 };
 
-const removeSelfFromSlot = async (slot: ActivitySlot) => {
+const removeSelfFromSlot = async (target: ActivitySlot | GuestSlotRegistration) => {
 	if (isSelfAssignmentPending.value) {
 		return;
 	}
 
 	isSelfAssignmentPending.value = true;
-	pendingSlotId.value = slot.id;
+	const isGuestBooking = 'manage_url' in target;
+	pendingSlotId.value = isGuestBooking ? target.slot?.id ?? null : target.id;
 
 	try {
-		const response = await axios.delete(route("groups.activities.self-assignments.destroy", {
-			...selfAssignmentRouteParameters.value,
-			slot: slot.id,
-		}), {
-			data: {
-				expected_slot_state_token: slot.state_token,
-			},
-		});
+		const response = isGuestBooking ? await axios.delete(target.manage_url)
+			: await axios.delete(route("groups.activities.self-assignments.destroy", {
+				...selfAssignmentRouteParameters.value, slot: target.id,
+			}), { data: { expected_slot_state_token: target.state_token } });
 
-		patchSlot(response.data.slot);
+		if (response.data.slot) patchSlot(response.data.slot);
+		if (isGuestBooking) {
+			registration.value = null;
+			router.reload({ only: ['activity', 'guestRegistration'] });
+		}
 
 		toast.add({
 			title: t("general.success"),
@@ -194,12 +220,24 @@ const removeSelfFromSlot = async (slot: ActivitySlot) => {
         :has-self-assignment-characters="hasSelfAssignmentCharacters"
     >
         <template #roster="{ activity: displayedActivity, previewingRun }">
+            <UAlert v-if="registration" class="mb-4 rounded-xl" color="neutral" variant="subtle" icon="i-lucide-link"
+                :title="t('groups.activities.overview.self_signup.guest.manage_title')"
+                :description="t('groups.activities.overview.self_signup.guest.manage_description')">
+                <template #actions>
+                    <UButton color="neutral" variant="soft" :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
+                        :label="t(copied ? 'general.copied' : 'groups.activities.overview.self_signup.guest.copy')"
+                        @click="copy(registration.manage_url)" />
+                    <UButton v-if="registration.can_withdraw" color="error" variant="ghost" icon="i-lucide-user-minus"
+                        :loading="isSelfAssignmentPending" :label="t('applications.withdraw.action_run')"
+                        @click="removeSelfFromSlot(registration)" />
+                </template>
+            </UAlert>
             <ActivitySelfAssignRosterBoard
                 :group-slug="group.slug"
                 :activity="displayedActivity"
                 :can-self-assign="canSelfAssign && !isArchivedActivityStatus(displayedActivity.status)"
                 :preview-only="previewingRun"
-                :has-verified-characters="hasSelfAssignmentCharacters"
+                :has-characters="hasSelfAssignmentCharacters"
                 :viewer-assigned-slot-id="viewerAssignedSlot?.id ?? null"
                 :pending-slot-id="pendingSlotId"
                 @assign="openSelfAssignModal"
@@ -212,6 +250,7 @@ const removeSelfFromSlot = async (slot: ActivitySlot) => {
         v-model:open="isSelfAssignModalOpen"
         :slot="selfAssignSlot"
         :characters="selfAssignmentCharacters"
+        :guest-search="guestSearch"
         :slot-field-definitions="slotFieldDefinitions"
         :is-submitting="isSelfAssignmentPending"
         :initial-character-id="initialCharacterId"

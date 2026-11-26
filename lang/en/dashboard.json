@@ -20,6 +20,7 @@
       "description": "Your past runs will appear here. Find a run to get started."
     },
     "groups": {
+      "guest": "Sign in to join a group",
       "title": "Looking for your people?",
       "description": "Join a group that plays the content you love."
     },

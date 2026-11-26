@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class ActivityApplication extends Model
@@ -59,6 +60,7 @@ class ActivityApplication extends Model
         'applicant_datacenter',
         'applicant_avatar_url',
         'guest_access_token',
+        'guest_account_id',
         'is_self_assignment',
         'status',
         'notes',
@@ -114,6 +116,11 @@ class ActivityApplication extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(ActivityApplicationAnswer::class);
+    }
+
+    public function latestPlacement(): HasOne
+    {
+        return $this->hasOne(ActivitySlotAssignment::class, 'application_id')->ofMany(['assigned_at' => 'max', 'id' => 'max']);
     }
 
     public static function generateGuestAccessToken(): string

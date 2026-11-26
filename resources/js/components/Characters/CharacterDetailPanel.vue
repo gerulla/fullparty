@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppearance } from '@/composables/useAppearance'
 import { characterVerificationStatus } from '@/utils/characterVerificationStatus'
 import CharacterJobsPanel from '@/components/Characters/CharacterJobsPanel.vue'
+import ParticipationProgress from './ParticipationProgress.vue'
 import CharacterOccultPanel from '@/components/Characters/CharacterOccultPanel.vue'
 import CharacterTowerProgressPanel from '@/components/Characters/CharacterTowerProgressPanel.vue'
 import type { AccountCharacter, CharacterManagementActions } from '../../Types/Characters'
@@ -42,6 +43,7 @@ const tabs = computed(() => [
                 <UBadge :color="status.color" :icon="status.icon" :variant="isDark ? 'outline' : 'solid'" size="sm" class="rounded-md">
                     {{ t(`characters.verification_guide.states.${status.key}.title`) }}
                 </UBadge>
+                <ParticipationProgress v-if="!character.claimed_at" :count="character.qualifying_run_count" />
             </div>
             <div class="flex flex-wrap gap-2">
                 <UButton v-if="!character.is_primary && character.verified_at" color="neutral" variant="outline" icon="i-lucide-crown"

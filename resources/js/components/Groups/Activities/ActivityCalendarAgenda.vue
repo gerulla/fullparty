@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RunVerificationBadge from '@/components/Characters/RunVerificationBadge.vue';
 import { computed } from 'vue';
 import { route } from 'ziggy-js';
 import { useI18n } from 'vue-i18n';
@@ -15,6 +16,7 @@ const props = defineProps<{
     groupSlug?: string
     canManageActivities?: boolean
 }>();
+const emit = defineEmits<{ bookmarkChanged: [] }>();
 
 const { t, locale } = useI18n();
 const heading = computed(() => t('groups.activities.selected_day.mobile_title', {
@@ -29,6 +31,7 @@ const runs = computed(() => sortActivitiesByStart(props.activities).map(activity
         canManage,
         card: {
             ...groupRunCard(activity, activity.group ?? { name: groupSlug, profile_picture_url: null }),
+            is_bookmark_only: activity.is_bookmark_only,
             href: canManage
                 ? route('groups.dashboard.activities.show', { group: groupSlug, activity: activity.id })
                 : activity.links.view,
@@ -46,7 +49,10 @@ const runs = computed(() => sortActivitiesByStart(props.activities).map(activity
         <div v-if="runs.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <ActivityContextMenu v-for="run in runs" :key="`${dateKey}:${run.activity.id}`"
                 :activity="run.activity" :group-slug="run.groupSlug" :can-manage-activities="run.canManage">
-                <LazyRunCard :run="run.card" type="date" class="mx-auto" />
+                <div class="min-w-0">
+                    <LazyRunCard :run="run.card" type="date" class="mx-auto" @bookmark-changed="emit('bookmarkChanged')" />
+                    <RunVerificationBadge v-if="run.activity.verification_status" :status="run.activity.verification_status" class="mt-1" />
+                </div>
             </ActivityContextMenu>
         </div>
         <p v-else class="rounded-xl bg-elevation-1 px-4 py-10 text-center text-sm text-muted dark:bg-elevation-2">

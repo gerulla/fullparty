@@ -26,8 +26,13 @@ final class CharacterTransferCompletionService
     ) {}
 
     /** Called within the ownership transaction, before the character changes account. */
-    public function begin(Character $character, User $recipient, string $method): void
+    public function begin(Character $character, User $recipient, string $method): CharacterTransfer
     {
+        // A previous transfer can credit a run without moving its private application to this owner.
+        $previousTransfer = CharacterTransfer::where('character_id', $character->id)
+            ->where('to_user_id', $character->user_id)->whereNotNull('completed_at')->latest('id')->first();
+        $inheritedHistory = $previousTransfer?->runs()->where('category', 'history')->where('choice', 'keep')
+            ->whereNotNull('application_id')->pluck('application_id', 'activity_id') ?? collect();
         $transfer = CharacterTransfer::create([
             'character_id' => $character->id, 'from_user_id' => $character->user_id,
             'to_user_id' => $recipient->id, 'method' => $method,
@@ -36,8 +41,9 @@ final class CharacterTransferCompletionService
             ->whereHas('applications', fn ($apps) => $apps->where('selected_character_id', $character->id)
                 ->where('user_id', $character->user_id))
             ->orWhereHas('slots', fn ($slots) => $slots->where('assigned_character_id', $character->id))
-            ->orWhereHas('slotAssignments', fn ($assignments) => $assignments->where('character_id', $character->id)))
-            ->orderBy('id')->lockForUpdate()->get()->each(function (Activity $activity) use ($character, $transfer) {
+            ->orWhereHas('slotAssignments', fn ($assignments) => $assignments->where('character_id', $character->id))
+            ->orWhereIntegerInRaw('id', $inheritedHistory->keys()))
+            ->orderBy('id')->lockForUpdate()->get()->each(function (Activity $activity) use ($character, $transfer, $inheritedHistory) {
                 $history = $activity->isArchived() || $activity->is_completed
                     || ($activity->starts_at && $activity->starts_at->isPast());
                 $application = $activity->applications()->where('selected_character_id', $character->id)
@@ -57,11 +63,14 @@ final class CharacterTransferCompletionService
                 }
                 $transfer->runs()->create([
                     'character_id' => $character->id, 'activity_id' => $activity->id,
-                    'application_id' => $application?->id, 'category' => $history ? 'history' : 'upcoming',
+                    'application_id' => $application?->id ?? ($history ? $inheritedHistory->get($activity->id) : null),
+                    'category' => $history ? 'history' : 'upcoming',
                     'slot_ids' => $slots,
                     'assignment_ids' => $activity->slotAssignments()->where('character_id', $character->id)->pluck('id')->all(),
                 ]);
             });
+
+        return $transfer;
     }
 
     public function pending(Character $character, User $user): ?CharacterTransfer
@@ -101,9 +110,10 @@ final class CharacterTransferCompletionService
         ];
     }
 
-    public function complete(CharacterTransfer $transfer, User $user, string $history, string $upcoming): void
+    public function complete(CharacterTransfer $transfer, User $user, string $history, string $upcoming, ?User $actor = null): void
     {
-        DB::transaction(function () use ($transfer, $user, $history, $upcoming) {
+        $actor ??= $user;
+        DB::transaction(function () use ($transfer, $user, $history, $upcoming, $actor) {
             // Follow the ownership workflow's account -> character lock order.
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $character = Character::whereKey($transfer->character_id)->lockForUpdate()->firstOrFail();
@@ -123,7 +133,7 @@ final class CharacterTransferCompletionService
                 }
                 $choice = $run->category === 'history' ? $history : $upcoming;
                 if ($run->category === 'upcoming') {
-                    $this->runTransfers->apply($run, $transfer, $character, $user, $upcoming);
+                    $this->runTransfers->apply($run, $transfer, $character, $user, $upcoming, $actor);
                     if ($activity->isArchived() || $activity->is_completed || $activity->starts_at?->isPast()) {
                         $run->category = 'history';
                     }
@@ -134,7 +144,7 @@ final class CharacterTransferCompletionService
             $this->audit->log(
                 action: 'character.transfer_completed', severity: AuditSeverity::SEVERE_CHANGE,
                 scopeType: AuditScope::CHARACTER, scopeId: $character->id,
-                message: 'characters.transfer.audit_completed', actor: $user, subject: $character,
+                message: 'characters.transfer.audit_completed', actor: $actor, subject: $character,
                 metadata: [
                     'transfer_id' => $transfer->id, 'from_user_id' => $transfer->from_user_id,
                     'to_user_id' => $user->id, 'history_choice' => $history, 'upcoming_choice' => $upcoming,

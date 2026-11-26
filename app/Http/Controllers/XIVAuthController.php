@@ -40,7 +40,7 @@ class XIVAuthController extends Controller
             ->withEmailScope()
             ->withCharactersScope()
             ->redirect());
-        if (request()->boolean('onboarding') && auth()->check() && app()->environment('local')) {
+        if (request()->boolean('onboarding') && auth()->check()) {
             request()->session()->put('character_onboarding.oauth', [
                 'user_id' => auth()->id(), 'state' => request()->session()->get('state'),
                 'locale' => app()->getLocale(),
@@ -59,7 +59,7 @@ class XIVAuthController extends Controller
             || ! hash_equals($onboarding['state'], request()->query('state')))) {
             return redirect()->route('settings')->withErrors(['error' => 'social_oauth_invalid_state']);
         }
-        $resumeUrl = is_array($onboarding) && app()->environment('local')
+        $resumeUrl = is_array($onboarding)
             ? route('characters.create', ['locale' => $onboarding['locale'], 'import' => 'xivauth']) : null;
         if ($resumeUrl && request()->has('error')) {
             return redirect($resumeUrl)->withErrors(['onboarding' => 'xivauth_cancelled']);

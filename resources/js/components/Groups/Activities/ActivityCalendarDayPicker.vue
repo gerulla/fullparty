@@ -4,12 +4,13 @@ import { usePreferredReducedMotion } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import type { ActivityCalendarDay } from '@/Types/ActivityCore';
 import { createDateTimeFormatter } from '@/utils/dateTimeFormat';
-import { getActivityStatusDotClass } from '@/utils/activityStatusMeta';
+import { getCalendarRunStatus } from '@/utils/activityStatusMeta';
 
 const props = defineProps<{
     days: ActivityCalendarDay[]
     selectedDateKey: string
     expanded: boolean
+    fourWeeks?: boolean
 }>();
 defineEmits<{
     select: [key: string]
@@ -101,8 +102,8 @@ const dateLabel = (day: ActivityCalendarDay) => createDateTimeFormatter(locale.v
                         <time :datetime="day.key" class="font-semibold tabular-nums">{{ day.date.getDate() }}</time>
                         <span class="flex min-h-1.5 flex-wrap justify-center gap-1" aria-hidden="true">
                             <span v-for="activity in day.activities" :key="activity.id"
-                                class="size-1.5 shrink-0 rounded-full" :class="getActivityStatusDotClass(activity.status)"
-                                :title="t(`groups.activities.statuses.${activity.status}`)" />
+                                class="size-1.5 shrink-0 rounded-full" :class="getCalendarRunStatus(activity).dotClass"
+                                :title="t(getCalendarRunStatus(activity).labelKey)" />
                         </span>
                     </button>
                 </div>
@@ -110,7 +111,7 @@ const dateLabel = (day: ActivityCalendarDay) => createDateTimeFormatter(locale.v
         </div>
         <div class="flex justify-center border-b border-default/70 pb-3">
             <UButton color="neutral" variant="ghost" size="sm" class="rounded-lg text-muted"
-                :label="t(`groups.activities.mobile_calendar.${expanded ? 'collapse' : 'expand'}`)"
+                :label="t(expanded ? 'groups.activities.mobile_calendar.collapse' : fourWeeks ? 'my_runs.expand_four_weeks' : 'groups.activities.mobile_calendar.expand')"
                 :aria-expanded="expanded" @click="$emit('toggle')">
                 <template #leading>
                     <UIcon name="i-lucide-chevron-down" class="size-4 transition-transform duration-300 motion-reduce:transition-none"

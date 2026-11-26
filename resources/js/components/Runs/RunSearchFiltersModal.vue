@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import type { RunDiscoveryLookups, RunSearchFilters } from '@/Types/RunDiscovery'
 import { activeRunFilterCount, emptyRunSearchFilters } from '@/utils/runBrowseSearch'
@@ -17,16 +18,17 @@ const emit = defineEmits<{
     apply: [filters: RunSearchFilters]
 }>()
 const { t, n } = useI18n()
+const page = usePage()
 const defaults = emptyRunSearchFilters()
 const draft = ref<RunSearchFilters>({ ...defaults })
 watch(open, visible => {
     if (visible) draft.value = { ...props.filters }
 }, { immediate: true })
 
-const quickFilters = [
+const quickFilters = computed(() => ([
     { key: 'beginner_friendly', label: 'runs.discovery.filters.labels.beginner_friendly', icon: 'i-lucide-sprout', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300' },
     { key: 'saved_only', label: 'runs.discovery.filters.sections.saved_runs', icon: 'i-lucide-bookmark', color: 'bg-brand-100 text-brand-700 dark:bg-brand-400/15 dark:text-brand-300' },
-] as const
+] as const).filter(filter => filter.key !== 'saved_only' || page.props.auth?.user))
 const any = computed(() => ({ label: t('runs.discovery.filters.options.roles.any'), value: 'any' }))
 const joinOptions = computed(() => [
     any.value,

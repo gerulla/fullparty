@@ -234,7 +234,7 @@ test('renders the group, notification settings and shared run cards in the selec
     assert.match(card.lastElementChild.textContent, /Scheduled/)
     assert.match(fullDate.textContent, /Tuesday, 3 November 2026 at 01:00/)
     const details = fullDate.nextElementSibling
-    assert.equal(details.children[0].textContent, 'Run Host')
+    assert.equal(details.children[0].lastElementChild.textContent, 'Run Host')
     assert.equal(details.children[1].textContent, '2h')
     assert.equal(details.children[2].textContent, 'Clear')
     assert.equal(details.children[0].querySelector('i').dataset.icon, 'i-lucide-user-round')
@@ -557,14 +557,14 @@ test('the rolling calendar includes timezone boundary runs, sorts days, and hand
     assert.deepEqual(runs.map(run => run.id), [2, 3, 1, 4, 5])
 })
 
-for (const type of ['default', 'date']) {
+for (const type of ['default', 'date', 'finder']) {
     test(`${type} cards replace visibility with the viewer status and shared color, including live changes`, async t => {
         const ctx = context()
         const run = ctx.load('utils/groupRunCards.ts').groupRunCard(activity(1, '2026-11-05T15:00:00Z'), group())
         const ui = mount(t, group(), { run, type })
-        const overlay = () => ui.root.querySelector('a').firstElementChild.querySelector('div.absolute')
+        const overlay = () => ui.root.querySelector('article > div.pointer-events-none')
         for (const [status, label, color] of [
-            ['pending', 'Applied', 'warning'], ['approved', 'Approved', 'success'],
+            ['pending', 'Applied', 'warning'], ['approved', 'Applied', 'warning'],
             ['assigned', 'Assigned', 'brand'], ['on_bench', 'On Bench', 'info'],
             ['filled_in', 'Fill-in', 'info'], ['checked_in', 'Checked in', 'success'],
             ['late', 'Late', 'warning'], ['missing', 'Missing', 'error'],
@@ -610,10 +610,11 @@ test('every shared participation status has a label in every supported locale', 
 })
 
 
-test('date cards localize target progress and handle an unset host or target', async t => {
+test('bookmarked calendar date cards show the saved badge and fall back for unset run details', async t => {
     const ctx = context()
     const run = ctx.load('utils/groupRunCards.ts').groupRunCard(activity(1, '2026-11-05T15:00:00Z'), group())
-    const ui = mount(t, group(), { run, type: 'date' })
+    const ui = mount(t, group(), { run: { ...run, is_bookmark_only: true, is_saved: true }, type: 'date' })
+    assert.equal(ui.root.querySelector('[data-badge-color="bookmarked"]').textContent, 'Bookmarked')
     const details = ui.root.querySelector('time:not([aria-label])').nextElementSibling
     ui.locale.value = 'fr'
     await vue.nextTick()
@@ -621,7 +622,7 @@ test('date cards localize target progress and handle an unset host or target', a
     ui.props.run.host_name = null
     ui.props.run.target_prog_point_label = null
     await vue.nextTick()
-    assert.equal(details.firstElementChild.textContent, translate('groups.activities.cards.no_organizer'))
+    assert.equal(details.firstElementChild.lastElementChild.textContent, translate('groups.activities.cards.no_organizer'))
     assert.equal(details.lastElementChild.textContent, 'clear')
     ui.props.run.target_prog_point_key = null
     ui.props.run.duration_hours = null

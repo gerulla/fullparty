@@ -20,6 +20,7 @@
             "description": "Vos sorties passées apparaîtront ici. Trouvez une sortie pour commencer."
         },
         "groups": {
+            "guest": "Connectez-vous pour rejoindre un groupe",
             "title": "À la recherche de compagnons de jeu ?",
             "description": "Rejoignez un groupe qui partage vos envies de jeu."
         },

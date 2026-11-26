@@ -121,7 +121,8 @@
         }
     },
     "legend": {
-        "title": "Status Legend"
+        "title": "Status Legend",
+        "bookmarked": "Bookmarked"
     },
     "cards": {
         "unknown_type": "Unknown activity type",
@@ -633,7 +634,6 @@
         "participation": {
             "your_application": "Your application",
             "your_slot": "Your roster slot",
-            "no_placement": "No current slot",
             "pending_count": "{count} pending application | {count} pending applications",
             "guest_welcome": "Guest applications welcome",
             "choose_slot": "Choose a slot",
@@ -724,17 +724,28 @@
             "no_fill_in_slots": "No fill-in slots yet."
         },
         "self_signup": {
+            "guest": {
+                "change": "Change character",
+                "search_hint": "Guest sign-up is available for characters without a linked FullParty account.",
+                "loading_jobs": "Checking jobs on Lodestone…",
+                "manual_jobs": "Choose your jobs manually",
+                "character_classes": "Lodestone couldn’t confirm your classes. Choose from the full class list.",
+                "phantom_jobs": "Lodestone couldn’t confirm your phantom jobs. Choose from the full phantom job list.",
+                "manage_title": "Your guest roster spot",
+                "manage_description": "Keep this private link to view or withdraw your registration from another browser.",
+                "copy": "Copy private link"
+            },
             "alerts": {
                 "assigned_title": "You are already signed up",
                 "assigned_description": "You are currently holding a slot in this run as {character}. Remove yourself from that slot before taking another one.",
-                "no_characters_title": "No verified characters available",
-                "no_characters_description": "Verify at least one character on your account before signing yourself up for a slot."
+                "no_characters_title": "No characters available",
+                "no_characters_description": "Add a character to your account before signing up."
             },
             "actions": {
                 "claim": "Claim Slot",
                 "remove": "Remove Me",
                 "already_assigned": "Already Assigned",
-                "no_verified_characters": "No Verified Characters"
+                "no_characters": "No characters available"
             },
             "messages": {
                 "assign_success": "You have been assigned to the selected slot.",
@@ -745,8 +756,8 @@
             "modal": {
                 "title": "Assign Yourself",
                 "character": "Your Character",
-                "select_character": "Select one of your verified characters",
-                "select_character_warning": "Choose one of your verified characters to continue.",
+                "select_character": "Choose one of your characters",
+                "select_character_warning": "Choose one of your characters to continue.",
                 "incompatible_fields": "The selected character does not have compatible options for this slot.",
                 "confirm": "Take Slot"
             }
@@ -805,6 +816,7 @@
             "character_description": "Applicants will be able to choose which of their characters they want to apply with.",
             "character_field": "Character",
             "character_placeholder": "Select a character",
+            "load_failed": "Couldn’t load the application form.",
             "guest_mode_title": "Get more with a FullParty account",
             "guest_mode_description": "You can still apply as a guest, but signing in lets you keep your linked characters, update applications more easily, and build your run history across groups.",
             "guest_name_field": "Character Name",
@@ -845,9 +857,10 @@
             "closed_title": "Applications closed",
             "closed_description": "This run is no longer accepting applications because the roster has already been published or the run has ended.",
             "no_characters_title": "No characters available",
-            "no_characters_description": "Add or verify a character on your account before applying.",
+            "no_characters_description": "Add a character to your account before applying.",
             "locked_title": "Application locked",
-            "locked_description": "This application is no longer editable because it is no longer pending review."
+            "locked_description": "You can still view the details you submitted. Editing is closed for this application.",
+            "update_failed": "Couldn’t update your application"
         },
         "confirmation": {
             "submitted_title": "Application submitted",

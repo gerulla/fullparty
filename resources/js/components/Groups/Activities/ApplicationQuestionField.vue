@@ -8,6 +8,7 @@ import ApplicationClassSelector from "@/components/Groups/Activities/Application
 import ApplicationPhantomJobSelector from "@/components/Groups/Activities/ApplicationPhantomJobSelector.vue";
 import HolsterPairSelector from '@/components/Groups/Activities/HolsterPairSelector.vue'
 import { activityTextLimits } from "@/utils/activityTextLimits";
+import { applicationFieldKind } from "@/utils/applicationQuestionLayout";
 import { translateRaidPositionName } from "@/utils/characterJobTranslations";
 
 const props = defineProps<{
@@ -16,7 +17,6 @@ const props = defineProps<{
 	error?: string
 	disabled?: boolean
 	favoriteOptionKeys?: string[]
-	booleanControl?: 'checkbox' | 'toggle'
 }>();
 
 const emit = defineEmits<{
@@ -50,13 +50,8 @@ const optionItems = computed(() => props.question.options
 		avatar: option.meta?.icon_url ? { src: option.meta.icon_url, alt: optionLabel(option) } : undefined,
 	})));
 
-const isClassSelector = computed(() => props.question.source === 'character_classes'
-	&& (props.question.type === 'single_select' || props.question.type === 'multi_select'));
-const isPhantomJobSelector = computed(() => props.question.source === 'phantom_jobs'
-	&& (props.question.type === 'single_select' || props.question.type === 'multi_select'));
-const isIconSelector = computed(() => isClassSelector.value || isPhantomJobSelector.value);
-const isHolsterPairSelector = computed(() => props.question.source === 'bozja_holsters'
-	&& props.question.type === 'holster_pair_list');
+const kind = computed(() => applicationFieldKind(props.question));
+const horizontal = computed(() => kind.value === 'dropdown' || kind.value === 'boolean');
 
 const singleSelectValue = computed({
 	get: () => typeof props.modelValue === 'string' ? props.modelValue : undefined,
@@ -104,7 +99,7 @@ const booleanValue = computed({
 
 <template>
 	<UFormField
-		v-if="isHolsterPairSelector"
+		v-if="question.type === 'holster_pair_list'"
 		:label="label"
 		:description="helpText"
 		:error="error"
@@ -114,6 +109,7 @@ const booleanValue = computed({
 			:model-value="modelValue"
 			:options="question.options"
 			multiple
+			block
 			:allow-any="question.accepts_any"
 			:disabled="disabled"
 			@update:model-value="emit('update:modelValue', $event)"
@@ -121,7 +117,13 @@ const booleanValue = computed({
 	</UFormField>
 
 	<UFormField
-		v-else-if="!isIconSelector"
+		v-else-if="kind !== 'character_classes' && kind !== 'phantom_jobs'"
+		:orientation="horizontal ? 'horizontal' : 'vertical'"
+		:ui="horizontal ? {
+			root: ['items-center gap-x-4', kind === 'dropdown' && 'max-sm:block'],
+			wrapper: 'min-w-0 flex-1',
+			container: kind === 'dropdown' ? 'w-full min-w-0 max-sm:mt-1 sm:w-[46%] sm:max-w-sm sm:shrink-0' : 'shrink-0',
+		} : undefined"
 		:label="label"
 		:description="helpText"
 		:error="error"
@@ -156,19 +158,11 @@ const booleanValue = computed({
 			:disabled="disabled"
 		/>
 
-		<template v-else-if="question.type === 'boolean'">
-			<USwitch
-				v-if="booleanControl === 'toggle'"
-				v-model="booleanValue"
-				:disabled="disabled"
-			/>
-
-			<UCheckbox
-				v-else
-				v-model="booleanValue"
-				:disabled="disabled"
-			/>
-		</template>
+		<USwitch
+			v-else-if="question.type === 'boolean'"
+			v-model="booleanValue"
+			:disabled="disabled"
+		/>
 
 		<USelectMenu
 			v-else-if="question.type === 'single_select'"
@@ -202,7 +196,7 @@ const booleanValue = computed({
 	</UFormField>
 
 	<ApplicationClassSelector
-		v-else-if="isClassSelector"
+		v-else-if="kind === 'character_classes'"
 		:label="label"
 		:description="helpText"
 		:error="error"

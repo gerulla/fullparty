@@ -1,4 +1,11 @@
 {
+  "guest_account": {
+    "title": "Your guest account",
+    "widget": "Guest account",
+    "claim": "Claim account",
+    "notice": "Your run sign-up is saved on this browser as {name}. Claim your account to keep your applications and access them on other devices.",
+    "register": "Register with new details or continue with a social account that hasn’t been used on FullParty to claim {name}."
+  },
   "account_flags": {
     "preview": "Preview account flags",
     "end_preview": "Show real account flags",

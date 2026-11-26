@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { GroupDashboardGroup } from '@/Types/Groups'
+import type { GroupHomeGroup } from '@/Types/Groups'
 import RunCarousel from '@/components/Runs/RunCarousel.vue'
 import { upcomingGroupRuns } from '@/utils/groupDashboardSchedule'
 import { groupRunCard } from '@/utils/groupRunCards'
 
-const props = defineProps<{ group: GroupDashboardGroup; now: Date }>()
+const props = defineProps<{ group: GroupHomeGroup; now: Date }>()
 const { t } = useI18n()
 const runs = computed(() => upcomingGroupRuns(props.group.applied_activities ?? [], props.now)
     .map(activity => groupRunCard(activity, props.group)))

@@ -93,7 +93,7 @@ final class RunDiscoveryService
     }
 
     /** @param  array<string, mixed>  $filters */
-    public function countMatchesForUser(User $user, array $filters): int
+    public function countMatchesForUser(?User $user, array $filters): int
     {
         return $this->matchingActivitiesForUser($user, $filters)->count();
     }
@@ -102,13 +102,13 @@ final class RunDiscoveryService
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function discoverResultsForUser(User $user, array $filters): array
+    public function discoverResultsForUser(?User $user, array $filters): array
     {
         $activities = $this->discoverActivitiesForUser($user, $filters);
         $filterTimezone = $this->resolveFilterTimezone($filters);
         $paginator = $this->paginateActivities($activities, $filters);
         $pageActivities = new \Illuminate\Database\Eloquent\Collection($paginator->items());
-        $pageActivities->loadMissing($this->discoveryRelationsForUser($user->id));
+        $pageActivities->loadMissing($this->discoveryRelationsForUser($user?->id));
 
         return [
             'ids' => $pageActivities
@@ -119,7 +119,7 @@ final class RunDiscoveryService
                 ->map(fn (Activity $activity): array => $this->serializeDiscoveryResultItem($activity, $user, $filterTimezone))
                 ->values()
                 ->all(),
-            'cards' => $this->cards->cards($pageActivities, $user->id)->values()->all(),
+            'cards' => $this->cards->cards($pageActivities, $user?->id)->values()->all(),
             'meta' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page' => $paginator->lastPage(),
@@ -174,16 +174,18 @@ final class RunDiscoveryService
      * @param  array<string, mixed>  $filters
      * @return Collection<int, Activity>
      */
-    private function discoverActivitiesForUser(User $user, array $filters): Collection
+    private function discoverActivitiesForUser(?User $user, array $filters): Collection
     {
-        return $this->sortActivities($this->matchingActivitiesForUser($user, $filters)->collect(), $filters['sort'] ?? null);
+        $sorted = $this->sortActivities($this->matchingActivitiesForUser($user, $filters)->collect(), $filters['sort'] ?? null);
+
+        return $user === null ? $sorted->sortByDesc('allow_guest_applications')->values() : $sorted;
     }
 
     /**
      * @param  array<string, mixed>  $filters
      * @return LazyCollection<int, Activity>
      */
-    private function matchingActivitiesForUser(User $user, array $filters): LazyCollection
+    private function matchingActivitiesForUser(?User $user, array $filters): LazyCollection
     {
         // Only eager-load relations used to determine access or match this search.
         // Card details are loaded separately for the returned page.
@@ -199,8 +201,10 @@ final class RunDiscoveryService
         }
 
         $query = Activity::query()
-            ->with(Arr::only($this->discoveryRelationsForUser($user->id), $relations))
-            ->tap(fn (Builder $query) => $this->access->scopeVisibleTo($query, $user->id))
+            ->with(Arr::only($this->discoveryRelationsForUser($user?->id), $relations))
+            ->tap(fn (Builder $query) => $this->access->scopeVisibleTo($query, $user?->id))
+            ->when($user === null, fn (Builder $query) => $query->where('starts_at', '>', now())
+                ->whereHas('slots', fn (Builder $slots) => ActivitySlotKind::mainRosterQuery($slots)->whereNull('assigned_character_id')))
             ->whereNotNull('starts_at')
             ->whereNotIn('status', Activity::ARCHIVED_STATUSES);
         if (filled($filters['activity_type'] ?? null)) {
@@ -210,6 +214,9 @@ final class RunDiscoveryService
             $query->whereHas('group', fn (Builder $groups) => $groups->where('slug', $filters['group']));
         }
         if ($filters['saved_only'] ?? false) {
+            if ($user === null) {
+                return LazyCollection::empty();
+            }
             $query->whereHas('savedByUsers', fn (Builder $users) => $users->whereKey($user->id));
         }
         if ($filters['beginner_friendly'] ?? false) {
@@ -222,7 +229,7 @@ final class RunDiscoveryService
         }
 
         return $query->lazyById(200)
-            ->filter(fn (Activity $activity) => $this->canUserDiscoverActivity($activity, $user->id))
+            ->filter(fn (Activity $activity) => $this->canUserDiscoverActivity($activity, $user?->id))
             ->filter(fn (Activity $activity) => $this->matchesFilters($activity, $filters))
             ->filter(fn (Activity $activity) => $this->canUserTakeDiscoveryAction($activity, $user));
     }
@@ -230,9 +237,9 @@ final class RunDiscoveryService
     /**
      * @return array<string, mixed>
      */
-    private function discoveryRelationsForUser(int $userId): array
+    private function discoveryRelationsForUser(?int $userId): array
     {
-        return [
+        $relations = [
             'group' => fn ($query) => $query->select([
                 'id',
                 'owner_id',
@@ -310,6 +317,10 @@ final class RunDiscoveryService
                 'user_id',
             ]),
         ];
+
+        return $userId === null
+            ? Arr::except($relations, ['group.memberships', 'group.bans', 'applications', 'savedByUsers', 'slots.assignedCharacter'])
+            : $relations;
     }
 
     /**
@@ -545,21 +556,21 @@ final class RunDiscoveryService
         return true;
     }
 
-    private function canUserDiscoverActivity(Activity $activity, int $userId): bool
+    private function canUserDiscoverActivity(Activity $activity, ?int $userId): bool
     {
         return $activity->group !== null
             && $this->access->canView($activity->group, $activity, $userId);
     }
 
-    private function canUserTakeDiscoveryAction(Activity $activity, User $user): bool
+    private function canUserTakeDiscoveryAction(Activity $activity, ?User $user): bool
     {
         $mainSlots = $this->mainSlots($activity);
 
         return RunAccessService::hasDiscoveryAction(
             $activity,
-            $this->userHasExistingApplication($activity),
+            $user !== null && $this->userHasExistingApplication($activity),
             $mainSlots->contains(fn (ActivitySlot $slot) => $slot->assigned_character_id === null),
-            $mainSlots->contains(fn (ActivitySlot $slot) => (int) ($slot->assignedCharacter?->user_id ?? 0) === $user->id),
+            $user !== null && $mainSlots->contains(fn (ActivitySlot $slot) => (int) ($slot->assignedCharacter?->user_id ?? 0) === $user->id),
         );
     }
 
@@ -573,9 +584,9 @@ final class RunDiscoveryService
         return $activity->savedByUsers->isNotEmpty();
     }
 
-    private function canUserApplyToActivity(Activity $activity, User $user): bool
+    private function canUserApplyToActivity(Activity $activity, ?User $user): bool
     {
-        if (! $this->access->canApply($activity->group, $activity, $user->id)) {
+        if (! $this->access->canApply($activity->group, $activity, $user?->id)) {
             return false;
         }
 
@@ -583,7 +594,7 @@ final class RunDiscoveryService
             return false;
         }
 
-        return $activity->applications->isEmpty();
+        return $user === null || $activity->applications->isEmpty();
     }
 
     private function hasOpenMainSlot(Activity $activity): bool
@@ -605,7 +616,7 @@ final class RunDiscoveryService
     /**
      * @return array<string, mixed>
      */
-    private function serializeDiscoveryResultItem(Activity $activity, User $user, string $timezone): array
+    private function serializeDiscoveryResultItem(Activity $activity, ?User $user, string $timezone): array
     {
         $group = $activity->group;
         $openMainSlots = $activity->slots
@@ -614,8 +625,8 @@ final class RunDiscoveryService
             ->filter(fn (ActivitySlot $slot) => $this->slotKind->isMainRoster($slot));
         $filledMainSlots = $mainSlots
             ->filter(fn (ActivitySlot $slot) => $slot->assigned_character_id !== null);
-        $canManage = $group?->hasModeratorAccess($user->id) ?? false;
-        $hasExistingApplication = $this->userHasExistingApplication($activity);
+        $canManage = $group?->hasModeratorAccess($user?->id) ?? false;
+        $hasExistingApplication = $user !== null && $this->userHasExistingApplication($activity);
         $canApply = $this->canUserApplyToActivity($activity, $user);
         $region = Group::regionForDatacenter($activity->datacenter ?: $group?->datacenter);
 
@@ -640,7 +651,7 @@ final class RunDiscoveryService
             'group_slug' => $group?->slug,
             'group_type' => $group?->group_type,
             'group_profile_picture_url' => $group?->profile_picture_url,
-            'group_discord_invite_url' => $group?->discord_invite_url,
+            'group_discord_invite_url' => $user ? $group?->discord_invite_url : null,
             'organizer' => $activity->organizerCharacter ? [
                 'name' => $activity->organizerCharacter->name,
                 'avatar_url' => $activity->organizerCharacter->avatar_url,
@@ -671,7 +682,7 @@ final class RunDiscoveryService
             ],
             'filled_slots' => $filledMainSlots->count(),
             'total_slots' => $mainSlots->count(),
-            'is_saved' => $this->userHasSavedActivity($activity),
+            'is_saved' => $user !== null && $this->userHasSavedActivity($activity),
             'has_existing_application' => $hasExistingApplication,
             'can_apply' => $canApply,
             'links' => [

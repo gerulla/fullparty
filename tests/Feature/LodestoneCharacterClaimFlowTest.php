@@ -16,7 +16,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    app()->instance('env', 'local');
+    app()->instance('env', 'production');
     Queue::fake();
     Http::preventStrayRequests();
     Cache::flush();
@@ -41,6 +41,7 @@ it('renders the owned character without issuing a token on GET or exposing raw m
     $this->character->update(['token' => null, 'expires_at' => null]);
     $this->get(route('characters.claim', $this->character))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('V2/Characters/Claim')
+            ->where('theme_preview_enabled', false)
             ->where('character.id', $this->character->id)->where('character.status', 'unverified')
             ->missing('character.token')->missing('character.user_id'));
     expect($this->character->fresh()->token)->toBeNull();
@@ -157,12 +158,6 @@ it('does not expose or modify another accounts character', function (string $end
     ($endpoint === 'characters.claim' ? $this->get($url) : $this->postJson($url, ['code' => $other->token]))->assertNotFound();
     expect($other->fresh()->token)->toBe($other->token)->and($other->fresh()->claimed_at)->toBeNull();
     Http::assertNothingSent();
-})->with(['characters.claim', 'characters.claim.code', 'characters.claim.verify']);
-
-it('keeps claim preview endpoints unavailable in production', function (string $endpoint) {
-    app()->instance('env', 'production');
-    $url = route($endpoint, $this->character);
-    ($endpoint === 'characters.claim' ? $this->get($url) : $this->postJson($url, ['code' => 'FP-TESTCLAIM']))->assertNotFound();
 })->with(['characters.claim', 'characters.claim.code', 'characters.claim.verify']);
 
 it('requires authentication and CSRF protection', function () {

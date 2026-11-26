@@ -1,5 +1,8 @@
 {
   "title": "Mes candidatures",
+  "search": "Rechercher une candidature",
+  "load_more": "Charger plus",
+  "load_error": "Impossible de charger les candidatures.",
   "subtitle": "Suivez les runs auxquels vous avez postulé et ce qui arrive ensuite.",
   "empty_title": "Aucune candidature pour le moment",
   "empty_description": "Une fois que vous postulerez à des runs, ils apparaîtront ici du plus récent au plus ancien.",

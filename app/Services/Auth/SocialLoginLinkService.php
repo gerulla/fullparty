@@ -3,6 +3,7 @@
 namespace App\Services\Auth;
 
 use App\DTOs\VerifiedSocialIdentity;
+use App\Models\GuestAccount;
 use App\Models\PendingSocialLink;
 use App\Models\SocialAccount;
 use App\Models\User;
@@ -28,10 +29,20 @@ final class SocialLoginLinkService
         private readonly AccountCharacterNotificationService $notifications,
         private readonly XIVAuthCharacterSyncService $characterSync,
         private readonly DiscordLoginWelcomeService $discordLoginWelcome,
+        private readonly GuestAccountSession $guests,
+        private readonly GuestAccountClaimService $guestClaims,
     ) {}
 
     public function rememberOAuthRedirect(Request $request, string $provider, RedirectResponse $response): RedirectResponse
     {
+        $request->session()->forget('guest_claim.oauth');
+        $guest = $this->guests->current($request);
+        if ($request->query->has('guest_account') && $request->query('guest_account') !== $guest?->name) {
+            return redirect()->route('register')->withErrors(['claim' => __('errors.guest_session_expired')]);
+        }
+        if ($guest) {
+            $request->session()->put('guest_claim.oauth', ['name' => $guest->name, 'provider' => $provider, 'state' => $request->session()->get('state')]);
+        }
         $request->session()->forget('social_link.oauth');
         $token = $request->query('link');
         if ($token !== null) {
@@ -47,6 +58,22 @@ final class SocialLoginLinkService
 
     public function handleCallback(Request $request, string $provider, object $providerUser, ?SocialAccount $account): ?RedirectResponse
     {
+        $claim = $request->session()->pull('guest_claim.oauth');
+        $guest = $this->guests->current($request);
+        $state = $request->query('state');
+        if ($guest || $claim !== null) {
+            if (! $guest || ! is_array($claim) || $guest->name !== $claim['name'] || $provider !== $claim['provider']
+                || ! is_string($claim['state']) || ! is_string($state) || ! hash_equals($claim['state'], $state)) {
+                return redirect()->route('register')->withErrors(['claim' => __('errors.guest_session_expired')]);
+            }
+            $request->session()->forget('social_link.oauth');
+            if ($account) {
+                return redirect()->route('register')->withErrors(['claim' => __('errors.guest_identity_taken')]);
+            }
+
+            return $this->claimGuest($request, $guest, VerifiedSocialIdentity::fromProvider($provider, $providerUser));
+        }
+
         $context = $request->session()->pull('social_link.oauth');
         if (is_array($context)) {
             $token = (string) ($context['token'] ?? '');
@@ -87,6 +114,36 @@ final class SocialLoginLinkService
         $token = $this->store->start($request, $existingUser, $identity);
 
         return redirect()->route('social-link.show', $token);
+    }
+
+    private function claimGuest(Request $request, GuestAccount $guest, VerifiedSocialIdentity $identity): RedirectResponse
+    {
+        try {
+            $user = $this->guestClaims->register($guest, [
+                'name' => $identity->attributes['provider_name'] ?: $guest->name,
+                'email' => $identity->attributes['provider_email'],
+                'email_verified_at' => now(),
+                'avatar_url' => $identity->attributes['avatar_url'],
+            ], $identity);
+        } catch (ValidationException $exception) {
+            return redirect()->route('register')->withErrors(['claim' => collect($exception->errors())->flatten()->first()]);
+        }
+
+        $this->guests->forget($request);
+        Auth::login($user);
+        $request->session()->regenerate();
+        foreach (['user.registered', 'user.social_account.linked', 'user.logged_in'] as $action) {
+            $this->auditLogger->log(action: $action, severity: AuditSeverity::INFO, scopeType: AuditScope::USER,
+                scopeId: $user->id, message: 'audit_log.events.'.$action, actor: $user, subject: $user,
+                metadata: ['registration_method' => 'social', 'login_method' => 'social', 'provider' => $identity->provider,
+                    'provider_user_id' => $identity->providerUserId, 'guest_account_id' => $guest->id]);
+        }
+        $this->notifications->notifySocialAccountLinked($user, $identity->provider, $user);
+        if ($identity->provider === 'discord') {
+            $this->discordLoginWelcome->recordFirstLogin($user, $identity->providerUserId);
+        }
+
+        return redirect()->intended(route('dashboard'));
     }
 
     public function loginWithPassword(Request $request, string $token, string $login, string $password, bool $remember): RedirectResponse

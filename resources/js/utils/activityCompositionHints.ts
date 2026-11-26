@@ -104,16 +104,16 @@ const compositionRoleOrder: CompositionRoleKey[] = ["tank", "healer", "dps"];
 
 const mixedCompositionRoleTones: Record<string, CompositionHintTone> = {
 	"tank|healer": {
-		slot: "border-dashed border-default bg-[linear-gradient(135deg,rgba(59,130,246,0.07)_0_50%,rgba(16,185,129,0.07)_50%_100%)] hover:border-primary/55",
+		slot: "border-dashed border-default bg-[linear-gradient(135deg,rgba(59,130,246,var(--roster-hint-alpha,0.07))_0_50%,rgba(16,185,129,var(--roster-hint-alpha,0.07))_50%_100%)] hover:border-primary/55",
 	},
 	"tank|dps": {
-		slot: "border-dashed border-default bg-[linear-gradient(135deg,rgba(59,130,246,0.07)_0_50%,rgba(239,68,68,0.07)_50%_100%)] hover:border-primary/55",
+		slot: "border-dashed border-default bg-[linear-gradient(135deg,rgba(59,130,246,var(--roster-hint-alpha,0.07))_0_50%,rgba(239,68,68,var(--roster-hint-alpha,0.07))_50%_100%)] hover:border-primary/55",
 	},
 	"healer|dps": {
-		slot: "border-dashed border-default bg-[linear-gradient(135deg,rgba(16,185,129,0.07)_0_50%,rgba(239,68,68,0.07)_50%_100%)] hover:border-primary/55",
+		slot: "border-dashed border-default bg-[linear-gradient(135deg,rgba(16,185,129,var(--roster-hint-alpha,0.07))_0_50%,rgba(239,68,68,var(--roster-hint-alpha,0.07))_50%_100%)] hover:border-primary/55",
 	},
 	"tank|healer|dps": {
-		slot: "border-dashed border-default bg-[linear-gradient(135deg,rgba(59,130,246,0.07)_0_33.333%,rgba(16,185,129,0.07)_33.333%_66.666%,rgba(239,68,68,0.07)_66.666%_100%)] hover:border-primary/55",
+		slot: "border-dashed border-default bg-[linear-gradient(135deg,rgba(59,130,246,var(--roster-hint-alpha,0.07))_0_33.333%,rgba(16,185,129,var(--roster-hint-alpha,0.07))_33.333%_66.666%,rgba(239,68,68,var(--roster-hint-alpha,0.07))_66.666%_100%)] hover:border-primary/55",
 	},
 };
 
@@ -145,7 +145,13 @@ export const compositionHintRoles = (slot: Pick<ActivitySlot, "composition_hints
 	return compositionRoleOrder.filter((role) => roles.has(role));
 };
 
-export const emptyCompositionSlotToneClass = (slot: Pick<ActivitySlot, "composition_hints">): string | null => {
+const overviewHintColors: Record<CompositionRoleKey, string> = {
+	tank: "not-dark:border-blue-500 not-dark:bg-blue-100 not-dark:hover:border-blue-700",
+	healer: "not-dark:border-emerald-600 not-dark:bg-emerald-100 not-dark:hover:border-emerald-800",
+	dps: "not-dark:border-red-500 not-dark:bg-red-100 not-dark:hover:border-red-700",
+};
+
+export const emptyCompositionSlotToneClass = (slot: Pick<ActivitySlot, "composition_hints">, view: "editor" | "overview" = "editor"): string | null => {
 	const roles = compositionHintRoles(slot);
 
 	if (roles.length === 0) {
@@ -153,10 +159,14 @@ export const emptyCompositionSlotToneClass = (slot: Pick<ActivitySlot, "composit
 	}
 
 	if (roles.length === 1) {
-		return compositionRoleTones[roles[0]].slot;
+		const role = roles[0];
+		const base = compositionRoleTones[role].slot;
+		return view === "overview" ? `${base} ${overviewHintColors[role]}` : base;
 	}
 
-	return mixedCompositionRoleTones[roles.join("|")]?.slot ?? null;
+	const mixed = mixedCompositionRoleTones[roles.join("|")]?.slot;
+	if (!mixed) return null;
+	return view === "overview" ? `${mixed} not-dark:[--roster-hint-alpha:0.18] not-dark:border-neutral-500 not-dark:hover:border-primary` : mixed;
 };
 
 export const compositionPresetsForPartySize = (partySize: number): CompositionPreset[] => (

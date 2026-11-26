@@ -229,6 +229,7 @@ export type MemberNotePayload = {
 	highest_severity?: MemberNoteSeverity | null
 	can_view: boolean
 	can_add: boolean
+	can_share: boolean
 	current_group_count: number
 	shared_count: number
 	current_group: MemberNote[]
@@ -429,9 +430,18 @@ export type GroupDashboardCalendarDay = {
     activities: GroupDashboardActivity[]
 }
 
-export type GroupMembershipActionsGroup = Pick<GroupDashboardGroup, 'name' | 'slug' | 'is_visible'> & {
+export type GroupMembershipActionsGroup = Pick<GroupDashboardGroup, 'name' | 'slug'> & {
     permissions: Pick<GroupDashboardGroup['permissions'], 'can_leave' | 'can_toggle_notifications'>
 }
+
+export type GroupHomeProfile = Pick<GroupDashboardGroup,
+    'id' | 'name' | 'slug' | 'group_type' | 'description' | 'is_visible' | 'join_mode' |
+    'profile_picture_url' | 'banner_image_url' | 'discord_invite_url' | 'owner' | 'datacenter' | 'region' |
+    'primary_focuses' | 'experience_expectation' | 'voice_expectation' | 'preferred_languages' | 'tags' |
+    'active_timezone' | 'active_days' | 'active_start_time' | 'active_end_time' | 'badge_meta'>
+
+export type GroupHomeGroup = GroupHomeProfile & Pick<GroupDashboardGroup,
+    'calendar_activities' | 'applied_activities' | 'hosted_activities' | 'hosted_run_notifications' | 'content_items'>
 
 export type GroupDashboardGroup = {
 	id: number
@@ -705,6 +715,12 @@ export type GroupBannedMemberRecord = {
 		can_unban: boolean
 	}
 	note_summary: MemberNoteSummary
+}
+
+export type GroupPastParticipantRecord = Omit<GroupMemberRecord, 'role' | 'joined_at' | 'permissions'> & {
+	last_attended_at: string
+	role?: never
+	permissions?: never
 }
 
 export type MemberNotesTarget = {

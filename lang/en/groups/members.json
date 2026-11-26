@@ -1,6 +1,13 @@
 {
   "title": "Group Members",
   "subtitle": "Review your group roster, linked characters, and membership actions in one place.",
+  "past_participants": {
+    "subtitle": "Non-members who attended a completed run with this group.",
+    "count": "{count} participants",
+    "search_placeholder": "Search past participants",
+    "last_attended": "Last attended {date}",
+    "empty": "No past participants yet."
+  },
   "roster": {
     "title": "Member Roster",
     "subtitle": "See who is in the group, what characters they have linked, and what actions are available to you.",

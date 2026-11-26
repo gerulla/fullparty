@@ -337,15 +337,25 @@ class ActivitySlotAssignmentService
         int $assignedByUserId,
         ?ActivitySlot $sourceSlot = null,
         ?string $filledGroupKey = null,
+        bool $selfAssignment = false,
     ): void {
         $expectedTarget = $this->stateTokens->generate($targetSlot);
         $expectedSource = $sourceSlot ? $this->stateTokens->generate($sourceSlot) : null;
 
         $this->rosterLock->run((int) $targetSlot->activity_id, function () use (
             $targetSlot, $sourceSlot, $character, $fieldSelections, $fieldDefinitions,
-            $assignedByUserId, $expectedTarget, $expectedSource, $filledGroupKey,
+            $assignedByUserId, $expectedTarget, $expectedSource, $filledGroupKey, $selfAssignment,
         ): void {
             $this->rosterLock->refreshSlot($targetSlot, $expectedTarget);
+            if ($selfAssignment) {
+                $character = Character::where('user_id', $assignedByUserId)->lockForUpdate()->findOrFail($character->id);
+                if ($targetSlot->activity->isArchived()) {
+                    throw ValidationException::withMessages(['activity' => __('errors.archived_activities_cannot_accept_self_assigned_roster_changes')]);
+                }
+                if ($targetSlot->activity->slots()->whereHas('assignedCharacter', fn ($query) => $query->where('user_id', $assignedByUserId))->exists()) {
+                    throw ValidationException::withMessages(['slot' => __('errors.you_are_already_assigned_to_this_run')]);
+                }
+            }
             if ($sourceSlot) {
                 abort_unless((int) $sourceSlot->activity_id === (int) $targetSlot->activity_id, 404);
                 $this->rosterLock->refreshSlot($sourceSlot, $expectedSource);

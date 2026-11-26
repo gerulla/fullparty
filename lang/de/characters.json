@@ -1,4 +1,10 @@
 {
+  "participation": {
+    "progress": "{count} von 3 anrechenbaren Runs",
+    "valid": "Für die Verifizierung angerechnet",
+    "pending": "Verifizierung ausstehend",
+    "invalid": "Für die Verifizierung nicht angerechnet"
+  },
   "detail": {
     "tabs": {
       "jobs": "Jobs & Vorlieben",
@@ -72,7 +78,7 @@
       "title": "Welche Runs zählen?",
       "attendance": "Du musst tatsächlich an einem abgeschlossenen Run teilnehmen. Eine Zusage, ein Platz auf der Ersatzbank oder eine Abwesenheitsmarkierung zählen nicht. Verspätete Teilnahme kann zählen, wenn du mitgespielt hast.",
       "independent": "Selbst veranstaltete Runs, Runs in deinen eigenen Gruppen und selbst bestätigte Anwesenheit zählen nicht. Die bestätigende Person braucht einen beanspruchten Charakter und ein mindestens 30 Tage altes Konto.",
-      "timing": "Pro 24 Stunden zählt höchstens ein Run. Zwischen deiner ersten und dritten anrechenbaren Teilnahme müssen mindestens sieben Tage liegen.",
+      "timing": "Pro 24 Stunden zählt höchstens ein Run. Zwischen deiner ersten und dritten anrechenbaren Teilnahme müssen mindestens sieben Tage liegen. Der dritte Run bleibt 24 Stunden ausstehend, sobald Teilnahme und Abschluss bestätigt sind.",
       "same_group": "Du kannst alle drei Runs mit derselben Gruppe oder demselben Veranstalter absolvieren. Jeder Run zählt einmal für den Charakter, mit dem du über dieses Konto teilgenommen hast."
     },
     "claim": {
@@ -437,7 +443,7 @@
     "retry": "Daten erneut laden",
     "participation_title": "Durch Teilnahme verifizieren",
     "participation_help": "Wie funktioniert das?",
-    "participation_description": "Nimm an 3 anrechenbaren, abgeschlossenen Runs unabhängiger Gruppen teil, um den Status Verifiziert zu erhalten. Ein belegter Lodestone- oder XIVAuth-Anspruch kann diese Verknüpfung weiterhin ersetzen.",
+    "participation_description": "Nimm an drei anrechenbaren, abgeschlossenen Runs teil, um verifiziert zu werden. Alle drei dürfen mit derselben Gruppe stattfinden. Ein Eigentumsnachweis über Lodestone oder XIVAuth hat Vorrang.",
     "claim_title": "Charakter beanspruchen",
     "claim_description": "Füge einen Verifizierungscode in dein Lodestone-Profil ein und lass ihn hier prüfen, um den Besitz zu bestätigen.",
     "claim_now": "Charakter jetzt beanspruchen",

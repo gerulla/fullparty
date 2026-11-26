@@ -24,6 +24,7 @@ export function useTimeDisplayPreference() {
 
         const previousMode = timeDisplayMode.value
         syncMode(mode)
+        if (!page.props.auth?.user) return
         isSaving.value = true
 
         try {

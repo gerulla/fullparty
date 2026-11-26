@@ -2,6 +2,7 @@
 
 use App\Jobs\CheckIntegrationClientHealthJob;
 use App\Models\PendingSocialLink;
+use App\Services\Characters\ParticipationVerification;
 use App\Services\Runs\RunSearchActivityRanking;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -17,6 +18,10 @@ Artisan::command('runs:refresh-activity-popularity', function (RunSearchActivity
 })->purpose('Refresh activity popularity for the run search picker');
 
 Schedule::command('runs:refresh-activity-popularity')->dailyAt('03:00')->withoutOverlapping()->onOneServer();
+Artisan::command('characters:finalize-participation', function (ParticipationVerification $verification) {
+    $verification->finalizeDue();
+})->purpose('Finalize character verification after the attendance correction window');
+Schedule::command('characters:finalize-participation')->everyMinute()->withoutOverlapping();
 Schedule::command('notifications:dispatch-run-reminders')->everyMinute()->withoutOverlapping();
 Schedule::command('discord:dispatch-pending-welcomes')->everyMinute()->withoutOverlapping();
 Schedule::command('resources:cleanup-images')->hourly()->withoutOverlapping();

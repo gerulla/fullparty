@@ -57,7 +57,10 @@ it('requires sign-in and refuses forwarded personal links without exposing group
     $this->postJson(route('groups.invites.accept', $invite->token))->assertNotFound();
     $this->postJson(route('groups.invites.decline', $invite->token))->assertNotFound();
     $this->actingAs($this->recipient)->get(route('groups.invites.show', $invite->token))->assertInertia(fn (Assert $page) => $page
-        ->component('Groups/Invite')->where('invite.is_personal', true)->where('invite.status', 'pending')->where('invite.can_accept', true));
+        ->component('Groups/Invite')->where('invite.is_personal', true)->where('invite.status', 'pending')->where('invite.can_accept', true)
+        ->where('group.name', $this->group->name)->has('group.banner_image_url')->has('group.owner.name')
+        ->missing('group.owner.email')->missing('group.calendar_activities')->missing('group.memberships')
+        ->where('group_dashboard.permissions.can_view_members', false));
     expect($invite->fresh()->uses)->toBe(0);
 });
 
@@ -117,7 +120,7 @@ it('rejects members and banned accounts at send time', function (string $reason)
 
 it('persists a decline idempotently and makes the link unusable', function () {
     $invite = $this->invitations->send($this->group, $this->recipient, $this->group->owner);
-    $this->actingAs($this->recipient)->postJson(route('groups.invites.decline', $invite->token))->assertOk();
+    $this->actingAs($this->recipient)->post(route('groups.invites.decline', $invite->token))->assertRedirect(route('groups.index'));
     $this->postJson(route('groups.invites.decline', $invite->token))->assertOk();
     $this->postJson(route('groups.invites.accept', $invite->token))->assertUnprocessable();
     $this->get(route('groups.invites.show', $invite->token))->assertInertia(fn (Assert $page) => $page->where('invite.status', 'declined')->where('invite.can_accept', false));

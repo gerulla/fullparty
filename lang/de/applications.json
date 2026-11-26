@@ -1,5 +1,8 @@
 {
   "title": "Meine Bewerbungen",
+  "search": "Bewerbungen suchen",
+  "load_more": "Mehr laden",
+  "load_error": "Bewerbungen konnten nicht geladen werden.",
   "subtitle": "Behalte im Blick, für welche Runs du dich beworben hast und was als Nächstes ansteht.",
   "empty_title": "Noch keine Bewerbungen",
   "empty_description": "Sobald du dich für Runs bewirbst, erscheinen sie hier von neu nach alt.",

@@ -7,6 +7,7 @@ use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
 use App\Models\Group;
+use App\Models\GuestAccount;
 use App\Services\Groups\ActivitySlotKind;
 use App\Services\Groups\ActivitySlotStateTokenService;
 
@@ -18,20 +19,33 @@ final class RunOverviewParticipation
     ) {}
 
     /** @return array<string, mixed>|null */
-    public function forViewer(Group $group, Activity $activity, ?int $userId): ?array
+    public function forViewer(Group $group, Activity $activity, ?int $userId, ?string $guestToken = null, ?GuestAccount $guest = null, ?int $requestedId = null): ?array
     {
         if ($userId === null) {
-            return null;
+            $application = $guest?->applications()->where('activity_id', $activity->id)
+                ->when($requestedId !== null, fn ($query) => $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$requestedId]))
+                ->orderByRaw('CASE WHEN status = ? THEN 1 ELSE 0 END', [ActivityApplication::STATUS_WITHDRAWN])
+                ->latest('id')->first();
+            if (! $application && $guestToken && $activity->allow_guest_applications && ! $activity->isArchived()) {
+                $application = $activity->applications()->whereNull('user_id')->where('guest_access_token', $guestToken)
+                    ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)->first();
+            }
+            if (! $application) {
+                return null;
+            }
+            $guestToken = $activity->allow_guest_applications && ! $activity->isArchived()
+                && in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true) ? $application->guest_access_token : null;
+        } else {
+            $application = $activity->latestApplicationForUser($userId);
         }
 
-        $application = $activity->applications()
-            ->where('user_id', $userId)
-            ->with('selectedCharacter:id,user_id,name,avatar_url,world,datacenter')
-            ->orderByRaw('CASE WHEN status = ? THEN 1 ELSE 0 END', [ActivityApplication::STATUS_WITHDRAWN])
-            ->orderByDesc('id')
-            ->first();
+        $application?->loadMissing('selectedCharacter:id,user_id,name,avatar_url,world,datacenter');
 
         $ownedSlots = $activity->slots->filter(function (ActivitySlot $slot) use ($userId, $application): bool {
+            if ($userId === null) {
+                return $this->slotState->resolveActiveAssignment($slot)?->application_id === $application->id
+                    && $slot->assigned_character_id === $application->selected_character_id;
+            }
             if ((int) $slot->assignedCharacter?->user_id !== $userId) {
                 return false;
             }
@@ -57,7 +71,8 @@ final class RunOverviewParticipation
         if ((int) $character?->user_id !== $userId) {
             $character = null;
         }
-        $canOpenApplication = $application && ! $activity->isArchived() && $application->status !== ActivityApplication::STATUS_WITHDRAWN;
+        $canOpenApplication = $application && ! $activity->isArchived() && $application->status !== ActivityApplication::STATUS_WITHDRAWN
+            && ($userId !== null || $guestToken !== null);
         // Marking someone missing clears the slot but retains the application decision.
         $markedMissing = ! $slot && $character && in_array($application->status, [ActivityApplication::STATUS_APPROVED, ActivityApplication::STATUS_ON_BENCH], true)
             && $activity->slotAssignments()->where('character_id', $character->id)
@@ -74,9 +89,12 @@ final class RunOverviewParticipation
                 'datacenter' => $application->applicant_datacenter ?? $character?->datacenter,
                 'can_edit' => $application->isEditableFor($activity),
                 'url' => $canOpenApplication ? route('groups.activities.application', [$group, $activity]) : null,
-                'view_url' => $canOpenApplication
-                    ? route('groups.activities.application', ['group' => $group, 'activity' => $activity, 'view' => 'status'])
-                    : null,
+                'view_url' => match (true) {
+                    $userId !== null => route('groups.activities.application', ['group' => $group, 'activity' => $activity, 'view' => 'status']),
+                    $guestToken !== null => route('groups.activities.application.status', [$group, $activity, $guestToken]),
+                    default => null,
+                },
+                ...($guestToken !== null && $userId === null ? ['guest_access_token' => $guestToken] : []),
             ] : null,
             'placement' => $slot ? [
                 'slot_id' => $slot->id,

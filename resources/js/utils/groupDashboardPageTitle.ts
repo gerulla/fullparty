@@ -4,6 +4,7 @@ const titleKeys: Record<string, string> = {
     'Activities/Edit': 'groups.index.navigation.edit_run',
     'Activities/Show': 'groups.index.navigation.manage_run',
     'Members/Index': 'groups.index.navigation.members',
+    'Members/PastParticipants': 'groups.index.navigation.past_participants',
     Availability: 'groups.index.navigation.availability',
     Statistics: 'groups.index.navigation.statistics',
     Leaderboard: 'groups.index.navigation.leaderboard',

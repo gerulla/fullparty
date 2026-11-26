@@ -62,3 +62,17 @@ export const getActivityStatusMeta = (status: string): ActivityStatusMeta => (
 export const getActivityStatusBorderClass = (status: string) => getActivityStatusMeta(status).borderClass;
 
 export const getActivityStatusDotClass = (status: string) => getActivityStatusMeta(status).dotClass;
+
+export const BOOKMARKED_RUN_META = {
+	color: 'bookmarked',
+	icon: getRunStatusIcon('bookmarked'),
+	dotClass: 'bg-bookmarked',
+	labelKey: 'groups.activities.legend.bookmarked',
+} as const
+
+export function getCalendarRunStatus(run: { status: string; is_bookmark_only?: boolean }) {
+	return run.is_bookmark_only ? BOOKMARKED_RUN_META : {
+		...getActivityStatusMeta(run.status),
+		labelKey: `groups.activities.statuses.${run.status}`,
+	}
+}

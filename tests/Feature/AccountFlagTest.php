@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    app()->instance('env', 'local');
+    app()->instance('env', 'production');
     Http::preventStrayRequests();
     $this->user = User::factory()->create();
     $this->previousOwner = User::factory()->create();
@@ -80,10 +80,5 @@ it('does not show completed, superseded or deleted character issues', function (
     expect(app(AccountFlagService::class)->forUser($this->user))->toBe([]);
     $latest->update(['completed_at' => null]);
     $this->character->delete();
-    expect(app(AccountFlagService::class)->forUser($this->user))->toBe([]);
-});
-
-it('does not offer local-only resolution routes in production', function () {
-    app()->instance('env', 'production');
     expect(app(AccountFlagService::class)->forUser($this->user))->toBe([]);
 });

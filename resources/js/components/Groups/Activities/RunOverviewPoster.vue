@@ -5,6 +5,7 @@ import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppearance } from '@/composables/useAppearance'
 import ReportButton from '@/components/Shared/Reports/ReportButton.vue'
+import RunVerificationBadge from '@/components/Characters/RunVerificationBadge.vue'
 import type { AttendeeActivity, RunOverviewGroup } from '@/Types/ActivityAttendee'
 import { getActivityStatusMeta } from '@/utils/activityStatusMeta'
 import { localizedValue } from '@/utils/localizedValue'
@@ -96,6 +97,7 @@ const facts = computed(() => {
                             class="rounded-md dark:bg-elevation-3/95"
                             :class="{ 'text-neutral-950': !isDark && statusMeta.color === 'warning' }"
                         />
+                        <RunVerificationBadge v-if="activity.verification_status" :status="activity.verification_status" />
                     </div>
                     <div class="mt-2 flex items-center gap-3 sm:mt-3 sm:gap-4">
                         <h1 id="run-overview-title" class="min-w-0 text-[clamp(1.875rem,3.4vw,3.75rem)] leading-[1.08] font-bold tracking-tight text-balance [overflow-wrap:anywhere] drop-shadow-md">

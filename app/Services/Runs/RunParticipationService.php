@@ -7,6 +7,7 @@ use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
 use App\Models\Character;
+use App\Services\Groups\ActivitySlotKind;
 use Illuminate\Database\Eloquent\Collection;
 
 final class RunParticipationService
@@ -18,6 +19,8 @@ final class RunParticipationService
         ActivitySlotAssignment::STATUS_LATE,
         'filled_in',
     ];
+
+    public function __construct(private readonly ActivitySlotKind $slotKind) {}
 
     /**
      * Load only the viewer's participation, independently of public applicant previews.
@@ -42,18 +45,25 @@ final class RunParticipationService
                 // Reapplications supersede withdrawn attempts, regardless of edit time.
                 ->orderByRaw('CASE WHEN viewer_application.status = ? THEN 1 ELSE 0 END', [ActivityApplication::STATUS_WITHDRAWN])
                 ->orderByDesc('viewer_application.id')->limit(1))
-            ->get(['id', 'activity_id', 'selected_character_id', 'status']);
+            ->get(['id', 'activity_id', 'selected_character_id', 'status'])->keyBy('activity_id');
 
-        if ($applications->isEmpty()) {
-            return [];
-        }
+        $ownedCharacters = Character::select('id')->where('user_id', $userId);
+        // A direct placement may have no application, and older occupied slots have no history row.
+        $slotsByRun = ActivitySlot::query()->whereIn('activity_slots.activity_id', $activities->modelKeys())
+            ->whereIn('assigned_character_id', $ownedCharacters)
+            ->leftJoin('activity_slot_assignments as placement', function ($join) {
+                $join->on('placement.activity_slot_id', '=', 'activity_slots.id')
+                    ->on('placement.character_id', '=', 'activity_slots.assigned_character_id');
+            })
+            ->whereNull('placement.ended_at')
+            ->orderBy('activity_slots.sort_order')->orderBy('activity_slots.id')
+            ->get(['activity_slots.id', 'activity_slots.activity_id', 'assigned_character_id', 'slot_kind', 'group_key',
+                'placement.application_id as placement_application_id', 'placement.attendance_status as placement_attendance'])
+            ->groupBy('activity_id');
 
-        $participatingActivities = $activities->whereIn('id', $applications->pluck('activity_id'));
-        $characterIds = Character::query()->select('id')->where('user_id', $userId)
-            ->whereIn('id', $applications->pluck('selected_character_id')->filter());
-        $participatingActivities->load([
-            'slots' => fn ($query) => $query->whereIn('assigned_character_id', $characterIds)
-                ->select('id', 'activity_id', 'assigned_character_id', 'slot_kind'),
+        $pastApplications = $activities->whereIn('id', $applications->keys())->filter(fn ($activity) => $activity->starts_at?->isPast());
+        $characterIds = (clone $ownedCharacters)->whereIn('id', $applications->pluck('selected_character_id')->filter());
+        $pastApplications->load([
             'slotAssignments' => fn ($query) => $query->whereIn('character_id', $characterIds)
                 ->where('id', ActivitySlotAssignment::query()
                     ->from('activity_slot_assignments as latest_assignment')->select('latest_assignment.id')
@@ -63,49 +73,85 @@ final class RunParticipationService
                 ->select('id', 'activity_id', 'character_id', 'activity_slot_id', 'attendance_status', 'ended_at'),
             'slotAssignments.slot:id,slot_kind',
         ]);
-        $byId = $participatingActivities->keyBy('id');
+        $statuses = [];
+        foreach ($activities as $activity) {
+            $application = $applications->get($activity->id);
+            $slots = $slotsByRun->get($activity->id);
+            $history = $activity->starts_at?->isPast() ?? false;
+            $linkedSlot = $application && in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true)
+                ? $slots?->first(fn ($slot) => (int) $slot->placement_application_id === (int) $application->id
+                    && (int) $slot->assigned_character_id === (int) $application->selected_character_id)
+                : null;
+            $slot = $linkedSlot ?? $slots?->firstWhere('placement_application_id', null);
+            if ($slot) {
+                $statuses[$activity->id] = $activity->status === Activity::STATUS_CANCELLED ? ActivityApplication::STATUS_CANCELLED
+                    : $this->slotStatus($slot, $history ? $slot->placement_attendance : null);
+            } elseif ($application) {
+                $assignment = $history ? $activity->slotAssignments->firstWhere('character_id', $application->selected_character_id) : null;
+                $statuses[$activity->id] = $this->applicationDecision($activity, $application, $assignment);
+            }
+        }
 
-        return $applications->mapWithKeys(function (ActivityApplication $application) use ($byId): array {
-            $activity = $byId->get($application->activity_id);
-            $application->setRelation('activity', $activity);
-
-            return [$activity->id => $this->applicationStatus($application, $activity->starts_at?->isPast() ?? false)];
-        })->all();
+        return $statuses;
     }
 
     public function applicationStatus(ActivityApplication $application, bool $history): string
     {
         $activity = $application->activity;
+        $assignment = $activity->slotAssignments->firstWhere('character_id', $application->selected_character_id);
+        $slot = $activity->slots->firstWhere('assigned_character_id', $application->selected_character_id);
+
+        if ($activity->status !== Activity::STATUS_CANCELLED && $slot && ! $assignment?->ended_at
+            && in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true)) {
+            return $this->slotStatus($slot, $history ? $assignment?->attendance_status : null);
+        }
+
+        return $this->applicationDecision($activity, $application, $history ? $assignment : null);
+    }
+
+    public function guestApplicationStatus(ActivityApplication $application, bool $history): string
+    {
+        // Guests may choose the same Lodestone character. Only this application's placement belongs to this guest.
+        $placement = $application->latestPlacement;
+        if ($placement?->character_id !== $application->selected_character_id) {
+            $placement = null;
+        }
+        $slot = $placement?->slot;
+        if ($application->activity->status !== Activity::STATUS_CANCELLED && $slot && ! $placement->ended_at
+            && $slot->assigned_character_id === $application->selected_character_id
+            && in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true)) {
+            return $this->slotStatus($slot, $history ? $placement->attendance_status : null);
+        }
+
+        return $this->applicationDecision($application->activity, $application, $history ? $placement : null);
+    }
+
+    private function applicationDecision(Activity $activity, ActivityApplication $application, ?ActivitySlotAssignment $attendance): string
+    {
         if ($activity->status === Activity::STATUS_CANCELLED) {
             return ActivityApplication::STATUS_CANCELLED;
         }
 
-        $assignment = $activity->slotAssignments->firstWhere('character_id', $application->selected_character_id);
-        $slot = $activity->slots->firstWhere('assigned_character_id', $application->selected_character_id);
-
         // Missing players leave the roster, but their ended assignment retains attendance.
-        if ($history && $assignment) {
-            if (in_array($assignment->attendance_status, [ActivitySlotAssignment::STATUS_MISSING, ActivitySlotAssignment::STATUS_LATE], true)) {
-                return $assignment->attendance_status;
-            }
-            if ($assignment->attendance_status === ActivitySlotAssignment::STATUS_CHECKED_IN) {
-                return $assignment->slot?->slot_kind === ActivitySlot::SLOT_KIND_FILL_IN
-                    ? 'filled_in'
-                    : ActivitySlotAssignment::STATUS_CHECKED_IN;
-            }
+        if (in_array($attendance?->attendance_status, [ActivitySlotAssignment::STATUS_MISSING, ActivitySlotAssignment::STATUS_LATE, ActivitySlotAssignment::STATUS_CHECKED_IN], true)) {
+            return $attendance->attendance_status === ActivitySlotAssignment::STATUS_CHECKED_IN && $attendance->slot?->slot_kind === ActivitySlot::SLOT_KIND_FILL_IN
+                ? 'filled_in' : $attendance->attendance_status;
         }
 
-        if (! in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true)) {
-            return $application->status;
-        }
-        if ($slot && (! $assignment || $assignment->ended_at === null)) {
-            return match ($slot->slot_kind) {
-                ActivitySlot::SLOT_KIND_BENCH => ActivityApplication::STATUS_ON_BENCH,
-                ActivitySlot::SLOT_KIND_FILL_IN => 'filled_in',
-                default => ActivitySlotAssignment::STATUS_ASSIGNED,
-            };
-        }
+        // An active application without a current placement is still waiting for a seat.
+        return in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true)
+            ? ActivityApplication::STATUS_PENDING
+            : $application->status;
+    }
 
-        return $application->status;
+    private function slotStatus(ActivitySlot $slot, ?string $attendance = null): string
+    {
+        return match (true) {
+            in_array($attendance, [ActivitySlotAssignment::STATUS_LATE, ActivitySlotAssignment::STATUS_MISSING], true) => $attendance,
+            $this->slotKind->isFillIn($slot) => 'filled_in',
+            $attendance === ActivitySlotAssignment::STATUS_CHECKED_IN => $attendance,
+            $this->slotKind->isBench($slot) => ActivityApplication::STATUS_ON_BENCH,
+            default => ActivitySlotAssignment::STATUS_ASSIGNED,
+        };
     }
 }

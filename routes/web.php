@@ -6,6 +6,7 @@ use App\Http\Controllers\AccountNotificationController;
 use App\Http\Controllers\ActivityGroupFollowUpController;
 use App\Http\Controllers\ActivityTypeController;
 use App\Http\Controllers\AdminCharacterController;
+use App\Http\Controllers\AdminCharacterTransferController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminDiscordGuildIntegrationController;
 use App\Http\Controllers\AdminFflogsPlaygroundController;
@@ -73,6 +74,7 @@ use App\Http\Controllers\GroupMembershipApplicationFormController;
 use App\Http\Controllers\GroupMembershipApplicationReviewController;
 use App\Http\Controllers\GroupMembershipController;
 use App\Http\Controllers\GroupMembershipRequestController;
+use App\Http\Controllers\GroupPastParticipantController;
 use App\Http\Controllers\GroupPersonalInvitationController;
 use App\Http\Controllers\GroupPhantomCompositionController;
 use App\Http\Controllers\GroupResourceController;
@@ -83,7 +85,7 @@ use App\Http\Controllers\GroupStatisticsController;
 use App\Http\Controllers\ImageTransformController;
 use App\Http\Controllers\IntegrationClientController;
 use App\Http\Controllers\LocaleController;
-use App\Http\Controllers\MyRunsController;
+use App\Http\Controllers\MyCalendarController;
 use App\Http\Controllers\PhantomJobController;
 use App\Http\Controllers\Planner\PlannerController;
 use App\Http\Controllers\Planner\RaidPlanController;
@@ -107,10 +109,10 @@ use App\Http\Controllers\XIVAuthController;
 use App\Http\Controllers\XivPluginDeviceAuthorizationController;
 use App\Http\Controllers\XivPluginDeviceController;
 use App\Http\Middleware\ApplyLocale;
+use App\Http\Middleware\VerifyEmailIfAuthenticated;
+use App\Services\Auth\GuestAccountSession;
 use App\Models\GroupInvite;
 use App\Services\Auth\PendingSocialLinkStore;
-use App\Services\Landing\LandingPageDataService;
-use App\Support\Seo\ServerMeta;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -231,15 +233,22 @@ foreach (['auth', 'dashboard', 'runs', 'groups', 'invite', 'settings', 'account'
 Route::prefix('{locale?}')
     ->where(['locale' => implode('|', ApplyLocale::SUPPORTED_LOCALES)])
     ->group(function () {
-        Route::get('/', function (Request $request, LandingPageDataService $landingPageDataService, ServerMeta $serverMeta) {
-            if ($request->user()) {
-                return redirect()->route('dashboard');
-            }
+        Route::get('/', fn (Request $request, GuestAccountSession $guests) => redirect()->route(
+            $request->user() || $guests->current($request) ? 'dashboard' : 'dashboard.runs.index'
+        ))->name('home');
+        Route::get('/home', V2HomeController::class)->middleware(VerifyEmailIfAuthenticated::class)->name('dashboard');
+        Route::get('/dashboard', fn () => redirect()->route('dashboard'));
 
-            return Inertia::render('Home', [
-                'landing' => $landingPageDataService->forHome($request->user()),
-            ])->withViewData('serverMeta', $serverMeta->home());
-        })->name('home');
+        Route::get('/dashboard/runs', fn (Request $request) => redirect()->to(
+            url()->query(route('dashboard.runs.index'), $request->query()), 301
+        ));
+        Route::prefix('runs')->name('dashboard.runs.')->controller(RunDiscoveryController::class)
+            ->middleware(VerifyEmailIfAuthenticated::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/search-options', 'searchOptions')->name('search-options');
+                Route::get('/discovery', 'discover')->name('discover');
+                Route::get('/discovery/count', 'count')->name('discover-count');
+            });
 
         Route::get('/changelog', [\App\Http\Controllers\ChangelogController::class, 'index'])->name('changelog.index');
         Route::get('/changelog/latest', [\App\Http\Controllers\ChangelogController::class, 'latest'])->name('changelog.latest');
@@ -270,6 +279,10 @@ Route::prefix('{locale?}')
         |
         */
 
+        Route::get('/groups/{group:slug}/activities/{activity}/guest-self-assignments/characters/{lodestoneId}/jobs', [GuestActivitySelfAssignmentController::class, 'jobs'])
+            ->where('lodestoneId', '[1-9][0-9]{0,19}')
+            ->middleware(['throttle:guest.application', 'throttle:external.lookup'])
+            ->name('groups.activities.guest-self-assignments.jobs');
         Route::post('/groups/{group:slug}/activities/{activity}/guest-self-assignments/slots/{slot}', [GuestActivitySelfAssignmentController::class, 'store'])
             ->middleware(['throttle:guest.application', 'throttle:application.submit', 'roster.write'])
             ->name('groups.activities.guest-self-assignments.store');
@@ -479,21 +492,12 @@ Route::prefix('{locale?}')
             |--------------------------------------------------------------------------
             */
 
-            Route::get('/home', V2HomeController::class)->name('dashboard');
             Route::get('/profile/{user}', [UserProfileController::class, 'show'])->whereNumber('user')->name('profile.show');
             Route::put('/profile/{user}', [DashboardProfileCustomizationController::class, 'update'])->whereNumber('user')->name('profile.update');
             Route::patch('/onboarding', [UserOnboardingController::class, 'update'])->name('onboarding.update');
             Route::post('/onboarding/complete', [UserOnboardingController::class, 'complete'])->name('onboarding.complete');
-            Route::get('/dashboard', fn () => redirect()->route('dashboard'));
             Route::get('/dashboard/search', GlobalSearchController::class)->name('dashboard.search');
-            Route::get('/dashboard/runs', fn (Request $request) => redirect()->to(
-                url()->query(route('dashboard.runs.index'), $request->query()), 301
-            ));
             Route::prefix('runs')->name('dashboard.runs.')->controller(RunDiscoveryController::class)->group(function () {
-                Route::get('/', 'index')->name('index');
-                Route::get('/search-options', 'searchOptions')->name('search-options');
-                Route::get('/discovery', 'discover')->name('discover');
-                Route::get('/discovery/count', 'count')->name('discover-count');
                 Route::post('/{activity}/save', 'save')->name('save');
                 Route::delete('/{activity}/save', 'unsave')->name('unsave');
             });
@@ -606,6 +610,8 @@ Route::prefix('{locale?}')
             Route::prefix('groups/{group:slug}/dashboard')->middleware('group.dashboard.access')->group(function () {
                 // Group dashboard landing and non-activity sections.
                 Route::get('/members', [GroupMemberController::class, 'index'])->name('groups.dashboard.members');
+                Route::get('/past-participants', [GroupPastParticipantController::class, 'index'])->name('groups.dashboard.past-participants');
+                Route::get('/past-participants/{user}/activity-summary', [GroupPastParticipantController::class, 'activitySummary'])->name('groups.dashboard.past-participants.activity-summary');
                 Route::get('/resources', [GroupResourceController::class, 'index'])->name('groups.dashboard.resources.index');
                 Route::get('/content/resources', [GroupResourceController::class, 'manage'])->name('groups.dashboard.resources.manage');
                 Route::get('/content/resources/create', [GroupResourceController::class, 'manage'])->name('groups.dashboard.resources.create');
@@ -795,9 +801,9 @@ Route::prefix('{locale?}')
 
             Route::get('/account/characters', [CharacterController::class, 'list'])->name('account.characters');
             Route::get('/account/flags', AccountFlagController::class)->middleware('throttle:60,1')->name('account.flags.index');
-            Route::get('/account/runs', MyRunsController::class)->name('account.runs.index');
+            Route::get('/account/runs', MyCalendarController::class)->name('account.runs.index');
             Route::get('/account/applications', [AccountApplicationController::class, 'index'])->name('account.applications');
-            Route::get('/account/applications/history', [AccountApplicationController::class, 'history'])->name('account.applications.history');
+            Route::get('/account/applications/feed', [AccountApplicationController::class, 'feed'])->name('account.applications.feed');
             Route::delete('/account/applications/{application}', [AccountApplicationController::class, 'destroy'])->name('account.applications.destroy');
             Route::post('/groups/{group:slug}/run-list', [GroupRunListController::class, 'store'])->name('groups.run-list.store');
             Route::delete('/groups/{group:slug}/run-list', [GroupRunListController::class, 'destroy'])->name('groups.run-list.destroy');
@@ -884,6 +890,12 @@ Route::prefix('{locale?}')
                 });
                 Route::get('/', [AdminController::class, 'index'])->middleware('admin')->name('admin.index');
                 // Admin dashboards and audit surfaces.
+                Route::prefix('character-transfer')->name('admin.character-transfer.')->middleware(['admin', 'cache.headers:private;no_store'])->group(function () {
+                    Route::get('/', [AdminCharacterTransferController::class, 'index'])->name('index');
+                    Route::get('/characters', [AdminCharacterTransferController::class, 'characters'])->name('characters');
+                    Route::get('/users', [AdminCharacterTransferController::class, 'users'])->name('users');
+                    Route::post('/{character}', [AdminCharacterTransferController::class, 'store'])->whereNumber('character')->middleware('throttle:admin.write')->name('store');
+                });
                 Route::get('/character-data', [AdminController::class, 'characterData'])->name('admin.character-data');
                 Route::get('/audit-log', [AdminController::class, 'auditLog'])->name('admin.audit-log');
                 Route::get('/audit-log/{auditLog}', [AdminController::class, 'auditEvent'])->whereNumber('auditLog')->name('admin.audit-log.show');

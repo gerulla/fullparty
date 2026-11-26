@@ -20,9 +20,8 @@ const runItems = computed(() => [
 const applicationItems = computed(() => [
     { value: 'live', label: t('runs.participation.preview.live') },
     { value: 'not_applied', label: t('runs.participation.preview.not_applied') },
-    ...Object.entries(RUN_PARTICIPATION_META).map(([value, meta]) => ({
-        value, label: value === 'approved' ? t('groups.activities.overview.participation.no_placement') : t(`runs.participation.statuses.${value}`),
-        icon: value === 'approved' ? 'i-lucide-user-round-minus' : meta.icon,
+    ...Object.entries(RUN_PARTICIPATION_META).filter(([value]) => value !== 'approved').map(([value, meta]) => ({
+        value, label: t(`runs.participation.statuses.${value}`), icon: meta.icon,
     })),
 ])
 </script>

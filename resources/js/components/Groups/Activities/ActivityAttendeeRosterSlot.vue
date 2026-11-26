@@ -6,12 +6,10 @@ import { usePage } from "@inertiajs/vue3";
 import RosterSlotFrame from "./RosterSlotFrame.vue";
 import RosterSlotShine from "@/components/Groups/Activities/RosterSlotShine.vue";
 import AssignedHolsterTrigger from "./AssignedHolsterTrigger.vue";
-import { compositionSlotColors } from "@/utils/rosterComposition";
+import { runOverviewSlotTone } from "@/utils/runOverviewSlotTone";
 import type { RosterCompositionTone } from "@/Types/ActivityRoster";
 import { localizedValue } from "@/utils/localizedValue";
-import { emptyCompositionSlotToneClass } from "@/utils/activityCompositionHints";
 import { specialistDesignationMarkers } from "@/utils/specialistDesignations";
-import { allianceProgressTones } from "@/utils/allianceProgress";
 import type { AllianceProgressStatus } from "@/Types/AllianceProgress";
 import type { ActivityApplicationFieldGroup, ActivitySlot, ActivitySlotFieldValue } from "@/Types/ActivityRoster";
 import type { LocalizedText } from "@/Types/Common";
@@ -46,13 +44,6 @@ const localizedText = (value: LocalizedText, fallback: string) => (
 );
 
 const slotLabel = computed(() => localizedText(props.slot.slot_label, props.slot.slot_key));
-const classField = computed(() => props.slot.field_values.find((field) => field.source === "character_classes") ?? null);
-const roleField = computed(() => {
-	const role = classField.value?.display_meta?.role;
-
-	return typeof role === "string" ? role.trim().toLowerCase() : null;
-});
-
 const isViewerAssignedCharacter = computed(() => (
 	props.slot.assigned_character !== null
 	&& viewerUserId.value !== null
@@ -103,56 +94,7 @@ const attendanceBadge = computed(() => {
 	};
 });
 
-const slotToneClass = computed(() => {
-	if (props.compositionTone) return compositionSlotColors[props.compositionTone];
-	if (props.progressStatus && props.slot.assigned_character_id !== null) {
-		return allianceProgressTones[props.progressStatus].slot;
-	}
-
-	if (props.roleHighlights) {
-		if (roleField.value === "melee dps") {
-			return "border-rose-400/70 bg-rose-400/10";
-		}
-
-		if (roleField.value === "physical ranged dps") {
-			return "border-yellow-400/70 bg-yellow-400/10";
-		}
-
-		if (roleField.value === "magic ranged dps") {
-			return "border-violet-400/70 bg-violet-400/10";
-		}
-	}
-
-	if (roleField.value === "tank") {
-		return "border-blue-500/70 bg-blue-500/10";
-	}
-
-	if (roleField.value === "healer") {
-		return "border-emerald-500/70 bg-emerald-500/10";
-	}
-
-	if (roleField.value === "melee dps") {
-		return "border-red-900/70 bg-red-950/20";
-	}
-
-	if (roleField.value === "physical ranged dps" || roleField.value === "magic ranged dps") {
-		return "border-rose-400/70 bg-rose-400/10";
-	}
-
-	if (props.slot.assigned_character_id !== null) {
-		return "border-primary/40 bg-primary/10";
-	}
-
-	const emptyHintToneClass = !props.slot.is_bench && props.slot.assigned_character_id === null
-		? emptyCompositionSlotToneClass(props.slot)
-		: null;
-
-	if (emptyHintToneClass) {
-		return emptyHintToneClass;
-	}
-
-	return "border-dashed border-default bg-elevated/50";
-});
+const slotToneClass = computed(() => runOverviewSlotTone(props));
 
 const assignedCharacterNameClass = computed(() => {
 	if (isViewerAssignedCharacter.value) {
@@ -160,11 +102,11 @@ const assignedCharacterNameClass = computed(() => {
 	}
 
 	if (props.slot.is_raid_leader) {
-		return "text-amber-300";
+		return "text-amber-900 dark:text-amber-300";
 	}
 
 	if (props.slot.is_host) {
-		return "text-sky-300";
+		return "text-sky-900 dark:text-sky-300";
 	}
 
 	if (props.slot.attendance_status === "checked_in") {
@@ -172,7 +114,7 @@ const assignedCharacterNameClass = computed(() => {
 	}
 
 	if (props.slot.attendance_status === "late") {
-		return "text-orange-300";
+		return "text-orange-900 dark:text-orange-300";
 	}
 
 	return "";

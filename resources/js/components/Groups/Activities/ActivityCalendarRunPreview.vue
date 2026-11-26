@@ -6,7 +6,7 @@ import { route } from 'ziggy-js'
 import type { ActivityIndexItem } from '@/Types/ActivityCore'
 import { useDateTimeFormat } from '@/composables/useDateTimeFormat'
 import { localizedValue } from '@/utils/localizedValue'
-import { getActivityStatusMeta } from '@/utils/activityStatusMeta'
+import { getCalendarRunStatus } from '@/utils/activityStatusMeta'
 
 const props = defineProps<{
     activity: ActivityIndexItem
@@ -25,7 +25,7 @@ const activityName = computed(() => localizedValue(props.activity.activity_type?
     || props.activity.activity_type?.slug || t('groups.activities.cards.unknown_type'))
 const title = computed(() => props.activity.title || activityName.value)
 const image = computed(() => props.activity.banner_image_url || props.activity.small_image_url)
-const status = computed(() => getActivityStatusMeta(props.activity.status))
+const status = computed(() => getCalendarRunStatus(props.activity))
 const date = computed(() => props.activity.starts_at ? formatDateTime(props.activity.starts_at, { dateStyle: 'medium' }) : '')
 const time = computed(() => formatTimeWithMode(props.activity.starts_at, t('groups.activities.cards.no_time')))
 const progress = computed(() => localizedValue(props.activity.target_prog_point_label, locale.value, fallbackLocale.value)
@@ -127,7 +127,7 @@ const content = computed(() => ({
                                 <UIcon name="i-lucide-users" class="size-4 shrink-0" />
                                 {{ t('groups.activities.calendar.preview.applicants', { count: activity.application_count }) }}
                             </span>
-                            <UBadge :label="t(`groups.activities.statuses.${activity.status}`)" :icon="status.icon" :color="status.color" variant="soft" size="sm" class="rounded-md" />
+                            <UBadge :label="t(status.labelKey)" :icon="status.icon" :color="status.color" variant="soft" size="sm" class="rounded-md" />
                         </div>
                         <UBadge v-if="progress" :label="progress" icon="i-lucide-flag-triangle-right" color="brand" variant="soft" class="max-w-full rounded-md" :ui="{ label: 'whitespace-normal break-words' }" />
                     </div>

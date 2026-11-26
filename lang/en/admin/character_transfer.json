@@ -1,0 +1,22 @@
+{
+  "subtitle": "Find a character and transfer ownership to another FullParty account.",
+  "character": "Character",
+  "search_character": "Search by Lodestone ID or character name",
+  "current_owner": "Current owner",
+  "unowned": "No linked account",
+  "new_owner": "New owner",
+  "search_user": "Search by account name, email, or user ID",
+  "effects": "The character keeps its verification status and run history. Upcoming sign-ups and roster places move with it. Private application answers and group notes stay with their original accounts.",
+  "review": "{character} · {from} → {to}",
+  "submit": "Transfer character",
+  "success": "{character} now belongs to {user}.",
+  "no_matches": "No matches found.",
+  "lookup_failed": "Search failed. Try again.",
+  "errors": {
+    "ownership_changed": "Ownership changed. Look up the character again to review the current owner.",
+    "invalid_recipient": "Choose a different, active account.",
+    "duplicate": "The destination account already has a sign-up or roster place in run #{run}. Resolve the conflict and retry.",
+    "ineligible": "The destination account cannot participate in run #{run}. Check its access before retrying.",
+    "generic": "The transfer could not be confirmed. Look up the character again to check the current owner."
+  }
+}

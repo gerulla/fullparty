@@ -7,7 +7,7 @@ const { collapsed, appearance = 'sidebar' } = defineProps<{ collapsed: boolean; 
 const { t } = useI18n()
 const activated = ref(false)
 const ChangelogModal = defineAsyncComponent(() => import('./ChangelogModal.vue'))
-const { isOpen, loading, error, article, history, historyOpen, historyLoading, hasMore, unread, open, close, load, older } = useChangelog()
+const { isOpen, loading, error, article, history, historyOpen, historyLoading, historyError, hasMore, unread, open, close, load, older, retryArticle } = useChangelog()
 </script>
 
 <template>
@@ -18,5 +18,7 @@ const { isOpen, loading, error, article, history, historyOpen, historyLoading, h
         <UIcon name="i-lucide-info" class="size-3.5 shrink-0" />
         <span v-if="unread" class="absolute -right-1 -top-1 size-1.5 rounded-full bg-primary" />
     </button>
-    <ChangelogModal v-if="activated" :open="isOpen" :loading="loading" :error="error" :article="article" :history="history" :history-open="historyOpen" :history-loading="historyLoading" :has-more="hasMore" @close="close" @load="load" @older="older" />
+    <ChangelogModal v-if="activated" :open="isOpen" :loading="loading" :error="error" :article="article" :history="history"
+        :history-open="historyOpen" :history-loading="historyLoading" :history-error="historyError" :has-more="hasMore"
+        @close="close" @load="load" @retry-article="retryArticle" @older="older" />
 </template>

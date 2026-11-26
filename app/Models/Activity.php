@@ -261,6 +261,16 @@ class Activity extends Model
         return $this->hasMany(ActivityApplication::class);
     }
 
+    /** Prefer the current application over earlier withdrawals, even after the run closes. */
+    public function latestApplicationForUser(int $userId): ?ActivityApplication
+    {
+        return $this->applications()
+            ->where('user_id', $userId)
+            ->orderByRaw('CASE WHEN status = ? THEN 1 ELSE 0 END', [ActivityApplication::STATUS_WITHDRAWN])
+            ->orderByDesc('id')
+            ->first();
+    }
+
     public function managementWarnings(): HasMany
     {
         return $this->hasMany(ActivityManagementWarning::class)->latest('occurred_at');

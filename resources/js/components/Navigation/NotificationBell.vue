@@ -246,4 +246,6 @@ onBeforeUnmount(() => {
 			</div>
 		</template>
 	</UPopover>
+    <UButton v-else-if="page.props.guestAccount" :to="route('account.notifications.index')" icon="i-lucide-bell"
+        color="neutral" variant="ghost" class="rounded-md" :aria-label="t('navigation.sidebar.notifications')" />
 </template>

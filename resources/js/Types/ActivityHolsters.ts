@@ -14,6 +14,13 @@ export type HolsterPairValue = {
 
 export type HolsterPairSelection = HolsterPairValue | HolsterPairValue[] | ['any']
 
+export type SelectedHolsterLoadout = {
+    pair: HolsterPairValue
+    available: boolean
+    prepop?: HolsterLoadout
+    refill?: HolsterLoadout
+}
+
 export type ActivitySlotFieldSelection = string | string[] | HolsterPairValue
 
 export type HolsterContentItem = {

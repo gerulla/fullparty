@@ -1387,6 +1387,50 @@ it('builds browse rows from accessible future runs with real capacity and partic
         ], false));
 });
 
+it('prioritizes guest-friendly public runs and keeps private runs and personal actions out of guest discovery', function () {
+    $type = createRunDiscoveryActivityType();
+    $group = Group::factory()->hidden()->create();
+    $runs = Activity::factory()->state([
+        'activity_type_version_id' => $type->current_published_version_id,
+        'group_id' => $group->id,
+        'status' => Activity::STATUS_SCHEDULED,
+        'starts_at' => now()->addDay(),
+        'is_public' => true,
+        'allow_guest_applications' => false,
+    ]);
+    $locked = $runs->create();
+    $guestRun = $runs->create(['allow_guest_applications' => true, 'starts_at' => now()->addWeek()]);
+    $runs->create(['is_public' => false, 'allow_guest_applications' => true]);
+    $runs->create(['status' => Activity::STATUS_DRAFT, 'allow_guest_applications' => true]);
+    $runs->create(['starts_at' => now()->subDay(), 'needs_application' => false]);
+
+    $this->getJson(route('dashboard.runs.search-options'))->assertOk()->assertJsonCount(0, 'groups');
+    $this->get(route('dashboard.runs.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $browse) => $browse
+            ->has('browseSections.0.runs', 2)
+            ->where('browseSections.0.runs.0.id', $guestRun->id)
+            ->where('browseSections.0.runs.1.guest_access', 'sign_in_required')));
+    $filters = ['activity_type' => $type->slug, 'timezone' => 'UTC'];
+    $this->getJson(route('dashboard.runs.discover-count', $filters))->assertExactJson(['total' => 2]);
+    $this->getJson(route('dashboard.runs.discover', $filters))->assertOk()
+        ->assertJsonPath('ids', [$guestRun->id, $locked->id])
+        ->assertJsonPath('cards.0.guest_access', 'allowed')
+        ->assertJsonPath('cards.0.can_bookmark', false)
+        ->assertJsonPath('items.0.can_apply', true)
+        ->assertJsonPath('items.1.can_apply', false);
+    $this->postJson(route('dashboard.runs.save', ['activity' => $guestRun]))->assertUnauthorized();
+    $runs->count(12)->create(['allow_guest_applications' => true, 'starts_at' => now()->addWeeks(2)]);
+    $otherLocked = $runs->create(['starts_at' => now()->addDays(2)]);
+    $recommended = collect(app(RunBrowseService::class)->sections(null)[0]['runs']);
+    expect($recommended->pluck('guest_access')->countBy()->all())->toBe(['allowed' => 10, 'sign_in_required' => 2])
+        ->and($recommended->take(-2)->pluck('id')->all())->toBe([$locked->id, $otherLocked->id]);
+    $this->getJson(route('dashboard.runs.discover', [...$filters, 'page' => 2]))
+        ->assertJsonPath('cards.2.guest_access', 'allowed')
+        ->assertJsonPath('cards.3.id', $locked->id);
+    $this->actingAs(User::factory()->unverified()->create())
+        ->getJson(route('dashboard.runs.discover'))->assertForbidden();
+});
+
 it('searches flexible days and months and expands date ranges in the selected timezone', function () {
     $viewer = User::factory()->create();
     $type = createRunDiscoveryActivityType(['slug' => 'flexible-content']);

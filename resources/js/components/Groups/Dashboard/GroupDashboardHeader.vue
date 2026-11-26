@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useForm } from '@inertiajs/vue3'
+import { useToast } from '@nuxt/ui/composables'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
 import type { GroupDashboardHeaderGroup } from '@/Types/GroupNavigation'
@@ -11,6 +13,16 @@ import { groupNotificationIcon } from '@/utils/groupNotifications'
 
 const props = defineProps<{ group: GroupDashboardHeaderGroup; pageTitle?: string }>()
 const { t, locale } = useI18n()
+const toast = useToast()
+const joinForm = useForm({ redirect_to: 'dashboard' })
+function joinGroup() {
+    if (!props.group.permissions.can_join || joinForm.processing) return
+    joinForm.post(route('groups.join', props.group.slug), {
+        onError: errors => {
+            toast.add({ color: 'error', title: errors.quota || t('group_invitations.ineligible') })
+        },
+    })
+}
 const { navigation } = useGroupHomeNavigation(() => props.group)
 const { notificationPreferencesOpen, openNotificationPreferences, leaveConfirmationOpen, leaveGroup } =
     useGroupMembershipActions(() => props.group)
@@ -36,6 +48,7 @@ const { notificationPreferencesOpen, openNotificationPreferences, leaveConfirmat
                     </h1>
                 </header>
             </div>
+
             <div class="relative flex items-start justify-between gap-3 p-4 md:static md:p-0">
                 <div class="shrink-0 md:absolute md:right-6 md:top-6 lg:right-8">
                     <ReportButton
@@ -71,7 +84,12 @@ const { notificationPreferencesOpen, openNotificationPreferences, leaveConfirmat
                         />
                     </UTooltip>
                     <UButton
-                        v-if="group.permissions.can_leave" icon="i-lucide-log-out" color="neutral" variant="solid"
+                        v-if="group.permissions.can_join" icon="i-lucide-user-plus" color="primary" variant="solid"
+                        :label="t('groups.index.discovery.detail.actions.join')" :loading="joinForm.processing"
+                        @click="joinGroup"
+                    />
+                    <UButton
+                        v-else-if="group.permissions.can_leave" icon="i-lucide-log-out" color="neutral" variant="solid"
                         :label="t('groups.dashboard.actions.leave_group')" :disabled="leaveConfirmationOpen"
                         class="bg-neutral-950/75 text-white backdrop-blur-sm hover:bg-neutral-950"
                         @click="leaveGroup"

@@ -35,7 +35,7 @@ final class CharacterTransferRunService
     ) {}
 
     /** Caller holds the receiving account, character, transfer and activity locks. */
-    public function apply(CharacterTransferRun $run, CharacterTransfer $transfer, Character $character, User $user, string $choice): void
+    public function apply(CharacterTransferRun $run, CharacterTransfer $transfer, Character $character, User $user, string $choice, User $actor): void
     {
         $activity = Activity::findOrFail($run->activity_id);
         // A delayed decision must never rewrite a completed or already-started roster.
@@ -57,13 +57,14 @@ final class CharacterTransferRunService
             return;
         }
         if ($choice === 'keep') {
+            $context = $actor->is_admin ? ['activity_id' => (string) $activity->id] : [];
             if (! $this->access->canParticipate($activity->group, $activity, $user->id)) {
-                throw ValidationException::withMessages(['transfer' => 'ineligible']);
+                throw ValidationException::withMessages(['transfer' => 'ineligible'] + $context);
             }
             if ($activity->applications()->where('user_id', $user->id)->where('status', '!=', ActivityApplication::STATUS_WITHDRAWN)->exists()
                 || $activity->slots()->where('assigned_character_id', '!=', $character->id)
                     ->whereHas('assignedCharacter', fn ($query) => $query->where('user_id', $user->id))->exists()) {
-                throw ValidationException::withMessages(['transfer' => 'duplicate']);
+                throw ValidationException::withMessages(['transfer' => 'duplicate'] + $context);
             }
         }
 
@@ -96,13 +97,13 @@ final class CharacterTransferRunService
                 }
                 $slot->update(['assigned_character_id' => null, 'assigned_by_user_id' => null]);
                 $slot->fieldValues()->update(['value' => null]);
-                $this->designations->clearInvalidDesignations([$slot], $user);
+                $this->designations->clearInvalidDesignations([$slot], $actor);
             }
         }
         $this->audit->log(
             action: 'group.activity.character_transfer_completed', severity: AuditSeverity::MODERATION_CHANGE,
             scopeType: AuditScope::GROUP, scopeId: $activity->group_id,
-            message: 'characters.transfer.audit_completed', actor: $user, subject: $activity,
+            message: 'characters.transfer.audit_completed', actor: $actor, subject: $activity,
             metadata: [
                 'activity_id' => $activity->id, 'activity_title' => $activity->title, 'character_name' => $character->name,
                 'transfer_id' => $transfer->id, 'from_user_id' => $transfer->from_user_id, 'to_user_id' => $user->id,
@@ -111,16 +112,20 @@ final class CharacterTransferRunService
             ],
         );
         // Deliver only after the entire choice commits; retries must not send duplicate notifications.
-        DB::afterCommit(function () use ($activity, $character, $application, $replacement, $slots, $choice, $user, $activeApplication) {
+        DB::afterCommit(function () use ($activity, $character, $application, $replacement, $slots, $choice, $actor, $user, $activeApplication) {
+            // A pending transfer can be settled on the way to a different final owner in the same transaction.
+            if ($choice === 'keep' && ! Character::whereKey($character->id)->where('user_id', $user->id)->exists()) {
+                return;
+            }
             if ($choice === 'discard' && $activeApplication) {
-                $this->applications->notifyWithdrawn($application->fresh(), $user);
+                $this->applications->notifyWithdrawn($application->fresh(), $actor);
             } elseif ($choice === 'discard' && $slots->isNotEmpty()) {
-                $this->assignments->notifyManualPlacementRemoved($activity, $character, null, $user);
+                $this->assignments->notifyManualPlacementRemoved($activity, $character, null, $actor);
             } elseif ($choice === 'keep' && $slots->isNotEmpty()) {
                 if ($replacement) {
-                    $this->assignments->notifyPlacementChanged($replacement, $slots->first()->fresh(), $user);
+                    $this->assignments->notifyPlacementChanged($replacement, $slots->first()->fresh(), $actor);
                 } else {
-                    $this->assignments->notifyManualPlacementChanged($activity, $character, $slots->first()->fresh(), $user);
+                    $this->assignments->notifyManualPlacementChanged($activity, $character, $slots->first()->fresh(), $actor);
                 }
             }
             $this->realtime->broadcastPatch($activity, ['type' => 'reload', 'reason' => 'character_transfer']);

@@ -8,10 +8,11 @@
     "community": "Communauté"
   },
     "sidebar": {
+    "character_transfer": "Transfert de personnage",
         "dashboard": "Accueil",
         "runs": "Runs",
         "find_runs": "Trouver des runs",
-        "my_runs": "Mes runs",
+        "my_runs": "Mon calendrier",
         "account": "Compte",
         "characters": "Mes personnages",
         "notifications": "Notifications",

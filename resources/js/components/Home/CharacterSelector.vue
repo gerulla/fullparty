@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui'
 import { useCharacterVerificationGuide } from '@/composables/useCharacterVerificationGuide'
-import { useAppearance } from '@/composables/useAppearance'
+import CharacterPickerRow from '@/components/Characters/CharacterPickerRow.vue'
 import type { V2HomeCharacter, V2HomeUser } from '../../Types/V2Home'
 
 const { user, loading = false } = defineProps<{
@@ -13,8 +13,6 @@ const { user, loading = false } = defineProps<{
 }>()
 const selectedCharacter = defineModel<V2HomeCharacter | null>({ required: true })
 const { t } = useI18n()
-const { isDark } = useAppearance()
-const badgeVariant = computed(() => isDark.value ? 'outline' : 'solid')
 const open = ref(false)
 const { showVerificationGuide } = useCharacterVerificationGuide()
 const trigger = useTemplateRef<{ $el: HTMLButtonElement }>('trigger')
@@ -64,39 +62,13 @@ function selectCharacter(character: V2HomeCharacter) {
 				class="user-panel-shape w-full text-left text-default disabled:cursor-default disabled:opacity-100"
 				:aria-label="t('dashboard.character_selector.options', { name: selectedCharacter.name })"
 			>
-				<div class="flex flex-row items-center gap-2">
-					<UUser
-						:name="selectedCharacter.name"
-						:avatar="{
-						src: selectedCharacter.avatar_url,
-						loading: 'lazy',
-						icon: 'i-lucide-image',
-					}"
-						:description="[selectedCharacter.world, selectedCharacter.datacenter].filter(Boolean).join(' - ')"
-						:chip="{ color: 'success', position: 'top-right' }"
-						size="lg"
-					>
-						<template #name>
-							<span class="inline-flex items-center gap-1.5">
-								<span>{{ selectedCharacter.name }}</span>
-								<UTooltip v-if="selectedCharacter.is_primary" :text="t('dashboard.character_selector.primary_character')" :ui="{ tooltip: 'rounded-md' }">
-									<UIcon name="i-boxicons-crown-filled" size="16" class="shrink-0 text-gold" />
-								</UTooltip>
-							</span>
-						</template>
-					</UUser>
-				</div>
-				<div class="flex flex-row items-center gap-2">
-					<UBadge v-if="selectedCharacter.claimed_at != null" :variant="badgeVariant" size="sm" color="brand" leadingIcon="i-lucide-star">{{ t('characters.verification_guide.states.claimed.title') }}</UBadge>
-					<UBadge v-else-if="selectedCharacter.verified_at != null" :variant="badgeVariant" size="sm" color="success" leadingIcon="i-lucide-check">{{ t('characters.verification_guide.states.verified.title') }}</UBadge>
-					<UBadge v-else :variant="badgeVariant" size="sm" color="error" leadingIcon="i-lucide-x">{{ t('characters.verification_guide.states.unverified.title') }}</UBadge>
-					<UIcon
-						size="20"
-						name="i-lucide-chevron-right"
-						class="shrink-0 transition-transform duration-200 motion-reduce:transition-none"
-						:class="{ 'rotate-90': open }"
-					/>
-				</div>
+				<CharacterPickerRow :character="selectedCharacter" selected />
+				<UIcon
+					size="20"
+					name="i-lucide-chevron-right"
+					class="shrink-0 transition-transform duration-200 motion-reduce:transition-none"
+					:class="{ 'rotate-90': open }"
+				/>
 			</UButton>
 		</CollapsibleTrigger>
 
@@ -118,29 +90,7 @@ function selectCharacter(character: V2HomeCharacter) {
 						:aria-label="t('dashboard.character_selector.select', { name: character.name })"
 						@click="selectCharacter(character)"
 					>
-						<div class="flex flex-row items-center gap-2">
-							<UUser
-								:name="character.name"
-								:avatar="{ src: character.avatar_url, loading: 'lazy', icon: 'i-lucide-image' }"
-								:description="[character.world, character.datacenter].filter(Boolean).join(' - ')"
-								size="lg"
-								class=""
-							>
-								<template #name>
-									<span class="inline-flex items-center gap-1.5">
-										<span>{{ character.name }}</span>
-										<UTooltip v-if="character.is_primary" :text="t('dashboard.character_selector.primary_character')" :ui="{ tooltip: 'rounded-md' }">
-											<UIcon name="i-boxicons-crown-filled" size="16" class="shrink-0 text-gold" />
-										</UTooltip>
-									</span>
-								</template>
-							</UUser>
-						</div>
-						<div class="flex flex-row items-center gap-2">
-							<UBadge v-if="character.claimed_at != null" :variant="badgeVariant" size="sm" color="brand" leadingIcon="i-lucide-star">{{ t('characters.verification_guide.states.claimed.title') }}</UBadge>
-							<UBadge v-else-if="character.verified_at != null" :variant="badgeVariant" size="sm" color="success" leadingIcon="i-lucide-check">{{ t('characters.verification_guide.states.verified.title') }}</UBadge>
-							<UBadge v-else :variant="badgeVariant" size="sm" color="error" leadingIcon="i-lucide-x">{{ t('characters.verification_guide.states.unverified.title') }}</UBadge>
-						</div>
+						<CharacterPickerRow :character="character" />
 					</UButton>
 				</div>
 			</div>

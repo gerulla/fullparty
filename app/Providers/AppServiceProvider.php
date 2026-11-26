@@ -61,7 +61,7 @@ class AppServiceProvider extends ServiceProvider
             {
                 public function toResponse($request)
                 {
-                    return redirect()->route('dashboard')
+                    return redirect()->route('xivplugin.device')
                         ->with('status', 'authorization-approved');
                 }
             }

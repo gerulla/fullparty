@@ -9,6 +9,7 @@ export function useXivAuthConflictToast() {
     const toast = useToast()
     watch(() => page.props.flash?.data?.xivauth_character_sync?.conflicts, conflicts => {
         if (!Array.isArray(conflicts) || !conflicts.length) return
+        const discordUrl = page.props.site_links?.discord
         toast.add({
             title: t('characters.xivauth.sync.conflict_title'),
             description: t(conflicts.length === 1
@@ -18,6 +19,13 @@ export function useXivAuthConflictToast() {
             }),
             color: 'warning',
             icon: 'i-lucide-triangle-alert',
+            actions: discordUrl ? [{
+                label: t('characters.claim_flow.support_discord'),
+                icon: 'ic:baseline-discord',
+                href: discordUrl,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+            }] : [],
         })
     }, { immediate: true })
 }

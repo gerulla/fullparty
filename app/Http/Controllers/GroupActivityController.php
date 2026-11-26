@@ -15,6 +15,7 @@ use App\Models\Character;
 use App\Models\CharacterClass;
 use App\Models\Group;
 use App\Models\GroupMembership;
+use App\Services\Auth\GuestAccountSession;
 use App\Services\Groups\ActivityCancellationService;
 use App\Services\Groups\ActivityIndexItemSerializer;
 use App\Services\Groups\ActivityRosterSummaryPresetBuilder;
@@ -22,13 +23,16 @@ use App\Services\Groups\ActivitySlotBench;
 use App\Services\Groups\ActivitySlotFieldDefinitionBuilder;
 use App\Services\Groups\ActivitySlotSerializer;
 use App\Services\Groups\GroupActivityAuditService;
+use App\Services\Groups\GuestSlotRegistration;
 use App\Services\Integrations\DiscordGuildRunsChangedService;
+use App\Services\Lodestone\LodestoneCharacterSearchService;
 use App\Services\Notifications\AssignmentNotificationService;
 use App\Services\Notifications\GroupUpdateNotificationService;
 use App\Services\Quotas\QuotaService;
 use App\Services\Runs\RunAccessService;
 use App\Services\Runs\RunBookmarkState;
 use App\Services\Runs\RunOverviewParticipation;
+use App\Services\Characters\ParticipationVerification;
 use App\Support\ActivityCompositionPresets;
 use App\Support\Input\RequestTextInputSanitizer;
 use App\Support\Quotas\QuotaKey;
@@ -66,6 +70,10 @@ class GroupActivityController extends Controller
         ActivityRosterSummaryPresetBuilder $rosterSummaryPresetBuilder,
         ActivitySlotFieldDefinitionBuilder $fieldDefinitionBuilder,
         RunOverviewParticipation $participation,
+        ParticipationVerification $verification,
+        GuestSlotRegistration $guestSlots,
+        GuestAccountSession $guestSessions,
+        LodestoneCharacterSearchService $characterSearch,
         ?string $secretKey = null,
     ): Response {
         $this->ensureActivityBelongsToGroup($group, $activity);
@@ -122,9 +130,27 @@ class GroupActivityController extends Controller
             'permissions' => $permissions,
         ];
 
+        $props['activity']['verification_status'] = $userId && $activity->status === Activity::STATUS_COMPLETE
+            ? $verification->badges($userId, collect([$activity->id]))->get($activity->id) : null;
+        $guest = $guestSessions->current($request);
         if ($activity->needs_application) {
-            $props['viewer_participation'] = $participation->forViewer($group, $activity, $userId);
+            $guestApplications = $userId === null ? $request->session()->get("activities.{$activity->id}.guest_applications", []) : [];
+            $requestedId = $request->query->has('application_id') ? $request->integer('application_id') : null;
+            $guestToken = $guestApplications[$requestedId ?? array_key_last($guestApplications)] ?? null;
+            $props['viewer_participation'] = $participation->forViewer(
+                $group, $activity, $userId, $guestToken, $guest, $requestedId,
+            );
         } else {
+            $token = $request->session()->get("activities.{$activity->id}.guest_slot") ?? $guest?->applications()
+                ->where('activity_id', $activity->id)->where('is_self_assignment', true)
+                ->whereNotNull('guest_access_token')->latest('id')->value('guest_access_token');
+            $registration = $token && $this->runAccess->canParticipate($group, $activity, null)
+                ? $guestSlots->find($activity, $token) : null;
+            $props['guestRegistration'] = $registration ? [
+                ...$guestSlots->details($registration),
+                'manage_url' => $guestSlots->managementUrl($registration),
+            ] : null;
+            $props['guestWorlds'] = $permissions['can_self_assign_as_guest'] ? $characterSearch->worldOptions() : [];
             $props['slotFieldDefinitions'] = $fieldDefinitionBuilder->build($activity->activityTypeVersion, $group->id);
             $props['selfAssignmentCharacters'] = $request->user()
                 ? $this->selfAssignmentCharactersForUser($request->user()->id)
@@ -769,7 +795,6 @@ class GroupActivityController extends Controller
                 'phantomJobs:id,name,icon_url,transparent_icon_url,sprite_url',
             ])
             ->where('user_id', $userId)
-            ->whereNotNull('verified_at')
             ->orderByDesc('is_primary')
             ->orderBy('name')
             ->get()

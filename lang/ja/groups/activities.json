@@ -121,7 +121,8 @@
         }
     },
     "legend": {
-        "title": "ステータス凡例"
+        "title": "ステータス凡例",
+        "bookmarked": "ブックマーク済み"
     },
     "cards": {
         "unknown_type": "不明なアクティビティ種別",
@@ -633,7 +634,6 @@
         "participation": {
             "your_application": "あなたの応募",
             "your_slot": "あなたの編成枠",
-            "no_placement": "現在の割り当てなし",
             "pending_count": "承認待ちの応募 {count} 件",
             "guest_welcome": "ゲスト応募可",
             "choose_slot": "参加枠を選ぶ",
@@ -724,17 +724,28 @@
             "no_fill_in_slots": "補充枠はまだありません。"
         },
         "self_signup": {
+            "guest": {
+                "change": "キャラクターを変更",
+                "search_hint": "ゲストとして登録できるのは、FullPartyアカウントに紐づいていないキャラクターです。",
+                "loading_jobs": "Lodestoneでジョブを確認中…",
+                "manual_jobs": "ジョブを手動で選択してください",
+                "character_classes": "Lodestoneでクラスを確認できませんでした。すべてのクラスから選択できます。",
+                "phantom_jobs": "Lodestoneでサポートジョブを確認できませんでした。すべてのサポートジョブから選択できます。",
+                "manage_title": "ゲスト参加枠",
+                "manage_description": "別のブラウザから登録内容を確認したり参加を取り消したりするには、この専用リンクを保存してください。",
+                "copy": "専用リンクをコピー"
+            },
             "alerts": {
                 "assigned_title": "すでに登録済みです",
                 "assigned_description": "現在このランで {character} としてスロットを保持しています。別のスロットを取る前に、現在のスロットから外れてください。",
-                "no_characters_title": "利用できる認証済みキャラクターがありません",
-                "no_characters_description": "スロットに登録する前に、アカウントで少なくとも1人のキャラクターを認証してください。"
+                "no_characters_title": "利用できるキャラクターがいません",
+                "no_characters_description": "登録する前に、アカウントにキャラクターを追加してください。"
             },
             "actions": {
                 "claim": "スロットを取得",
                 "remove": "自分を外す",
                 "already_assigned": "割り当て済み",
-                "no_verified_characters": "認証済みキャラクターなし"
+                "no_characters": "利用できるキャラクターがいません"
             },
             "messages": {
                 "assign_success": "選択したスロットに割り当てられました。",
@@ -745,8 +756,8 @@
             "modal": {
                 "title": "自分を割り当てる",
                 "character": "あなたのキャラクター",
-                "select_character": "認証済みキャラクターを1人選択してください",
-                "select_character_warning": "続行するには認証済みキャラクターを1人選択してください。",
+                "select_character": "自分のキャラクターを選択",
+                "select_character_warning": "続行するには自分のキャラクターを選択してください。",
                 "incompatible_fields": "選択したキャラクターには、このスロットに対応する選択肢がありません。",
                 "confirm": "スロットを取る"
             }
@@ -805,6 +816,7 @@
             "character_description": "応募者は応募に使用するキャラクターを選択できます。",
             "character_field": "キャラクター",
             "character_placeholder": "キャラクターを選択",
+            "load_failed": "応募フォームを読み込めませんでした。",
             "guest_mode_title": "FullPartyアカウントでもっと便利に",
             "guest_mode_description": "ゲストとしても応募できますが、ログインすると連携キャラクターを保持し、応募をより簡単に更新し、グループをまたいだラン履歴を積み上げられます。",
             "guest_name_field": "キャラクター名",
@@ -845,9 +857,10 @@
             "closed_title": "応募受付終了",
             "closed_description": "ロスターがすでに公開されたかランが終了したため、このランは応募を受け付けていません。",
             "no_characters_title": "利用できるキャラクターがありません",
-            "no_characters_description": "応募前にアカウントへキャラクターを追加または認証してください。",
+            "no_characters_description": "応募する前に、アカウントにキャラクターを追加してください。",
             "locked_title": "応募はロックされています",
-            "locked_description": "この応募は審査待ちではないため、もう編集できません。"
+            "locked_description": "提出した内容は引き続き確認できます。現在、この応募は閲覧のみ可能です。",
+            "update_failed": "応募内容を更新できませんでした"
         },
         "confirmation": {
             "submitted_title": "応募が送信されました",

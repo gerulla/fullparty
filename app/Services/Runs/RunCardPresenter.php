@@ -13,9 +13,11 @@ final class RunCardPresenter
     public function __construct(private readonly RunParticipationService $participation) {}
 
     /** @param Collection<int, Activity> $activities */
-    public function cards(Collection $activities, int $userId): BaseCollection
+    public function cards(Collection $activities, ?int $userId): BaseCollection
     {
-        $activities->loadExists(RunBookmarkState::existsRelations($userId));
+        if ($userId !== null) {
+            $activities->loadExists(RunBookmarkState::existsRelations($userId));
+        }
         $activities->loadCount(['applications' => fn (Builder $query) => $query->whereIn('status', ActivityApplication::ACTIVE_STATUSES)]);
         $activities->load([
             'group:id,name,slug,profile_picture_url',
@@ -33,7 +35,7 @@ final class RunCardPresenter
     }
 
     /** @return array<string, mixed> */
-    private function card(Activity $activity, ?string $participation, int $userId): array
+    private function card(Activity $activity, ?string $participation, ?int $userId): array
     {
         $version = $activity->activityTypeVersion;
         $progress = $activity->targetProgPoint();
@@ -47,6 +49,7 @@ final class RunCardPresenter
             'href' => route('groups.activities.overview', ['locale' => app()->getLocale(),
                 'group' => $activity->group->slug, 'activity' => $activity->id], false),
             'is_public' => (bool) $activity->is_public,
+            'guest_access' => $userId === null ? ($activity->allow_guest_applications ? 'allowed' : 'sign_in_required') : null,
             ...RunBookmarkState::forVisibleRun($activity, $userId),
             'participation_status' => $participation,
             'host_name' => $activity->organizerCharacter?->name,

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useNow } from '@vueuse/core'
-import type { GroupDashboardGroup, GroupDashboardView } from '@/Types/Groups'
+import type { GroupHomeGroup, GroupDashboardView } from '@/Types/Groups'
 import GroupInfoSection from '@/components/Groups/Dashboard/GroupInfoSection.vue'
 import GroupAppliedRunsSection from '@/components/Groups/Dashboard/GroupAppliedRunsSection.vue'
 import GroupHostedRunsSection from '@/components/Groups/Dashboard/GroupHostedRunsSection.vue'
 import GroupUpcomingRunsSection from '@/components/Groups/Dashboard/GroupUpcomingRunsSection.vue'
 import GroupActivityTypesSection from '@/components/Groups/Dashboard/GroupActivityTypesSection.vue'
 
-withDefaults(defineProps<{ group: GroupDashboardGroup; view?: GroupDashboardView }>(), { view: 'user' })
+withDefaults(defineProps<{ group: GroupHomeGroup; view?: GroupDashboardView }>(), { view: 'user' })
 const now = useNow({ interval: 60_000 })
 </script>
 

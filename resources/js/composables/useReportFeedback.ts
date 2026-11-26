@@ -32,11 +32,14 @@ export function useReportFeedback() {
         try {
             const { data } = await axios.post(route('reports.feedback.acknowledge', next.value.id))
             if (generation === requestGeneration) { next.value = data.next; count.value = data.count }
-        } catch { failed.value = true }
-        finally { busy.value = false }
+        } catch { if (generation === requestGeneration) failed.value = true }
+        finally {
+            busy.value = false
+            if (generation !== requestGeneration) void reload()
+        }
     }
     function visible() { if (document.visibilityState === 'visible') void reload() }
-    watch(userId, () => { requestGeneration++; next.value = null; count.value = 0; void reload() })
+    watch(userId, () => { requestGeneration++; next.value = null; count.value = 0; failed.value = false; void reload() })
     onMounted(() => {
         void reload()
         stopNavigation = router.on('finish', () => { void reload() })

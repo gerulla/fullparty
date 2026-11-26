@@ -43,6 +43,7 @@ export function useAuthPreview() {
         if (screen.value.startsWith('plugin_')) {
             return {
                 prefilledUserCode: screen.value === 'plugin_invalid' ? 'ABCD-EFGH' : '',
+                preview: true,
                 codeError: screen.value === 'plugin_invalid' ? t('xivplugin.device.invalid_code') : null,
                 status: screen.value === 'plugin_approved' ? 'authorization-approved'
                     : screen.value === 'plugin_denied' ? 'authorization-denied' : null,

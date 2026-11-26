@@ -20,6 +20,7 @@
             "description": "Deine vergangenen Runs erscheinen hier. Finde einen Run und leg los."
         },
         "groups": {
+            "guest": "Melde dich an, um einer Gruppe beizutreten",
             "title": "Suchst du Gleichgesinnte?",
             "description": "Finde eine Gruppe für die Inhalte, die du gerne spielst."
         },

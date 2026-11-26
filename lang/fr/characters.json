@@ -1,4 +1,10 @@
 {
+  "participation": {
+    "progress": "{count} sorties admissibles sur 3",
+    "valid": "Comptabilisée pour la vérification",
+    "pending": "Vérification en attente",
+    "invalid": "Non comptabilisée pour la vérification"
+  },
   "detail": {
     "tabs": {
       "jobs": "Jobs et préférences",
@@ -72,7 +78,7 @@
       "title": "Quelles sorties comptent ?",
       "attendance": "Vous devez avoir réellement participé à une sortie terminée. Être accepté, en réserve ou marqué absent ne suffit pas. Une arrivée tardive peut compter si vous avez participé.",
       "independent": "Les sorties que vous organisez, celles de vos propres groupes et les présences que vous confirmez vous-même ne comptent pas. La personne qui confirme votre présence doit avoir un personnage revendiqué et un compte créé depuis au moins 30 jours.",
-      "timing": "Une seule sortie compte par période de 24 heures, avec au moins sept jours entre votre première et votre troisième participation admissible.",
+      "timing": "Une seule sortie compte par période de 24 heures, avec au moins sept jours entre votre première et votre troisième participation admissible. La troisième sortie reste en attente pendant 24 heures une fois la présence et la fin de la sortie confirmées.",
       "same_group": "Les trois sorties peuvent avoir lieu avec le même groupe ou la même personne organisatrice. Chaque sortie compte une fois, pour le personnage avec lequel vous avez participé sur ce compte."
     },
     "claim": {
@@ -437,7 +443,7 @@
     "retry": "Réessayer le chargement",
     "participation_title": "Vérifier par participation",
     "participation_help": "Comment ça marche ?",
-    "participation_description": "Participez à 3 sorties terminées admissibles auprès de groupes indépendants pour obtenir le statut Vérifié. Une revendication prouvée via Lodestone ou XIVAuth peut toujours remplacer ce lien.",
+    "participation_description": "Participez à trois sorties terminées admissibles pour obtenir le statut Vérifié. Les trois peuvent se faire avec le même groupe. Une preuve de propriété via Lodestone ou XIVAuth reste prioritaire.",
     "claim_title": "Revendiquer votre personnage",
     "claim_description": "Ajoutez un code de vérification à votre profil Lodestone, puis faites-le vérifier ici pour revendiquer votre personnage.",
     "claim_now": "Revendiquer maintenant",

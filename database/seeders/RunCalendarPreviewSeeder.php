@@ -156,18 +156,16 @@ class RunCalendarPreviewSeeder extends Seeder
             $status = $assigned->contains($character->id)
                 ? ActivityApplication::STATUS_APPROVED
                 : ActivityApplication::STATUS_PENDING;
-            if ($character->id === $previewCharacter?->id && ! $assigned->contains($character->id)) {
-                $status = [ActivityApplication::STATUS_PENDING, ActivityApplication::STATUS_APPROVED, ActivityApplication::STATUS_ON_BENCH][$sequence % 3];
-                if ($status === ActivityApplication::STATUS_ON_BENCH) {
-                    $activity->slots()->create([
-                        'slot_kind' => ActivitySlot::SLOT_KIND_BENCH,
-                        'group_key' => 'bench', 'group_label' => ['en' => 'Bench'],
-                        'slot_key' => 'bench-1', 'slot_label' => ['en' => 'Bench 1'],
-                        'position_in_group' => 1, 'sort_order' => $activity->slots->count() + 1,
-                        'assigned_character_id' => $character->id,
-                        'assigned_by_user_id' => $activity->organized_by_user_id,
-                    ]);
-                }
+            if ($character->id === $previewCharacter?->id && $status === ActivityApplication::STATUS_PENDING && $sequence % 3 === 2) {
+                $status = ActivityApplication::STATUS_ON_BENCH;
+                $activity->slots()->create([
+                    'slot_kind' => ActivitySlot::SLOT_KIND_BENCH,
+                    'group_key' => 'bench', 'group_label' => ['en' => 'Bench'],
+                    'slot_key' => 'bench-1', 'slot_label' => ['en' => 'Bench 1'],
+                    'position_in_group' => 1, 'sort_order' => $activity->slots->count() + 1,
+                    'assigned_character_id' => $character->id,
+                    'assigned_by_user_id' => $activity->organized_by_user_id,
+                ]);
             }
             ActivityApplication::factory()->create([
                 'activity_id' => $activity->id,

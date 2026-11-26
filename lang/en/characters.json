@@ -1,4 +1,10 @@
 {
+  "participation": {
+    "progress": "{count} of 3 qualifying runs",
+    "valid": "Valid for verification",
+    "pending": "Verification pending",
+    "invalid": "Not valid for verification"
+  },
   "detail": {
     "tabs": {
       "jobs": "Jobs & preferences",
@@ -72,7 +78,7 @@
       "title": "Which runs count?",
       "attendance": "You must actually attend a completed run. Being accepted, on standby, or marked missing does not count. Arriving late can count if you took part.",
       "independent": "Runs you host, groups you own, and attendance you confirm yourself do not count. Attendance must be confirmed by someone with a Claimed character and an account at least 30 days old.",
-      "timing": "At most one run counts per 24 hours, with at least seven days between your first and third qualifying attendance.",
+      "timing": "At most one run counts per 24 hours, with at least seven days between your first and third qualifying attendance. The third run stays pending for 24 hours after both attendance and completion are confirmed.",
       "same_group": "You can attend all three runs with the same group or host. Each run counts once, for the character you attended with on this account."
     },
     "claim": {
@@ -437,7 +443,7 @@
     "retry": "Retry loading data",
     "participation_title": "Verify through participation",
     "participation_help": "How does this work?",
-    "participation_description": "Participate in 3 qualifying completed runs with independent groups to reach Verified status. A proven Lodestone or XIVAuth claim can still override this link.",
+    "participation_description": "Attend three qualifying completed runs to earn Verified status. You can attend with the same group each time. A Lodestone or XIVAuth claim takes precedence.",
     "claim_title": "Claim your character",
     "claim_description": "Add a verification code to your Lodestone profile, then check it here to claim ownership.",
     "claim_now": "Claim character now",

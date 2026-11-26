@@ -148,12 +148,14 @@ const noteSelectUi = {
 						:label="t('groups.members.notes.count.total', { count: totalVisibleNoteCount })"
 					/>
 					<UBadge
+						v-if="member.notes.can_share"
 						class="rounded-md"
 						color="primary"
 						variant="subtle"
 						:label="t('groups.members.notes.count.current_group', { count: member.notes.current_group_count })"
 					/>
 					<UBadge
+						v-if="member.notes.can_share"
 						class="rounded-md"
 						color="secondary"
 						variant="subtle"
@@ -218,6 +220,7 @@ const noteSelectUi = {
 								</UFormField>
 
 								<UFormField
+									v-if="member.notes.can_share"
 									orientation="horizontal"
 									:label="t('groups.members.notes.fields.shared.label')"
 									:description="t('groups.members.notes.fields.shared.help')"
@@ -318,6 +321,7 @@ const noteSelectUi = {
 											</UFormField>
 
 											<UFormField
+												v-if="member.notes.can_share"
 												orientation="horizontal"
 												:label="t('groups.members.notes.fields.shared.label')"
 												:description="t('groups.members.notes.fields.shared.help')"
@@ -523,7 +527,7 @@ const noteSelectUi = {
 							/>
 						</div>
 
-						<div class="flex flex-col gap-3">
+						<div v-if="member.notes.can_share" class="flex flex-col gap-3">
 							<div>
 								<p class="text-base font-semibold text-highlighted">{{ t('groups.members.notes.sections.shared.title') }}</p>
 								<p class="text-sm text-muted">{{ t('groups.members.notes.sections.shared.subtitle') }}</p>

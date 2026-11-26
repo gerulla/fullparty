@@ -93,12 +93,22 @@ it('allows guests to submit applications when enabled', function () {
     $application->load('selectedCharacter');
 
     $response
-        ->assertRedirect(route('groups.activities.application.status', [
+        ->assertRedirect(route('groups.activities.overview', [
             'group' => $activity->group->slug,
             'activity' => $activity->id,
-            'accessToken' => $application->guest_access_token,
+            'view' => 'application',
+            'application_id' => $application->id,
         ]))
-        ->assertSessionMissing("activities.{$activity->id}.application_confirmation");
+        ->assertSessionHas("activities.{$activity->id}.guest_applications.{$application->id}", $application->guest_access_token);
+
+    $viewUrl = route('groups.activities.application.status', [$activity->group, $activity, $application->guest_access_token]);
+    $this->get($response->headers->get('Location'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Groups/Activities/Overview')->where('viewer_participation.application.view_url', $viewUrl));
+    $this->getJson($viewUrl)->assertOk()->assertJsonPath('application.id', $application->id)
+        ->assertJsonPath('application.answers.experience', $application->answers->sole()->value);
+    $this->flushSession();
+    $this->get($response->headers->get('Location'))->assertOk()->assertDontSee($application->guest_access_token)
+        ->assertInertia(fn (Assert $page) => $page->where('viewer_participation', null));
 
     expect($application->user_id)->toBeNull()
         ->and($application->selected_character_id)->not->toBeNull()
@@ -151,9 +161,10 @@ it('allows authenticated users to submit applications after the roster is publis
 
     $application = ActivityApplication::query()->sole();
 
-    $response->assertRedirect(route('groups.activities.application.confirmation', [
+    $response->assertRedirect(route('groups.activities.overview', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     expect($application->user_id)->toBe($user->id)
@@ -212,10 +223,11 @@ it('sanitizes guest applicant free-text fields, notes, and textarea answers', fu
     $application = ActivityApplication::query()->sole();
     $application->load('answers', 'selectedCharacter');
 
-    $response->assertRedirect(route('groups.activities.application.status', [
+    $response->assertRedirect(route('groups.activities.overview', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
-        'accessToken' => $application->guest_access_token,
+        'view' => 'application',
+        'application_id' => $application->id,
     ]));
 
     expect($application->applicant_character_name)->toBe($sanitizer->sanitizeSingleLine("  War\u{200B}rior   Light  "))
@@ -325,14 +337,14 @@ it('prevents duplicate guest applications for the same activity and lodestone id
     expect(ActivityApplication::query()->count())->toBe(1);
 });
 
-it('still allows authenticated users to submit applications with their verified character', function () {
+it('allows authenticated users to submit applications with their own unverified character', function () {
     $activity = createGuestApplicationActivity([
         'allow_guest_applications' => false,
     ]);
     $user = User::factory()->create();
-    $character = Character::factory()->primary()->create([
+    $character = Character::factory()->unverified()->create([
         'user_id' => $user->id,
-        'name' => 'Claimed Warrior',
+        'name' => 'Unverified Warrior',
         'world' => 'Lich',
         'datacenter' => 'Light',
         'lodestone_id' => '98765432',
@@ -340,6 +352,8 @@ it('still allows authenticated users to submit applications with their verified 
 
     $this->actingAs($user);
 
+    $this->getJson(route('groups.activities.application', [$activity->group, $activity]))
+        ->assertOk()->assertJsonPath('characters.0.id', $character->id);
     $response = $this->post(route('groups.activities.application.store', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
@@ -352,18 +366,22 @@ it('still allows authenticated users to submit applications with their verified 
     ]);
 
     $response
-        ->assertRedirect(route('groups.activities.application.confirmation', [
+        ->assertRedirect(route('groups.activities.overview', [
             'group' => $activity->group->slug,
             'activity' => $activity->id,
-        ]))
-        ->assertSessionHas("activities.{$activity->id}.application_confirmation.mode", 'submitted');
+            'view' => 'application',
+        ]));
 
+    $alt = Character::factory()->for($user)->create();
+    $this->post(route('groups.activities.application.store', [$activity->group, $activity]), [
+        'selected_character_id' => $alt->id, 'answers' => ['experience' => 'Ready'],
+    ])->assertRedirect();
     $application = ActivityApplication::query()->sole();
 
     expect($application->user_id)->toBe($user->id)
         ->and($application->selected_character_id)->toBe($character->id)
         ->and($application->applicant_lodestone_id)->toBe('98765432')
-        ->and($application->applicant_character_name)->toBe('Claimed Warrior')
+        ->and($application->applicant_character_name)->toBe('Unverified Warrior')
         ->and($application->applicant_world)->toBe('Lich')
         ->and($application->applicant_datacenter)->toBe('Light');
 });
@@ -769,9 +787,10 @@ it('stores remembered application defaults for authenticated users on create by 
             'experience' => 'Remembered experience text.',
         ],
         'remember_application_defaults' => true,
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     $defaults = UserActivityApplicationDefault::query()->sole();
@@ -807,9 +826,10 @@ it('does not store remembered application defaults when the user opts out', func
             'experience' => 'Skip saving defaults for this one.',
         ],
         'remember_application_defaults' => false,
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     expect(UserActivityApplicationDefault::query()->count())->toBe(0);
@@ -848,10 +868,11 @@ it('prefills new authenticated applications from remembered defaults for the sam
 
     $this->actingAs($user);
 
-    $this->get(route('groups.activities.application', [
+    $url = route('groups.activities.application', [
         'group' => $secondActivity->group->slug,
         'activity' => $secondActivity->id,
-    ]))->assertOk()
+    ]);
+    $this->get($url)->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Groups/Activities/Application')
             ->where('rememberedApplicationDefaults.selected_character_id', $character->id)
@@ -859,6 +880,11 @@ it('prefills new authenticated applications from remembered defaults for the sam
             ->where('rememberedApplicationDefaults.answers.experience', 'Use this remembered answer.')
             ->missing('rememberedApplicationDefaults.answers.missing_question')
         );
+
+    $this->getJson($url)->assertOk()
+        ->assertJsonPath('characters.0.id', $character->id)
+        ->assertJsonPath('rememberedApplicationDefaults.answers.experience', 'Use this remembered answer.')
+        ->assertJsonMissingPath('activity');
 });
 
 it('filters stale remembered application defaults before sending them to the new form', function () {
@@ -979,16 +1005,17 @@ it('allows authenticated users to reapply after withdrawing a previous applicati
         ],
     ]);
 
-    $response->assertRedirect(route('groups.activities.application.confirmation', [
+    $response->assertRedirect(route('groups.activities.overview', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     expect(ActivityApplication::query()->where('activity_id', $activity->id)->count())->toBe(2);
     expect(ActivityApplication::query()->where('activity_id', $activity->id)->where('status', ActivityApplication::STATUS_PENDING)->count())->toBe(1);
 });
 
-it('redirects authenticated duplicate submissions to the existing application confirmation', function () {
+it('opens the existing application on the overview after an authenticated duplicate submission', function () {
     $activity = createGuestApplicationActivity([
         'allow_guest_applications' => false,
     ]);
@@ -1020,14 +1047,13 @@ it('redirects authenticated duplicate submissions to the existing application co
     ]);
 
     $response
-        ->assertRedirect(route('groups.activities.application.confirmation', [
+        ->assertRedirect(route('groups.activities.overview', [
             'group' => $activity->group->slug,
             'activity' => $activity->id,
-        ]))
-        ->assertSessionHas("activities.{$activity->id}.application_confirmation", [
-            'application_id' => $application->id,
-            'mode' => 'submitted',
-        ]);
+            'view' => 'application',
+        ]));
+    $this->getJson(route('groups.activities.application', [$activity->group, $activity, 'view' => 'status']))
+        ->assertOk()->assertJsonPath('application.id', $application->id);
 
     expect(ActivityApplication::query()->where('activity_id', $activity->id)->count())->toBe(1);
 });
@@ -1065,9 +1091,10 @@ it('checks a signed-in applicants selected character through the lodestone coold
         'answers' => [
             'experience' => 'Ready to go.',
         ],
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 });
 
@@ -1161,10 +1188,11 @@ it('allows guests to reapply after withdrawing a previous application', function
         ->latest('id')
         ->firstOrFail();
 
-    $response->assertRedirect(route('groups.activities.application.status', [
+    $response->assertRedirect(route('groups.activities.overview', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
-        'accessToken' => $newApplication->guest_access_token,
+        'view' => 'application',
+        'application_id' => $newApplication->id,
     ]));
 
     expect(ActivityApplication::query()->where('activity_id', $activity->id)->count())->toBe(2);
@@ -1181,7 +1209,7 @@ it('returns guest search results through the reusable lodestone search service e
     $searchService
         ->shouldReceive('search')
         ->once()
-        ->with('Sara', 'Twintania')
+        ->with('Sara', 'Twintania', PHP_INT_MAX)
         ->andReturn([
             new LodestoneCharacterSearchResult(
                 lodestoneId: '41337960',
@@ -1228,7 +1256,7 @@ it('filters verified characters out of guest search results', function () {
     $searchService
         ->shouldReceive('search')
         ->once()
-        ->with('Sara', 'Twintania')
+        ->with('Sara', 'Twintania', PHP_INT_MAX)
         ->andReturn([
             new LodestoneCharacterSearchResult(
                 lodestoneId: '41337960',
@@ -1429,6 +1457,12 @@ it('allows guests to edit approved applications when they are not assigned to th
 
     $editResponse->assertOk();
 
+    $this->getJson(route('groups.activities.application.edit-guest', [$activity->group, $activity, $application->guest_access_token]))
+        ->assertOk()->assertJsonPath('application.id', $application->id)
+        ->assertJsonPath('permissions.can_edit_application', true)->assertJsonMissingPath('guestAccessToken');
+    $this->getJson(route('groups.activities.application.edit-guest', [$activity->group, $activity, Str::random(40)]))
+        ->assertNotFound();
+
     $statusResponse = $this->get(route('groups.activities.application.status', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
@@ -1443,7 +1477,7 @@ it('allows guests to edit approved applications when they are not assigned to th
             ->where('confirmation.can_withdraw', true)
         );
 
-    $updateResponse = $this->put(route('groups.activities.application.update-guest', [
+    $updateResponse = $this->putJson(route('groups.activities.application.update-guest', [
         'group' => $activity->group->slug,
         'activity' => $activity->id,
         'accessToken' => $application->guest_access_token,
@@ -1460,11 +1494,7 @@ it('allows guests to edit approved applications when they are not assigned to th
         ],
     ]);
 
-    $updateResponse->assertRedirect(route('groups.activities.application.status', [
-        'group' => $activity->group->slug,
-        'activity' => $activity->id,
-        'accessToken' => $application->guest_access_token,
-    ]));
+    $updateResponse->assertOk()->assertJsonPath('updated', true);
 
     expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
 });
@@ -1775,20 +1805,16 @@ it('allows authenticated users to update applications after the roster is publis
 
     $this->actingAs($user);
 
-    $response = $this->put(route('groups.activities.application.update', [
-        'group' => $activity->group->slug,
-        'activity' => $activity->id,
-    ]), [
+    $formUrl = route('groups.activities.application', [$activity->group, $activity]);
+    $this->getJson($formUrl)->assertOk()->assertJsonPath('application.id', $application->id);
+    $updateUrl = route('groups.activities.application.update', [$activity->group, $activity]);
+    $this->putJson($updateUrl, ['application_id' => $application->id + 1])->assertConflict();
+    $this->putJson($updateUrl, [
+        'application_id' => $application->id,
         'selected_character_id' => $character->id,
-        'answers' => [
-            'experience' => 'Updated after publish.',
-        ],
-    ]);
-
-    $response->assertRedirect(route('groups.activities.application.confirmation', [
-        'group' => $activity->group->slug,
-        'activity' => $activity->id,
-    ]));
+        'answers' => ['experience' => 'Updated after publish.'],
+    ])->assertOk()->assertJsonPath('updated', true);
+    $this->getJson($formUrl.'?view=status')->assertOk()->assertJsonPath('application.answers.experience', 'Updated after publish.');
 
     expect($application->fresh()->answers()->where('question_key', 'experience')->value('value'))->toBe('Updated after publish.')
         ->and($application->fresh()->edited_at)->not->toBeNull();

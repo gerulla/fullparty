@@ -25,8 +25,6 @@ class V2CharacterCreateController extends Controller
 {
     public function __invoke(Request $request, LodestoneCharacterSearchService $search): Response
     {
-        abort_unless(app()->environment('local'), 404);
-
         return Inertia::render('V2/Characters/Create', [
             'xivAuthLinked' => $request->user()->socialAccounts()->where('provider', 'xivauth')->exists(),
             'resumeXivAuth' => $request->query('import') === 'xivauth',
@@ -36,7 +34,6 @@ class V2CharacterCreateController extends Controller
 
     public function search(Request $request, LodestoneCharacterSearchService $search, CharacterOnboardingService $onboarding): JsonResponse
     {
-        abort_unless(app()->environment('local'), 404);
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'world' => ['nullable', Rule::in($search->availableWorlds())],
@@ -49,15 +46,11 @@ class V2CharacterCreateController extends Controller
 
     public function xivAuthCharacters(Request $request, XIVAuthCharacterDirectory $directory): JsonResponse
     {
-        abort_unless(app()->environment('local'), 404);
-
         return response()->json(['characters' => $directory->forUser($request->user())]);
     }
 
     public function store(AddOnboardingCharacterRequest $request, CharacterOnboardingService $onboarding, CharacterClaimAccessService $access, CharacterTransferCompletionService $completion): JsonResponse
     {
-        abort_unless(app()->environment('local'), 404);
-
         return $this->withLodestoneErrors(function () use ($request, $onboarding, $access, $completion): JsonResponse {
             $result = $onboarding->add($request->user(), $request->validated('method'), $request->validated('lodestone_id'));
             if ($result->outcome !== 'added') {
@@ -76,7 +69,6 @@ class V2CharacterCreateController extends Controller
 
     public function refresh(Request $request, Character $character, CharacterOnboardingService $onboarding): JsonResponse|StreamedResponse
     {
-        abort_unless(app()->environment('local'), 404);
         abort_unless((int) $character->user_id === (int) $request->user()->id, 404);
 
         if ($request->header('X-Character-Progress') === 'stream') {

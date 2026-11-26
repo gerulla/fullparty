@@ -9,6 +9,7 @@ use App\Models\Character;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\Dashboard\V2HomeDataService;
+use App\Services\Runs\RunBrowseService;
 use App\Services\Runs\RunParticipationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -75,10 +76,31 @@ it('uses the same placement badge on upcoming home runs, home group runs and the
     $this->get(route('groups.activities.overview', [$this->group, $this->run]))->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('viewer_participation.application.status', 'approved')
+            ->where('viewer_participation.application.view_url', route('groups.activities.application', [$this->group, $this->run, 'view' => 'status']))
             ->where('viewer_participation.placement.slot_id', $assignment->activity_slot_id)
             ->where('viewer_participation.placement.slot_kind', $kind)
             ->where('viewer_participation.placement.character_name', $this->application->selectedCharacter->name));
 })->with(['roster' => ['roster', 'assigned'], 'bench' => ['bench', 'on_bench'], 'fill-in' => ['fill_in', 'filled_in']]);
+
+it('shows a directly assigned seat in both finder carousels and search results without an application', function () {
+    $this->application->delete();
+    $character = Character::factory()->create(['user_id' => $this->viewer->id]);
+    $slot = ActivitySlot::factory()->assignedTo($character)->create(['activity_id' => $this->run->id]);
+    ActivitySlot::factory()->create(['activity_id' => $this->run->id, 'slot_key' => 'open-slot']);
+    $assignment = $slot->assignments()->create([
+        'activity_id' => $this->run->id, 'group_id' => $this->group->id, 'character_id' => $character->id,
+        'assigned_at' => now(), 'attendance_status' => ActivitySlotAssignment::STATUS_ASSIGNED,
+    ]);
+
+    $this->actingAs($this->viewer);
+    $rows = collect(app(RunBrowseService::class)->sections($this->viewer))->keyBy('id');
+    expect($rows['recommended']['runs'][0]['participation_status'])->toBe('assigned');
+    $this->getJson(route('dashboard.runs.discover', ['timezone' => 'UTC']))->assertOk()
+        ->assertJsonPath('cards.0.id', $this->run->id)->assertJsonPath('cards.0.participation_status', 'assigned');
+
+    $assignment->update(['ended_at' => now()]);
+    expect(($this->statuses)())->toBe([]);
+});
 
 it('shows only the authenticated viewer’s application and gives it the same editability as the form', function () {
     $overview = route('groups.activities.overview', [$this->group, $this->run]);
@@ -89,13 +111,17 @@ it('shows only the authenticated viewer’s application and gives it the same ed
     $this->get($overview)->assertOk()->assertDontSee($guestToken)
         ->assertInertia(fn (Assert $page) => $page->where('viewer_participation', null));
     $this->get($status)->assertNotFound();
+    $this->getJson($status)->assertNotFound();
     $this->actingAs(User::factory()->create())->get($overview)->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('viewer_participation', null));
     $this->get($status)->assertNotFound();
+    $this->getJson($status)->assertNotFound();
 
-    ActivityApplication::factory()->create([
+    $withdrawn = ActivityApplication::factory()->create([
         'activity_id' => $this->run->id, 'user_id' => $this->viewer->id, 'status' => ActivityApplication::STATUS_WITHDRAWN,
     ]);
+    $selected = $status.'&application_id='.$withdrawn->id;
+    $this->getJson($selected)->assertNotFound();
     $this->actingAs($this->viewer)->get($overview)->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('viewer_participation.application.status', 'approved')
@@ -105,6 +131,10 @@ it('shows only the authenticated viewer’s application and gives it the same ed
             ->where('viewer_participation.application.character_name', $this->application->applicant_character_name)
             ->where('viewer_participation.placement', null)
             ->missing('viewer_participation.application.notes')->missing('viewer_participation.application.guest_access_token'));
+    $this->getJson($selected)->assertOk()->assertJsonPath('application.id', $withdrawn->id)
+        ->assertJsonPath('participationStatus', 'withdrawn')->assertJsonPath('confirmation.can_edit', false);
+    $foreign = ActivityApplication::factory()->create(['activity_id' => $this->run->id]);
+    $this->getJson($status.'&application_id='.$foreign->id)->assertNotFound();
     $this->get($status)->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Groups/Activities/ApplicationConfirmation')->where('application.id', $this->application->id)
         ->where('confirmation.view', 'status')->where('confirmation.can_edit', true)->where('guestAccessToken', null));
@@ -115,19 +145,44 @@ it('shows only the authenticated viewer’s application and gives it the same ed
     $this->get($form)->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('application.status', 'declined')->where('permissions.can_edit_application', false));
     $this->get($status)->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('application.status', 'declined')->where('confirmation.can_edit', false));
+        ->where('application.status', 'declined')->where('confirmation.can_edit', false)->where('confirmation.show_edit', true));
 
-    $this->run->update(['status' => Activity::STATUS_COMPLETE]);
-    $this->get($overview)->assertInertia(fn (Assert $page) => $page->where('viewer_participation.application.view_url', null));
-    $this->get($status)->assertNotFound();
+    $this->application->update(['status' => ActivityApplication::STATUS_APPROVED]);
+    $this->application->answers()->create([
+        'question_key' => 'experience', 'question_label' => ['en' => 'Experience'],
+        'question_type' => 'textarea', 'value' => 'Practiced through enrage.',
+    ]);
+    ($this->assign)();
+    foreach ([Activity::STATUS_COMPLETE, Activity::STATUS_CANCELLED] as $runStatus) {
+        $this->run->update(['status' => $runStatus]);
+        if ($runStatus === Activity::STATUS_CANCELLED) {
+            $this->application->update(['status' => ActivityApplication::STATUS_CANCELLED]);
+        }
+        $this->get($overview)->assertInertia(fn (Assert $page) => $page
+            ->where('viewer_participation.application.view_url', $status)->where('viewer_participation.application.can_edit', false));
+        $this->get($status)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('application.id', $this->application->id)->where('confirmation.view', 'status')
+            ->where('confirmation.can_edit', false)->where('confirmation.can_withdraw', false));
+        $this->getJson($status)->assertOk()
+            ->assertJsonPath('application.id', $this->application->id)
+            ->assertJsonPath('application.answers.experience', 'Practiced through enrage.')
+            ->assertJsonPath('participationStatus', $runStatus === Activity::STATUS_CANCELLED ? 'cancelled' : 'assigned')
+            ->assertJsonPath('confirmation.can_edit', false)->assertJsonPath('confirmation.show_edit', false)->assertJsonPath('confirmation.can_withdraw', false)
+            ->assertJsonMissingPath('activity')->assertJsonMissingPath('guestAccessToken');
+        $this->put($status)->assertNotFound();
+    }
+    $this->actingAs(User::factory()->create())->get($status)->assertNotFound();
+    $this->actingAs($this->viewer);
     $this->run->update(['status' => Activity::STATUS_SCHEDULED]);
 
     $this->application->update(['status' => ActivityApplication::STATUS_WITHDRAWN]);
     $this->get($overview)->assertInertia(fn (Assert $page) => $page
         ->where('viewer_participation.application.status', 'withdrawn')
+        ->where('viewer_participation.application.view_url', $status)
         ->where('viewer_participation.application.url', null)->where('permissions.can_apply', true));
     $this->get($form)->assertOk()->assertInertia(fn (Assert $page) => $page->where('application', null));
-    $this->get($status)->assertNotFound();
+    $this->get($status)->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('application.status', 'withdrawn')->where('confirmation.can_edit', false)->where('confirmation.show_edit', false));
 });
 
 it('recognizes a legacy manual bench seat and drops ended or transferred placements', function () {
@@ -144,6 +199,8 @@ it('recognizes a legacy manual bench seat and drops ended or transferred placeme
     $this->application->selectedCharacter->update(['user_id' => $newOwner->id]);
     $this->get($overview)->assertInertia(fn (Assert $page) => $page->where('viewer_participation.placement', null));
     $this->actingAs($newOwner)->get($overview)->assertInertia(fn (Assert $page) => $page->where('viewer_participation', null));
+    $statuses = fn () => app(RunParticipationService::class)->statusesFor(Activity::whereKey($this->run->id)->get(), $newOwner->id);
+    expect($statuses())->toBe([]);
 
     $manual = Character::factory()->create(['user_id' => $newOwner->id]);
     ActivitySlot::factory()->assignedTo($manual)->create([
@@ -153,6 +210,7 @@ it('recognizes a legacy manual bench seat and drops ended or transferred placeme
         ->where('viewer_participation.application', null)
         ->where('viewer_participation.placement.slot_kind', 'bench')
         ->where('viewer_participation.placement.character_name', $manual->name));
+    expect($statuses()[$this->run->id])->toBe('on_bench');
 });
 
 it('preserves decisions, attendance and cancellation precedence on cards', function (string $applicationStatus, string $kind, string $attendance, bool $ended, bool $past, string $runStatus, string $expected) {
@@ -162,7 +220,7 @@ it('preserves decisions, attendance and cancellation precedence on cards', funct
 
     expect(($this->statuses)()[$this->run->id])->toBe($expected);
 })->with([
-    'removed placement' => ['approved', 'roster', 'assigned', true, false, 'scheduled', 'approved'],
+    'removed placement' => ['approved', 'roster', 'assigned', true, false, 'scheduled', 'pending'],
     'declined with stale placement' => ['declined', 'roster', 'assigned', false, false, 'scheduled', 'declined'],
     'withdrawn with stale placement' => ['withdrawn', 'roster', 'assigned', false, false, 'scheduled', 'withdrawn'],
     'checked in' => ['approved', 'roster', 'checked_in', false, true, 'ongoing', 'checked_in'],
@@ -206,13 +264,13 @@ it('loads only the latest assignment per character and ignores other characters 
         ->and($runs->first()->slotAssignments)->toHaveCount(1);
 
     $this->application->selectedCharacter->update(['user_id' => User::factory()->create()->id]);
-    expect(($this->statuses)()[$this->run->id])->toBe('approved');
+    expect(($this->statuses)()[$this->run->id])->toBe('pending');
 });
 
 it('loads statuses for multiple runs together without mixing placements or querying per card', function () {
     ($this->assign)();
     $expected = [$this->run->id => 'assigned'];
-    foreach (['pending', 'approved', 'on_bench', 'withdrawn'] as $status) {
+    foreach (['pending' => 'pending', 'approved' => 'pending', 'on_bench' => 'pending', 'withdrawn' => 'withdrawn'] as $status => $badge) {
         $run = Activity::factory()->create([
             'group_id' => $this->group->id,
             'activity_type_version_id' => $this->run->activity_type_version_id,
@@ -223,7 +281,7 @@ it('loads statuses for multiple runs together without mixing placements or query
             'activity_id' => $run->id, 'user_id' => $this->viewer->id, 'status' => $status,
             'selected_character_id' => $this->application->selected_character_id,
         ]);
-        $expected[$run->id] = $status;
+        $expected[$run->id] = $badge;
     }
     $runs = Activity::whereKey(array_keys($expected))->get();
     DB::enableQueryLog();
@@ -231,7 +289,7 @@ it('loads statuses for multiple runs together without mixing placements or query
         DB::flushQueryLog();
         $statuses = app(RunParticipationService::class)->statusesFor($runs, $this->viewer->id);
         expect($statuses)->toHaveCount(count($expected))
-            ->and(DB::getQueryLog())->toHaveCount(4);
+            ->and(DB::getQueryLog())->toHaveCount(2);
         foreach ($expected as $activityId => $status) {
             expect($statuses[$activityId])->toBe($status);
         }

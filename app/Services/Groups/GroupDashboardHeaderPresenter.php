@@ -44,6 +44,7 @@ class GroupDashboardHeaderPresenter
                     : [],
             ],
             'permissions' => [
+                'can_join' => ! $isMember && $group->allowsOpenJoin() && ! $group->isBanned($userId),
                 'can_manage_group' => $isOwner,
                 'can_update_group_settings' => $canAdminister,
                 'can_manage_members' => $canModerate,

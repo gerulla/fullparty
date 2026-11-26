@@ -79,7 +79,7 @@ it('only links a home run cards group when the viewer can access its dashboard',
     'owner without membership row' => [false, Group::JOIN_MODE_INVITE_ONLY, 'owner', true],
 ]);
 
-it('offers view application only for the viewers non-withdrawn application', function (string $status) {
+it('offers view application only for the viewers non-withdrawn application', function (string $status, string $badge) {
     ActivityApplication::factory()->create([
         'activity_id' => $this->run->id,
         'user_id' => $this->user->id,
@@ -89,10 +89,13 @@ it('offers view application only for the viewers non-withdrawn application', fun
 
     expect($run['has_existing_application'])->toBe($status !== ActivityApplication::STATUS_WITHDRAWN)
         ->and($run['can_apply'])->toBe($status === ActivityApplication::STATUS_WITHDRAWN)
-        ->and($run['participation_status'])->toBe($status)
+        ->and($run['participation_status'])->toBe($badge)
         ->and($run['application_href'])->not->toBeNull()
         ->and($run)->not->toHaveKey('applications');
-})->with(['pending', 'approved', 'on_bench', 'declined', 'cancelled', 'withdrawn']);
+})->with([
+    ['pending', 'pending'], ['approved', 'pending'], ['on_bench', 'pending'],
+    ['declined', 'declined'], ['cancelled', 'cancelled'], ['withdrawn', 'withdrawn'],
+]);
 
 it('does not confuse another users application with the viewers application', function () {
     ActivityApplication::factory()->create(['activity_id' => $this->run->id]);

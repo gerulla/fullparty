@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'guest_already_registered' => 'Für dieses Gastkonto gibt es bereits eine Anmeldung zu diesem Run.',
+    'guest_identity_taken' => 'Diese Zugangsdaten gehören bereits zu einem FullParty-Konto. Dein Gastkonto bleibt verfügbar.',
+    'guest_session_expired' => 'Diese Gastsitzung ist beendet. Öffne die Seite in dem Browser, den du für die Anmeldung verwendet hast.',
+    'guest_character_now_linked' => 'Ein Charakter dieses Gastkontos wurde inzwischen mit einem FullParty-Konto verknüpft. Die Übernahme konnte nicht abgeschlossen werden.',
+    'guest_character_linked' => 'Dieser Charakter ist mit einem FullParty-Konto verknüpft. Melde dich an, um ihn zu verwenden.',
     'run_access_settings_locked' => 'Zielgruppe und Gastzugang werden beim Erstellen des Runs festgelegt. Erstelle oder dupliziere einen Run, um andere Einstellungen zu verwenden.',
     'image_dimensions_exceeded' => 'Bilder dürfen pro Seite höchstens :dimension Pixel und insgesamt höchstens :megapixels Megapixel groß sein.',
     'this_application_cannot_be_withdrawn' => 'Diese Bewerbung kann nicht zurückgezogen werden.',
@@ -88,7 +93,7 @@ return [
     'archived_activities_cannot_accept_self_assigned_roster_changes' => 'Bei archivierten Aktivitäten sind keine Selbstzuweisungen möglich.',
     'only_free_slots_can_be_self_assigned' => 'Du kannst dich nur freien Plätzen selbst zuweisen.',
     'you_are_already_assigned_to_this_run' => 'Du bist diesem Run bereits zugewiesen.',
-    'please_choose_one_of_your_verified_characters' => 'Bitte wähle einen deiner verifizierten Charaktere.',
+    'please_choose_one_of_your_characters' => 'Wähle einen deiner Charaktere, um fortzufahren.',
     'only_filled_roster_slots_can_be_removed' => 'Nur besetzte Aufstellungsplätze können entfernt werden.',
     'only_self_assigned_roster_slots_can_be_removed_from_this_page' => 'Auf dieser Seite können nur selbst zugewiesene Plätze entfernt werden.',
     'archived_activities_cannot_review_roster_warnings' => 'Bei archivierten Aktivitäten können keine Aufstellungswarnungen geprüft werden.',

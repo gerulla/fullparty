@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Queue;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    app()->instance('env', 'local');
+    app()->instance('env', 'production');
     Queue::fake();
     Http::preventStrayRequests();
     Cache::flush();
@@ -144,10 +144,7 @@ it('authorizes streamed refresh before starting a response', function () {
     $character = Character::factory()->create();
     $this->mock(CharacterProfileRefreshService::class)->shouldNotReceive('refresh');
     $this->postJson(route('characters.onboarding.refresh', $character))->assertNotFound();
-    app()->instance('env', 'production');
     $owned = Character::factory()->for($this->user)->create();
-    $this->postJson(route('characters.onboarding.refresh', $owned))->assertNotFound();
-    app()->instance('env', 'local');
     auth()->logout();
     $this->postJson(route('characters.onboarding.refresh', $owned))->assertUnauthorized();
 });

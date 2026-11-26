@@ -96,7 +96,7 @@ function createNonApplicationSelfAssignmentSetup(): array
 
     $character = Character::factory()->primary()->create([
         'user_id' => $user->id,
-        'verified_at' => now(),
+        'verified_at' => null,
     ]);
     $character->classes()->attach($tankClass->id, [
         'level' => 100,

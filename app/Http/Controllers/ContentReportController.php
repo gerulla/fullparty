@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreContentReportRequest;
+use App\Services\Moderation\AccountReportFeed;
 use App\Services\Moderation\ReportSubmissionService;
 use App\Services\Moderation\ReportTargetRegistry;
 use Illuminate\Http\JsonResponse;
@@ -12,6 +13,16 @@ use Inertia\Response;
 
 class ContentReportController extends Controller
 {
+    public function index(Request $request, AccountReportFeed $feed): Response
+    {
+        $view = $request->query('view') === 'resolved' ? 'resolved' : 'pending';
+
+        return Inertia::render('Reports/Index', [
+            'view' => $view,
+            'reports' => Inertia::scroll(fn () => $feed->forUser($request->user(), $view === 'resolved')),
+        ]);
+    }
+
     public function create(Request $request, string $type, int $id, ReportTargetRegistry $targets): Response
     {
         $adapter = $targets->adapter($type);

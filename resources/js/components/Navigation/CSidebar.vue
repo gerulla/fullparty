@@ -9,6 +9,7 @@ const { t } = useI18n();
 const page = usePage()
 const currentLocale = computed(() => String(page.props.locale?.current ?? 'en'))
 const isAuthenticated = computed(() => Boolean(page.props.auth?.user))
+const hasHome = computed(() => isAuthenticated.value || Boolean(page.props.guestAccount))
 const localizedRoute = (...args) => {
 	currentLocale.value
 
@@ -29,11 +30,11 @@ const isRouteActive = (patterns) => {
 }
 
 const top = computed(() => [
-	authLink(localizedRoute('dashboard'), 'i-lucide-house', t('navigation.sidebar.dashboard'), ['dashboard']),
+	{ href: localizedRoute(hasHome.value ? 'dashboard' : 'login'), icon: 'i-lucide-house', label: t('navigation.sidebar.dashboard'), activePatterns: ['dashboard'] },
 ])
 
 const runs = computed(() => [
-	authLink(localizedRoute('dashboard.runs.index'), 'i-lucide-search', t('navigation.sidebar.find_runs'), ['dashboard.runs.*']),
+	{ href: localizedRoute('dashboard.runs.index'), icon: 'i-lucide-search', label: t('navigation.sidebar.find_runs'), activePatterns: ['dashboard.runs.*'] },
 	authLink(localizedRoute('account.runs.index'), 'i-lucide-calendar-days', t('navigation.sidebar.my_runs'), ['account.runs.*']),
 	authLink(localizedRoute('account.applications'), 'i-lucide-file-text', t('navigation.sidebar.applications'), ['account.applications*']),
 ])
@@ -136,10 +137,9 @@ const isGroupQuickLinkSectionActive = (section) => {
 <template>
 	<UDashboardSidebar id="main" v-model:open="sidebarOpen" :default-size="15" collapsible :collapsed-size="4" :ui="{ footer: '',  body: 'px-0' }" class="max-w-96 border-0 lg:max-2xl:data-[collapsed=false]:!w-1/5">
 		<template #header="{ collapsed }">
-			<div v-if="!collapsed" class="w-full h-full mt-8">
-				<img :src="full_logo" class="h-full w-auto mx-auto object-contain" alt="FullParty">
-			</div>
-			<img v-else :src="compact_logo" class="mx-auto mt-4 h-9 w-auto object-contain" alt="FullParty">
+			<Link :href="localizedRoute(hasHome ? 'dashboard' : 'dashboard.runs.index')" :class="collapsed ? 'mx-auto mt-4 h-9' : 'mt-8 h-full w-full'">
+				<img :src="collapsed ? compact_logo : full_logo" class="h-full w-auto mx-auto object-contain" alt="FullParty">
+			</Link>
 		</template>
 
 		<template #default="{ collapsed }">

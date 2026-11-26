@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import type { HolsterPairValue } from '@/Types/ActivityHolsters'
 import type { HolsterPlannerGroup } from '@/Types/HolsterPlanner'
 import { holsterPairKey } from '@/utils/holsterPlanner'
-import HolsterLoadoutPanel from '@/components/Shared/Holsters/HolsterLoadoutPanel.vue'
+import HolsterPairPanel from '@/components/Shared/Holsters/HolsterPairPanel.vue'
 
 const props = defineProps<{ open: boolean; groups: HolsterPlannerGroup[]; selected: HolsterPairValue[]; query: string; multiple?: boolean; disabled?: boolean; allowAny?: boolean; anySelected?: boolean }>()
 const emit = defineEmits<{
@@ -20,10 +20,14 @@ const selectorId = useId()
 // The modal's controls must not share the surrounding application field's ID.
 provide(formFieldInjectionKey, undefined)
 provide(inputIdInjectionKey, ref<string>())
-const keys = computed(() => new Set(props.selected.map(holsterPairKey)))
-const selectedPrepopIds = computed(() => new Set(props.selected.map(pair => String(pair.prepop_id))))
-const pair = (prepop: string | number, refill: string | number): HolsterPairValue => ({ prepop_id: String(prepop), refill_id: String(refill) })
-const isSelected = (prepop: string | number, refill: string | number) => keys.value.has(holsterPairKey(pair(prepop, refill)))
+const selectedKeys = computed(() => new Set(props.selected.map(holsterPairKey)))
+const loadouts = computed(() => props.groups.flatMap(({ prepop, refills, standalone }) => {
+    const choices = standalone ? [null] : refills
+    return choices.map(refill => {
+        const pair = { prepop_id: String(prepop.id), refill_id: String(refill?.id ?? '') }
+        return { key: holsterPairKey(pair), pair, prepop, refill }
+    })
+}))
 
 function toggleCard(event: MouseEvent, selection: HolsterPairValue) {
     if (props.disabled || event.defaultPrevented || !(event.target instanceof Element)) return
@@ -34,7 +38,7 @@ function toggleCard(event: MouseEvent, selection: HolsterPairValue) {
 </script>
 
 <template>
-    <UModal :open="open" :title="t('holsters.choose_pairs')" :description="t(multiple ? 'holsters.choose_multiple_hint' : 'holsters.choose_single_hint')" :ui="{ content: 'sm:max-w-4xl', body: 'flex min-h-0 flex-col overflow-hidden p-0 sm:p-0', footer: 'flex-wrap justify-between gap-3' }" @update:open="$emit('update:open', $event)">
+    <UModal :open="open" :title="t('holsters.choose_pairs')" :description="t(multiple ? 'holsters.choose_multiple_hint' : 'holsters.choose_single_hint')" :ui="{ content: 'sm:max-w-4xl dark:[--ui-primary:var(--color-brand-400)]', body: 'flex min-h-0 flex-col overflow-hidden p-0 sm:p-0', footer: 'flex-wrap justify-between gap-3' }" @update:open="$emit('update:open', $event)">
         <template #body>
             <div class="shrink-0 border-b border-default p-4">
                 <USwitch
@@ -51,42 +55,33 @@ function toggleCard(event: MouseEvent, selection: HolsterPairValue) {
                 <UInput :id="`${selectorId}-search`" :model-value="query" icon="i-lucide-search" class="w-full" :placeholder="t('holsters.search')" :aria-label="t('holsters.search')" @update:model-value="$emit('update:query', String($event))" />
             </div>
             <div class="min-h-0 max-h-[60dvh] overflow-y-auto overscroll-contain p-4 sm:p-5">
-                <div v-if="groups.length" class="space-y-8">
-                    <section v-for="group in groups" :key="group.prepop.id" class="grid items-start gap-4" :class="{ 'sm:grid-cols-2': !group.standalone }" :aria-label="group.prepop.name">
-                        <div
-                            class="border p-3 transition-colors"
-                            :class="[
-                                selectedPrepopIds.has(String(group.prepop.id)) ? 'border-primary bg-primary/5' : 'border-default bg-elevated/40',
-                                { 'cursor-pointer': group.standalone && !disabled },
-                            ]"
-                            @click="group.standalone && toggleCard($event, pair(group.prepop.id, ''))"
+                <ul v-if="loadouts.length" class="grid grid-cols-1 gap-3">
+                    <li
+                        v-for="loadout in loadouts"
+                        :key="loadout.key"
+                        class="min-w-0 border p-3 transition-colors"
+                        :class="[
+                            selectedKeys.has(loadout.key) ? 'border-primary bg-primary/5' : 'border-default bg-elevated/20',
+                            { 'cursor-pointer': !disabled },
+                        ]"
+                        @click="toggleCard($event, loadout.pair)"
+                    >
+                        <UCheckbox
+                            :id="`${selectorId}-pair-${loadout.key}`"
+                            class="mb-3"
+                            :model-value="selectedKeys.has(loadout.key)"
+                            :disabled="disabled"
+                            :ui="{ root: 'flex-row-reverse items-center justify-between', label: 'text-xs font-medium text-muted' }"
+                            @update:model-value="$emit('toggle', loadout.pair)"
                         >
-                            <HolsterLoadoutPanel :holster="group.prepop" compact>
-                                <template v-if="group.standalone" #heading>
-                                    <UCheckbox :id="`${selectorId}-prepop-${group.prepop.id}`" :model-value="isSelected(group.prepop.id, '')" :label="group.prepop.name" :description="t('holsters.standalone')" :disabled="disabled" @update:model-value="$emit('toggle', pair(group.prepop.id, ''))" />
-                                </template>
-                            </HolsterLoadoutPanel>
-                        </div>
-                        <div v-if="group.refills.length" class="min-w-0 space-y-3">
-                            <div
-                                v-for="refill in group.refills"
-                                :key="refill.id"
-                                class="border p-3 transition-colors"
-                                :class="[
-                                    isSelected(group.prepop.id, refill.id) ? 'border-primary bg-primary/5' : 'border-default bg-elevated/40',
-                                    { 'cursor-pointer': !disabled },
-                                ]"
-                                @click="toggleCard($event, pair(group.prepop.id, refill.id))"
-                            >
-                                <HolsterLoadoutPanel :holster="refill" compact>
-                                    <template #heading>
-                                        <UCheckbox :id="`${selectorId}-pair-${group.prepop.id}-${refill.id}`" :model-value="isSelected(group.prepop.id, refill.id)" :label="refill.name" :description="t('holsters.paired_with', { name: group.prepop.name })" :disabled="disabled" @update:model-value="$emit('toggle', pair(group.prepop.id, refill.id))" />
-                                    </template>
-                                </HolsterLoadoutPanel>
-                            </div>
-                        </div>
-                    </section>
-                </div>
+                            <template #label>
+                                {{ t(loadout.refill ? 'groups.resources.holsters.loadout' : 'holsters.standalone') }}
+                                <span class="sr-only">{{ loadout.prepop.name }}<template v-if="loadout.refill"> · {{ loadout.refill.name }}</template></span>
+                            </template>
+                        </UCheckbox>
+                        <HolsterPairPanel :prepop="loadout.prepop" :refills="loadout.refill ? [loadout.refill] : []" compact />
+                    </li>
+                </ul>
                 <p v-else class="py-8 text-center text-sm text-muted">{{ t('holsters.no_results') }}</p>
             </div>
         </template>

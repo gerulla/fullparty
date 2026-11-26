@@ -27,7 +27,7 @@ export type GroupDashboardHeaderGroup = Pick<GroupDashboardGroup,
     'discord_invite_url' | 'is_visible' | 'current_user_role' | 'notifications'
 > & {
     features: GroupFeatureSettings
-    permissions: Omit<GroupDashboardGroup['permissions'], 'can_join' | 'can_apply'>
+    permissions: Omit<GroupDashboardGroup['permissions'], 'can_apply'>
 }
 
 export type GroupNavigationLink = {

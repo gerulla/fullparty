@@ -1,5 +1,9 @@
 {
   "browse": {
+    "guest_access": {
+      "allowed": "Gäste willkommen",
+      "sign_in_required": "Anmeldung nötig"
+    },
     "bookmark_error": "Das Lesezeichen konnte nicht aktualisiert werden. Versuche es erneut.",
     "title": "Runs finden",
     "search_placeholder": "Runs, Gruppen oder Aktivitäten suchen",

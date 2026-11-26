@@ -26,11 +26,15 @@ class ActivityApplicationWithdrawalService
     /**
      * @return array{slot: array<string, mixed>|null, pending_application_count: int}
      */
-    public function withdraw(ActivityApplication $application, mixed $actor): array
+    public function withdraw(ActivityApplication $application, mixed $actor, ?string $guestToken = null): array
     {
-        return $this->rosterLock->run((int) $application->activity_id, function () use ($application, $actor): array {
-            $application->setRelations([]);
-            $application->refresh();
+        return $this->rosterLock->run((int) $application->activity_id, function () use ($application, $actor, $guestToken): array {
+            if ($guestToken !== null) {
+                $application = ActivityApplication::whereKey($application->id)->whereNull('user_id')
+                    ->where('guest_access_token', $guestToken)->lockForUpdate()->firstOrFail();
+            } else {
+                $application->setRelations([])->refresh();
+            }
 
             return $this->withdrawCurrentApplication($application, $actor);
         });

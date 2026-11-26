@@ -1,4 +1,4 @@
-import type { GroupType } from './Groups'
+import type { GroupHomeProfile } from './Groups'
 
 export interface GroupInvitePageProps {
 	invite: {
@@ -11,21 +11,8 @@ export interface GroupInvitePageProps {
 		expires_at: string | null
 		can_accept: boolean
 	}
-	group: {
-		id: number
-		name: string
-		description: string | null
-		profile_picture_url: string | null
-		datacenter: string
-		is_visible: boolean
-		group_type: GroupType
-		slug: string
+	group: GroupHomeProfile & {
 		member_count: number
-		owner: {
-			id: number | null
-			name: string | null
-			avatar_url: string | null
-		}
 		current_user_is_banned: boolean
 		current_user_is_member: boolean
 	}

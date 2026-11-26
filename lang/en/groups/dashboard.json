@@ -12,6 +12,7 @@
     "descriptions": {
       "activities": "View scheduled runs and the group calendar",
       "members": "Browse group members and their roles",
+      "past_participants": "Review players who attended a group run",
       "availability": "See when members are available to play",
       "statistics": "Explore the group’s run history and activity",
       "leaderboard": "See member rankings and contributions",

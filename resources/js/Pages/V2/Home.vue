@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {Head, router, usePage} from '@inertiajs/vue3'
+import {Head, Link, router, usePage} from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
@@ -19,7 +19,8 @@ const { t } = useI18n()
 const upcomingRunsIllustration = '/images/empty-states/upcoming-runs.png'
 const props = defineProps<V2HomeProps>()
 const page = usePage()
-const canPreview = computed(() => page.props.theme_preview_enabled === true)
+const guestName = computed(() => page.props.guestAccount as string | null)
+const canPreview = computed(() => page.props.theme_preview_enabled === true && !guestName.value)
 const refreshing = ref(false)
 const simulateEmptyAccount = ref(false)
 const emptyAccount = computed(() => canPreview.value && simulateEmptyAccount.value)
@@ -36,9 +37,9 @@ const upcomingRuns = computed(() => emptyAccount.value ? [] : props.upcomingRuns
 const hostedRuns = computed(() => emptyAccount.value ? [] : props.hostedRuns ?? [])
 const groupRuns = computed(() => emptyAccount.value ? [] : props.groupRuns ?? [])
 const loading = computed(() => ({
-    user: refreshing.value || (!emptyAccount.value && props.user === undefined),
-    applications: refreshing.value || (!emptyAccount.value && props.applications === undefined),
-    applicationHistory: refreshing.value || (!emptyAccount.value && props.applicationHistory === undefined),
+    user: refreshing.value || (!emptyAccount.value && !guestName.value && props.user === undefined),
+    applications: refreshing.value || (!emptyAccount.value && !guestName.value && props.applications === undefined),
+    applicationHistory: refreshing.value || (!emptyAccount.value && !guestName.value && props.applicationHistory === undefined),
     groups: refreshing.value || (!emptyAccount.value && props.groups === undefined),
     upcomingRuns: refreshing.value || (!emptyAccount.value && props.upcomingRuns === undefined),
     groupRuns: refreshing.value || (!emptyAccount.value && props.groupRuns === undefined),
@@ -78,11 +79,17 @@ const selected_character = computed({
         @refresh="refreshHomepage" @toggle-empty="simulateEmptyAccount = !simulateEmptyAccount" />
 
     <div class="home-theme flex w-full flex-col gap-8 xl:flex-row xl:gap-0">
-		<div class="flex w-full min-w-0 flex-col items-stretch gap-6 self-start xl:sticky xl:top-[calc(var(--ui-header-height)+2rem)] xl:w-[30%] xl:pr-8">
-			<CharacterSelector v-model="selected_character" :user="user" :loading="loading.user" />
-			<CharacterApplicationsBox :applications="applications" :history="applicationHistory" :loading="loading.user || loading.applications" :history-loading="loading.user || loading.applicationHistory" :character="selected_character" />
-			<div class="hidden xl:block">
-				<UserGroupsBox :groups="groups" :loading="loading.groups" />
+		<div class="w-full min-w-0 flex-col items-stretch gap-6 self-start xl:sticky xl:top-[calc(var(--ui-header-height)+2rem)] xl:w-[30%] xl:pr-8"
+            :class="guestName ? 'contents xl:flex' : 'flex'">
+            <Link v-if="guestName" :href="route('account.characters')" class="flex items-center justify-between gap-3 rounded-lg bg-elevation-1 p-4 shadow-md focus-visible:outline-2 focus-visible:outline-primary dark:bg-elevation-3">
+                <UUser :name="guestName" :description="t('general.guest_account.widget')" :avatar="{ icon: 'i-lucide-user-round' }" />
+                <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
+            </Link>
+			<CharacterSelector v-else v-model="selected_character" :user="user" :loading="loading.user" />
+			<CharacterApplicationsBox :applications="applications" :history="applicationHistory" :loading="loading.user || loading.applications" :history-loading="loading.user || loading.applicationHistory" :character="selected_character"
+                :guest-upcoming="guestUpcoming" :guest-history="guestHistory" />
+			<div :class="guestName ? 'order-last xl:order-none' : 'hidden xl:block'">
+				<UserGroupsBox :groups="groups" :loading="loading.groups" :guest="Boolean(guestName)" />
 			</div>
 		</div>
 		<div class="flex w-full min-w-0 flex-col items-stretch gap-8 xl:w-[70%]">
@@ -103,7 +110,7 @@ const selected_character = computed({
             </HomeRunSection>
             <HomeRunSection v-if="hostedRuns.length" :runs="hostedRuns"
                 :title="t('dashboard.hosted_runs.title')" />
-			<FromYourGroups :groups="groupRuns" :loading="loading.groupRuns" />
+			<FromYourGroups v-if="!guestName" :groups="groupRuns" :loading="loading.groupRuns" />
 		</div>
 	</div>
 </template>

@@ -1,4 +1,5 @@
 {
+    "saved_unavailable": "Holster unavailable ({ids}).",
     "read_guide": "Read guide",
     "load_failed": "This holster loadout could not be loaded.",
     "any": "Any",

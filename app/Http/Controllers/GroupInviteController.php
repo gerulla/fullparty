@@ -7,6 +7,8 @@ use App\Models\Group;
 use App\Models\GroupInvite;
 use App\Models\GroupMembership;
 use App\Services\AuditLogger;
+use App\Services\Groups\GroupDashboardHeaderPresenter;
+use App\Services\Groups\GroupHomeProfilePresenter;
 use App\Services\Groups\GroupPersonalInvitationService;
 use App\Services\Notifications\GroupUpdateNotificationService;
 use App\Services\Quotas\QuotaService;
@@ -31,12 +33,9 @@ class GroupInviteController extends Controller
         private readonly GroupPersonalInvitationService $personalInvitations,
     ) {}
 
-    public function show(string $token): Response|RedirectResponse
+    public function show(string $token, GroupHomeProfilePresenter $profile, GroupDashboardHeaderPresenter $header): Response|RedirectResponse
     {
-        $invite = GroupInvite::query()
-            ->with('group.owner')
-            ->where('token', $token)
-            ->firstOrFail();
+        $invite = GroupInvite::query()->where('token', $token)->firstOrFail();
 
         if ($invite->isPersonal()) {
             if (! auth()->check()) {
@@ -45,9 +44,17 @@ class GroupInviteController extends Controller
             $this->personalInvitations->authorizeRecipient($invite, auth()->user());
         }
 
-        $group = $invite->group->loadMissing('memberships');
+        $viewerId = auth()->id();
+        $invite->load([
+            'group' => fn ($query) => $query->withCount('memberships')->with([
+                'memberships' => fn ($query) => $query->where('user_id', $viewerId),
+                'bans' => fn ($query) => $query->where('user_id', $viewerId),
+            ]),
+        ]);
+        $group = $invite->group;
 
         return Inertia::render('Groups/Invite', [
+            'group_dashboard' => fn () => $header->forUser($group, auth()->user()),
             'invite' => [
                 'token' => $invite->token,
                 'is_system' => $invite->is_system,
@@ -59,20 +66,8 @@ class GroupInviteController extends Controller
                 'status' => $invite->status === GroupInvite::STATUS_PENDING && $invite->isExpired() ? GroupInvite::STATUS_EXPIRED : $invite->status,
             ],
             'group' => [
-                'id' => $group->id,
-                'name' => $group->name,
-                'description' => $group->description,
-                'profile_picture_url' => $group->profile_picture_url,
-                'datacenter' => $group->datacenter,
-                'is_visible' => $group->is_visible,
-                'slug' => $group->slug,
-                'group_type' => $group->group_type,
-                'member_count' => $group->memberships->count(),
-                'owner' => [
-                    'id' => $group->owner?->id,
-                    'name' => $group->owner?->name,
-                    'avatar_url' => $group->owner?->avatar_url,
-                ],
+                ...$profile->forGroup($group),
+                'member_count' => $group->memberships_count,
                 'current_user_is_banned' => $group->isBanned(auth()->id()),
                 'current_user_is_member' => $group->hasMember(auth()->id()),
             ],

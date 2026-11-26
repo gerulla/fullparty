@@ -15,6 +15,8 @@ final class RunBrowseService
 {
     private const ROW_LIMIT = 12;
 
+    private const SIGN_IN_PREVIEW_COUNT = 2;
+
     public function __construct(
         private readonly RunAccessService $access,
         private readonly RunCardPresenter $cards,
@@ -22,10 +24,11 @@ final class RunBrowseService
     ) {}
 
     /** @return array<int, array<string, mixed>> */
-    public function sections(User $user): array
+    public function sections(?User $user): array
     {
-        $preferredTypes = $this->preferredTypes($user);
+        $preferredTypes = $user ? $this->preferredTypes($user) : new Collection;
         $base = $this->browseQuery($user);
+        $takeRow = fn (Builder $runs) => $this->takeRow($runs, $user === null);
         $recommended = clone $base;
         $typeIds = $preferredTypes->modelKeys();
         if ($typeIds !== []) {
@@ -34,32 +37,32 @@ final class RunBrowseService
         }
 
         $rows = [
-            ['id' => 'recommended', 'title_key' => 'recommended', 'activities' => $recommended
-                ->orderBy('starts_at')->orderBy('id')->limit(self::ROW_LIMIT)->get()],
-            ['id' => 'recently-posted', 'title_key' => 'recently_posted', 'activities' => (clone $base)
-                ->orderByDesc('created_at')->orderByDesc('id')->limit(self::ROW_LIMIT)->get()],
-            ['id' => 'almost-full', 'title_key' => 'almost_full', 'activities' => (clone $base)
+            ['id' => 'recommended', 'title_key' => 'recommended', 'activities' => $takeRow($recommended
+                ->orderBy('starts_at')->orderBy('id'))],
+            ['id' => 'recently-posted', 'title_key' => 'recently_posted', 'activities' => $takeRow((clone $base)
+                ->orderByDesc('created_at')->orderByDesc('id'))],
+            ['id' => 'almost-full', 'title_key' => 'almost_full', 'activities' => $takeRow((clone $base)
                 ->whereIn('id', ActivitySlotKind::mainRosterQuery(ActivitySlot::query())->select('activity_id')
                     ->groupBy('activity_id')
                     ->havingRaw('SUM(CASE WHEN assigned_character_id IS NOT NULL THEN 1 ELSE 0 END) >= 0.75 * COUNT(*)'))
-                ->orderBy('starts_at')->orderBy('id')->limit(self::ROW_LIMIT)->get()],
+                ->orderBy('starts_at')->orderBy('id'))],
         ];
 
         foreach ($preferredTypes as $type) {
-            $runs = (clone $base)->where('activity_type_id', $type->id)
-                ->orderBy('starts_at')->orderBy('id')->limit(self::ROW_LIMIT)->get();
+            $runs = $takeRow((clone $base)->where('activity_type_id', $type->id)
+                ->orderBy('starts_at')->orderBy('id'));
             if ($runs->isNotEmpty()) {
                 $rows[] = ['id' => 'more-'.$type->slug, 'title_key' => 'more_activity',
                     'activity_name' => $type->currentPublishedVersion?->name, 'activities' => $runs];
             }
         }
 
-        $rows[] = ['id' => 'latest-content', 'title_key' => 'latest_content', 'activities' => (clone $base)
+        $rows[] = ['id' => 'latest-content', 'title_key' => 'latest_content', 'activities' => $takeRow((clone $base)
             ->whereHas('activityType', fn (Builder $types) => $types->whereIn('slug', config('run_discovery.current_content.foray')))
-            ->orderBy('starts_at')->orderBy('id')->limit(self::ROW_LIMIT)->get()];
+            ->orderBy('starts_at')->orderBy('id'))];
 
         $activities = new Collection(collect($rows)->flatMap(fn (array $row) => $row['activities'])->unique('id')->values()->all());
-        $cards = $this->cards->cards($activities, $user->id);
+        $cards = $this->cards->cards($activities, $user?->id);
 
         return array_map(fn (array $row): array => [
             'id' => $row['id'],
@@ -70,7 +73,7 @@ final class RunBrowseService
     }
 
     /** @return array<int, array<string, mixed>> */
-    public function trendingActivities(User $user): array
+    public function trendingActivities(?User $user): array
     {
         $upcomingCounts = $this->browseQuery($user)->where('starts_at', '<=', now()->addDays(30))
             ->selectRaw('activity_type_id, COUNT(*) AS run_count')
@@ -91,10 +94,26 @@ final class RunBrowseService
         return $this->activityRanking->orderTrendingActivities($activities)->take(10)->all();
     }
 
-    /** @return Builder<Activity> */
-    private function browseQuery(User $user): Builder
+    /** @return Collection<int, Activity> */
+    private function takeRow(Builder $runs, bool $guestViewer): Collection
     {
-        return $this->access->scopeVisibleTo(Activity::query(), $user->id, includeDrafts: false)
+        if (! $guestViewer) {
+            return $runs->limit(self::ROW_LIMIT)->get();
+        }
+
+        $guestRuns = (clone $runs)->where('allow_guest_applications', true)->limit(self::ROW_LIMIT)->get();
+        $signInRuns = $runs->where('allow_guest_applications', false)
+            ->limit(max(self::SIGN_IN_PREVIEW_COUNT, self::ROW_LIMIT - $guestRuns->count()))->get();
+
+        return $guestRuns->take(self::ROW_LIMIT - $signInRuns->count())->concat($signInRuns);
+    }
+
+    /** @return Builder<Activity> */
+    private function browseQuery(?User $user): Builder
+    {
+        return $this->access->scopeVisibleTo(Activity::query(), $user?->id, includeDrafts: false)
+            ->when($user === null, fn (Builder $query) => $query->where(fn (Builder $runs) => $runs
+                ->where('needs_application', false)->orWhereIn('status', Activity::APPLICATION_OPEN_STATUSES)))
             ->where('starts_at', '>', now())
             ->whereNotIn('status', Activity::ARCHIVED_STATUSES)
             ->whereHas('slots', fn (Builder $slots) => ActivitySlotKind::mainRosterQuery($slots)->whereNull('assigned_character_id'));

@@ -1,0 +1,83 @@
+{
+  "release": "Medas-Update",
+  "preview": "Rundgang zum Medas-Update ansehen",
+  "before": "Bisher",
+  "now": "Jetzt",
+  "start": "Rundgang starten",
+  "finish": "Rundgang beenden",
+  "retry": "Der Abschluss konnte nicht gespeichert werden. Wähle erneut „Rundgang beenden“.",
+  "welcome": {
+    "title": "Willkommen zurück bei FullParty",
+    "intro": "Du suchst deinen nächsten Run, deine Anmeldung oder die Termine deiner Gruppe? Hier findest du sie nach dem Medas-Update.",
+    "home": "Nach der Anmeldung landest du auf deiner persönlichen Startseite. Die frühere Einstellung für eine andere Startseite ist entfallen."
+  },
+  "runs": {
+    "title": "Runs finden und im Kalender vormerken",
+    "intro": "Über die Suchleiste oben auf der Seite kannst du direkt nach Runs suchen.",
+    "old": "Meine Runs",
+    "new": "Startseite → Mein Kalender",
+    "rows": [
+      {
+        "title": "Einen passenden Run finden",
+        "body": "Wähle eine Aktivität, einen Zeitraum oder eine Gruppe. Auf der Ergebnisseite kannst du weiter filtern und sortieren."
+      },
+      {
+        "title": "Einen Run für später merken",
+        "body": "Setze auf der Run-Karte ein Lesezeichen. Dein Kalender zeigt den Run zusammen mit denen, die du leitest oder für die du dich angemeldet hast, auch wenn du noch auf einen Platz wartest."
+      }
+    ]
+  },
+  "applications": {
+    "title": "Direkt in der Run-Übersicht anmelden",
+    "intro": "Hier kannst du die Hinweise der Leitung lesen, die Aufstellung ansehen und dich anmelden.",
+    "old": "Separate Anmeldeseiten",
+    "new": "Run-Übersicht → Anmelden oder Anmeldung ansehen",
+    "rows": [
+      {
+        "title": "Antworten ansehen und ändern",
+        "body": "Öffne deine Anmeldung, um deine Antworten zu lesen. Solange du sie bearbeiten kannst, findest du dort die entsprechende Schaltfläche."
+      },
+      {
+        "title": "Frühere Anmeldungen finden",
+        "body": "Wähle auf der Startseite „Alle Anmeldungen ansehen“. Ein Klick auf einen Eintrag öffnet deine Anmeldung beim zugehörigen Run."
+      }
+    ]
+  },
+  "groups": {
+    "title": "Dich in deiner Gruppe zurechtfinden",
+    "intro": "Der Kalender hat jetzt einen eigenen Platz in der Gruppennavigation.",
+    "old": "Gruppe → Planung",
+    "new": "Gruppe → Kalender",
+    "rows": [
+      {
+        "title": "Den nächsten Run planen",
+        "body": "Am Desktop siehst du den ganzen Monat. Wähle am Handy oder Tablet einen Tag, um die zugehörigen Runs darunter zu sehen."
+      },
+      {
+        "title": "Personen unter Community finden",
+        "body": "Hier findest du Mitglieder, frühere Teilnehmende und Verfügbarkeit. Deine Gruppenrechte bestimmen, welche Einträge du siehst."
+      }
+    ]
+  },
+  "profile": {
+    "title": "Entscheide, was dein Profil zeigt",
+    "intro": "Öffne dein Kontomenü und wähle „Profil“, um deine persönliche Seite zu gestalten.",
+    "rows": [
+      {
+        "title": "Deine Gruppen vorstellen",
+        "body": "Bearbeite dein Bild, dein Banner und deine Beschreibung. Wähle dann bis zu zwei deiner Gruppen für dein Profil aus."
+      },
+      {
+        "title": "Sichtbarkeit einstellen",
+        "body": "Unter Einstellungen → Datenschutz & Sicherheit legst du fest, wer dein Profil sieht und ob Erfolge, ausgewählte Gruppen und letzte Aktivitäten angezeigt werden."
+      }
+    ]
+  },
+  "feedback": {
+    "title": "Wie gefällt dir Medas?",
+    "intro": "Du findest eine Funktion nur schwer oder eine Seite verhält sich anders als erwartet? Schreib uns auf dem FullParty-Discord.",
+    "tip": "Nenne bei einem Fehler die Seite, worauf du geklickt hast und was passiert ist. Ein Screenshot hilft uns, das Problem nachzuvollziehen.",
+    "discord": "FullParty-Discord öffnen",
+    "unavailable": "Die Discord-Einladung ist derzeit nicht verfügbar."
+  }
+}

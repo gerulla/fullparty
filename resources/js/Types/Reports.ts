@@ -1,3 +1,5 @@
+import type { ProfileVisibility } from './Settings'
+
 export type ReportTargetType = 'resource' | 'upload' | 'holster' | 'group' | 'run' | 'profile' | 'application' | 'membership_application' | 'member_note'
 export type ReportTarget = { type: ReportTargetType; id: number; label?: string }
 export type ReportModalOptions = { guestSubmitUrl?: string }
@@ -35,7 +37,7 @@ export type ReportCasePage = { data: CaseSummary[]; meta: { current_page: number
 
 export type ReportProfile = {
     id: number; name: string; avatar_url: string | null; is_admin: boolean; banned_at: string | null;
-    public_profile: boolean; created_at: string | null; description: string | null;
+    profile_visibility: ProfileVisibility; created_at: string | null; description: string | null;
     characters: { id: number; name: string; world: string; datacenter: string; avatar_url: string | null; is_primary: boolean }[];
 }
 export type ReportContentPreview = {

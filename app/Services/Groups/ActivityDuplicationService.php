@@ -15,6 +15,7 @@ class ActivityDuplicationService
 {
     public function __construct(
         private readonly ActivitySlotAttendanceService $attendanceService,
+        private readonly ActivitySlotKind $slotKind,
         private readonly GroupActivityAuditService $activityAuditService,
         private readonly QuotaService $quotaService,
         private readonly DiscordGuildRunsChangedService $discordRunsChanged,
@@ -30,6 +31,7 @@ class ActivityDuplicationService
         bool $copyFillIns,
         ?bool $isPublic = null,
         ?bool $allowGuests = null,
+        bool $copyRoster = false,
     ): Activity {
         $source->load([
             'group',
@@ -50,6 +52,7 @@ class ActivityDuplicationService
             $title,
             $startsAt,
             $status,
+            $copyRoster,
             $copyBench,
             $copyFillIns,
             $isPublic,
@@ -94,10 +97,10 @@ class ActivityDuplicationService
                 }
 
                 $copyAssignment = $sourceSlot->assigned_character_id !== null
-                    && match ($sourceSlot->slot_kind) {
-                        ActivitySlot::SLOT_KIND_BENCH => $copyBench,
-                        ActivitySlot::SLOT_KIND_FILL_IN => $copyFillIns,
-                        default => true,
+                    && match (true) {
+                        $this->slotKind->isBench($sourceSlot) => $copyBench,
+                        $this->slotKind->isFillIn($sourceSlot) => $copyFillIns,
+                        default => $copyRoster,
                     };
 
                 $targetSlot = $duplicate->slots()->create([

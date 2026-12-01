@@ -443,6 +443,7 @@ it('notifies the run host when an application is updated', function () {
         ->and($event->action_url)->toBe(route('groups.dashboard.activities.show', [
             'group' => $group,
             'activity' => $activity,
+            'application' => $application->id,
         ]));
 
     expect(UserNotification::query()->where('notification_event_id', $event->id)->pluck('user_id')->all())
@@ -509,6 +510,7 @@ it('notifies the run host and applicant when an application is withdrawn', funct
     expect($hostEvent->action_url)->toBe(route('groups.dashboard.activities.show', [
         'group' => $group,
         'activity' => $activity,
+        'application' => $application->id,
     ]))
         ->and($applicantEvent->action_url)->toBe(route('account.applications'))
         ->and($hostEvent->message_params['character'])->toBe('Iris Sol')

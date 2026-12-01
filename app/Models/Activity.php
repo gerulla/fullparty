@@ -141,6 +141,8 @@ class Activity extends Model
 
     protected $fillable = [
         'group_id',
+        'activity_series_id',
+        'occurrence_number',
         'activity_type_id',
         'activity_type_version_id',
         'organized_by_user_id',
@@ -192,6 +194,11 @@ class Activity extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);
+    }
+
+    public function series(): BelongsTo
+    {
+        return $this->belongsTo(ActivitySeries::class, 'activity_series_id');
     }
 
     public function activityType(): BelongsTo

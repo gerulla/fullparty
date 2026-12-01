@@ -9,7 +9,6 @@ use App\Models\ActivitySlotAssignment;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\GroupMembershipApplication;
-use App\Models\ScheduledRun;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\Groups\FeaturedGroupService;
@@ -29,6 +28,7 @@ use App\Support\Quotas\QuotaKey;
 use App\Support\Seo\ServerMeta;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,38 +61,16 @@ class GroupController extends Controller
     {
         $user = auth()->user();
 
-        $ownedGroups = $user->ownedGroups()
-            ->with([
-                'owner.primaryCharacter',
-                'memberships.user.primaryCharacter',
-                'scheduledRuns',
-            ])
+        $listGroups = fn (Relation $groups) => $groups
+            ->tap(fn (Builder $query) => $this->withDiscoveryData($query, $user->id))
             ->get()
             ->sortBy('name')
             ->values()
             ->map(fn (Group $group) => $this->serializeGroupListItem($group, $user->id));
 
-        $moderatedGroups = $user->moderatedGroups()
-            ->with([
-                'owner.primaryCharacter',
-                'memberships.user.primaryCharacter',
-                'scheduledRuns',
-            ])
-            ->get()
-            ->sortBy('name')
-            ->values()
-            ->map(fn (Group $group) => $this->serializeGroupListItem($group, $user->id));
-
-        $memberGroups = $user->memberGroups()
-            ->with([
-                'owner.primaryCharacter',
-                'memberships.user.primaryCharacter',
-                'scheduledRuns',
-            ])
-            ->get()
-            ->sortBy('name')
-            ->values()
-            ->map(fn (Group $group) => $this->serializeGroupListItem($group, $user->id));
+        $ownedGroups = $listGroups($user->ownedGroups());
+        $moderatedGroups = $listGroups($user->moderatedGroups());
+        $memberGroups = $listGroups($user->memberGroups());
 
         $discoverGroups = $this->serializePaginatedGroups(
             $this->discoverGroupsQuery($user->id, 'created_at_desc')->paginate(
@@ -190,10 +168,11 @@ class GroupController extends Controller
     {
         abort_unless($group->is_visible, 404);
 
-        $group->loadMissing(['owner.primaryCharacter', 'memberships.user.primaryCharacter', 'scheduledRuns']);
+        $currentUserId = (int) $request->user()->id;
+        $group = $this->withDiscoveryData(Group::query(), $currentUserId)->findOrFail($group->id);
 
         return response()->json([
-            'data' => $this->serializeGroupDiscoveryDetail($group, (int) $request->user()->id),
+            'data' => $this->serializeGroupDiscoveryDetail($group, $currentUserId),
         ]);
     }
 
@@ -352,19 +331,11 @@ class GroupController extends Controller
             'owner' => $this->serializeDiscoveryUserIdentity($group->owner),
             'stats' => [
                 'member_count' => $group->memberships->count(),
-                'upcoming_run_count' => $group->scheduledRuns
-                    ->whereIn('status', [
-                        ScheduledRun::STATUS_SCHEDULED,
-                        ScheduledRun::STATUS_UPCOMING,
-                        ScheduledRun::STATUS_ONGOING,
-                    ])
-                    ->count(),
-                'run_count' => $group->scheduledRuns->count(),
-                'completed_run_count' => $group->scheduledRuns
-                    ->where('status', ScheduledRun::STATUS_COMPLETE)
-                    ->count(),
+                'upcoming_run_count' => (int) $group->upcoming_run_count,
+                'run_count' => (int) $group->run_count,
+                'completed_run_count' => (int) $group->completed_run_count,
                 'latest_member_join_at' => $group->memberships->max('joined_at'),
-                'last_activity_at' => $this->resolveLastActivityAt($group),
+                'last_activity_at' => $group->last_activity_at,
             ],
         ];
     }
@@ -408,19 +379,6 @@ class GroupController extends Controller
             'content_items' => $this->serializeGroupContentItems($allDiscoverableRuns),
             'team_members' => $this->serializeGroupTeamMembers($group),
         ]);
-    }
-
-    private function resolveLastActivityAt(Group $group)
-    {
-        $runActivity = $group->scheduledRuns->max('updated_at');
-
-        if (! $runActivity) {
-            return $group->updated_at;
-        }
-
-        return $group->updated_at && $group->updated_at->gt($runActivity)
-            ? $group->updated_at
-            : $runActivity;
     }
 
     private function serializeGroupActivitySummary(Builder|HasMany $publicRunsQuery, $recentRuns): array
@@ -707,22 +665,31 @@ class GroupController extends Controller
         return null;
     }
 
+    private function withDiscoveryData(Builder $groups, int $currentUserId): Builder
+    {
+        $visible = fn (Builder $runs) => $this->runAccess->scopeVisibleTo($runs, $currentUserId);
+        $lastActivity = $visible(Activity::query())
+            ->whereColumn('activities.group_id', 'groups.id')
+            ->whereColumn('activities.updated_at', '>', 'groups.updated_at')
+            ->selectRaw('COALESCE(MAX(activities.updated_at), groups.updated_at)');
+
+        return $groups
+            ->select('groups.*')
+            ->addSelect(['last_activity_at' => $lastActivity])
+            ->withCasts(['last_activity_at' => 'datetime'])
+            ->with(['owner.primaryCharacter', 'memberships.user.primaryCharacter'])
+            ->withCount([
+                'activities as run_count' => $visible,
+                'activities as completed_run_count' => fn (Builder $runs) => $visible($runs)->where('status', Activity::STATUS_COMPLETE),
+                'activities as upcoming_run_count' => fn (Builder $runs) => $visible($runs)->whereIn('status', [
+                    Activity::STATUS_SCHEDULED, Activity::STATUS_ASSIGNED, Activity::STATUS_UPCOMING, Activity::STATUS_ONGOING,
+                ]),
+            ]);
+    }
+
     private function discoverGroupsQuery(int $currentUserId, string $sortBy = 'created_at_desc'): Builder
     {
-        $latestRunActivity = ScheduledRun::query()
-            ->selectRaw('group_id, MAX(updated_at) as latest_run_activity_at')
-            ->groupBy('group_id');
-
-        $query = Group::query()
-            ->select('groups.*')
-            ->leftJoinSub($latestRunActivity, 'latest_run_activity', function ($join) {
-                $join->on('latest_run_activity.group_id', '=', 'groups.id');
-            })
-            ->with([
-                'owner.primaryCharacter',
-                'memberships.user.primaryCharacter',
-                'scheduledRuns',
-            ])
+        $query = $this->withDiscoveryData(Group::query(), $currentUserId)
             ->withCount('memberships')
             ->visible();
 
@@ -860,22 +827,15 @@ class GroupController extends Controller
 
     private function applyDiscoverySorting(Builder $query, string $sortBy): void
     {
-        $activityExpression = 'CASE
-            WHEN latest_run_activity.latest_run_activity_at IS NOT NULL
-                AND latest_run_activity.latest_run_activity_at > groups.updated_at
-                THEN latest_run_activity.latest_run_activity_at
-            ELSE groups.updated_at
-        END';
-
         match ($sortBy) {
             'created_at_asc' => $query
                 ->orderBy('groups.created_at')
                 ->orderBy('groups.name'),
             'active_at_desc' => $query
-                ->orderByRaw($activityExpression.' DESC')
+                ->orderByDesc('last_activity_at')
                 ->orderBy('groups.name'),
             'active_at_asc' => $query
-                ->orderByRaw($activityExpression.' ASC')
+                ->orderBy('last_activity_at')
                 ->orderBy('groups.name'),
             'member_count_desc' => $query
                 ->orderByDesc('memberships_count')

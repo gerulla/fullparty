@@ -42,7 +42,6 @@ class DevelopmentSeeder extends Seeder
             DB::table('activity_applications')->delete();
             DB::table('activity_progress_milestones')->delete();
             DB::table('activities')->delete();
-            DB::table('scheduled_runs')->delete();
             DB::table('group_invites')->delete();
             DB::table('group_bans')->delete();
             DB::table('group_memberships')->delete();

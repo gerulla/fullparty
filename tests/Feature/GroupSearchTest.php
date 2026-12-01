@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Activity;
 use App\Models\Character;
 use App\Models\FeaturedGroup;
 use App\Models\Group;
@@ -262,24 +263,28 @@ it('shares no group switcher memberships with public dashboard visitors', functi
             ->where('navigation.group_quick_links.joined', []));
 });
 
-it('includes groups the current user already belongs to in discovery results', function () {
+it('includes joined groups and sorts discovery by run activity visible to the viewer', function () {
     $user = User::factory()->create();
 
-    Group::factory()->open()->withMember($user)->create([
+    $joined = Group::factory()->open()->withMember($user)->create([
         'name' => 'Joined Group',
         'slug' => 'joingrp',
         'group_type' => Group::TYPE_STATIC,
+        'updated_at' => now()->subWeek(),
     ]);
+    $other = Group::factory()->open()->create(['group_type' => Group::TYPE_STATIC, 'updated_at' => now()->subDays(3)]);
+    Activity::factory()->private()->for($joined)->create(['status' => Activity::STATUS_ASSIGNED, 'updated_at' => now()->subDay()]);
+    Activity::factory()->private()->for($other)->create(['status' => Activity::STATUS_SCHEDULED, 'updated_at' => now()]);
 
     $this->actingAs($user)
         ->getJson(route('groups.search', [
             'group_type' => Group::TYPE_STATIC,
+            'sort_by' => 'active_at_desc',
         ]))
         ->assertOk()
-        ->assertJsonFragment([
-            'name' => 'Joined Group',
-            'slug' => 'joingrp',
-        ]);
+        ->assertJsonPath('data.0.slug', 'joingrp')
+        ->assertJsonPath('data.0.stats.upcoming_run_count', 1)
+        ->assertJsonPath('data.1.stats.run_count', 0);
 });
 
 it('returns curated featured groups before active fallback groups', function () {

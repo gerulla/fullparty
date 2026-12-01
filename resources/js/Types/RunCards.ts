@@ -11,6 +11,8 @@ export type RunCardData = {
     duration_hours?: number | null
     href: string
     is_public: boolean
+    beginner_friendly: boolean
+    is_recurring: boolean
     guest_access?: 'allowed' | 'sign_in_required' | null
     is_saved: boolean
     is_bookmark_only?: boolean

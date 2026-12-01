@@ -237,6 +237,10 @@ Route::prefix('{locale?}')
             $request->user() || $guests->current($request) ? 'dashboard' : 'dashboard.runs.index'
         ))->name('home');
         Route::get('/home', V2HomeController::class)->middleware(VerifyEmailIfAuthenticated::class)->name('dashboard');
+        Route::get('/profile/{user}', [UserProfileController::class, 'show'])->whereNumber('user')
+            ->middleware('cache.headers:private;no_store')->name('profile.show');
+        Route::get('/profile/{user}/runs', [UserProfileController::class, 'history'])->whereNumber('user')
+            ->middleware('cache.headers:private;no_store')->name('profile.runs');
         Route::get('/dashboard', fn () => redirect()->route('dashboard'));
 
         Route::get('/dashboard/runs', fn (Request $request) => redirect()->to(
@@ -492,10 +496,15 @@ Route::prefix('{locale?}')
             |--------------------------------------------------------------------------
             */
 
-            Route::get('/profile/{user}', [UserProfileController::class, 'show'])->whereNumber('user')->name('profile.show');
+            Route::post('/profile/{user}/setup/celebration', [UserProfileController::class, 'startCelebration'])->whereNumber('user')->name('profile.setup.celebration');
             Route::put('/profile/{user}', [DashboardProfileCustomizationController::class, 'update'])->whereNumber('user')->name('profile.update');
+            Route::get('/profile/{user}/groups', [UserProfileController::class, 'groups'])->whereNumber('user')->name('profile.groups');
+            Route::put('/profile/{user}/groups', [UserProfileController::class, 'updateGroups'])->whereNumber('user')->name('profile.groups.update');
+            Route::put('/profile/{user}/showcase', [UserProfileController::class, 'updateShowcase'])->whereNumber('user')->name('profile.showcase.update');
+            Route::put('/settings/platforms', [UserController::class, 'updatePlatforms'])->name('settings.platforms');
             Route::patch('/onboarding', [UserOnboardingController::class, 'update'])->name('onboarding.update');
             Route::post('/onboarding/complete', [UserOnboardingController::class, 'complete'])->name('onboarding.complete');
+            Route::post('/onboarding/medas/complete', [UserOnboardingController::class, 'completeMedasTour'])->name('onboarding.medas.complete');
             Route::get('/dashboard/search', GlobalSearchController::class)->name('dashboard.search');
             Route::prefix('runs')->name('dashboard.runs.')->controller(RunDiscoveryController::class)->group(function () {
                 Route::post('/{activity}/save', 'save')->name('save');
@@ -672,6 +681,7 @@ Route::prefix('{locale?}')
                 */
 
                 Route::get('/activities/create', [GroupActivityController::class, 'create'])->name('groups.dashboard.activities.create');
+                Route::get('/activities/create/encounters', [GroupActivityController::class, 'searchEncounters'])->name('groups.dashboard.activities.create.encounters');
                 Route::post('/activities', [GroupActivityController::class, 'store'])
                     ->middleware('throttle:run.create')
                     ->name('groups.dashboard.activities.store');
@@ -784,6 +794,7 @@ Route::prefix('{locale?}')
             Route::post('/settings/profile-picture', [UserController::class, 'changeProfilePicture'])->name('settings.profile-picture');
             Route::post('/settings/password', [UserController::class, 'changePassword'])->name('settings.password');
             Route::post('/settings/notifications', [UserController::class, 'changeNotificationSettings'])->name('settings.notifications');
+            Route::post('/settings/notifications/review', [SettingsController::class, 'reviewNotifications'])->name('settings.notifications.review');
             Route::patch('/settings/time-display', [UserController::class, 'changeTimeDisplayPreference'])->name('settings.time-display');
             Route::patch('/settings/page-transition', [UserController::class, 'changePageTransitionPreference'])->name('settings.page-transition');
             Route::post('/settings/discord-integration/link-token', [UserController::class, 'generateDiscordLinkToken'])->name('settings.discord-integration.link-token');

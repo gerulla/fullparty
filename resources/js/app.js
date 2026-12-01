@@ -8,6 +8,7 @@ import { initializeRunOriginTracking } from './bootstrap/runOverviewHistory'
 import PageTransition from './components/Navigation/PageTransition.vue'
 import ViewportBreakpointIndicator from './components/Navigation/ViewportBreakpointIndicator.vue'
 import GuestAccountNotice from './components/Auth/GuestAccountNotice.vue'
+import DiscordInstallToast from './components/Shared/DiscordInstallToast.vue'
 import { waitForPageTransition } from './composables/usePageTransition'
 
 createLocalizedApp({
@@ -24,7 +25,7 @@ createLocalizedApp({
             app.onUnmount(initializeRunOriginTracking())
         },
     }],
-    rootComponents: [ReportFeedbackHost, PageTransition, ViewportBreakpointIndicator, GuestAccountNotice],
+    rootComponents: [ReportFeedbackHost, PageTransition, ViewportBreakpointIndicator, GuestAccountNotice, DiscordInstallToast],
     beforePageSwap: waitForPageTransition,
     title: title => `${title} FullParty`,
     progress: { color: '#70439b', includeCSS: true, showSpinner: true },

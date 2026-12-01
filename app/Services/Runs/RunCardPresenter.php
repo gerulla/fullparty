@@ -25,7 +25,7 @@ final class RunCardPresenter
             'organizerCharacter:id,name',
             'applications' => fn ($query) => $query->select('id', 'activity_id', 'user_id', 'applicant_avatar_url')
                 ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)->orderBy('id')->limit(3),
-            'applications.user:id,public_profile,public_characters',
+            'applications.user:id,public_profile,profile_requires_sign_in,public_characters',
         ]);
         $statuses = $this->participation->statusesFor($activities, $userId);
 
@@ -49,6 +49,8 @@ final class RunCardPresenter
             'href' => route('groups.activities.overview', ['locale' => app()->getLocale(),
                 'group' => $activity->group->slug, 'activity' => $activity->id], false),
             'is_public' => (bool) $activity->is_public,
+            'beginner_friendly' => (bool) $activity->beginner_friendly,
+            'is_recurring' => $activity->activity_series_id !== null,
             'guest_access' => $userId === null ? ($activity->allow_guest_applications ? 'allowed' : 'sign_in_required') : null,
             ...RunBookmarkState::forVisibleRun($activity, $userId),
             'participation_status' => $participation,
@@ -57,7 +59,7 @@ final class RunCardPresenter
             'target_prog_point_key' => $activity->target_prog_point_key,
             'target_prog_point_label' => $progress['label'] ?? null,
             'application_count' => (int) $activity->applications_count,
-            'applicant_avatars' => $activity->applications->map(fn (ActivityApplication $application) => $application->user?->public_profile && $application->user?->public_characters
+            'applicant_avatars' => $activity->applications->map(fn (ActivityApplication $application) => $application->user?->showsProfileToVisitor($userId) && $application->user->public_characters
                     ? $application->applicant_avatar_url : null)->all(),
             'group' => ['name' => $activity->group->name, 'profile_picture_url' => $activity->group->profile_picture_url],
             'activity_type' => [

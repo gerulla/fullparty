@@ -7,6 +7,7 @@ import { localizedValue } from "@/utils/localizedValue";
 import { formatRelativeTime } from "@/utils/formatRelativeTime";
 import { getActivityStatusMeta } from "@/utils/activityStatusMeta";
 import { useDateTimeFormat } from "@/composables/useDateTimeFormat";
+import RunTitleIndicators from "@/components/Runs/RunTitleIndicators.vue";
 
 const props = defineProps<{
 	activity: GroupDashboardActivity
@@ -120,8 +121,9 @@ const goToApply = () => {
 				<p class="text-[11px] uppercase tracking-[0.18em] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.42)]">
 					{{ t("groups.dashboard.upcoming_runs.starts", { time: startsAtLabel }) }}
 				</p>
-				<h3 class="truncate text-xl font-semibold leading-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.42)] break-words [overflow-wrap:anywhere]">
-					{{ activityTitle }}
+				<h3 class="flex items-center text-xl font-semibold leading-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.42)]">
+					<span class="truncate">{{ activityTitle }}</span>
+					<RunTitleIndicators :beginner-friendly="activity.beginner_friendly" :recurring="activity.is_recurring" />
 				</h3>
 				<p
 					v-if="activitySubtitle"

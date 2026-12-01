@@ -79,6 +79,9 @@ class GroupActivityManagementDataController extends Controller
                 'banner_image_url' => $activity->bannerImageUrl(),
                 'notes' => $activity->notes,
                 'status' => $activity->status,
+                'can_stop_series' => $activity->activity_series_id !== null
+                    && $activity->starts_at?->isFuture()
+                    && $activity->series()->whereNull('total_occurrences')->exists(),
                 'discord_participant_sync_available_from' => $discordParticipantSync->availableFrom($group, $activity)?->toIso8601String(),
                 'cancellation_reason' => $activity->resolvedCancellationReason(),
                 'starts_at' => $activity->starts_at?->toIso8601String(),

@@ -32,6 +32,7 @@ class UpdateDashboardProfileCustomizationRequest extends FormRequest
             'display_character_class_id' => ['nullable', 'integer', 'exists:character_classes,id'],
             'description' => ['nullable', 'string', 'max:'.self::DESCRIPTION_MAX_LENGTH],
             'background_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', new SafeImageDimensions],
+            'profile_picture' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', new SafeImageDimensions],
             'reset_background_image' => ['nullable', 'boolean'],
         ];
     }

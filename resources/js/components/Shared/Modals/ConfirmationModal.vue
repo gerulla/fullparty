@@ -104,6 +104,7 @@ const handleConfirm = async () => {
 					:title="warningText"
 				/>
 
+                <slot name="options" />
 				<UFormField
 					v-if="showInput"
 					:label="input?.label"

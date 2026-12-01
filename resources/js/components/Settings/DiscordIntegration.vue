@@ -4,11 +4,12 @@ import DiscordInstallFeedback from "@/components/Shared/DiscordInstallFeedback.v
 import type { SettingsUser } from "@/Types/Settings";
 import { router, usePage } from "@inertiajs/vue3";
 import { useToast } from "@nuxt/ui/composables";
+import { useDocumentVisibility, useIntervalFn } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 import { route } from "ziggy-js";
 import { useI18n } from "vue-i18n";
 
-const props = defineProps<{ user: SettingsUser }>();
+const props = defineProps<{ user: SettingsUser; active: boolean }>();
 const { t, locale } = useI18n();
 const page = usePage();
 const toast = useToast();
@@ -20,7 +21,7 @@ const benefits = [
     { key: 'applications', icon: 'i-lucide-calendar-check' },
     { key: 'identity', icon: 'i-lucide-user-check' },
 ];
-const hasDiscordIntegration = computed(() => props.user.discord_user_integration !== null);
+const hasDiscordIntegration = computed(() => Boolean(props.user.discord_user_integration?.user_app_installed_at));
 const hasActiveLinkToken = computed(() => {
 	if (linkToken.value) {
 		return true;
@@ -33,6 +34,25 @@ const hasActiveLinkToken = computed(() => {
 	return new Date(props.user.discord_link_token_expires_at).getTime() > Date.now();
 });
 const linkTokenExpiresAt = computed(() => linkToken.value?.expires_at ?? props.user.discord_link_token_expires_at);
+const visibility = useDocumentVisibility();
+const { pause, resume } = useIntervalFn(() => {
+    if (Date.parse(linkTokenExpiresAt.value ?? '') > Date.now()) {
+        router.reload({ only: ['auth.user'] });
+    } else {
+        pause();
+    }
+}, 10000, { immediate: false });
+
+watch(() => props.active && visibility.value === 'visible' && !hasDiscordIntegration.value && linkTokenExpiresAt.value, expires => {
+    if (expires && Date.parse(expires) > Date.now()) resume();
+    else pause();
+}, { immediate: true });
+
+watch(hasDiscordIntegration, connected => {
+    if (connected && props.active) {
+        toast.add({ title: t('settings.discord_integration.feedback.discord_app_user_installed'), color: 'success', icon: 'i-lucide-circle-check' });
+    }
+});
 
 const disconnectDiscord = async () => {
 	await confirmationModal.open({

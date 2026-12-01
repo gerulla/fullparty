@@ -29,8 +29,11 @@ const features = {
     'Dashboard/Account/MyApplications': ['calendar', 'groups/activities', 'party_finder', 'runs'],
     'Dashboard/Account/MyCharacters': [],
     'Dashboard/Account/Notifications': [],
-    'Profile/Show': ['groups/activities'],
+    'Profile/Show': ['groups/activities', 'profile'],
+    'Profile/Private': ['profile'],
+    'Profile/Public': ['groups/activities', 'profile'],
     'Dashboard/Groups/Activities/Create': ['groups/activities'],
+    'Dashboard/Groups/Activities/CreateRun': ['groups/activities'],
     'Dashboard/Groups/Activities/Edit': ['groups/activities'],
     'Dashboard/Groups/Activities/Index': ['calendar', 'group_invitations', 'groups/activities', 'groups/shortcuts', 'runs'],
     'Dashboard/Groups/Activities/Show': ['audit_log', 'groups/activities', 'groups/members', 'party_finder'],
@@ -46,7 +49,6 @@ const features = {
     'Dashboard/Groups/MembershipApplicationForm/Edit': ['groups/access', 'groups/membership_applications'],
     'Dashboard/Groups/MembershipApplications/Index': ['groups/access', 'groups/membership_applications'],
     'Dashboard/Groups/MembershipRequests/Index': ['groups/membership_applications'],
-    'Dashboard/Groups/Runs/Index': [],
     'Dashboard/Groups/Resources/Index': ['groups/resources'],
     'Dashboard/Groups/Resources/Manage': ['groups/resources', 'rich_text'],
     'Dashboard/Groups/Settings/Index': ['audit_log', 'groups/access', 'groups/common', 'groups/discord', 'groups/settings', 'groups/shortcuts'],
@@ -91,6 +93,7 @@ export function pageNamespaces(name, application = 'main') {
         const namespaces = Object.hasOwn(standalone, name) ? [...common, ...standalone[name]]
             : Object.hasOwn(features, name) ? [...new Set([...dashboard, ...features[name]])] : null
         if (namespaces) {
+            if (namespaces.includes('dashboard')) namespaces.push('medas_tour')
             if (name.startsWith('Dashboard/Groups/') && !namespaces.includes('groups/notifications')) namespaces.push('groups/notifications')
             if (namespaces.includes('groups/activities') || namespaces.includes('groups/resources')) namespaces.push('holsters')
             if (namespaces.includes('groups/resources')) namespaces.push('xivgear')

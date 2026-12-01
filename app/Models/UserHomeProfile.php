@@ -10,9 +10,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'display_character_class_id',
     'description',
     'background_image_url',
+    'featured_group_ids',
+    'featured_achievement_keys',
 ])]
 class UserHomeProfile extends Model
 {
+    protected function casts(): array
+    {
+        return ['featured_group_ids' => 'array', 'featured_achievement_keys' => 'array'];
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

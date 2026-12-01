@@ -17,6 +17,7 @@ export function invitationSampleSchedule(today: Date, locale: string, t: (key: s
         return {
             id: index + 1, title: t('groups.index.create_modal.fields.primary_focuses.options.' + focuses[index % focuses.length]),
             status: 'scheduled', starts_at: date.toISOString(), duration_hours: 2,
+            beginner_friendly: false, is_recurring: false,
             activity_type: { id: type + 1, slug: null, draft_name: { [locale]: t(encounter.name) } },
             image_urls: [encounter.image], banner_image_url: encounter.image, small_image_url: encounter.image,
             target_prog_point_key: null, target_prog_point_label: null, organized_by: null, organized_by_character: null,

@@ -11,7 +11,7 @@ import UserGroupsBox from "@/components/Home/UserGroupsBox.vue";
 import HomeRunSection from "@/components/Home/HomeRunSection.vue";
 import FromYourGroups from "@/components/Home/FromYourGroups.vue";
 import HomePreviewControls from '@/components/Home/HomePreviewControls.vue'
-import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
+import HomeEmptyState from '@/components/Shared/IllustratedEmptyState.vue'
 
 defineOptions({ layout: V2Layout })
 

@@ -11,6 +11,8 @@ use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\NotificationEvent;
 use App\Models\User;
+use App\Services\Groups\ActivityCompletionService;
+use App\Services\Groups\ActivitySlotAttendanceService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -152,6 +154,7 @@ it('duplicates a run and rebuilds selected roster assignments without operationa
             'title' => 'Static Reclear - Wednesday',
             'starts_at' => $targetStartsAt->format('Y-m-d\TH:i'),
             'status' => Activity::STATUS_SCHEDULED,
+            'copy_roster' => true,
             'copy_bench' => false,
             'copy_fill_ins' => true,
         ])
@@ -214,7 +217,7 @@ it('duplicates a run and rebuilds selected roster assignments without operationa
         ->and(AuditLog::query()->where('action', 'group.activity.created')->count())->toBe(1);
 });
 
-it('can duplicate into a draft with bench assignments and without fill-ins', function () {
+it('can copy run setup with an empty main roster and independently include the bench', function (bool $copyBench) {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create(['owner_id' => $owner->id]);
     $version = ActivityTypeVersion::factory()->create(['bench_size' => 1]);
@@ -224,6 +227,9 @@ it('can duplicate into a draft with bench assignments and without fill-ins', fun
         'activity_type_version_id' => $version->id,
         'status' => Activity::STATUS_ASSIGNED,
     ]);
+    $mainSlot = $source->slots()->where('slot_kind', ActivitySlot::SLOT_KIND_ROSTER)->firstOrFail();
+    $mainSlot->update(['assigned_character_id' => Character::factory()->create()->id, 'is_host' => true]);
+    $mainSlot->fieldValues()->firstOrFail()->update(['value' => ['id' => 33]]);
     $benchCharacter = Character::factory()->create();
     $benchSlot = ActivitySlot::factory()->create([
         'activity_id' => $source->id,
@@ -241,6 +247,7 @@ it('can duplicate into a draft with bench assignments and without fill-ins', fun
         'slot_kind' => ActivitySlot::SLOT_KIND_FILL_IN,
         'group_key' => 'fill-ins',
         'slot_key' => 'fill-in-slot-1',
+        'assigned_character_id' => Character::factory()->create()->id,
         'sort_order' => 10,
     ]);
 
@@ -252,18 +259,57 @@ it('can duplicate into a draft with bench assignments and without fill-ins', fun
             'title' => 'Draft Roster Copy',
             'starts_at' => now('UTC')->addDays(2)->format('Y-m-d\TH:i'),
             'status' => Activity::STATUS_DRAFT,
-            'copy_bench' => true,
+            'copy_roster' => false,
+            'copy_bench' => $copyBench,
             'copy_fill_ins' => false,
         ])
         ->assertRedirect();
 
     $duplicate = $group->activities()->whereKeyNot($source->id)->sole();
 
+    $emptySlot = $duplicate->slots()->where('slot_key', $mainSlot->slot_key)->sole();
     expect($duplicate->status)->toBe(Activity::STATUS_DRAFT)
+        ->and($duplicate->slotAssignments()->count())->toBe((int) $copyBench)
+        ->and($duplicate->applications()->count())->toBe(0)
+        ->and($duplicate->slots()->whereNotNull('assigned_character_id')->count())->toBe((int) $copyBench)
+        ->and($emptySlot->is_host)->toBeFalse()
+        ->and($emptySlot->fieldValues()->whereNotNull('value')->exists())->toBeFalse()
+        ->and($emptySlot->compositionHints()->count())->toBe($mainSlot->compositionHints()->count())
         ->and($duplicate->slots()->where('slot_kind', ActivitySlot::SLOT_KIND_BENCH)->firstOrFail()->assigned_character_id)
-        ->toBe($benchCharacter->id)
+        ->toBe($copyBench ? $benchCharacter->id : null)
         ->and($duplicate->slots()->where('slot_kind', ActivitySlot::SLOT_KIND_FILL_IN)->exists())
         ->toBeFalse();
+})->with([false, true]);
+
+it('excludes a removed copied placement from member history while retaining actual participation', function () {
+    $group = Group::factory()->create();
+    $character = Character::factory()->create();
+    $attendee = Character::factory()->create();
+    foreach ([$character, $attendee] as $memberCharacter) {
+        $group->memberships()->create(['user_id' => $memberCharacter->user_id, 'role' => GroupMembership::ROLE_MEMBER, 'joined_at' => now()]);
+    }
+    $source = Activity::factory()->complete()->for($group)->create(['starts_at' => now()->subWeek()]);
+    $slots = $source->slots()->where('slot_kind', ActivitySlot::SLOT_KIND_ROSTER)->orderBy('id')->take(2)->get();
+    $slots[0]->update(['assigned_character_id' => $character->id]);
+    $slots[1]->update(['assigned_character_id' => $attendee->id]);
+
+    $this->actingAs($group->owner)->post(route('groups.dashboard.activities.duplicate', [$group, $source]), [
+        'title' => 'Next run', 'starts_at' => now('UTC')->addDay()->format('Y-m-d\TH:i'),
+        'status' => Activity::STATUS_SCHEDULED, 'copy_roster' => true, 'copy_bench' => false, 'copy_fill_ins' => false,
+    ])->assertSessionHasNoErrors();
+    $duplicate = $group->activities()->whereKeyNot($source->id)->sole();
+    $copiedSlot = $duplicate->slots()->where('assigned_character_id', $character->id)->sole();
+    $this->postJson(route('groups.dashboard.activities.slot-unassignments.store', [$group, $duplicate, $copiedSlot]), [
+        'expected_slot_state_token' => activity_slot_state_token($copiedSlot),
+    ])->assertOk();
+    $this->travelTo($duplicate->starts_at);
+    app(ActivitySlotAttendanceService::class)->checkInSlot($duplicate->slots()->where('assigned_character_id', $attendee->id)->sole(), $group->owner_id);
+    app(ActivityCompletionService::class)->complete($duplicate, [], $group->owner_id);
+
+    $history = fn (Character $runner) => $this->getJson(route('groups.dashboard.members.activity-summary', [$group, $runner->user_id]))
+        ->assertOk()->collect('data.recent_runs')->pluck('id')->all();
+    expect($history($character))->toBe([$source->id])
+        ->and($history($attendee))->toBe([$duplicate->id, $source->id]);
 });
 
 it('forbids group members from duplicating runs', function () {

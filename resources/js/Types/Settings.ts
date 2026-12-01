@@ -38,11 +38,18 @@ export type SettingsLinkedSession = {
 	refresh_expires_at: string | null
 }
 
+export type PlayerPlatform = 'pc' | 'mac' | 'ps5' | 'steam' | 'xbox' | 'switch'
+export type ProfileVisibility = 'everyone' | 'signed_in' | 'private'
+
 export type SettingsUser = {
+    platforms: PlayerPlatform[]
 	name: string
 	email: string
 	avatar_url: string | null
-	public_profile: boolean
+	profile_visibility: ProfileVisibility
+	show_profile_achievements: boolean
+	show_profile_groups: boolean
+	show_profile_activity: boolean
 	public_characters: boolean
 	application_notifications: boolean
 	run_and_reminder_notifications: boolean

@@ -13,7 +13,7 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
-it('rejects audience and guest setting changes atomically including drafts and JSON requests', function (string $field, bool $initial, string $status) {
+it('rejects audience and guest setting changes atomically once scheduled', function (string $field, bool $initial, string $status) {
     $run = Activity::factory()->create(['status' => $status, 'is_public' => true, $field => $initial]);
     $title = $run->title;
     $this->actingAs($run->group->owner)->putJson(route('groups.dashboard.activities.update', [$run->group, $run]), [
@@ -23,7 +23,29 @@ it('rejects audience and guest setting changes atomically including drafts and J
         ->and($run->fresh()->title)->toBe($title)
         ->and(AuditLog::where('action', 'group.activity.updated')->count())->toBe(0);
 })->with(['is_public', 'allow_guest_applications'])->with([true, false])
-    ->with([Activity::STATUS_DRAFT, Activity::STATUS_SCHEDULED, Activity::STATUS_ASSIGNED, Activity::STATUS_ONGOING]);
+    ->with([Activity::STATUS_SCHEDULED, Activity::STATUS_ASSIGNED, Activity::STATUS_ONGOING]);
+
+it('inherits access on duplication and lets a moderator change the draft copy until it is scheduled', function () {
+    $source = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED, 'is_public' => true, 'allow_guest_applications' => true]);
+    $this->actingAs($source->group->owner)->post(route('groups.dashboard.activities.duplicate', [$source->group, $source]), [
+        'title' => 'Draft copy', 'starts_at' => now()->addWeek()->format('Y-m-d\TH:i'), 'status' => Activity::STATUS_DRAFT,
+        'copy_bench' => false, 'copy_fill_ins' => false,
+    ])->assertRedirect();
+    $copy = $source->group->activities()->whereKeyNot($source->id)->sole();
+    expect($copy->is_public)->toBeTrue()->and($copy->allow_guest_applications)->toBeTrue();
+
+    $url = route('groups.dashboard.activities.update', [$source->group, $copy]);
+    $this->putJson($url, ['is_public' => false])->assertRedirect();
+    expect($copy->refresh()->is_public)->toBeFalse()->and($copy->allow_guest_applications)->toBeFalse();
+    $this->putJson($url, ['is_public' => true])->assertRedirect();
+    $this->putJson($url, ['allow_guest_applications' => true])->assertRedirect();
+    expect($copy->refresh()->is_public)->toBeTrue()->and($copy->allow_guest_applications)->toBeTrue();
+
+    $this->post(route('groups.dashboard.activities.schedule', [$source->group, $copy]))->assertRedirect();
+    $this->putJson($url, ['allow_guest_applications' => false])->assertUnprocessable()->assertJsonValidationErrors('allow_guest_applications');
+    expect($copy->refresh()->allow_guest_applications)->toBeTrue()
+        ->and($source->refresh()->is_public)->toBeTrue()->and($source->allow_guest_applications)->toBeTrue();
+});
 
 it('accepts unchanged or omitted settings while editing other fields', function (bool $include, bool $initial) {
     $run = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED, 'is_public' => $initial, 'allow_guest_applications' => $initial]);

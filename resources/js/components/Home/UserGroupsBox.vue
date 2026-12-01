@@ -4,7 +4,7 @@ import { useNow } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
-import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
+import HomeEmptyState from '@/components/Shared/IllustratedEmptyState.vue'
 import { formatRelativeTime } from '@/utils/formatRelativeTime'
 import type { V2HomeGroup } from '../../Types/V2Home'
 

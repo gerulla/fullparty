@@ -1,6 +1,8 @@
 {
   "title": "Home",
   "preview": {
+    "onboarding": "Preview onboarding",
+    "onboarding_local": "Changes apply only to this preview.",
     "title": "Development preview controls",
     "refresh": "Inertia refresh",
     "refresh_help": "Reload homepage data and replay skeletons without reloading the browser page.",
@@ -93,6 +95,71 @@
   },
   "welcome": "Welcome back, {name}",
   "welcome_subtitle": "Good to see you again.",
+  "onboarding_v2": {
+    "welcome": {
+      "title": "Welcome to FullParty!",
+      "hint": "Pull up a chair. Find a group for your first trip into large-scale content or a familiar party for your weekly reclear.",
+      "start": "Get started"
+    },
+    "profile": {
+      "title": "Customize your profile",
+      "hint": "Choose your display name, profile picture and banner. You can come back to these later."
+    },
+    "platforms": {
+      "title": "Your platforms",
+      "hint": "Select every platform you play on."
+    },
+    "email": {
+      "title": "Email notifications",
+      "hint": "Would you like FullParty to email you about your runs and groups?"
+    },
+    "overview": {
+      "title": "Explore FullParty",
+      "hint": "Here’s where to find your people and plan your next run."
+    },
+    "next": {
+      "title": "Next steps",
+      "hint": "Choose where to go next, or complete setup and stay here."
+    },
+    "features": {
+      "groups": {
+        "title": "Groups",
+        "hint": "Find a community to run with and see what they have planned."
+      },
+      "runs": {
+        "title": "Runs",
+        "hint": "Browse scheduled runs, send applications and check your roster spot."
+      },
+      "statics": {
+        "title": "Statics",
+        "hint": "Find a regular team to play with."
+      }
+    },
+    "tba": "TBA",
+    "actions": {
+      "discord": {
+        "label": "Connect Discord App",
+        "hint": "Get a nudge in Discord when it’s time to gear up for a run."
+      },
+      "character": {
+        "label": "Add a Character",
+        "hint": "Sign up with the character your party will meet in-game."
+      },
+      "groups": {
+        "label": "Find Groups",
+        "hint": "Find a crew that runs your favourite fights on the nights you play."
+      }
+    },
+    "receive_email": "Receive email notifications",
+    "email_detail": "You can adjust delivery and topics in Settings.",
+    "change_photo": "Change photo",
+    "change_cover": "Change banner",
+    "skip": "Skip",
+    "complete": "Complete",
+    "name_required": "Enter a display name or skip this step.",
+    "stale": "Your setup has changed. Refresh the page to continue.",
+    "retry": "Couldn’t save this step. Please try again."
+  },
   "onboarding": {
     "title": "Welcome to FullParty",
     "eyebrow": "Get set up",
@@ -287,6 +354,10 @@
       "connected_discord": {
         "title": "Connect Discord App",
         "description": "Get reminders and group updates in Discord."
+      },
+      "platforms": {
+        "title": "Choose your platforms",
+        "description": "Select the platforms you use to play."
       },
       "notification_preferences_reviewed": {
         "title": "Review notification preferences",

@@ -141,11 +141,6 @@ class Group extends Model
         return $this->hasOne(GroupInvite::class)->where('is_system', true);
     }
 
-    public function scheduledRuns(): HasMany
-    {
-        return $this->hasMany(ScheduledRun::class);
-    }
-
     public function activities(): HasMany
     {
         return $this->hasMany(Activity::class);

@@ -223,7 +223,7 @@ it('renders the home banner eagerly and loads home activity data as deferred pro
             ->missing('homeBannerDetails')
             ->missing('homeActivityOverview')
             ->missing('homeAccountCompletion')
-            ->loadDeferredProps('home-banner-details', fn (Assert $page) => $page
+            ->reloadOnly('homeBannerDetails', fn (Assert $page) => $page
                 ->where('homeBannerDetails.last_run.activity_title', 'Last Week Clear')
                 ->where('homeBannerDetails.last_run.activity_type_name.en', 'Criterion Night')
                 ->where('homeBannerDetails.last_run.activity_icon_url', '/prereqimages/criterion-night.png')
@@ -240,7 +240,7 @@ it('renders the home banner eagerly and loads home activity data as deferred pro
                 ->where('homeBannerDetails.weekly_participation', fn ($weeks) => $weeks->count() === 14
                     && collect($weeks)->sum('count') >= 1)
             )
-            ->loadDeferredProps('home-activity-overview', fn (Assert $page) => $page
+            ->reloadOnly('homeActivityOverview', fn (Assert $page) => $page
                 ->has('homeActivityOverview.runs', 2)
                 ->where('homeActivityOverview.runs.0.activity_id', $approvedActivity->id)
                 ->where('homeActivityOverview.runs.0.status_key', 'confirmed')
@@ -254,10 +254,10 @@ it('renders the home banner eagerly and loads home activity data as deferred pro
                 ->has('homeActivityOverview.notifications', 0)
             )
             ->loadDeferredProps('home-account-completion', fn (Assert $page) => $page
-                ->where('homeAccountCompletion.percent', 83)
+                ->where('homeAccountCompletion.percent', 71)
                 ->where('homeAccountCompletion.completed_count', 5)
-                ->where('homeAccountCompletion.total_count', 6)
-                ->has('homeAccountCompletion.items', 6)
+                ->where('homeAccountCompletion.total_count', 7)
+                ->has('homeAccountCompletion.items', 7)
                 ->where('homeAccountCompletion.items.0.key', 'email_verified')
                 ->where('homeAccountCompletion.items.0.is_complete', true)
                 ->where('homeAccountCompletion.items.1.key', 'verified_character')
@@ -336,13 +336,13 @@ it('shows the next run blob for a manual roster assignment', function () {
             ->component('Profile/Show')
             ->missing('homeBannerDetails')
             ->missing('homeActivityOverview')
-            ->loadDeferredProps('home-banner-details', fn (Assert $page) => $page
+            ->reloadOnly('homeBannerDetails', fn (Assert $page) => $page
                 ->where('homeBannerDetails.next_run.activity_id', $activity->id)
                 ->where('homeBannerDetails.next_run.activity_title', 'Treasure Friday')
                 ->where('homeBannerDetails.next_run.activity_type_name.en', 'Map Night')
                 ->where('homeBannerDetails.next_run.group.slug', $group->slug)
             )
-            ->loadDeferredProps('home-activity-overview', fn (Assert $page) => $page
+            ->reloadOnly('homeActivityOverview', fn (Assert $page) => $page
                 ->has('homeActivityOverview.runs', 1)
                 ->where('homeActivityOverview.runs.0.activity_id', $activity->id)
                 ->where('homeActivityOverview.runs.0.status_key', 'confirmed')
@@ -389,7 +389,7 @@ it('shows recent notifications in the home activity overview', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('Profile/Show')
             ->missing('homeActivityOverview')
-            ->loadDeferredProps('home-activity-overview', fn (Assert $page) => $page
+            ->reloadOnly('homeActivityOverview', fn (Assert $page) => $page
                 ->has('homeActivityOverview.notifications', 2)
                 ->where('homeActivityOverview.notifications.0.id', "user:{$newerNotification->id}")
                 ->where('homeActivityOverview.notifications.0.type', 'applications.new_for_review')
@@ -461,7 +461,7 @@ it('does not use future run timestamps for recent group history', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('Profile/Show')
             ->missing('homeActivityOverview')
-            ->loadDeferredProps('home-activity-overview', fn (Assert $page) => $page
+            ->reloadOnly('homeActivityOverview', fn (Assert $page) => $page
                 ->has('homeActivityOverview.groups', 1)
                 ->where('homeActivityOverview.groups.0.id', $group->id)
                 ->where('homeActivityOverview.groups.0.last_activity_key', 'run_created')
@@ -570,7 +570,7 @@ it('shows recent groups only when the user participated in their history', funct
         ->assertInertia(fn (Assert $page) => $page
             ->component('Profile/Show')
             ->missing('homeActivityOverview')
-            ->loadDeferredProps('home-activity-overview', fn (Assert $page) => $page
+            ->reloadOnly('homeActivityOverview', fn (Assert $page) => $page
                 ->has('homeActivityOverview.groups', 1)
                 ->where('homeActivityOverview.groups.0.id', $joinedGroup->id)
                 ->where('homeActivityOverview.groups.0.last_activity_key', 'run_joined')
@@ -674,7 +674,7 @@ it('shows the last run recap for a completed manual roster assignment', function
         ->assertInertia(fn (Assert $page) => $page
             ->component('Profile/Show')
             ->missing('homeBannerDetails')
-            ->loadDeferredProps('home-banner-details', fn (Assert $page) => $page
+            ->reloadOnly('homeBannerDetails', fn (Assert $page) => $page
                 ->where('homeBannerDetails.last_run.activity_title', 'Chaotic Climb')
                 ->where('homeBannerDetails.last_run.activity_type_name.en', 'Forked Tower')
                 ->where('homeBannerDetails.last_run.activity_icon_url', '/prereqimages/forked-tower.png')
@@ -830,21 +830,18 @@ it('does not expose a home banner display job without a primary character', func
         );
 });
 
-it('marks notification preferences reviewed when the settings page is opened', function () {
+it('credits the first notification review without completing it on unrelated settings visits', function () {
     $user = User::factory()->create([
         'notification_preferences_reviewed_at' => null,
     ]);
 
     $this->actingAs($user);
 
-    $this->get(route('settings'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Settings/Index')
-            ->where('flash.success', ['notification_preferences_reviewed'])
-        );
-
+    $this->get(route('settings', ['section' => 'discord']))->assertOk();
+    expect($user->fresh()->notification_preferences_reviewed_at)->toBeNull();
+    $this->postJson(route('settings.notifications.review'))->assertOk()->assertJsonPath('first_review', true);
     expect($user->fresh()->notification_preferences_reviewed_at)->not->toBeNull();
+    $this->postJson(route('settings.notifications.review'))->assertOk()->assertJsonPath('first_review', false);
 });
 
 it('counts discord account setup only after the discord app is installed', function () {
@@ -880,7 +877,7 @@ it('counts discord account setup only after the discord app is installed', funct
             ->component('Profile/Show')
             ->loadDeferredProps('home-account-completion', fn (Assert $page) => $page
                 ->where('homeAccountCompletion.completed_count', 5)
-                ->where('homeAccountCompletion.total_count', 6)
+                ->where('homeAccountCompletion.total_count', 7)
                 ->where('homeAccountCompletion.items.4.key', 'connected_discord')
                 ->where('homeAccountCompletion.items.4.is_complete', false)
             )
@@ -889,6 +886,8 @@ it('counts discord account setup only after the discord app is installed', funct
 
 it('marks account completion celebration only once when all steps are complete', function () {
     $user = User::factory()->create([
+        'public_profile' => true,
+        'platforms' => ['pc'],
         'notification_preferences_reviewed_at' => now(),
         'account_completion_celebrated_at' => null,
     ]);
@@ -908,6 +907,11 @@ it('marks account completion celebration only once when all steps are complete',
         'owner_id' => $user->id,
     ]);
 
+    $viewer = User::factory()->create();
+    $profile = route('profile.show', $user);
+    $this->actingAs($viewer)->get($profile)->assertInertia(fn (Assert $page) => $page
+        ->component('Profile/Public')->where('setupComplete', true)->missing('homeAccountCompletion'));
+    expect($user->fresh()->account_completion_celebrated_at)->toBeNull();
     $this->actingAs($user);
 
     $this->get(route('profile.show', ['user' => $user->id]))
@@ -917,21 +921,33 @@ it('marks account completion celebration only once when all steps are complete',
             ->missing('homeAccountCompletion')
             ->loadDeferredProps('home-account-completion', fn (Assert $page) => $page
                 ->where('homeAccountCompletion.percent', 100)
-                ->where('homeAccountCompletion.completed_count', 6)
-                ->where('homeAccountCompletion.total_count', 6)
+                ->where('homeAccountCompletion.completed_count', 7)
+                ->where('homeAccountCompletion.total_count', 7)
                 ->where('homeAccountCompletion.should_celebrate_completion', true)
             )
         );
 
-    expect($user->fresh()->account_completion_celebrated_at)->not->toBeNull();
+    expect($user->fresh()->account_completion_celebrated_at)->toBeNull();
+    $celebration = route('profile.setup.celebration', ['user' => $user]);
+    $this->postJson($celebration)->assertExactJson(['completed' => true, 'play' => true]);
+    $this->postJson($celebration)->assertExactJson(['completed' => true, 'play' => false]);
 
     $this->get(route('profile.show', ['user' => $user->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Profile/Show')
+            ->where('profile.setup_celebrated', true)
             ->loadDeferredProps('home-account-completion', fn (Assert $page) => $page
                 ->where('homeAccountCompletion.percent', 100)
                 ->where('homeAccountCompletion.should_celebrate_completion', false)
             )
         );
+
+    $user->update(['platforms' => []]);
+    $this->postJson($celebration)->assertExactJson(['completed' => false, 'play' => false]);
+    $this->actingAs($viewer)->get($profile)->assertInertia(fn (Assert $page) => $page->where('setupComplete', false));
+
+    $user->update(['platforms' => ['pc']]);
+    $this->get($profile)->assertInertia(fn (Assert $page) => $page->where('setupComplete', true));
+    $this->actingAs($user)->postJson($celebration)->assertExactJson(['completed' => true, 'play' => false]);
 });

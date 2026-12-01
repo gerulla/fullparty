@@ -93,6 +93,9 @@ it('includes applicant identity rather than reviewer identity and preserves exis
             ->and($event->payload['character_world'])->toBe('Twintania');
         $hostNotification = in_array($event->type, ['applications.new_for_review', 'applications.updated', 'applications.withdrawn_for_review'], true);
         expect($event->payload['application_url'])->toContain($hostNotification ? '/groups/'.$this->group->slug.'/dashboard/activities/' : '/account/applications');
+        if (in_array($event->type, ['applications.updated', 'applications.withdrawn_for_review'], true)) {
+            expect(parse_url($event->payload['application_url'], PHP_URL_QUERY))->toBe('application='.$this->application->id);
+        }
     }
     $types = Http::recorded()->map(fn ($entry) => $entry[0]->data()['data']['type'])->all();
     expect($types)->toBe(['applications.submitted', 'applications.updated', 'applications.withdrawn_for_review', 'applications.withdrawal_confirmed']);

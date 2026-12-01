@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,6 +22,10 @@ use Laravel\Passport\HasApiTokens;
     'email',
     'avatar_url',
     'public_profile',
+    'profile_visibility',
+    'show_profile_achievements',
+    'show_profile_groups',
+    'show_profile_activity',
     'public_characters',
     'application_notifications',
     'run_and_reminder_notifications',
@@ -28,6 +33,7 @@ use Laravel\Passport\HasApiTokens;
     'assignment_notifications',
     'account_character_notifications',
     'system_notice_notifications',
+    'platforms',
     'email_notifications',
     'discord_notifications',
     'discord_link_token_hash',
@@ -52,6 +58,12 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
         self::TIME_DISPLAY_SERVER,
     ];
 
+    public const PROFILE_EVERYONE = 'everyone';
+
+    public const PROFILE_SIGNED_IN = 'signed_in';
+
+    public const PROFILE_PRIVATE = 'private';
+
     /**
      * Get the attributes that should be cast.
      *
@@ -65,14 +77,20 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
             'is_admin' => 'boolean',
             'banned_at' => 'datetime',
             'public_profile' => 'boolean',
+            'profile_requires_sign_in' => 'boolean',
+            'show_profile_achievements' => 'boolean',
+            'show_profile_groups' => 'boolean',
+            'show_profile_activity' => 'boolean',
             'public_characters' => 'boolean',
             'page_transition_enabled' => 'boolean',
+            'medas_tour_pending' => 'boolean',
             'application_notifications' => 'boolean',
             'run_and_reminder_notifications' => 'boolean',
             'group_update_notifications' => 'boolean',
             'assignment_notifications' => 'boolean',
             'account_character_notifications' => 'boolean',
             'system_notice_notifications' => 'boolean',
+            'platforms' => 'array',
             'email_notifications' => 'boolean',
             'discord_notifications' => 'boolean',
             'discord_link_token_expires_at' => 'datetime',
@@ -82,9 +100,40 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
         ];
     }
 
+    protected function profileVisibility(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): string => match (true) {
+                ! $this->public_profile => self::PROFILE_PRIVATE,
+                $this->profile_requires_sign_in === true => self::PROFILE_SIGNED_IN,
+                default => self::PROFILE_EVERYONE,
+            },
+            set: fn (string $visibility): array => match ($visibility) {
+                self::PROFILE_EVERYONE => ['public_profile' => true, 'profile_requires_sign_in' => false],
+                self::PROFILE_SIGNED_IN => ['public_profile' => true, 'profile_requires_sign_in' => true],
+                self::PROFILE_PRIVATE => ['public_profile' => false, 'profile_requires_sign_in' => false],
+            },
+        );
+    }
+
+    public function showsProfileToVisitor(?int $viewerId): bool
+    {
+        return match ($this->profile_visibility) {
+            self::PROFILE_EVERYONE => true,
+            self::PROFILE_SIGNED_IN => $viewerId !== null,
+            default => false,
+        };
+    }
+
     public function primaryCharacter(): HasOne|User
     {
         return $this->hasOne(Character::class)->where('is_primary', true);
+    }
+
+    public function isAnonymized(): bool
+    {
+        return $this->name === 'Deleted User #'.$this->id
+            && str_ends_with($this->email, '@deleted.fullparty.local');
     }
 
     public function characters(): User|HasMany
@@ -180,7 +229,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
     public function organizedRuns(): HasMany
     {
-        return $this->hasMany(ScheduledRun::class, 'organized_by_user_id');
+        return $this->hasMany(Activity::class, 'organized_by_user_id');
     }
 
     public function createdActivityTypes(): HasMany

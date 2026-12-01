@@ -89,6 +89,7 @@ class GroupCompletedParticipationService
     private function assignmentRecords(Group $group, ?array $activityIds): Collection
     {
         return ActivitySlotAssignment::query()
+            ->withoutReleasedPlacements()
             ->where('activity_slot_assignments.group_id', $group->id)
             ->when($activityIds !== null, fn ($query) => $query->whereIn('activity_id', $activityIds))
             ->whereIn('activity_slot_assignments.attendance_status', [

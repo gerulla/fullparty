@@ -1,17 +1,12 @@
 <script setup lang="ts">
-import { parseDate } from "@internationalized/date";
+import { fromAbsolute, getLocalTimeZone, now, parseDate, today } from "@internationalized/date";
 import type { DateValue } from "@internationalized/date";
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { activityTextLimits } from "@/utils/activityTextLimits";
-
-type DuplicateActivityPayload = {
-	title: string
-	starts_at: string
-	status: 'draft' | 'scheduled'
-	copy_bench: boolean
-	copy_fill_ins: boolean
-}
+import { useRunStartTime } from "@/composables/useRunStartTime";
+import { formatCalendarDate, parseTimestamp } from "@/utils/dateTimeFormat";
+import type { DuplicateActivityPayload } from "@/Types/ActivityManagement";
 
 const props = defineProps<{
 	open: boolean
@@ -30,49 +25,52 @@ const emit = defineEmits<{
 }>();
 
 const { locale, t } = useI18n();
-const selectedDate = ref<DateValue>();
+const utcMinute = ref<string | null>(null);
+const { displayTimeZone, displayTimeZoneLabel, startInput, startInstant, invalidLocalTime, setStartInput, timeHint } = useRunStartTime(utcMinute);
+const zone = computed(() => displayTimeZone.value ?? getLocalTimeZone());
+const day = computed(() => startInput.value.slice(0, 10));
+const selectedDate = computed(() => day.value ? parseDate(day.value) : undefined);
+const clock = computed({
+	get: () => startInput.value.slice(11),
+	set: (value: string) => setStartInput(`${day.value}T${value}`),
+});
+const timeHintId = useId();
 const dateCalendarOpen = ref(false);
 const form = reactive({
 	title: '',
-	start_date: '',
-	start_time: '',
 	create_as_planned: false,
+	copy_roster: false,
 	copy_bench: true,
 	copy_fill_ins: false,
 });
 
-const minimumDate = computed(() => new Date().toISOString().slice(0, 10));
-const minimumCalendarDate = computed(() => parseDate(minimumDate.value));
-const canSubmit = computed(() => Boolean(form.title.trim() && form.start_date && form.start_time));
+const canSubmit = computed(() => Boolean(form.title.trim() && startInstant.value));
+const assignmentOptions = computed(() => [
+	{ key: 'copy_roster', count: props.mainAssignmentCount },
+	{ key: 'copy_bench', count: props.benchAssignmentCount },
+	{ key: 'copy_fill_ins', count: props.fillInAssignmentCount },
+] as const);
+const selectedAssignments = computed(() => assignmentOptions.value.reduce(
+	(total, option) => total + (form[option.key] ? option.count : 0), 0
+));
 const targetStatus = computed<'draft' | 'scheduled'>(() => (
 	form.create_as_planned ? 'scheduled' : 'draft'
 ));
-const formattedDate = computed(() => selectedDate.value
-	? new Intl.DateTimeFormat(locale.value, {
-		day: '2-digit',
-		month: '2-digit',
-		year: 'numeric',
-	}).format(new Date(`${selectedDate.value.toString()}T00:00:00`))
+const formattedDate = computed(() => day.value
+	? formatCalendarDate(locale.value, day.value, { dateStyle: 'medium' })
 	: t('groups.activities.management.duplicate.date'));
 
 const suggestedStart = (): Date => {
-	const source = props.sourceStartsAt ? new Date(props.sourceStartsAt) : null;
-	const candidate = source && !Number.isNaN(source.getTime())
-		? new Date(source)
-		: new Date();
+	const current = now(zone.value);
+	const source = parseTimestamp(props.sourceStartsAt);
+	if (!source) return current.add({ days: 1 }).set({ hour: 20, minute: 0, second: 0, millisecond: 0 }).toDate();
 
-	if (!source || Number.isNaN(source.getTime())) {
-		candidate.setUTCDate(candidate.getUTCDate() + 1);
-		candidate.setUTCHours(20, 0, 0, 0);
-	} else {
-		candidate.setUTCDate(candidate.getUTCDate() + 1);
-	}
+	const sourceTime = fromAbsolute(source.getTime(), zone.value);
+	const nextDay = sourceTime.add({ days: 1 });
+	if (nextDay.compare(current) > 0) return nextDay.toDate();
 
-	while (candidate.getTime() <= Date.now()) {
-		candidate.setUTCDate(candidate.getUTCDate() + 1);
-	}
-
-	return candidate;
+	const next = current.set({ hour: sourceTime.hour, minute: sourceTime.minute, second: 0, millisecond: 0 });
+	return (next.compare(current) > 0 ? next : next.add({ days: 1 })).toDate();
 };
 
 watch(() => props.open, (open) => {
@@ -80,35 +78,35 @@ watch(() => props.open, (open) => {
 		return;
 	}
 
-	const suggested = suggestedStart().toISOString();
+	utcMinute.value = suggestedStart().toISOString().slice(0, 16);
+	invalidLocalTime.value = '';
+	dateCalendarOpen.value = false;
 	form.title = props.sourceTitle;
-	form.start_date = suggested.slice(0, 10);
-	selectedDate.value = parseDate(form.start_date);
-	form.start_time = suggested.slice(11, 16);
 	form.create_as_planned = false;
+	form.copy_roster = false;
 	form.copy_bench = props.benchAssignmentCount > 0;
 	form.copy_fill_ins = false;
-});
+}, { immediate: true });
 
 const updateDate = (value: DateValue | undefined) => {
 	if (!value) {
 		return;
 	}
 
-	selectedDate.value = value;
-	form.start_date = value.toString();
+	setStartInput(`${value.toString()}T${clock.value}`);
 	dateCalendarOpen.value = false;
 };
 
 const submit = () => {
-	if (!canSubmit.value || props.pending) {
+	if (!canSubmit.value || !utcMinute.value || props.pending) {
 		return;
 	}
 
 	emit('submit', {
 		title: form.title.trim(),
-		starts_at: `${form.start_date}T${form.start_time}`,
+		starts_at: utcMinute.value,
 		status: targetStatus.value,
+		copy_roster: form.copy_roster,
 		copy_bench: form.copy_bench,
 		copy_fill_ins: form.copy_fill_ins,
 	});
@@ -142,9 +140,6 @@ const submit = () => {
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<UFormField
 						:label="t('groups.activities.management.duplicate.date')"
-						:description="t('groups.activities.management.duplicate.server_time_hint')"
-						:error="errors.starts_at"
-						:ui="{ description: 'invisible' }"
 						required
 					>
 						<UPopover v-model:open="dateCalendarOpen">
@@ -161,7 +156,8 @@ const submit = () => {
 								<div class="border border-default bg-neutral-950 p-3">
 									<UCalendar
 										:model-value="selectedDate"
-										:min-value="minimumCalendarDate"
+									:min-value="today(zone)"
+									:locale="locale"
 										:week-starts-on="1"
 										:year-controls="false"
 										:prevent-deselect="true"
@@ -175,19 +171,20 @@ const submit = () => {
 					</UFormField>
 
 					<UFormField
-						:label="t('groups.activities.management.duplicate.time')"
-						:description="t('groups.activities.management.duplicate.server_time_hint')"
-						:error="errors.starts_at"
+						:label="t('groups.activities.management.duplicate.time') + ' · ' + displayTimeZoneLabel"
+						:error="clock && invalidLocalTime ? t('groups.activities.create.validation.clock_change') : errors.starts_at"
 						required
 					>
 						<UInput
-							v-model="form.start_time"
+							v-model="clock"
 							type="time"
 							size="lg"
 							class="w-full"
-							step="900"
+							step="60"
+							:aria-describedby="timeHintId"
 						/>
 					</UFormField>
+					<p :id="timeHintId" aria-live="polite" class="text-sm text-muted sm:col-span-2" v-if="timeHint">{{ timeHint }}</p>
 				</div>
 
 				<div class="divide-y divide-default border-y border-default">
@@ -210,33 +207,17 @@ const submit = () => {
 						<USwitch v-model="form.create_as_planned" />
 					</div>
 
-					<div class="flex items-start justify-between gap-5 py-4">
-						<div class="min-w-0">
-							<p class="font-medium text-toned">
-								{{ t('groups.activities.management.duplicate.copy_bench') }}
-							</p>
-							<p class="mt-1 text-sm text-muted">
-								{{ t('groups.activities.management.duplicate.assignment_count', { count: benchAssignmentCount }) }}
-							</p>
-						</div>
+					<div
+						v-for="option in assignmentOptions"
+						:key="option.key"
+						class="py-4"
+					>
 						<USwitch
-							v-model="form.copy_bench"
-							:disabled="benchAssignmentCount === 0"
-						/>
-					</div>
-
-					<div class="flex items-start justify-between gap-5 py-4">
-						<div class="min-w-0">
-							<p class="font-medium text-toned">
-								{{ t('groups.activities.management.duplicate.copy_fill_ins') }}
-							</p>
-							<p class="mt-1 text-sm text-muted">
-								{{ t('groups.activities.management.duplicate.assignment_count', { count: fillInAssignmentCount }) }}
-							</p>
-						</div>
-						<USwitch
-							v-model="form.copy_fill_ins"
-							:disabled="fillInAssignmentCount === 0"
+							v-model="form[option.key]"
+							:label="t(`groups.activities.management.duplicate.${option.key}`)"
+							:description="t('groups.activities.management.duplicate.assignment_count', { count: option.count })"
+							:disabled="option.count === 0"
+							:ui="{ root: 'w-full flex-row-reverse justify-between gap-5', wrapper: 'ms-0' }"
 						/>
 					</div>
 				</div>
@@ -245,7 +226,7 @@ const submit = () => {
 					color="neutral"
 					variant="subtle"
 					icon="i-lucide-copy-check"
-					:title="t('groups.activities.management.duplicate.roster_summary', { count: mainAssignmentCount })"
+					:title="selectedAssignments ? t('groups.activities.management.duplicate.roster_summary', { count: selectedAssignments }) : t('groups.activities.management.duplicate.empty_roster')"
 					:description="t('groups.activities.management.duplicate.reset_notice')"
 				/>
 			</form>

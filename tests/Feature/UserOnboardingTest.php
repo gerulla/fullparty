@@ -1,136 +1,79 @@
 <?php
 
-use App\Models\DiscordUserIntegration;
 use App\Models\User;
-use App\Models\UserOnboardingState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('blocks jumping to notification setup before the discord step has been reached', function () {
-    $user = User::factory()->create();
+it('offers the Medas tour to rollout accounts and acknowledges it once per account', function () {
+    $existing = User::factory()->create(['medas_tour_pending' => true]);
+    $other = User::factory()->create(['medas_tour_pending' => true]);
+    $new = User::factory()->create();
+    $complete = route('onboarding.medas.complete');
 
-    $this->actingAs($user)
-        ->patchJson(route('onboarding.update'), [
-            'current_step' => UserOnboardingState::STEP_NOTIFICATIONS,
-        ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['current_step']);
+    $this->postJson($complete)->assertUnauthorized();
+    $this->actingAs($new)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->where('auth.user.medas_tour_pending', false)->where('onboarding.required', true));
+
+    $this->actingAs($existing)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->where('auth.user.medas_tour_pending', true));
+    $this->postJson($complete)->assertNoContent();
+    $this->postJson($complete)->assertNoContent();
+    $this->actingAs($existing->fresh())->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->where('auth.user.medas_tour_pending', false)->where('onboarding.required', true));
+    expect($other->fresh()->medas_tour_pending)->toBeTrue();
 });
 
-it('allows users to skip discord after seeing the warning step', function () {
-    $user = User::factory()->create([
-        'notification_preferences_reviewed_at' => null,
-    ]);
-
+it('finishes onboarding with multiple platforms and an explicit email choice', function (bool $optIn) {
+    $user = User::factory()->create(['name' => 'Original name', 'email_notifications' => false]);
     $this->actingAs($user);
-
-    $this->patchJson(route('onboarding.update'), [
-        'current_step' => UserOnboardingState::STEP_DISCORD,
-    ])->assertOk();
-
-    $this->patchJson(route('onboarding.update'), [
-        'current_step' => UserOnboardingState::STEP_DISCORD_WARNING,
-    ])
-        ->assertOk()
-        ->assertJsonPath('onboarding.current_step', UserOnboardingState::STEP_DISCORD_WARNING);
-
-    $this->patchJson(route('onboarding.update'), [
-        'current_step' => UserOnboardingState::STEP_NOTIFICATIONS,
-    ])
-        ->assertOk()
-        ->assertJsonPath('onboarding.current_step', UserOnboardingState::STEP_NOTIFICATIONS)
-        ->assertJsonPath('onboarding.discord_skipped_at', fn (?string $value) => $value !== null);
-
-    $this->patchJson(route('onboarding.update'), [
-        'current_step' => UserOnboardingState::STEP_NEXT,
-        'notification_preferences_reviewed' => true,
-    ])->assertOk();
-
-    $this->postJson(route('onboarding.complete'))
-        ->assertOk()
-        ->assertJsonPath('onboarding.required', false);
-
-    $state = $user->onboardingState()->sole();
-
-    expect($state->discord_skipped_at)->not->toBeNull()
-        ->and($state->completed_at)->not->toBeNull();
-});
-
-it('persists the required onboarding flow through discord app install and completion', function () {
-    $user = User::factory()->create([
-        'notification_preferences_reviewed_at' => null,
+    $move = fn (string $from, string $to, array $fields = []) => $this->patchJson(route('onboarding.update'), [
+        'from_step' => $from, 'current_step' => $to, ...$fields,
     ]);
 
-    $this->actingAs($user);
+    $move('welcome', 'next')->assertUnprocessable();
+    $this->postJson(route('onboarding.complete'))->assertUnprocessable();
+    $move('welcome', 'profile')->assertOk();
+    $move('profile', 'platforms')->assertOk();
+    $move('platforms', 'email', ['platforms' => ['invalid']])->assertJsonValidationErrors('platforms.0');
+    $platforms = ['pc', 'mac', 'ps5', 'steam', 'xbox', 'switch'];
+    $move('platforms', 'email', ['platforms' => $platforms])->assertOk();
+    $move('email', 'overview')->assertJsonValidationErrors('email_notifications');
+    $move('email', 'overview', ['email_notifications' => $optIn])->assertOk();
+    $move('overview', 'next')->assertOk();
+    $this->postJson(route('onboarding.complete'))->assertOk()->assertJsonPath('onboarding.required', false);
+    $this->postJson(route('onboarding.complete'))->assertOk();
 
-    $this->patchJson(route('onboarding.update'), [
-        'current_step' => UserOnboardingState::STEP_DISCORD,
-    ])
-        ->assertOk()
-        ->assertJsonPath('onboarding.current_step', UserOnboardingState::STEP_DISCORD)
-        ->assertJsonPath('onboarding.required', true);
+    $user->refresh();
+    expect($user->platforms)->toBe($platforms)
+        ->and($user->name)->toBe('Original name')
+        ->and($user->email_notifications)->toBe($optIn)
+        ->and($user->notification_preferences_reviewed_at)->toBeNull();
 
-    DiscordUserIntegration::query()->create([
-        'user_id' => $user->id,
-        'discord_user_id' => 'discord-123',
-        'username' => 'tester',
-        'user_app_installed_at' => now(),
-    ]);
+    $this->put(route('settings.platforms'), ['platforms' => ['xbox', 'switch']])->assertRedirect()->assertSessionHasNoErrors();
+    expect($user->fresh()->platforms)->toBe(['xbox', 'switch']);
+})->with([false, true]);
 
-    $this->patchJson(route('onboarding.update'), [
-        'current_step' => UserOnboardingState::STEP_NOTIFICATIONS,
-    ])
-        ->assertOk()
-        ->assertJsonPath('onboarding.current_step', UserOnboardingState::STEP_NOTIFICATIONS);
-
-    $this->patchJson(route('onboarding.update'), [
-        'current_step' => UserOnboardingState::STEP_NEXT,
-        'notification_preferences_reviewed' => true,
-    ])
-        ->assertOk()
-        ->assertJsonPath('onboarding.current_step', UserOnboardingState::STEP_NEXT);
-
-    $this->postJson(route('onboarding.complete'))
-        ->assertOk()
-        ->assertJsonPath('onboarding.required', false);
-
-    $state = $user->onboardingState()->sole();
-
-    expect($state->discord_skipped_at)->toBeNull()
-        ->and($state->notification_preferences_completed_at)->not->toBeNull()
-        ->and($state->completed_at)->not->toBeNull()
-        ->and($user->fresh()->notification_preferences_reviewed_at)->not->toBeNull();
-});
-
-it('allows the discord step to continue when discord is connected', function () {
+it('saves the optional account name, photo and cover together and preserves the rest of the profile', function () {
+    Storage::fake('public');
     $user = User::factory()->create();
+    $user->homeProfile()->create(['description' => 'My existing bio']);
+    $user->onboardingState()->create(['current_step' => 'profile']);
+    $this->actingAs($user)->post(route('onboarding.update'), [
+        '_method' => 'PATCH',
+        'from_step' => 'profile',
+        'current_step' => 'platforms',
+        'name' => 'Raid friend',
+        'profile_picture' => UploadedFile::fake()->image('portrait.jpg'),
+        'background_image' => UploadedFile::fake()->image('cover.jpg'),
+    ])->assertOk()->assertJsonPath('onboarding.current_step', 'platforms');
 
-    DiscordUserIntegration::query()->create([
-        'user_id' => $user->id,
-        'discord_user_id' => 'discord-123',
-        'username' => 'Discord Tester',
-        'user_app_installed_at' => now(),
-    ]);
-
-    $this->actingAs($user);
-
-    $this->patchJson(route('onboarding.update'), [
-        'current_step' => UserOnboardingState::STEP_DISCORD,
-    ])->assertOk();
-
-    $this->patchJson(route('onboarding.update'), [
-        'current_step' => UserOnboardingState::STEP_NOTIFICATIONS,
-    ])
-        ->assertOk()
-        ->assertJsonPath('onboarding.current_step', UserOnboardingState::STEP_NOTIFICATIONS);
-});
-
-it('does not complete onboarding before the final step is reached', function () {
-    $user = User::factory()->create();
-
-    $this->actingAs($user)
-        ->postJson(route('onboarding.complete'))
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['current_step']);
+    $user->refresh();
+    expect($user->name)->toBe('Raid friend')
+        ->and($user->avatar_url)->not->toBeEmpty()
+        ->and($user->homeProfile->background_image_url)->not->toBeEmpty()
+        ->and($user->homeProfile->description)->toBe('My existing bio');
 });

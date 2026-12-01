@@ -1,0 +1,83 @@
+{
+  "release": "Medas update",
+  "preview": "Preview the Medas update tour",
+  "before": "Previously",
+  "now": "Now",
+  "start": "Show me around",
+  "finish": "Finish tour",
+  "retry": "Your progress couldn’t be saved. Select Finish tour to try again.",
+  "welcome": {
+    "title": "Welcome back to FullParty",
+    "intro": "Looking for your next run, your application, or your group’s plans? Here’s where to find them after the Medas update.",
+    "home": "Signing in takes you to your personal home. The old setting that let you choose a different homepage has been retired."
+  },
+  "runs": {
+    "title": "Find a run and keep it on your calendar",
+    "intro": "Start a run search from the search bar at the top of the page.",
+    "old": "My Runs",
+    "new": "Home → My Calendar",
+    "rows": [
+      {
+        "title": "Find your next run",
+        "body": "Pick an activity, date range, or group. Use the filters and sorting on the results page to narrow it down."
+      },
+      {
+        "title": "Save a run for later",
+        "body": "Bookmark a run from its card. My Calendar shows it alongside the runs you host or have applied to, even while you’re waiting for a spot."
+      }
+    ]
+  },
+  "applications": {
+    "title": "Apply from the run overview",
+    "intro": "Read the host’s notes, check the roster, and apply without losing your place.",
+    "old": "Separate application pages",
+    "new": "Run overview → Apply Here or View Application",
+    "rows": [
+      {
+        "title": "Check or change your answers",
+        "body": "Open View Application to read what you submitted. If editing is still open, choose Edit Application there."
+      },
+      {
+        "title": "Find an earlier application",
+        "body": "On Home, choose View All Applications. Selecting an entry opens your application on the corresponding run."
+      }
+    ]
+  },
+  "groups": {
+    "title": "Find your way around a group",
+    "intro": "The group header now gives the calendar its own button.",
+    "old": "Group → Planning",
+    "new": "Group → Calendar",
+    "rows": [
+      {
+        "title": "Plan the next run",
+        "body": "On desktop, scan the month. On a phone or tablet, select a day to see its runs underneath."
+      },
+      {
+        "title": "Find people in Community",
+        "body": "Members, Past Participants, and Availability live here. The options you see depend on your group permissions."
+      }
+    ]
+  },
+  "profile": {
+    "title": "Choose what your profile shares",
+    "intro": "Open your account menu and choose Profile to change how other players see you.",
+    "rows": [
+      {
+        "title": "Put your groups on your profile",
+        "body": "Edit your photo, banner, and bio, then pick up to two of your groups to feature."
+      },
+      {
+        "title": "Set your audience",
+        "body": "In Settings → Privacy & Security, choose who can see your profile and whether to show achievements, featured groups, and recent activity."
+      }
+    ]
+  },
+  "feedback": {
+    "title": "How’s Medas working for you?",
+    "intro": "If something feels harder to find, or a page doesn’t work as expected, tell us on the FullParty Discord.",
+    "tip": "For a bug, include the page, what you clicked, and what happened. A screenshot helps us see what you saw.",
+    "discord": "Open FullParty Discord",
+    "unavailable": "The Discord invite is currently unavailable."
+  }
+}

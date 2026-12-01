@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Events\DiscordUserAppInstalled;
 use App\Models\DiscordGuildIntegration;
 use App\Models\DiscordUserIntegration;
-use App\Models\UserOnboardingState;
 use App\Services\AuditLogger;
 use App\Support\Audit\AuditScope;
 use App\Support\Audit\AuditSeverity;
@@ -32,10 +31,6 @@ class DiscordAppInstallController extends Controller
         $state = Str::random(40);
 
         $request->session()->put('discord_app_user_install_state', $state);
-        $request->session()->put(
-            'discord_app_user_install_return_to',
-            $this->safeReturnUrl($request) ?? route('dashboard')
-        );
 
         return redirect()->away($this->authorizeUrl([
             'redirect_uri' => config('services.discord_app.user_redirect'),
@@ -47,7 +42,7 @@ class DiscordAppInstallController extends Controller
 
     public function callbackUserInstall(Request $request): RedirectResponse
     {
-        $returnTo = $request->session()->pull('discord_app_user_install_return_to', route('dashboard'));
+        $returnTo = route('settings', ['section' => 'discord']);
 
         if (! $this->stateMatches($request, 'discord_app_user_install_state')) {
             return redirect()
@@ -108,14 +103,6 @@ class DiscordAppInstallController extends Controller
                 'discord_user_id' => $discordUserId,
             ],
         );
-
-        $user->onboardingState()->firstOrCreate([
-            'user_id' => $user->id,
-        ], [
-            'current_step' => UserOnboardingState::STEP_WELCOME,
-        ])->update([
-            'current_step' => UserOnboardingState::STEP_NOTIFICATIONS,
-        ]);
 
         return redirect()
             ->to($returnTo)

@@ -50,6 +50,7 @@ final class ActivityIndexItemSerializer
             'activity_type_version_id' => $activity->activity_type_version_id,
             'title' => $activity->title,
             'status' => $activity->status,
+            'is_recurring' => $activity->activity_series_id !== null,
             'starts_at' => $activity->starts_at?->toIso8601String(),
             'duration_hours' => $activity->duration_hours,
             'small_image_url' => $activity->targetProgPointBannerUrl() ?? $activity->activityTypeVersion?->small_image_url,

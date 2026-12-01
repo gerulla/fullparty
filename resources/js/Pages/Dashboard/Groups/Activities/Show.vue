@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import axios from "axios";
-import type { ActivityDetails, ActivityManagementPatch, ActivityManagementWarning, SlotDesignation } from "@/Types/ActivityManagement";
+import type { ActivityDetails, ActivityManagementPatch, ActivityManagementWarning, DuplicateActivityPayload, SlotDesignation } from "@/Types/ActivityManagement";
 import type { ManualAssignmentCharacter, QueueApplication } from "@/Types/ActivityQueue";
 import type { ActivitySlotFieldSelection } from "@/Types/ActivityHolsters";
 import type { ActivityFillInPartyOption, ActivitySlot } from "@/Types/ActivityRoster";
@@ -32,6 +32,8 @@ import DuplicateActivityModal from "@/components/Groups/Activities/DuplicateActi
 import ConfirmationModal from "@/components/Shared/Modals/ConfirmationModal.vue";
 import { activityTextLimits } from "@/utils/activityTextLimits";
 import { createDateTimeFormatter } from "@/utils/dateTimeFormat";
+import { useRosterApplicationDetails } from "@/composables/useRosterApplicationDetails";
+import RunRemovalScope from "@/components/Groups/Activities/RunRemovalScope.vue";
 
 const props = defineProps<{
 	group: {
@@ -83,8 +85,7 @@ const assignmentModalApplication = ref<QueueApplication | null>(null);
 const assignmentModalSlotId = ref<number | null>(null);
 const assignmentModalSourceSlotId = ref<number | null>(null);
 const assignmentModalMode = ref<'assign' | 'edit'>('assign');
-const applicationDetailsModalOpen = ref(false);
-const applicationDetailsApplication = ref<QueueApplication | null>(null);
+const applicationDetails = useRosterApplicationDetails(() => props.group.slug, () => props.activity.id);
 const manualAssignmentModalOpen = ref(false);
 const manualAssignmentSlotId = ref<number | null>(null);
 const manualAssignmentSourceSlotId = ref<number | null>(null);
@@ -94,11 +95,14 @@ const activityData = ref<ActivityDetails | null>(null);
 const subscribedManagementChannelName = ref<string | null>(null);
 const cancelForm = useForm({
 	reason: '',
+    include_following: false,
 });
-const duplicateForm = useForm({
+const deleteFollowing = ref(false);
+const duplicateForm = useForm<DuplicateActivityPayload>({
 	title: '',
 	starts_at: '',
-	status: 'draft' as 'draft' | 'scheduled',
+	status: 'draft',
+	copy_roster: false,
 	copy_bench: true,
 	copy_fill_ins: false,
 });
@@ -200,22 +204,12 @@ const openDuplicateModal = () => {
 	isDuplicateModalOpen.value = true;
 };
 
-const duplicateActivity = (payload: {
-	title: string
-	starts_at: string
-	status: 'draft' | 'scheduled'
-	copy_bench: boolean
-	copy_fill_ins: boolean
-}) => {
+const duplicateActivity = (payload: DuplicateActivityPayload) => {
 	if (!currentActivity.value || duplicateForm.processing) {
 		return;
 	}
 
-	duplicateForm.title = payload.title;
-	duplicateForm.starts_at = payload.starts_at;
-	duplicateForm.status = payload.status;
-	duplicateForm.copy_bench = payload.copy_bench;
-	duplicateForm.copy_fill_ins = payload.copy_fill_ins;
+	Object.assign(duplicateForm, payload);
 
 	duplicateForm.post(route('groups.dashboard.activities.duplicate', {
 		group: props.group.slug,
@@ -339,6 +333,7 @@ const cancelActivity = () => {
 		return;
 	}
 
+    cancelForm.include_following = false;
 	isCancelConfirmOpen.value = true;
 };
 
@@ -347,6 +342,7 @@ const deleteActivity = () => {
 		return;
 	}
 
+    deleteFollowing.value = false;
 	isDeleteConfirmOpen.value = true;
 };
 
@@ -412,6 +408,7 @@ const confirmDeleteActivity = () => {
 		group: props.group.slug,
 		activity: props.activity.id,
 	}), {
+        data: { include_following: deleteFollowing.value },
 		onFinish: () => {
 			isDeletingActivity.value = false;
 		},
@@ -1017,8 +1014,7 @@ const openSlotApplicationDetails = async (slotId: number) => {
 			await clearApplicationWarning(slotId);
 		}
 
-		applicationDetailsApplication.value = await fetchSlotAssignmentContext(slotId);
-		applicationDetailsModalOpen.value = applicationDetailsApplication.value !== null;
+		applicationDetails.show(await fetchSlotAssignmentContext(slotId));
 	} catch (error) {
 		console.error(error);
 		toast.add({
@@ -1028,10 +1024,6 @@ const openSlotApplicationDetails = async (slotId: number) => {
 			icon: 'i-lucide-octagon-alert',
 		});
 	}
-};
-
-const handleApplicationDetailsRefreshed = (application: QueueApplication) => {
-	applicationDetailsApplication.value = application;
 };
 
 const fetchManualAssignmentOptions = async (slotId: number, sourceSlotId?: number | null) => {
@@ -2247,12 +2239,14 @@ onBeforeUnmount(() => {
 		/>
 
 		<ApplicantQueueDetailsModal
-			v-model:open="applicationDetailsModalOpen"
+			:open="applicationDetails.open.value"
 			:group-slug="group.slug"
 			:activity-id="activity.id"
 			:fflogs-zone-id="currentActivity?.fflogs_zone_id ?? null"
-			:application="applicationDetailsApplication"
-			@refreshed="handleApplicationDetailsRefreshed"
+			:application="applicationDetails.application.value"
+			@update:open="value => { if (!value) applicationDetails.close() }"
+			@refreshed="applicationDetails.show"
+			@declined="id => dispatchQueueSyncEvent([], [id])"
 		/>
 
 		<ManualAssignCharacterToSlotModal
@@ -2377,7 +2371,11 @@ onBeforeUnmount(() => {
 			:on-confirm="() => {
 				confirmDeleteActivity();
 			}"
-		/>
+        >
+            <template v-if="currentActivity?.can_stop_series" #options>
+                <RunRemovalScope v-model="deleteFollowing" deleting />
+            </template>
+        </ConfirmationModal>
 
 		<ConfirmationModal
 			v-model:open="isCancelConfirmOpen"
@@ -2407,6 +2405,10 @@ onBeforeUnmount(() => {
 					cancelForm.clearErrors();
 				}
 			}"
-		/>
+        >
+            <template v-if="currentActivity?.can_stop_series" #options>
+                <RunRemovalScope v-model="cancelForm.include_following" />
+            </template>
+        </ConfirmationModal>
 	</div>
 </template>

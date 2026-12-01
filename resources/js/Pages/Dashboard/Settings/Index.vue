@@ -7,6 +7,7 @@ import AccountSettings from "@/components/Settings/AccountSettings.vue";
 import ActiveLinkedSessions from "@/components/Settings/ActiveLinkedSessions.vue";
 import FfxivPluginSetup from "@/components/Settings/FfxivPluginSetup.vue";
 import ConnectedAccounts from "@/components/Settings/ConnectedAccounts.vue";
+import PlayerPlatformSettings from '@/components/Settings/PlayerPlatformSettings.vue'
 import PageTransitionPreference from "@/components/Settings/PageTransitionPreference.vue";
 import Notifications from "@/components/Settings/Notifications.vue";
 import PrivacySecurity from "@/components/Settings/PrivacySecurity.vue";
@@ -19,6 +20,7 @@ import {computed, nextTick, reactive, ref, watch} from "vue";
 import {breakpointsTailwind, useBreakpoints} from "@vueuse/core";
 import {useToast} from "@nuxt/ui/composables";
 import {route} from "ziggy-js";
+import axios from 'axios'
 
 defineOptions({ layout: V2Layout })
 
@@ -66,6 +68,26 @@ watch(() => page.url, (url) => {
     } else if (navigation.sectionOpen) {
         // Settings saves redirect to the base URL; keep the current section after saving.
         router.replace({ url: sectionUrl(navigation.activeSection), preserveState: true, preserveScroll: true })
+    }
+}, { immediate: true })
+
+const visibleSection = computed(() =>
+    page.component === 'Dashboard/Settings/Index' && !page.props.onboarding?.required && (navigation.sectionOpen || !isMobileOrTablet.value)
+        ? navigation.activeSection : null,
+)
+const reviewingNotifications = computed(() => visibleSection.value === 'notifications' && !user.value.notification_preferences_reviewed_at)
+let reviewRecordedOrPending = false
+watch(reviewingNotifications, async visible => {
+    if (!visible || reviewRecordedOrPending) return
+    reviewRecordedOrPending = true
+    try {
+        const { data } = await axios.post(route('settings.notifications.review'))
+        if (data.first_review) {
+            toast.add({ title: t('settings.toasts.notification_preferences_reviewed'), color: 'success', icon: 'i-lucide-circle-check' })
+        }
+    } catch {
+        // Retry when the player next opens Notifications.
+        reviewRecordedOrPending = false
     }
 }, { immediate: true })
 
@@ -120,14 +142,6 @@ watch(
 			toast.add({
 				title: t('settings.toasts.title'),
 				description: t('settings.toasts.notification_updated'),
-				color: 'success',
-				icon: 'i-lucide-check'
-			})
-		}
-		if(success.includes('notification_preferences_reviewed')){
-			toast.add({
-				title: t('settings.toasts.title'),
-				description: t('settings.toasts.notification_preferences_reviewed'),
 				color: 'success',
 				icon: 'i-lucide-check'
 			})
@@ -238,6 +252,7 @@ watch(
                 <!-- Keep forms mounted so switching sections preserves unsaved edits and pending saves. -->
                 <div v-show="navigation.activeSection === 'general'" class="space-y-6">
                     <AccountSettings :user="user" />
+                    <PlayerPlatformSettings :user="user" />
                     <PageTransitionPreference :user="user" />
                 </div>
                 <ConnectedAccounts v-show="navigation.activeSection === 'socials'" :user="user" />
@@ -246,7 +261,7 @@ watch(
                     <PrivacySecurity :user="user" />
                     <PasswordSettings />
                 </div>
-                <DiscordIntegration v-show="navigation.activeSection === 'discord'" :user="user" />
+                <DiscordIntegration v-show="navigation.activeSection === 'discord'" :user="user" :active="visibleSection === 'discord'" />
                 <div v-show="navigation.activeSection === 'plugin'" class="space-y-6">
                     <FfxivPluginSetup />
                     <ActiveLinkedSessions :sessions="props.activeLinkedSessions" />

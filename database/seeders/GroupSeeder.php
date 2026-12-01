@@ -6,7 +6,6 @@ require_once __DIR__.'/SeederFaker.php';
 
 use App\Models\Group;
 use App\Models\GroupMembership;
-use App\Models\ScheduledRun;
 use App\Models\User;
 use App\Services\Groups\GeneratedGroupImageService;
 use Illuminate\Database\Seeder;
@@ -63,7 +62,6 @@ class GroupSeeder extends Seeder
             ]);
 
             $this->seedMemberships($group, $users, $owner);
-            $this->seedLegacyRunsForGroup($group, $owner->id);
         });
     }
 
@@ -110,7 +108,6 @@ class GroupSeeder extends Seeder
         $group->ensureSystemInvite();
 
         $this->seedMemberships($group, $users, $owner, 120);
-        $this->seedLegacyRunsForGroup($group, $owner->id);
     }
 
     private function seedMemberships(Group $group, Collection $users, ?User $owner, ?int $forcedCount = null): void
@@ -403,26 +400,5 @@ class GroupSeeder extends Seeder
     private function generatedGroupImageService(): GeneratedGroupImageService
     {
         return app(GeneratedGroupImageService::class);
-    }
-
-    private function seedLegacyRunsForGroup(Group $group, int $ownerId): void
-    {
-        $runCount = fake()->numberBetween(1, 4);
-        $statuses = [
-            ScheduledRun::STATUS_SCHEDULED,
-            ScheduledRun::STATUS_UPCOMING,
-            ScheduledRun::STATUS_DRAFT,
-        ];
-
-        foreach (range(1, $runCount) as $runIndex) {
-            $runTimestamp = $group->updated_at->copy()->addHours($runIndex);
-
-            $group->scheduledRuns()->create([
-                'organized_by_user_id' => $ownerId,
-                'status' => fake()->randomElement($statuses),
-                'created_at' => $runTimestamp,
-                'updated_at' => $runTimestamp,
-            ]);
-        }
     }
 }

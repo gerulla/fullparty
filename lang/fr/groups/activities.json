@@ -1,4 +1,34 @@
 {
+    "repeats": {
+        "scheduled_runs": "{count} planifiée | {count} planifiées",
+        "draft_runs": "{count} brouillon | {count} brouillons",
+        "calendar_window": "Les {count} premières sorties apparaissent dès maintenant. Les dates suivantes sont ajoutées automatiquement au fil de la série.",
+        "title": "Sortie récurrente",
+        "frequency": "Fréquence",
+        "daily": "Tous les jours",
+        "weekly": "Toutes les semaines",
+        "fortnightly": "Toutes les deux semaines",
+        "monthly": "Tous les mois",
+        "ends": "Fin de la série",
+        "count": "Après un nombre de sorties",
+        "ongoing": "Jusqu’à l’arrêt de la série",
+        "number": "Nombre de sorties",
+        "count_help": "Choisissez de 2 à {max} sorties, première sortie comprise. Au-delà, choisissez « Jusqu’à l’arrêt de la série ».",
+        "schedule_ahead": "Sorties à planifier maintenant",
+        "auto_disabled_help": "Planifiez au moins une sortie pour activer la planification automatique.",
+        "all_drafts": "Tout en brouillon",
+        "scheduled_count": "{count} sur {total} planifiées",
+        "auto_schedule": "Planifier automatiquement le prochain brouillon",
+        "auto_help": "Une fois par jour, si une sortie a commencé, le prochain brouillon à venir est planifié pour maintenir le nombre choisi.",
+        "daily_scheduling": "Planification quotidienne automatique",
+        "manual_scheduling": "Planification manuelle",
+        "monthly_help": "Pour les mois plus courts, la sortie a lieu le dernier jour. Elle reprend ensuite à la date habituelle.",
+        "total": "{count} sorties",
+        "scope": "Appliquer à",
+        "single": "Cette sortie uniquement",
+        "following": "Cette sortie et toutes les suivantes",
+        "delete_help": "Les brouillons et les sorties planifiées à venir seront supprimés. Les sorties publiées seront annulées."
+    },
     "activity_type_filter": {
         "label": "Type d’activité",
         "all": "Tous les types d’activité"
@@ -156,21 +186,23 @@
         "summary_subtitle": "Un aperçu rapide de l'essentiel avant l'arrivée des outils de gestion complets.",
         "edit": "Modifier le run",
         "duplicate_run": "Dupliquer le run",
+        "recurring_options": "Options de récurrence",
         "mark_raid_leaders": "Marquer les chefs de raid",
         "duplicate": {
             "title": "Dupliquer le run",
-            "description": "Créez un nouveau run avec la même configuration et la même composition.",
+            "description": "La copie reprend le public et l’accès des invités de ce run. Vous pouvez les modifier tant qu’elle reste un brouillon.",
             "name": "Nom du run",
             "date": "Nouvelle date",
             "time": "Nouvelle heure de début",
-            "server_time_hint": "Les horaires utilisent l'heure du serveur (ST).",
             "create_as_planned": "Créer comme planifié",
             "draft_help": "La copie reste visible uniquement par les modérateurs jusqu'à sa planification.",
             "planned_help": "La copie rejoint le planning du groupe, mais sa composition reste non publiée.",
+            "copy_roster": "Copier les titulaires",
             "copy_bench": "Copier les remplaçants",
             "copy_fill_ins": "Copier les renforts",
             "assignment_count": "{count} assigné(s)",
-            "roster_summary": "{count} assignation(s) de la composition principale seront copiées",
+            "roster_summary": "Une affectation sera copiée | {count} affectations seront copiées",
+            "empty_roster": "Tous les emplacements du nouveau run seront libres",
             "reset_notice": "Les candidatures, la présence, les informations de recherche d'équipe, la progression et les anciennes notifications ne sont pas copiées.",
             "action": "Dupliquer le run",
             "success_title": "Run dupliqué",
@@ -219,6 +251,7 @@
             "fill_in_create_failed": "Impossible d'ajouter un emplacement de renfort.",
             "fill_in_party_update_failed": "Impossible de mettre à jour la party de renfort.",
             "load_slot_assignment_failed": "Impossible de charger les détails d'affectation du emplacement.",
+            "load_application_failed": "Impossible d’ouvrir cette candidature pour cette sortie.",
             "load_manual_assignment_failed": "Impossible de charger les options d'affectation des membres du groupe.",
             "return_to_queue_failed": "Impossible de remettre ce emplacement dans la file.",
             "clear_application_warning_failed": "Impossible d'effacer cet avertissement de candidature.",
@@ -902,6 +935,31 @@
         }
     },
     "create": {
+        "choices": {
+            "audience": "Qui peut participer ?",
+            "everyone": "Tout le monde",
+            "everyone_help": "Les joueurs extérieurs au groupe peuvent aussi participer.",
+            "members_help": "Seuls les membres de votre groupe peuvent participer.",
+            "guests": "Autoriser les inscriptions des invités",
+            "method": "Comment les joueurs s’inscrivent-ils ?",
+            "apply": "Postuler pour une place",
+            "apply_help": "Examinez les candidatures avant d’attribuer les places.",
+            "choose": "Choisir une place",
+            "choose_help": "Les joueurs choisissent eux-mêmes une place libre dans l’effectif.",
+            "draft_help": "Seuls les responsables du groupe voient la sortie pendant sa préparation.",
+            "scheduled_help": "Ajoutez la sortie au calendrier et ouvrez les inscriptions aux joueurs autorisés.",
+            "style_help": "Indiquez aux joueurs ce que vous prévoyez de faire pendant la sortie.",
+            "intensity_help": "Précisez le niveau de concentration et de préparation attendu.",
+            "duration_help": "Choisissez une durée de 1 à 24 heures par tranches de 30 minutes."
+        },
+        "library": {
+            "choose": "Choisir une activité",
+            "selected": "Activité sélectionnée",
+            "summary": "Récapitulatif du run",
+            "previous_form": "Ancien formulaire",
+            "all_difficulties": "Toutes les difficultés",
+            "organizer_hint": "Choisissez le personnage d’un modérateur, d’un administrateur ou du propriétaire du groupe pour organiser ce run."
+        },
         "cta": "Créer un run",
         "title": "Créer un run",
         "subtitle": "Configurez un nouveau run pour votre groupe.",
@@ -911,9 +969,19 @@
         "no_types_title": "Aucun type d'activité disponible",
         "no_types_description": "Créez et publiez un type d'activité depuis l'espace d'administration avant de créer des activités pour les groupes.",
         "validation": {
+            "clock_change": "Cette heure est sautée ou se produit deux fois lors du changement d’heure. Choisissez une autre heure ou passez à l’heure du serveur.",
             "starts_at_not_past": "Les runs ne peuvent pas être planifiés dans le passé."
         },
         "steps": {
+            "info": {
+                "title": "Infos"
+            },
+            "access": {
+                "title": "Visibilité et accès"
+            },
+            "miscellaneous": {
+                "title": "Divers"
+            },
             "schedule": {
                 "title": "Planning",
                 "description": "Quand est-ce qu'on se lance ?"
@@ -932,6 +1000,7 @@
             }
         },
         "navigation": {
+            "previous_step": "Étape précédente",
             "back": "Retour",
             "next": "Suivant",
             "review": "Vérifier le run"
@@ -1029,6 +1098,7 @@
                 "label": "Date de début"
             },
             "start_time": {
+                "hint": "Vous choisissez l’heure de début dans le fuseau {zone} ({offset}). Le départ est prévu le {utc} UTC.",
                 "label": "Heure de début",
                 "hour_placeholder": "Heure",
                 "minute_placeholder": "Minute"
@@ -1100,6 +1170,7 @@
         }
     },
     "edit": {
+        "occurrence_only": "Les modifications s’appliquent uniquement à cette sortie de la série.",
         "title": "Modifier le run",
         "subtitle": "Mettez à jour les détails du run que les modérateurs sont autorisés à changer.",
         "back": "Retour à la gestion du run",

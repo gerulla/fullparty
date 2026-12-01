@@ -1,6 +1,7 @@
 const titleKeys: Record<string, string> = {
     'Activities/Index': 'groups.dashboard.navigation.run_calendar',
     'Activities/Create': 'groups.dashboard.navigation.create_run',
+    'Activities/CreateRun': 'groups.dashboard.navigation.create_run',
     'Activities/Edit': 'groups.index.navigation.edit_run',
     'Activities/Show': 'groups.index.navigation.manage_run',
     'Members/Index': 'groups.index.navigation.members',

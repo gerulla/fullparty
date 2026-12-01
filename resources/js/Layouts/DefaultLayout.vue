@@ -5,7 +5,7 @@ import AccountFlags from "@/components/Navigation/AccountFlags.vue";
 import DashboardFooter from "@/components/DashboardFooter.vue";
 import GroupNavigation from "@/components/Groups/GroupNavigation.vue";
 import SystemBanner from "@/components/SystemBanner.vue";
-import WelcomeOnboardingModal from "@/components/Home/WelcomeOnboardingModal.vue";
+import AccountWelcomeHost from "@/components/Home/AccountWelcomeHost.vue";
 import { usePage } from '@inertiajs/vue3'
 import { computed } from 'vue'
 import { useXivAuthConflictToast } from '@/composables/useXivAuthConflictToast'
@@ -67,7 +67,7 @@ defineProps({
 					</template>
 				</UDashboardPanel>
 			</UDashboardGroup>
-			<WelcomeOnboardingModal />
+			<AccountWelcomeHost />
 			<AccountFlags v-if="page.props.auth?.user" />
 		</div>
 	</UApp>

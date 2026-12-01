@@ -17,5 +17,8 @@ return [
     'privacy' => [
         'profile_visibility' => 'プロフィール公開',
         'show_character_data' => 'キャラクターデータを表示',
+        'achievement_showcase' => '実績ショーケース',
+        'featured_groups' => '紹介するグループ',
+        'recent_activity' => '最近の活動',
     ],
 ];

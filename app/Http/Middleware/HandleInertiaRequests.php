@@ -292,7 +292,10 @@ class HandleInertiaRequests extends Middleware
             'avatar_url' => $user->avatar_url,
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'is_admin' => (bool) $user->is_admin,
+            'platforms' => $user->platforms ?? [],
             'public_profile' => (bool) $user->public_profile,
+            'profile_visibility' => $user->profile_visibility,
+            ...$user->only(['show_profile_achievements', 'show_profile_groups', 'show_profile_activity']),
             'public_characters' => (bool) $user->public_characters,
             'application_notifications' => (bool) $user->application_notifications,
             'run_and_reminder_notifications' => (bool) $user->run_and_reminder_notifications,
@@ -305,6 +308,7 @@ class HandleInertiaRequests extends Middleware
             'notification_preferences' => $this->notificationPreferenceSettingsService->serializeUserPreferences($user),
             'time_display_mode' => $user->time_display_mode ?: User::TIME_DISPLAY_LOCAL,
             'page_transition_enabled' => $user->page_transition_enabled ?? true,
+            'medas_tour_pending' => (bool) $user->medas_tour_pending,
             'discord_link_token_expires_at' => $user->discord_link_token_expires_at?->toIso8601String(),
             'discord_user_integration' => $user->discordUserIntegration ? [
                 'id' => $user->discordUserIntegration->id,
@@ -346,6 +350,8 @@ class HandleInertiaRequests extends Middleware
             'current_step' => UserOnboardingState::STEP_WELCOME,
         ]);
 
-        return $state->toSharedPayload();
+        return $state->toSharedPayload() + ($state->completed_at === null
+            ? ['cover_url' => $user->homeProfile?->background_image_url]
+            : []);
     }
 }

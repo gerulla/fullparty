@@ -134,6 +134,7 @@ class GroupStatisticsService
     private function deduplicatedParticipantRecords(Group $group, array $activityIds): Collection
     {
         $assignmentRecords = ActivitySlotAssignment::query()
+            ->withoutReleasedPlacements()
             ->where('activity_slot_assignments.group_id', $group->id)
             ->whereIn('activity_id', $activityIds)
             ->whereHas('slot', fn ($query) => $query->where('group_key', '!=', ActivitySlotBench::GROUP_KEY))

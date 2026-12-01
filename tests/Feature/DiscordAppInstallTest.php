@@ -7,7 +7,6 @@ use App\Models\IntegrationClient;
 use App\Models\NotificationEvent;
 use App\Models\User;
 use App\Models\UserNotification;
-use App\Models\UserOnboardingState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
@@ -40,7 +39,7 @@ it('generates a separate user install authorization url', function () {
         ->and($location)->toContain('redirect_uri=http%3A%2F%2Ffullparty.test%2Fauth%2Fdiscord-app%2Fuser%2Fcallback');
 });
 
-it('returns a cancelled Discord request to its originating settings section', function (string $flow) {
+it('returns a cancelled Discord request to the appropriate Discord settings section', function (string $flow) {
     Http::fake();
     $settings = $flow === 'user'
         ? route('settings', ['section' => 'discord'])
@@ -49,7 +48,7 @@ it('returns a cancelled Discord request to its originating settings section', fu
     $this->actingAs(User::factory()->create())
         ->withSession([
             "discord_app_{$flow}_install_state" => 'state-token',
-            "discord_app_{$flow}_install_return_to" => $settings,
+            "discord_app_{$flow}_install_return_to" => $flow === 'user' ? route('dashboard') : $settings,
         ])->get(route("discord-app.{$flow}.callback", ['state' => 'state-token', 'error' => 'access_denied']))
         ->assertRedirect($settings)
         ->assertSessionHas('flash_data.discord_install_cancelled', true);
@@ -64,17 +63,21 @@ it('returns a Discord connection error to settings when the provider is unreacha
     $this->actingAs(User::factory()->create())
         ->withSession([
             'discord_app_user_install_state' => 'state-token',
-            'discord_app_user_install_return_to' => $settings,
         ])->get(route('discord-app.user.callback', ['state' => 'state-token', 'code' => 'example']))
         ->assertRedirect($settings)
         ->assertSessionHasErrors(['error' => 'discord_app_oauth_failed']);
+
+    $this->get(route('discord-app.user.callback', ['state' => 'state-token']))
+        ->assertRedirect($settings)
+        ->assertSessionHasErrors(['error' => 'discord_app_oauth_invalid_state']);
 });
 
-it('stores a user install from the discord app callback and advances onboarding', function () {
+it('stores a user install from the discord app callback without reopening finished onboarding', function () {
     $user = User::factory()->create();
 
     $user->onboardingState()->create([
-        'current_step' => UserOnboardingState::STEP_DISCORD,
+        'current_step' => 'next',
+        'completed_at' => now(),
     ]);
 
     Http::fake([
@@ -90,17 +93,13 @@ it('stores a user install from the discord app callback and advances onboarding'
         ]),
     ]);
 
+    $this->actingAs($user)->from(route('dashboard'))->get(route('discord-app.user.redirect'))->assertRedirect();
     $this
-        ->actingAs($user)
-        ->withSession([
-            'discord_app_user_install_state' => 'state-token',
-            'discord_app_user_install_return_to' => route('dashboard'),
-        ])
         ->get(route('discord-app.user.callback', [
             'code' => 'oauth-code',
-            'state' => 'state-token',
+            'state' => session('discord_app_user_install_state'),
         ]))
-        ->assertRedirect(route('dashboard'))
+        ->assertRedirect(route('settings', ['section' => 'discord']))
         ->assertSessionHas('success', ['discord_app_user_installed']);
 
     $integration = DiscordUserIntegration::query()->sole();
@@ -110,7 +109,8 @@ it('stores a user install from the discord app callback and advances onboarding'
         ->and($integration->username)->toBe('raider')
         ->and($integration->global_name)->toBe('Raid Friend')
         ->and($integration->user_app_installed_at)->not->toBeNull()
-        ->and($user->onboardingState()->sole()->current_step)->toBe(UserOnboardingState::STEP_NOTIFICATIONS);
+        ->and($user->onboardingState()->sole()->current_step)->toBe('next')
+        ->and($user->onboardingState()->sole()->completed_at)->not->toBeNull();
 
     expect(AuditLog::query()->where('action', 'user.discord_app.user_installed')->exists())->toBeTrue();
 });
@@ -149,13 +149,12 @@ it('sends a signed discord bot event after a user installs the app', function ()
         ->actingAs($user)
         ->withSession([
             'discord_app_user_install_state' => 'state-token',
-            'discord_app_user_install_return_to' => route('dashboard'),
         ])
         ->get(route('discord-app.user.callback', [
             'code' => 'oauth-code',
             'state' => 'state-token',
         ]))
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('settings', ['section' => 'discord']));
 
     Http::assertSent(function (HttpRequest $request) use ($user) {
         if ($request->url() !== 'https://discord-bot.fullparty.test/events') {
@@ -216,13 +215,12 @@ it('notifies admins when a discord bot event delivery fails', function () {
         ->actingAs($user)
         ->withSession([
             'discord_app_user_install_state' => 'state-token',
-            'discord_app_user_install_return_to' => route('dashboard'),
         ])
         ->get(route('discord-app.user.callback', [
             'code' => 'oauth-code',
             'state' => 'state-token',
         ]))
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('settings', ['section' => 'discord']));
 
     $client->refresh();
 
@@ -269,13 +267,12 @@ it('refuses to attach a discord user install already linked to another user', fu
         ->actingAs($user)
         ->withSession([
             'discord_app_user_install_state' => 'state-token',
-            'discord_app_user_install_return_to' => route('dashboard'),
         ])
         ->get(route('discord-app.user.callback', [
             'code' => 'oauth-code',
             'state' => 'state-token',
         ]))
-        ->assertRedirect(route('dashboard'))
+        ->assertRedirect(route('settings', ['section' => 'discord']))
         ->assertSessionHasErrors(['error' => 'discord_app_already_linked']);
 
     expect(DiscordUserIntegration::query()->where('user_id', $user->id)->doesntExist())->toBeTrue();

@@ -9,21 +9,7 @@ class UserOnboardingState extends Model
 {
     public const STEP_WELCOME = 'welcome';
 
-    public const STEP_DISCORD = 'discord';
-
-    public const STEP_DISCORD_WARNING = 'discord_warning';
-
-    public const STEP_NOTIFICATIONS = 'notifications';
-
-    public const STEP_NEXT = 'next';
-
-    public const STEPS = [
-        self::STEP_WELCOME,
-        self::STEP_DISCORD,
-        self::STEP_DISCORD_WARNING,
-        self::STEP_NOTIFICATIONS,
-        self::STEP_NEXT,
-    ];
+    public const STEPS = [self::STEP_WELCOME, 'profile', 'platforms', 'email', 'overview', 'next'];
 
     protected $fillable = [
         'user_id',

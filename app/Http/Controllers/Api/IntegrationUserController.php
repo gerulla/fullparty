@@ -9,7 +9,6 @@ use App\Models\ActivityApplication;
 use App\Models\ActivitySlotAssignment;
 use App\Models\DiscordUserIntegration;
 use App\Models\User;
-use App\Models\UserOnboardingState;
 use App\Services\AuditLogger;
 use App\Support\Activities\ActivityDisplayName;
 use App\Support\Audit\AuditScope;
@@ -128,14 +127,6 @@ class IntegrationUserController extends Controller
                 'linked_via' => 'bot_token',
             ],
         );
-
-        $user->onboardingState()->firstOrCreate([
-            'user_id' => $user->id,
-        ], [
-            'current_step' => UserOnboardingState::STEP_WELCOME,
-        ])->update([
-            'current_step' => UserOnboardingState::STEP_NOTIFICATIONS,
-        ]);
 
         return response()->json([
             'data' => [

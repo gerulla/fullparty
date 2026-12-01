@@ -97,6 +97,8 @@ export const useActivityFormFields = (
 	}, { immediate: true });
 
 	watch(selectedActivityType, (activityType) => {
+		if (options.mode === 'edit') return;
+
 		const validProgPointKeys = (activityType?.prog_points ?? []).map((progPoint) => progPoint.key);
 
 		if (!validProgPointKeys.length) {
@@ -105,10 +107,7 @@ export const useActivityFormFields = (
 		}
 
 		if (!form.target_prog_point_key) {
-			if (options.mode === 'create') {
-				form.target_prog_point_key = validProgPointKeys[0];
-			}
-
+			form.target_prog_point_key = validProgPointKeys[0];
 			return;
 		}
 

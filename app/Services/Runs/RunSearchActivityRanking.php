@@ -27,10 +27,15 @@ final class RunSearchActivityRanking
         Cache::forever(self::CACHE_KEY, $counts);
     }
 
+    public function popularityCounts(): array
+    {
+        return Cache::get(self::CACHE_KEY, []);
+    }
+
     public function orderOptions(Collection $options): Collection
     {
         $current = $this->currentContent();
-        $counts = Cache::get(self::CACHE_KEY, []);
+        $counts = $this->popularityCounts();
 
         return $options->sortBy(fn (array $option): array => [
             isset($current[$option['value']]) ? 0 : 1,
@@ -43,7 +48,7 @@ final class RunSearchActivityRanking
     public function orderTrendingActivities(Collection $activities): Collection
     {
         $current = $this->currentContent();
-        $counts = Cache::get(self::CACHE_KEY, []);
+        $counts = $this->popularityCounts();
 
         return $activities->sortBy(fn (array $activity): array => [
             -($counts[$activity['id']] ?? 0),

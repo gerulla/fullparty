@@ -10,6 +10,7 @@ import { localizedValue } from '@/utils/localizedValue'
 import type { RunCardData, RunCardType } from '@/Types/RunCards'
 import { useDateTimeFormat } from '@/composables/useDateTimeFormat'
 import RunCardDetails from '@/components/Runs/RunCardDetails.vue'
+import RunTitleIndicators from '@/components/Runs/RunTitleIndicators.vue'
 
 const props = withDefaults(defineProps<{
     run: RunCardData
@@ -101,7 +102,9 @@ const applicantAvatars = computed(() => (props.run.applicant_avatars ?? []).slic
                     :class="type === 'finder' ? 'min-w-0 flex-1 text-right' : 'text-center'">{{ activityName }}</p>
             </div>
 		</div>
-		<p class="text-md break-words text-default  group-hover/run-card:text-brand-700 dark:group-hover/run-card:text-brand">{{ title }}</p>
+        <p class="text-md break-words text-default group-hover/run-card:text-brand-700 dark:group-hover/run-card:text-brand">
+            {{ title }}<RunTitleIndicators :beginner-friendly="run.beginner_friendly" :recurring="run.is_recurring" />
+        </p>
 		<time :datetime="run.starts_at ?? undefined" :title="displayTimeZoneLabel" class="text-sm text-muted">{{ startsAtLabel }}</time>
         <RunCardDetails v-if="usesDateLayout" :host-name="hostName" :group-host="type === 'finder'" :duration-hours="run.duration_hours"
             :target-progress="targetProgress" />

@@ -368,6 +368,8 @@ export type GroupDiscoveryBadgeMeta = {
 
 export type GroupDashboardActivity = {
 	id: number
+	beginner_friendly: boolean
+	is_recurring: boolean
 	image_urls: string[]
 	activity_type: {
 		id: number | null

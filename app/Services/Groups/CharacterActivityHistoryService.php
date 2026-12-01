@@ -40,6 +40,7 @@ class CharacterActivityHistoryService
                             ->where('character_id', $characterId)->where('attendance_status', ActivitySlotAssignment::STATUS_MISSING));
                 })->orWhereHas('slotAssignments', function (Builder $query) use ($characterId, $eligibleSlot) {
                     $query->where('character_id', $characterId)
+                        ->withoutReleasedPlacements()
                         ->whereIn('attendance_status', [ActivitySlotAssignment::STATUS_ASSIGNED, ActivitySlotAssignment::STATUS_CHECKED_IN, ActivitySlotAssignment::STATUS_LATE])
                         ->where(fn (Builder $query) => $query->whereNull('ended_at')->orWhereColumn('ended_at', '>=', 'activities.starts_at'))
                         ->whereHas('slot', $eligibleSlot);

@@ -1,6 +1,8 @@
 {
     "title": "Start",
     "preview": {
+        "onboarding": "Einführung ausprobieren",
+        "onboarding_local": "Änderungen gelten nur für diese Vorschau.",
         "title": "Vorschau-Steuerung für die Entwicklung",
         "refresh": "Inertia-Aktualisierung",
         "refresh_help": "Startseitendaten neu laden und Ladeplatzhalter anzeigen, ohne die Browserseite neu zu laden.",
@@ -93,6 +95,71 @@
     },
     "welcome": "Willkommen zurück, {name}",
     "welcome_subtitle": "Schön, dich wiederzusehen.",
+    "onboarding_v2": {
+        "welcome": {
+            "title": "Willkommen bei FullParty!",
+            "hint": "Setz dich zu uns. Hier findest du Mitspieler für deine ersten Abenteuer in großer Runde oder eine feste Gruppe für deinen wöchentlichen Reclear.",
+            "start": "Los geht’s"
+        },
+        "profile": {
+            "title": "Gestalte dein Profil",
+            "hint": "Wähle deinen Anzeigenamen, dein Profilbild und dein Banner. Das kannst du auch später erledigen."
+        },
+        "platforms": {
+            "title": "Deine Plattformen",
+            "hint": "Wähle alle Plattformen aus, auf denen du spielst."
+        },
+        "email": {
+            "title": "E-Mail-Benachrichtigungen",
+            "hint": "Möchtest du E-Mails von FullParty zu deinen Runs und Gruppen erhalten?"
+        },
+        "overview": {
+            "title": "Entdecke FullParty",
+            "hint": "Hier findest du Mitspieler und kannst deinen nächsten Run planen."
+        },
+        "next": {
+            "title": "Nächste Schritte",
+            "hint": "Wähle dein nächstes Ziel oder schließe die Einrichtung ab, um hier zu bleiben."
+        },
+        "features": {
+            "groups": {
+                "title": "Gruppen",
+                "hint": "Finde eine Community und sieh dir ihre geplanten Runs an."
+            },
+            "runs": {
+                "title": "Runs",
+                "hint": "Entdecke geplante Runs, bewirb dich und prüfe deinen Platz im Team."
+            },
+            "statics": {
+                "title": "Statics",
+                "hint": "Finde ein festes Team zum Spielen."
+            }
+        },
+        "tba": "In Planung",
+        "actions": {
+            "discord": {
+                "label": "Discord-App verbinden",
+                "hint": "Lass dich in Discord erinnern, wenn du dich für einen Run bereitmachen solltest."
+            },
+            "character": {
+                "label": "Charakter hinzufügen",
+                "hint": "Melde dich mit dem Charakter an, den deine Gruppe im Spiel treffen wird."
+            },
+            "groups": {
+                "label": "Gruppen finden",
+                "hint": "Finde Leute, die deine Lieblingskämpfe angehen, wenn du Zeit zum Spielen hast."
+            }
+        },
+        "receive_email": "Benachrichtigungen per E-Mail erhalten",
+        "email_detail": "Zustellung und Themen kannst du in den Einstellungen ändern.",
+        "change_photo": "Foto ändern",
+        "change_cover": "Banner ändern",
+        "skip": "Überspringen",
+        "complete": "Abschließen",
+        "name_required": "Gib einen Anzeigenamen ein oder überspringe diesen Schritt.",
+        "stale": "Deine Einrichtung wurde geändert. Lade die Seite neu, um fortzufahren.",
+        "retry": "Dieser Schritt konnte nicht gespeichert werden. Bitte versuche es erneut."
+    },
     "onboarding": {
         "title": "Willkommen bei FullParty",
         "eyebrow": "Einrichtung",
@@ -287,6 +354,10 @@
             "connected_discord": {
                 "title": "Discord-App verbinden",
                 "description": "Erhalte Erinnerungen und Gruppenupdates in Discord."
+            },
+            "platforms": {
+                "title": "Plattformen auswählen",
+                "description": "Wähle die Plattformen, auf denen du spielst."
             },
             "notification_preferences_reviewed": {
                 "title": "Benachrichtigungseinstellungen prüfen",

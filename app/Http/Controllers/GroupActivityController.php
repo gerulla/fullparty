@@ -2,43 +2,40 @@
 
 namespace App\Http\Controllers;
 
-use App\DTOs\QuotaCheck;
 use App\Http\Controllers\Concerns\InteractsWithGroupActivityAttendees;
 use App\Http\Resources\GroupQuickCreateShortcutResource;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
-use App\Models\ActivitySlotCompositionHint;
 use App\Models\ActivityType;
 use App\Models\ActivityTypeVersion;
 use App\Models\Character;
-use App\Models\CharacterClass;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Services\Auth\GuestAccountSession;
-use App\Services\Groups\ActivityCancellationService;
+use App\Services\Characters\ParticipationVerification;
 use App\Services\Groups\ActivityIndexItemSerializer;
 use App\Services\Groups\ActivityRosterSummaryPresetBuilder;
-use App\Services\Groups\ActivitySlotBench;
 use App\Services\Groups\ActivitySlotFieldDefinitionBuilder;
 use App\Services\Groups\ActivitySlotSerializer;
 use App\Services\Groups\GroupActivityAuditService;
 use App\Services\Groups\GuestSlotRegistration;
+use App\Services\Groups\RecurringRunSchedule;
+use App\Services\Groups\RemoveScheduledRuns;
+use App\Services\Groups\RunCreationCatalog;
+use App\Services\Groups\ScheduleActivity;
+use App\Services\Groups\UpdateActivityDetails;
 use App\Services\Integrations\DiscordGuildRunsChangedService;
 use App\Services\Lodestone\LodestoneCharacterSearchService;
 use App\Services\Notifications\AssignmentNotificationService;
-use App\Services\Notifications\GroupUpdateNotificationService;
-use App\Services\Quotas\QuotaService;
 use App\Services\Runs\RunAccessService;
 use App\Services\Runs\RunBookmarkState;
 use App\Services\Runs\RunOverviewParticipation;
-use App\Services\Characters\ParticipationVerification;
-use App\Support\ActivityCompositionPresets;
 use App\Support\Input\RequestTextInputSanitizer;
-use App\Support\Quotas\QuotaKey;
 use App\Support\Seo\ServerMeta;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -53,11 +50,8 @@ class GroupActivityController extends Controller
 
     public function __construct(
         private readonly GroupActivityAuditService $activityAuditService,
-        private readonly ActivityCancellationService $activityCancellationService,
-        private readonly GroupUpdateNotificationService $groupUpdateNotificationService,
         private readonly RequestTextInputSanitizer $requestTextInputSanitizer,
         private readonly ServerMeta $serverMeta,
-        private readonly QuotaService $quotaService,
         private readonly DiscordGuildRunsChangedService $discordRunsChanged,
         private readonly RunAccessService $runAccess,
     ) {}
@@ -165,18 +159,38 @@ class GroupActivityController extends Controller
         )->withViewData('serverMeta', $this->serverMeta->activity($group, $activity));
     }
 
-    public function create(Request $request, Group $group): Response
+    public function create(Request $request, Group $group, RunCreationCatalog $catalog): Response
     {
         $group->loadMissing('memberships.user');
         $this->authorizeModeratorAccess($group);
 
-        return Inertia::render('Dashboard/Groups/Activities/Create', [
+        $page = $request->boolean('legacy') ? 'Create' : 'CreateRun';
+
+        return Inertia::render("Dashboard/Groups/Activities/{$page}", [
             'group' => $this->buildDashboardGroupPayload($group),
-            'activityTypes' => $this->availableActivityTypesForForm(),
-            'organizerCharacters' => $this->organizerCharactersForUserIds($this->moderatorUserIds($group)),
+            'activityTypes' => $page === 'Create' ? $this->availableActivityTypesForForm()
+                : $catalog->suggested($group)->map(fn (ActivityType $type) => $this->serializeActivityTypeForForm($type, $type->currentPublishedVersion)),
+            'difficulties' => ActivityType::DIFFICULTIES,
+            'recurrenceLookahead' => RecurringRunSchedule::OCCURRENCES_AHEAD,
+            'maxFixedOccurrences' => RecurringRunSchedule::MAX_FIXED_OCCURRENCES,
+            'organizerCharacters' => $this->organizerCharactersForUserIds($this->moderatorUserIds($group), preferredUserId: $request->user()->id),
             'activityOptions' => $this->activityOptionsForForm(),
             'prefilledStartsAt' => $this->normalizePrefilledStartsAt($request->query('starts_at')),
         ]);
+    }
+
+    public function searchEncounters(Request $request, Group $group, RunCreationCatalog $catalog): JsonResponse
+    {
+        $this->authorizeModeratorAccess($group);
+        $input = $request->validate([
+            'q' => ['nullable', 'required_without:difficulty', 'string', 'max:100'],
+            'difficulty' => ['nullable', Rule::in(ActivityType::DIFFICULTIES)],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
+        ]);
+        $matches = $catalog->search($input['q'] ?? '', $input['difficulty'] ?? null, (int) ($input['page'] ?? 1));
+        $matches->through(fn (ActivityType $type) => $this->serializeActivityTypeForForm($type, $type->currentPublishedVersion));
+
+        return response()->json(['activities' => $matches->items(), 'hasMore' => $matches->hasMorePages()]);
     }
 
     public function edit(Group $group, Activity $activity): Response
@@ -189,6 +203,7 @@ class GroupActivityController extends Controller
         $activity->load([
             'activityType',
             'activityTypeVersion',
+            'organizer:id,name',
             'organizerCharacter.user',
         ]);
 
@@ -201,6 +216,8 @@ class GroupActivityController extends Controller
                 'activity_type_id' => $activity->activity_type_id,
                 'title' => $activity->title,
                 'status' => $activity->status,
+                'is_recurring' => $activity->activity_series_id !== null,
+                'organizer_name' => $activity->organizer?->name,
                 'notes' => $activity->notes,
                 'starts_at' => $activity->starts_at?->setTimezone('UTC')->format('Y-m-d\TH:i'),
                 'duration_hours' => $activity->duration_hours,
@@ -217,7 +234,7 @@ class GroupActivityController extends Controller
                 'organized_by_character_id' => $activity->organized_by_character_id,
             ],
             'activityTypes' => $activityType ? [$this->serializeActivityTypeForForm($activityType, $activity->activityTypeVersion)] : [],
-            'organizerCharacters' => $this->organizerCharactersForUserIds($this->moderatorUserIds($group)),
+            'organizerCharacters' => $this->organizerCharactersForUserIds($this->moderatorUserIds($group), $activity->organized_by_character_id),
             'activityOptions' => $this->activityOptionsForForm(),
         ]);
     }
@@ -267,14 +284,18 @@ class GroupActivityController extends Controller
         ]);
     }
 
-    public function store(Request $request, Group $group): RedirectResponse
+    public function store(Request $request, Group $group, RecurringRunSchedule $schedule): RedirectResponse
     {
         $group->loadMissing('memberships');
         $this->authorizeModeratorAccess($group);
         $this->sanitizeActivityInput($request);
 
-        $validated = $request->validate($this->rules($group));
-        $validated = $this->normalizeAndValidateOrganizerCharacter($validated);
+        $validated = $request->validate($this->rules());
+        $validated = $this->normalizeAndValidateOrganizerCharacter($validated, $group);
+        $creator = $request->user();
+        if ($request->missing('organized_by_character_id') && (int) ($validated['organized_by_user_id'] ?? $creator->id) === $creator->id) {
+            $validated['organized_by_character_id'] = $creator->primaryCharacter?->id;
+        }
         $validated = $this->normalizeAndValidateStartsAt($validated);
 
         $activityType = ActivityType::query()
@@ -291,51 +312,28 @@ class GroupActivityController extends Controller
 
         $isPublic = $validated['is_public'] ?? true;
 
-        $quotaChecks = [
-            new QuotaCheck(QuotaKey::FUTURE_RUNS, $group),
-            new QuotaCheck(QuotaKey::RUNS_PER_DAY, $group, [
-                'starts_at' => $validated['starts_at'] ?? null,
-            ]),
-        ];
-
-        $activity = $this->quotaService->run($quotaChecks, function () use ($group, $activityType, $activityTypeVersion, $validated, $isPublic) {
-            $activity = $group->activities()->create([
-                'activity_type_id' => $activityType->id,
-                'activity_type_version_id' => $activityTypeVersion->id,
-                'organized_by_user_id' => $validated['organized_by_user_id'] ?? auth()->id(),
-                'organized_by_character_id' => $validated['organized_by_character_id'] ?? null,
-                'status' => $validated['status'],
-                'title' => $validated['title'] ?? null,
-                'description' => $validated['description'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-                'starts_at' => $validated['starts_at'] ?? null,
-                'duration_hours' => $validated['duration_hours'] ?? Activity::DEFAULT_DURATION_HOURS,
-                'datacenter' => $validated['datacenter'] ?? $group->datacenter,
-                'intensity' => $validated['intensity'] ?? Activity::INTENSITY_CASUAL,
-                'min_item_level' => array_key_exists('min_item_level', $validated)
-                    ? $validated['min_item_level']
-                    : $activityTypeVersion->default_min_item_level,
-                'beginner_friendly' => $validated['beginner_friendly'] ?? false,
-                'run_style' => $validated['run_style'] ?? Activity::RUN_STYLE_PROGRESSION,
-                'target_prog_point_key' => $validated['target_prog_point_key'] ?? null,
-                'is_public' => $isPublic,
-                'needs_application' => $validated['needs_application'] ?? true,
-                'allow_guest_applications' => $isPublic && ($validated['allow_guest_applications'] ?? false),
-                'secret_key' => null,
-            ]);
-
-            $this->materializeSlots($activity, $activityTypeVersion);
-            $this->materializeProgressMilestones($activity, $activityTypeVersion);
-            $this->activityAuditService->logActivityCreated($activity, auth()->user());
-
-            return $activity;
-        });
-
-        $this->discordRunsChanged->notifyChanged($activity);
-        $this->groupUpdateNotificationService->notifyRunCreated(
-            $activity->fresh('group'),
-            auth()->user(),
-        );
+        $schedule->create($group, $activityTypeVersion, $creator, [
+            'organized_by_user_id' => $validated['organized_by_user_id'] ?? auth()->id(),
+            'organized_by_character_id' => $validated['organized_by_character_id'] ?? null,
+            'status' => $validated['status'],
+            'title' => $validated['title'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+            'starts_at' => $validated['starts_at'] ?? null,
+            'duration_hours' => $validated['duration_hours'] ?? Activity::DEFAULT_DURATION_HOURS,
+            'datacenter' => $validated['datacenter'] ?? $group->datacenter,
+            'intensity' => $validated['intensity'] ?? Activity::INTENSITY_CASUAL,
+            'min_item_level' => array_key_exists('min_item_level', $validated)
+                ? $validated['min_item_level']
+                : $activityTypeVersion->default_min_item_level,
+            'beginner_friendly' => $validated['beginner_friendly'] ?? false,
+            'run_style' => $validated['run_style'] ?? Activity::RUN_STYLE_PROGRESSION,
+            'target_prog_point_key' => $validated['target_prog_point_key'] ?? null,
+            'is_public' => $isPublic,
+            'needs_application' => $validated['needs_application'] ?? true,
+            'allow_guest_applications' => $isPublic && ($validated['allow_guest_applications'] ?? false),
+        ], $validated['frequency'] ?? null, $validated['occurrences'] ?? null, $validated['recurrence_timezone'] ?? 'UTC',
+            $validated['scheduled_ahead'] ?? null, $validated['auto_schedule'] ?? false);
 
         return redirect()
             ->route('groups.dashboard.activities.index', $group)
@@ -355,7 +353,7 @@ class GroupActivityController extends Controller
         ]);
     }
 
-    public function update(Request $request, Group $group, Activity $activity): RedirectResponse
+    public function update(Request $request, Group $group, Activity $activity, UpdateActivityDetails $details): RedirectResponse
     {
         $group->loadMissing('memberships');
         $this->authorizeModeratorAccess($group);
@@ -363,120 +361,12 @@ class GroupActivityController extends Controller
         $this->ensureActivityIsMutable($activity);
         $this->sanitizeActivityInput($request);
 
-        $validated = $request->validate($this->rules($group, false, true));
-        $this->runAccess->validateUnchangedSettings($activity, $validated);
-        $validated = $this->normalizeAndValidateOrganizerCharacter($validated);
+        $validated = $request->validate($this->rules(false, true));
+        $validated = $this->normalizeAndValidateOrganizerCharacter($validated, $group, $activity);
         $validated = $this->normalizeAndValidateStartsAt($validated);
 
-        $activityTypeVersion = null;
-
-        if ($activity->activityTypeVersion) {
-            $activityTypeVersion = $activity->activityTypeVersion;
-        }
-
-        $validated = $this->normalizeAndValidateTargetProgPoint($validated, $activityTypeVersion);
-
-        $original = $activity->only([
-            'organized_by_user_id',
-            'organized_by_character_id',
-            'title',
-            'description',
-            'notes',
-            'starts_at',
-            'duration_hours',
-            'datacenter',
-            'intensity',
-            'min_item_level',
-            'beginner_friendly',
-            'run_style',
-            'target_prog_point_key',
-            'is_public',
-            'needs_application',
-            'allow_guest_applications',
-        ]);
-
-        $nextStartsAt = $validated['starts_at'] ?? $activity->starts_at;
-        $updateActivity = function () use ($activity, $validated, $nextStartsAt): void {
-            $activity->update([
-                'organized_by_user_id' => $validated['organized_by_user_id'] ?? $activity->organized_by_user_id,
-                'organized_by_character_id' => array_key_exists('organized_by_character_id', $validated)
-                    ? $validated['organized_by_character_id']
-                    : $activity->organized_by_character_id,
-                'title' => $validated['title'] ?? $activity->title,
-                'description' => $validated['description'] ?? $activity->description,
-                'notes' => $validated['notes'] ?? $activity->notes,
-                'starts_at' => $nextStartsAt,
-                'duration_hours' => $validated['duration_hours'] ?? $activity->duration_hours,
-                'datacenter' => $validated['datacenter'] ?? $activity->datacenter,
-                'intensity' => $validated['intensity'] ?? $activity->intensity,
-                'min_item_level' => array_key_exists('min_item_level', $validated)
-                    ? $validated['min_item_level']
-                    : $activity->min_item_level,
-                'beginner_friendly' => $validated['beginner_friendly'] ?? $activity->beginner_friendly,
-                'run_style' => $validated['run_style'] ?? $activity->run_style,
-                'target_prog_point_key' => array_key_exists('target_prog_point_key', $validated)
-                    ? $validated['target_prog_point_key']
-                    : $activity->target_prog_point_key,
-                'needs_application' => $validated['needs_application'] ?? $activity->needs_application,
-                'secret_key' => null,
-            ]);
-        };
-
-        $scheduledDayChanged = $this->quotaService->runDay($group, $activity->starts_at)
-            !== $this->quotaService->runDay($group, $nextStartsAt);
-
-        if ($scheduledDayChanged && $nextStartsAt !== null) {
-            $this->quotaService->run([
-                new QuotaCheck(QuotaKey::RUNS_PER_DAY, $group, [
-                    'starts_at' => $nextStartsAt,
-                    'exclude_activity_id' => $activity->id,
-                ]),
-            ], $updateActivity);
-        } else {
-            $updateActivity();
-        }
-
-        $changes = [];
-
-        foreach ([
-            'organized_by_user_id',
-            'organized_by_character_id',
-            'title',
-            'description',
-            'notes',
-            'starts_at',
-            'duration_hours',
-            'datacenter',
-            'intensity',
-            'min_item_level',
-            'beginner_friendly',
-            'run_style',
-            'target_prog_point_key',
-            'is_public',
-            'needs_application',
-            'allow_guest_applications',
-        ] as $field) {
-            $old = $original[$field] ?? null;
-            $new = $activity->{$field};
-
-            if ($field === 'starts_at') {
-                $old = $old?->toIso8601String();
-                $new = $new?->toIso8601String();
-            }
-
-            if ($old !== $new) {
-                $changes[$field] = [
-                    'old' => $old,
-                    'new' => $new,
-                ];
-            }
-        }
-
-        $this->activityAuditService->logActivityUpdated($activity, auth()->user(), $changes);
-
-        if ($changes !== []) {
-            $this->discordRunsChanged->notifyChanged($activity);
-        }
+        $validated = $this->normalizeAndValidateTargetProgPoint($validated, $activity->activityTypeVersion);
+        $details->update($group, $activity, $request->user(), $validated);
 
         return redirect()
             ->route('groups.dashboard.activities.show', [
@@ -486,56 +376,32 @@ class GroupActivityController extends Controller
             ->with('success', 'activity_updated');
     }
 
-    public function destroy(Group $group, Activity $activity): RedirectResponse
+    public function destroy(Request $request, Group $group, Activity $activity, RemoveScheduledRuns $removal): RedirectResponse
     {
         $group->loadMissing('memberships');
         $this->authorizeModeratorAccess($group);
         $this->ensureActivityBelongsToGroup($group, $activity);
-        $this->ensureActivityCanBeDeleted($activity);
-
-        $this->activityAuditService->logActivityDeleted($group, $activity, auth()->user());
-        $activity->delete();
-        $this->discordRunsChanged->notifyChanged($activity);
+        $request->validate(['include_following' => ['sometimes', 'boolean']]);
+        $removal->remove($activity, $request->user(), delete: true, following: $request->boolean('include_following'));
 
         return redirect()
             ->route('groups.dashboard.activities.index', $group)
             ->with('success', 'activity_deleted');
     }
 
-    public function cancel(Request $request, Group $group, Activity $activity): RedirectResponse
+    public function cancel(Request $request, Group $group, Activity $activity, RemoveScheduledRuns $removal): RedirectResponse
     {
         $group->loadMissing('memberships');
         $this->authorizeModeratorAccess($group);
         $this->ensureActivityBelongsToGroup($group, $activity);
-        $this->ensureActivityCanBeCancelled($activity);
         $this->requestTextInputSanitizer->sanitize($request, [], ['reason']);
 
         $validated = $request->validate([
             'reason' => ['sometimes', 'nullable', 'string', 'max:'.ActivityApplication::REVIEW_REASON_MAX_LENGTH],
+            'include_following' => ['sometimes', 'boolean'],
         ]);
-
-        $previousStatus = $activity->status;
-        $reason = filled($validated['reason'] ?? null)
-            ? trim((string) $validated['reason'])
-            : null;
-
-        $this->activityCancellationService->cancel($activity, auth()->user(), $reason);
-
-        $changes = [
-            'status' => [
-                'old' => $previousStatus,
-                'new' => Activity::STATUS_CANCELLED,
-            ],
-        ];
-
-        if ($reason !== null) {
-            $changes['review_reason'] = [
-                'old' => null,
-                'new' => $reason,
-            ];
-        }
-
-        $this->activityAuditService->logActivityUpdated($activity, auth()->user(), $changes);
+        $removal->remove($activity, $request->user(), delete: false, following: $request->boolean('include_following'),
+            reason: filled($validated['reason'] ?? null) ? trim($validated['reason']) : null);
 
         return redirect()
             ->route('groups.dashboard.activities.show', [
@@ -545,32 +411,12 @@ class GroupActivityController extends Controller
             ->with('success', 'activity_cancelled');
     }
 
-    public function schedule(Group $group, Activity $activity): RedirectResponse
+    public function schedule(Group $group, Activity $activity, ScheduleActivity $scheduling): RedirectResponse
     {
         $group->loadMissing('memberships');
         $this->authorizeModeratorAccess($group);
         $this->ensureActivityBelongsToGroup($group, $activity);
-        $this->ensureActivityCanBeScheduled($activity);
-
-        $previousStatus = $activity->status;
-
-        $activity->update([
-            'status' => Activity::STATUS_SCHEDULED,
-        ]);
-
-        $this->discordRunsChanged->notifyChanged($activity);
-
-        $this->groupUpdateNotificationService->notifyRunScheduled(
-            $activity->fresh('group'),
-            auth()->user(),
-        );
-
-        $this->activityAuditService->logActivityUpdated($activity, auth()->user(), [
-            'status' => [
-                'old' => $previousStatus,
-                'new' => Activity::STATUS_SCHEDULED,
-            ],
-        ]);
+        $scheduling->schedule($activity, auth()->user());
 
         return redirect()
             ->route('groups.dashboard.activities.show', [
@@ -621,23 +467,13 @@ class GroupActivityController extends Controller
     /**
      * @return array<string, array<int, ValidationRule|string>>
      */
-    private function rules(Group $group, bool $requireActivityType = true, bool $isUpdate = false): array
+    private function rules(bool $requireActivityType = true, bool $isUpdate = false): array
     {
-        $moderatorIds = $group->memberships
-            ->filter(fn (GroupMembership $membership) => in_array($membership->role, [
-                GroupMembership::ROLE_OWNER,
-                GroupMembership::ROLE_ADMIN,
-                GroupMembership::ROLE_MODERATOR,
-            ], true))
-            ->pluck('user_id')
-            ->all();
-
         $rules = [
             'organized_by_user_id' => [
                 'sometimes',
                 'nullable',
                 'integer',
-                Rule::in($moderatorIds),
             ],
             'organized_by_character_id' => [
                 'sometimes',
@@ -674,6 +510,20 @@ class GroupActivityController extends Controller
             'allow_guest_applications' => ['sometimes', 'boolean'],
         ];
 
+        if (! $isUpdate) {
+            $rules['frequency'] = ['nullable', Rule::in(RecurringRunSchedule::FREQUENCIES)];
+            $rules['recurrence'] = ['exclude_without:frequency', 'required_with:frequency', Rule::in(['count', 'ongoing'])];
+            $rules['occurrences'] = ['exclude_unless:recurrence,count', 'required', 'integer', 'min:2', 'max:'.RecurringRunSchedule::MAX_FIXED_OCCURRENCES];
+            $rules['scheduled_ahead'] = ['exclude_without:frequency', 'integer', 'min:0',
+                'max:'.RecurringRunSchedule::MAX_FIXED_OCCURRENCES,
+                Rule::when(fn ($input) => $input->recurrence === 'count', ['lte:occurrences'], ['max:'.RecurringRunSchedule::OCCURRENCES_AHEAD]),
+                Rule::when(fn ($input) => $input->status === Activity::STATUS_DRAFT, ['max:0'], ['min:1']),
+            ];
+            $rules['auto_schedule'] = ['exclude_without:scheduled_ahead', 'exclude_if:scheduled_ahead,0', 'boolean'];
+            $rules['recurrence_timezone'] = ['required_with:frequency', 'nullable', 'timezone'];
+            $rules['starts_at'] = ['required_with:frequency', 'nullable', 'date_format:Y-m-d\TH:i'];
+        }
+
         $rules['activity_type_id'] = $requireActivityType
             ? ['required', 'integer', 'exists:activity_types,id']
             : ['prohibited'];
@@ -685,27 +535,41 @@ class GroupActivityController extends Controller
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
-    private function normalizeAndValidateOrganizerCharacter(array $validated): array
+    private function normalizeAndValidateOrganizerCharacter(array $validated, Group $group, ?Activity $current = null): array
     {
-        $characterId = $validated['organized_by_character_id'] ?? null;
-
-        if (! $characterId) {
+        if (! array_key_exists('organized_by_user_id', $validated) && ! array_key_exists('organized_by_character_id', $validated)) {
             return $validated;
         }
 
-        $character = Character::query()->find($characterId);
+        $organizerId = isset($validated['organized_by_user_id'])
+            ? (int) $validated['organized_by_user_id']
+            : ($current ? $current->organized_by_user_id : auth()->id());
+        $sameHost = $current && $organizerId === $current->organized_by_user_id;
+        $characterId = array_key_exists('organized_by_character_id', $validated)
+            ? $validated['organized_by_character_id']
+            : ($sameHost ? $current->organized_by_character_id : null);
 
-        if (! $character) {
-            abort(422, __('errors.organizer_character_invalid'));
+        // A membership change does not invalidate the host already recorded on this run.
+        if ($sameHost && (int) $characterId === (int) $current->organized_by_character_id) {
+            unset($validated['organized_by_user_id'], $validated['organized_by_character_id']);
+
+            return $validated;
         }
 
-        $organizerUserId = $validated['organized_by_user_id'] ?? auth()->id();
+        if ($characterId && ! isset($validated['organized_by_user_id'])) {
+            $organizerId = auth()->id();
+        }
 
-        if ($character->user_id !== (int) $organizerUserId) {
+        validator(['organized_by_user_id' => $organizerId], [
+            'organized_by_user_id' => [Rule::in($this->moderatorUserIds($group))],
+        ])->validate();
+
+        if ($characterId && ! Character::query()->whereKey($characterId)->where('user_id', $organizerId)->exists()) {
             abort(422, __('errors.organizer_character_owner'));
         }
 
-        $validated['organized_by_user_id'] = $organizerUserId;
+        $validated['organized_by_user_id'] = $organizerId;
+        $validated['organized_by_character_id'] = $characterId;
 
         return $validated;
     }
@@ -824,160 +688,6 @@ class GroupActivityController extends Controller
             ->all();
     }
 
-    private function materializeSlots(Activity $activity, ActivityTypeVersion $activityTypeVersion): void
-    {
-        $slotDefinitions = $activityTypeVersion->slot_schema ?? [];
-        $groups = $activityTypeVersion->layout_schema['groups'] ?? [];
-        $benchSize = max(0, (int) ($activityTypeVersion->bench_size ?? 0));
-        $sortOrder = 1;
-
-        foreach ($groups as $groupDefinition) {
-            $groupKey = (string) ($groupDefinition['key'] ?? 'group');
-            $groupLabel = is_array($groupDefinition['label'] ?? null) ? $groupDefinition['label'] : ['en' => $groupKey];
-            $size = max(1, (int) ($groupDefinition['size'] ?? 1));
-            $compositionHints = $this->compositionHintsByPosition($groupDefinition);
-
-            for ($position = 1; $position <= $size; $position++) {
-                $slot = $activity->slots()->create([
-                    'slot_kind' => ActivitySlot::SLOT_KIND_ROSTER,
-                    'group_key' => $groupKey,
-                    'group_label' => $groupLabel,
-                    'slot_key' => sprintf('%s-slot-%d', $groupKey, $position),
-                    'slot_label' => ['en' => sprintf('%s %d', $groupLabel['en'] ?? $groupKey, $position)],
-                    'position_in_group' => $position,
-                    'sort_order' => $sortOrder,
-                ]);
-
-                foreach ($slotDefinitions as $fieldDefinition) {
-                    $slot->fieldValues()->create([
-                        'field_key' => (string) ($fieldDefinition['key'] ?? ''),
-                        'field_label' => is_array($fieldDefinition['label'] ?? null) ? $fieldDefinition['label'] : ['en' => (string) ($fieldDefinition['key'] ?? '')],
-                        'field_type' => (string) ($fieldDefinition['type'] ?? 'text'),
-                        'source' => $fieldDefinition['source'] ?? null,
-                        'value' => null,
-                    ]);
-                }
-
-                $this->materializeCompositionHints($slot, $compositionHints->get($position, []));
-
-                $sortOrder++;
-            }
-        }
-
-        for ($position = 1; $position <= $benchSize; $position++) {
-            $activity->slots()->create([
-                'slot_kind' => ActivitySlot::SLOT_KIND_BENCH,
-                'group_key' => ActivitySlotBench::GROUP_KEY,
-                'group_label' => ['en' => 'Bench'],
-                'slot_key' => sprintf('%s-slot-%d', ActivitySlotBench::GROUP_KEY, $position),
-                'slot_label' => ['en' => sprintf('Bench %d', $position)],
-                'position_in_group' => $position,
-                'sort_order' => $sortOrder,
-            ]);
-
-            $sortOrder++;
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $groupDefinition
-     * @return Collection<int, array<int, array<string, mixed>>>
-     */
-    private function compositionHintsByPosition(array $groupDefinition): Collection
-    {
-        return collect($groupDefinition['composition_hints'] ?? [])
-            ->filter(fn ($hint): bool => is_array($hint))
-            ->mapWithKeys(function (array $hint): array {
-                $position = (int) ($hint['position'] ?? 0);
-
-                if ($position < 1) {
-                    return [];
-                }
-
-                return [$position => is_array($hint['accepts'] ?? null) ? $hint['accepts'] : []];
-            });
-    }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $accepts
-     */
-    private function materializeCompositionHints(ActivitySlot $slot, array $accepts): void
-    {
-        foreach (array_values($accepts) as $index => $accept) {
-            if (! is_array($accept)) {
-                continue;
-            }
-
-            $type = (string) ($accept['type'] ?? '');
-            $key = (string) ($accept['key'] ?? '');
-
-            if ($key === '' || ! in_array($type, [ActivitySlotCompositionHint::TYPE_ROLE, ActivitySlotCompositionHint::TYPE_CLASS], true)) {
-                continue;
-            }
-
-            $characterClass = $type === ActivitySlotCompositionHint::TYPE_CLASS
-                ? $this->resolveCharacterClassHint($key)
-                : null;
-
-            $slot->compositionHints()->create([
-                'hint_type' => $type,
-                'hint_key' => $key,
-                'role_key' => $type === ActivitySlotCompositionHint::TYPE_ROLE
-                    ? $key
-                    : $this->roleKeyForCharacterClassHint($characterClass),
-                'character_class_id' => $characterClass?->id,
-                'sort_order' => $index + 1,
-            ]);
-        }
-    }
-
-    private function resolveCharacterClassHint(string $key): ?CharacterClass
-    {
-        static $classesByShorthand = null;
-
-        $classesByShorthand ??= CharacterClass::query()
-            ->get(['id', 'name', 'shorthand', 'role'])
-            ->keyBy(fn (CharacterClass $characterClass): string => strtolower($characterClass->shorthand));
-
-        return $classesByShorthand->get(strtolower($key));
-    }
-
-    private function roleKeyForCharacterClassHint(?CharacterClass $characterClass): ?string
-    {
-        if (! $characterClass) {
-            return null;
-        }
-
-        $role = strtolower($characterClass->role);
-
-        if ($role === ActivityCompositionPresets::ROLE_TANK) {
-            return ActivityCompositionPresets::ROLE_TANK;
-        }
-
-        if ($role === ActivityCompositionPresets::ROLE_HEALER) {
-            return ActivityCompositionPresets::ROLE_HEALER;
-        }
-
-        return ActivityCompositionPresets::ROLE_DPS;
-    }
-
-    private function materializeProgressMilestones(Activity $activity, ActivityTypeVersion $activityTypeVersion): void
-    {
-        $milestones = $activityTypeVersion->progress_schema['milestones'] ?? [];
-
-        foreach ($milestones as $index => $milestoneDefinition) {
-            $activity->progressMilestones()->create([
-                'milestone_key' => (string) ($milestoneDefinition['key'] ?? ('milestone-'.($index + 1))),
-                'milestone_label' => is_array($milestoneDefinition['label'] ?? null) ? $milestoneDefinition['label'] : ['en' => (string) ($milestoneDefinition['key'] ?? 'Milestone')],
-                'sort_order' => (int) ($milestoneDefinition['order'] ?? $index + 1),
-                'kills' => 0,
-                'best_progress_percent' => null,
-                'source' => null,
-                'notes' => null,
-            ]);
-        }
-    }
-
     private function authorizeModeratorAccess(Group $group): void
     {
         if (! $group->hasModeratorAccess(auth()->id())) {
@@ -992,30 +702,9 @@ class GroupActivityController extends Controller
         }
     }
 
-    private function ensureActivityCanBeCancelled(Activity $activity): void
-    {
-        if (! $activity->canBeCancelled()) {
-            abort(403);
-        }
-    }
-
-    private function ensureActivityCanBeDeleted(Activity $activity): void
-    {
-        if (! $activity->canBeDeleted()) {
-            abort(403);
-        }
-    }
-
     private function ensureActivityCanBeMarkedAssigned(Activity $activity): void
     {
         if (! $activity->canBeMarkedAssigned()) {
-            abort(403);
-        }
-    }
-
-    private function ensureActivityCanBeScheduled(Activity $activity): void
-    {
-        if (! $activity->canBeScheduled()) {
             abort(403);
         }
     }
@@ -1068,11 +757,16 @@ class GroupActivityController extends Controller
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    private function organizerCharactersForUserIds(array $userIds)
+    private function organizerCharactersForUserIds(array $userIds, ?int $currentCharacterId = null, ?int $preferredUserId = null)
     {
         return Character::query()
             ->with('user:id,name')
             ->whereIn('user_id', $userIds)
+            ->when($currentCharacterId, fn ($query) => $query->orWhere('id', $currentCharacterId))
+            ->when($preferredUserId, fn ($query) => $query->orderByRaw(
+                'CASE WHEN user_id = ? AND is_primary THEN 0 WHEN user_id = ? THEN 1 ELSE 2 END',
+                [$preferredUserId, $preferredUserId],
+            ))
             ->orderBy('name')
             ->get()
             ->map(fn (Character $character) => [

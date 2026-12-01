@@ -6,7 +6,7 @@ return [
     'guest_session_expired' => 'Cette session invitée a pris fin. Rouvrez la page dans le navigateur utilisé pour votre inscription.',
     'guest_character_now_linked' => 'Un personnage de ce compte invité a depuis été associé à un compte FullParty. La récupération n’a pas pu aboutir.',
     'guest_character_linked' => 'Ce personnage est associé à un compte FullParty. Connectez-vous pour l’utiliser.',
-    'run_access_settings_locked' => 'Le public et l’accès des invités sont définis à la création du run. Créez ou dupliquez un run pour utiliser d’autres paramètres.',
+    'run_access_settings_locked' => 'Le public et l’accès des invités ne peuvent être modifiés que si le run est encore un brouillon.',
     'image_dimensions_exceeded' => 'Les images ne doivent pas dépasser :dimension pixels par côté et :megapixels mégapixels au total.',
     'this_application_cannot_be_withdrawn' => 'Cette candidature ne peut pas être retirée.',
     'an_english_activity_type_name_is_required' => 'Un nom anglais est requis pour le type d’activité.',

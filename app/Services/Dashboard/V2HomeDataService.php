@@ -377,6 +377,7 @@ final class V2HomeDataService
 
         return [
             ...$this->serializeRun($activity),
+            'is_recurring' => $activity->activity_series_id !== null,
             'image_urls' => $activity->cardImageUrls(),
             'group' => [
                 ...$this->serializeGroup($group),

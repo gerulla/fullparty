@@ -1,4 +1,34 @@
 {
+    "repeats": {
+        "scheduled_runs": "{count} scheduled",
+        "draft_runs": "{count} draft | {count} drafts",
+        "calendar_window": "The first {count} runs appear now. Later dates are added automatically as the series progresses.",
+        "title": "Recurring Run",
+        "frequency": "Repeat",
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "fortnightly": "Every two weeks",
+        "monthly": "Monthly",
+        "ends": "Series ends",
+        "count": "After a number of runs",
+        "ongoing": "Until stopped",
+        "number": "Number of runs",
+        "count_help": "Choose 2–{max} runs, including the first. For a longer series, choose Until stopped.",
+        "schedule_ahead": "Runs to schedule now",
+        "auto_disabled_help": "Schedule at least one run to enable automatic scheduling.",
+        "all_drafts": "All drafts",
+        "scheduled_count": "{count} of {total} scheduled",
+        "auto_schedule": "Automatically schedule the next draft",
+        "auto_help": "Once a day, after a run’s start time passes, the earliest future draft opens to keep this many runs scheduled.",
+        "daily_scheduling": "Automatic daily scheduling",
+        "manual_scheduling": "Manual scheduling",
+        "monthly_help": "Shorter months use their last day, then the schedule returns to the original day.",
+        "total": "{count} runs",
+        "scope": "Apply to",
+        "single": "This run only",
+        "following": "This and all future runs",
+        "delete_help": "Future drafts and scheduled runs will be deleted. Published runs will be cancelled."
+    },
     "activity_type_filter": {
         "label": "Activity type",
         "all": "All activity types"
@@ -156,21 +186,23 @@
         "summary_subtitle": "A quick read on the basics before the full management tools land.",
         "edit": "Edit Run",
         "duplicate_run": "Duplicate Run",
+        "recurring_options": "Recurring Options",
         "mark_raid_leaders": "Mark Raid Leaders",
         "duplicate": {
             "title": "Duplicate Run",
-            "description": "Create a new run with the same setup and roster.",
+            "description": "The copy inherits this run’s audience and guest access. You can change both while the copy is a draft.",
             "name": "Run name",
             "date": "New date",
             "time": "New start time",
-            "server_time_hint": "Times use Server Time (ST).",
             "create_as_planned": "Create as planned",
             "draft_help": "The duplicate remains visible only to moderators until it is planned.",
             "planned_help": "The duplicate joins the group schedule, but its roster remains unpublished.",
+            "copy_roster": "Copy main roster assignments",
             "copy_bench": "Copy bench assignments",
             "copy_fill_ins": "Copy fill-in assignments",
             "assignment_count": "{count} assigned",
-            "roster_summary": "{count} main roster assignments will be copied",
+            "roster_summary": "One assignment will be copied | {count} assignments will be copied",
+            "empty_roster": "The new run will start with empty slots",
             "reset_notice": "Applications, attendance, Party Finder details, completion progress, and previous notifications are not copied.",
             "action": "Duplicate Run",
             "success_title": "Run duplicated",
@@ -219,6 +251,7 @@
             "fill_in_create_failed": "Unable to add a fill-in slot.",
             "fill_in_party_update_failed": "Unable to update the fill-in party.",
             "load_slot_assignment_failed": "Unable to load slot assignment details.",
+            "load_application_failed": "Couldn’t open this application for this run.",
             "load_manual_assignment_failed": "Unable to load group member assignment options.",
             "return_to_queue_failed": "Unable to return this slot to the queue.",
             "clear_application_warning_failed": "Unable to clear this application warning.",
@@ -902,6 +935,31 @@
         }
     },
     "create": {
+        "choices": {
+            "audience": "Who can join?",
+            "everyone": "Everyone",
+            "everyone_help": "Players outside your group can join this run too.",
+            "members_help": "Only players who belong to your group can join.",
+            "guests": "Allow guest applications",
+            "method": "How can players join?",
+            "apply": "Apply for a spot",
+            "apply_help": "Review applications before placing players on the roster.",
+            "choose": "Choose a slot",
+            "choose_help": "Players pick an open slot on the roster themselves.",
+            "draft_help": "Keep the run visible to group staff while you prepare it.",
+            "scheduled_help": "Put the run on the schedule and open it to the players you selected.",
+            "style_help": "Tell players what you plan to do during the run.",
+            "intensity_help": "Let players know how much focus and preparation to expect.",
+            "duration_help": "Choose 1 to 24 hours in half-hour increments."
+        },
+        "library": {
+            "choose": "Choose an activity",
+            "selected": "Selected activity",
+            "summary": "Run summary",
+            "previous_form": "Previous creation form",
+            "all_difficulties": "All difficulties",
+            "organizer_hint": "Choose a character belonging to a group moderator, admin, or owner to organize this run."
+        },
         "cta": "Create Run",
         "title": "Create Run",
         "subtitle": "Set up a new run for your group.",
@@ -911,9 +969,19 @@
         "no_types_title": "No activity types available",
         "no_types_description": "Create and publish an activity type from the admin area before creating activities for groups.",
         "validation": {
+            "clock_change": "That time is skipped or occurs twice when the clocks change. Choose another time or switch to Server Time.",
             "starts_at_not_past": "Runs cannot be scheduled in the past."
         },
         "steps": {
+            "info": {
+                "title": "Info"
+            },
+            "access": {
+                "title": "Visibility & Access"
+            },
+            "miscellaneous": {
+                "title": "Miscellaneous"
+            },
             "schedule": {
                 "title": "Schedule",
                 "description": "When are we dropping?"
@@ -932,6 +1000,7 @@
             }
         },
         "navigation": {
+            "previous_step": "Previous step",
             "back": "Back",
             "next": "Next",
             "review": "Review Run"
@@ -1029,6 +1098,7 @@
                 "label": "Start Date"
             },
             "start_time": {
+                "hint": "You’re choosing a start time in {zone} ({offset}). This run starts at {utc} UTC.",
                 "label": "Start Time",
                 "hour_placeholder": "Hour",
                 "minute_placeholder": "Minute"
@@ -1100,6 +1170,7 @@
         }
     },
     "edit": {
+        "occurrence_only": "Changes apply only to this occurrence of the recurring run.",
         "title": "Edit Run",
         "subtitle": "Update the run details moderators are allowed to change.",
         "back": "Back to Run Management",

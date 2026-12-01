@@ -1,4 +1,34 @@
 {
+    "repeats": {
+        "scheduled_runs": "{count} geplant",
+        "draft_runs": "{count} Entwurf | {count} Entwürfe",
+        "calendar_window": "Die ersten {count} Runs erscheinen sofort. Weitere Termine werden im Laufe der Serie automatisch hinzugefügt.",
+        "title": "Wiederkehrender Run",
+        "frequency": "Wiederholen",
+        "daily": "Täglich",
+        "weekly": "Wöchentlich",
+        "fortnightly": "Alle zwei Wochen",
+        "monthly": "Monatlich",
+        "ends": "Ende der Serie",
+        "count": "Nach einer Anzahl von Runs",
+        "ongoing": "Bis zum Beenden",
+        "number": "Anzahl der Runs",
+        "count_help": "Wähle 2–{max} Runs einschließlich des ersten. Für längere Serien wähle „Bis zum Beenden“.",
+        "schedule_ahead": "Sofort geplante Runs",
+        "auto_disabled_help": "Plane mindestens einen Run ein, um die automatische Planung zu aktivieren.",
+        "all_drafts": "Alle als Entwurf",
+        "scheduled_count": "{count} von {total} geplant",
+        "auto_schedule": "Nächsten Entwurf automatisch einplanen",
+        "auto_help": "Einmal täglich werden die nächsten Entwürfe eingeplant, wenn frühere Runs begonnen haben. So bleiben so viele zukünftige Runs wie gewählt geplant.",
+        "daily_scheduling": "Tägliche automatische Planung",
+        "manual_scheduling": "Manuelle Planung",
+        "monthly_help": "In kürzeren Monaten gilt der letzte Tag. Danach gilt wieder der ursprüngliche Tag.",
+        "total": "{count} Runs",
+        "scope": "Anwenden auf",
+        "single": "Nur diesen Run",
+        "following": "Diesen und alle zukünftigen Runs",
+        "delete_help": "Zukünftige Entwürfe und geplante Runs werden gelöscht. Veröffentlichte Runs werden abgesagt."
+    },
     "activity_type_filter": {
         "label": "Aktivitätstyp",
         "all": "Alle Aktivitätstypen"
@@ -156,21 +186,23 @@
         "summary_subtitle": "Ein kurzer Blick auf die Grundlagen, bevor die vollständigen Verwaltungstools fertig sind.",
         "edit": "Run bearbeiten",
         "duplicate_run": "Run duplizieren",
+        "recurring_options": "Serienoptionen",
         "mark_raid_leaders": "Raidleiter markieren",
         "duplicate": {
             "title": "Run duplizieren",
-            "description": "Erstelle einen neuen Run mit derselben Konfiguration und demselben Roster.",
+            "description": "Die Kopie übernimmt Zielgruppe und Gastzugang dieses Runs. Du kannst beides ändern, solange die Kopie ein Entwurf ist.",
             "name": "Name des Runs",
             "date": "Neues Datum",
             "time": "Neue Startzeit",
-            "server_time_hint": "Zeiten verwenden die Serverzeit (ST).",
             "create_as_planned": "Als geplant erstellen",
             "draft_help": "Das Duplikat ist nur für Moderatoren sichtbar, bis es geplant wird.",
             "planned_help": "Das Duplikat erscheint im Gruppenplan, das Roster bleibt jedoch unveröffentlicht.",
+            "copy_roster": "Zuweisungen des Hauptrosters kopieren",
             "copy_bench": "Ersatzbank-Zuweisungen kopieren",
             "copy_fill_ins": "Aushilfs-Zuweisungen kopieren",
             "assignment_count": "{count} zugewiesen",
-            "roster_summary": "{count} Zuweisungen des Hauptrosters werden kopiert",
+            "roster_summary": "Eine Zuweisung wird kopiert | {count} Zuweisungen werden kopiert",
+            "empty_roster": "Der neue Run startet mit leeren Plätzen",
             "reset_notice": "Bewerbungen, Anwesenheit, Partyfinder-Daten, Abschlussfortschritt und frühere Benachrichtigungen werden nicht kopiert.",
             "action": "Run duplizieren",
             "success_title": "Run dupliziert",
@@ -219,6 +251,7 @@
             "fill_in_create_failed": "Der Fill-in-Slot konnte nicht hinzugefügt werden.",
             "fill_in_party_update_failed": "Die Fill-in-Party konnte nicht aktualisiert werden.",
             "load_slot_assignment_failed": "Slot-Zuweisungsdetails konnten nicht geladen werden.",
+            "load_application_failed": "Diese Bewerbung konnte für diesen Run nicht geöffnet werden.",
             "load_manual_assignment_failed": "Zuweisungsoptionen für Gruppenmitglieder konnten nicht geladen werden.",
             "return_to_queue_failed": "Dieser Slot konnte nicht in die Warteschlange zurückgegeben werden.",
             "clear_application_warning_failed": "Diese Bewerbungswarnung konnte nicht entfernt werden.",
@@ -902,6 +935,31 @@
         }
     },
     "create": {
+        "choices": {
+            "audience": "Wer kann teilnehmen?",
+            "everyone": "Alle",
+            "everyone_help": "Auch Spieler außerhalb deiner Gruppe können teilnehmen.",
+            "members_help": "Nur Mitglieder deiner Gruppe können teilnehmen.",
+            "guests": "Gastanmeldungen erlauben",
+            "method": "Wie melden sich Spieler an?",
+            "apply": "Um einen Platz bewerben",
+            "apply_help": "Prüfe Bewerbungen, bevor du Plätze im Kader vergibst.",
+            "choose": "Platz selbst wählen",
+            "choose_help": "Spieler wählen selbst einen freien Platz im Kader.",
+            "draft_help": "Nur das Gruppenteam kann den Run während der Vorbereitung sehen.",
+            "scheduled_help": "Setze den Run in den Kalender. Berechtigte Spieler können sich dann anmelden.",
+            "style_help": "Zeige den Spielern, welches Ziel ihr bei diesem Run verfolgt.",
+            "intensity_help": "Gib an, wie viel Konzentration und Vorbereitung du erwartest.",
+            "duration_help": "Wähle 1 bis 24 Stunden in Schritten von einer halben Stunde."
+        },
+        "library": {
+            "choose": "Aktivität auswählen",
+            "selected": "Gewählte Aktivität",
+            "summary": "Run-Übersicht",
+            "previous_form": "Bisheriges Formular",
+            "all_difficulties": "Alle Schwierigkeitsgrade",
+            "organizer_hint": "Wähle für die Organisation einen Charakter eines Gruppenmoderators, Admins oder des Gruppeninhabers."
+        },
         "cta": "Run erstellen",
         "title": "Run erstellen",
         "subtitle": "Richte einen neuen Run für deine Gruppe ein.",
@@ -911,9 +969,19 @@
         "no_types_title": "Keine Aktivitätstypen verfügbar",
         "no_types_description": "Erstelle und veröffentliche im Adminbereich einen Aktivitätstyp, bevor du Gruppenaktivitaeten erstellst.",
         "validation": {
+            "clock_change": "Bei der Zeitumstellung entfällt diese Uhrzeit oder kommt zweimal vor. Wähle eine andere Uhrzeit oder wechsle zur Serverzeit.",
             "starts_at_not_past": "Runs können nicht in der Vergangenheit geplant werden."
         },
         "steps": {
+            "info": {
+                "title": "Info"
+            },
+            "access": {
+                "title": "Sichtbarkeit & Zugang"
+            },
+            "miscellaneous": {
+                "title": "Sonstiges"
+            },
             "schedule": {
                 "title": "Zeitplan",
                 "description": "Wann geht es los?"
@@ -932,6 +1000,7 @@
             }
         },
         "navigation": {
+            "previous_step": "Vorheriger Schritt",
             "back": "Zurück",
             "next": "Nächste",
             "review": "Run prüfen"
@@ -1029,6 +1098,7 @@
                 "label": "Startdatum"
             },
             "start_time": {
+                "hint": "Du wählst die Startzeit in der Zeitzone {zone} ({offset}). Der Run beginnt am {utc} UTC.",
                 "label": "Startzeit",
                 "hour_placeholder": "Stunde",
                 "minute_placeholder": "Minute"
@@ -1100,6 +1170,7 @@
         }
     },
     "edit": {
+        "occurrence_only": "Änderungen gelten nur für diesen Termin der Serie.",
         "title": "Run bearbeiten",
         "subtitle": "Aktualisiere die Run-Details, die Moderatoren ändern dürfen.",
         "back": "Zurück zur Run-Verwaltung",

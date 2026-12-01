@@ -18,6 +18,7 @@ Artisan::command('runs:refresh-activity-popularity', function (RunSearchActivity
 })->purpose('Refresh activity popularity for the run search picker');
 
 Schedule::command('runs:refresh-activity-popularity')->dailyAt('03:00')->withoutOverlapping()->onOneServer();
+Schedule::command('runs:extend-recurring-schedules')->dailyAt('00:05')->timezone('UTC')->withoutOverlapping()->onOneServer();
 Artisan::command('characters:finalize-participation', function (ParticipationVerification $verification) {
     $verification->finalizeDue();
 })->purpose('Finalize character verification after the attendance correction window');

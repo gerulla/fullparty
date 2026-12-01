@@ -4,19 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Events\DiscordUserAppDisconnected;
 use App\Http\Requests\ChangePasswordRequest;
+use App\Http\Requests\PlayerPlatformsRequest;
 use App\Models\User;
 use App\Rules\SafeImageDimensions;
 use App\Services\AuditLogger;
-use App\Services\ManagedImageStorage;
 use App\Services\Notifications\NotificationPreferenceSettingsService;
-use App\Services\Notifications\NotificationService;
 use App\Services\Users\UserAccountDeletionService;
+use App\Services\Users\UserProfileCustomization;
+use App\Services\Users\UserSettingsChanges;
 use App\Support\Audit\AuditScope;
 use App\Support\Audit\AuditSeverity;
 use App\Support\Input\RequestTextInputSanitizer;
 use App\Support\Integrations\MemberApi;
-use App\Support\Notifications\NotificationCategory;
-use App\Support\Notifications\NotificationTopic;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,40 +27,28 @@ use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
-    private const PROFILE_IMAGE_DIRECTORY = 'users';
-
     private const ACCOUNT_SETTING_LABEL_KEYS = [
         'name' => 'general.username',
         'avatar_url' => 'general.profile_picture',
         'password' => 'settings.account.password',
     ];
 
-    private const NOTIFICATION_SETTING_LABEL_KEYS = [
-        'application_notifications' => 'settings.notifications.applications',
-        'run_and_reminder_notifications' => 'settings.notifications.runs_and_reminders',
-        'group_update_notifications' => 'settings.notifications.group_updates',
-        'assignment_notifications' => 'settings.notifications.assignments',
-        'account_character_notifications' => 'settings.notifications.account_character_updates',
-        'system_notice_notifications' => 'settings.notifications.system_notices',
-    ];
-
-    private const NOTIFICATION_CHANNEL_LABEL_KEYS = [
-        'email_notifications' => 'settings.notifications.email_notifications',
-        'discord_notifications' => 'settings.notifications.discord_notifications',
-    ];
-
     private const PRIVACY_SETTING_LABEL_KEYS = [
         'public_profile' => 'settings.privacy.profile_visibility',
+        'profile_visibility' => 'settings.privacy.profile_visibility',
+        'show_profile_achievements' => 'settings.privacy.achievement_showcase',
+        'show_profile_groups' => 'settings.privacy.featured_groups',
+        'show_profile_activity' => 'settings.privacy.recent_activity',
         'public_characters' => 'settings.privacy.show_character_data',
     ];
 
     public function __construct(
         private readonly AuditLogger $auditLogger,
-        private readonly NotificationService $notificationService,
+        private readonly UserSettingsChanges $settingsChanges,
         private readonly NotificationPreferenceSettingsService $notificationPreferenceSettingsService,
         private readonly UserAccountDeletionService $userAccountDeletionService,
         private readonly RequestTextInputSanitizer $requestTextInputSanitizer,
-        private readonly ManagedImageStorage $managedImageStorage,
+        private readonly UserProfileCustomization $profileCustomization,
     ) {}
 
     public function changeUsername(Request $request)
@@ -73,41 +60,22 @@ class UserController extends Controller
         ]);
 
         $user = $request->user();
-        $originalValues = [
-            'name' => $user->name,
-        ];
-
-        $user->update(['name' => $validated['username']]);
-
-        $updatedValues = [
-            'name' => $user->fresh()->name,
-        ];
-
-        $changes = $this->buildSettingsChanges($originalValues, $updatedValues);
-
-        $this->logUserSettingsChange(
-            user: $user->fresh(),
-            action: 'user.settings.username_updated',
-            message: 'audit_log.events.user.settings.username_updated',
-            changes: $changes,
-        );
-
-        $this->notifyUserAboutSettingsChange(
-            user: $user->fresh(),
-            type: 'user.settings.username_updated',
-            titleKey: 'notifications.user.settings.username_updated.title',
-            bodyKey: 'notifications.user.settings.username_updated.body',
-            changes: $changes,
-            fieldLabelKeys: self::ACCOUNT_SETTING_LABEL_KEYS,
-        );
+        $this->profileCustomization->rename($user, $validated['username']);
 
         if (MemberApi::active($request)) {
-            return MemberApi::success(['name' => $updatedValues['name']]);
+            return MemberApi::success(['name' => $validated['username']]);
         }
 
         return redirect()
             ->route('settings')
             ->with('success', ['username_updated', $validated['username']]);
+    }
+
+    public function updatePlatforms(PlayerPlatformsRequest $request): RedirectResponse
+    {
+        $request->user()->update(['platforms' => $request->validated('platforms')]);
+
+        return back();
     }
 
     public function changeProfilePicture(Request $request): RedirectResponse|JsonResponse
@@ -116,52 +84,12 @@ class UserController extends Controller
             'profile_picture' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', new SafeImageDimensions],
         ]);
 
-        $user = $request->user();
-        $originalValues = [
-            'avatar_url' => $user->avatar_url,
-        ];
-
-        $avatarUrl = $this->managedImageStorage->replaceUploadedImageIfPresent(
-            currentUrl: $user->avatar_url,
-            file: $request->file('profile_picture'),
-            directory: self::PROFILE_IMAGE_DIRECTORY,
-            shouldProcess: true,
-        );
-
-        $user->update([
-            'avatar_url' => $avatarUrl,
-        ]);
-
-        $updatedUser = $user->fresh();
-        $updatedValues = [
-            'avatar_url' => $updatedUser->avatar_url,
-        ];
-
-        $changes = $this->buildSettingsChanges($originalValues, $updatedValues);
-
-        $this->logUserSettingsChange(
-            user: $updatedUser,
-            action: 'user.settings.profile_picture_updated',
-            message: 'audit_log.events.user.settings.profile_picture_updated',
-            changes: $changes,
-        );
-
-        $this->notifyUserAboutSettingsChange(
-            user: $updatedUser,
-            type: 'user.settings.profile_picture_updated',
-            titleKey: 'notifications.user.settings.profile_picture_updated.title',
-            bodyKey: 'notifications.user.settings.profile_picture_updated.body',
-            changes: $changes,
-            fieldLabelKeys: self::ACCOUNT_SETTING_LABEL_KEYS,
-        );
-
+        $avatarUrl = $this->profileCustomization->save($request->user(), $request->file('profile_picture'));
         if (MemberApi::active($request)) {
             return MemberApi::success(['avatar_url' => $avatarUrl]);
         }
 
-        return redirect()
-            ->route('settings')
-            ->with('success', ['profile_picture_updated']);
+        return to_route('settings')->with('success', ['profile_picture_updated']);
     }
 
     public function changeNotificationSettings(Request $request)
@@ -233,14 +161,7 @@ class UserController extends Controller
         ];
         $changes = $this->buildSettingsChanges($originalValues, $updatedValues);
 
-        $this->logUserSettingsChange(
-            user: $updatedUser,
-            action: 'user.settings.notifications_updated',
-            message: 'audit_log.events.user.settings.notifications_updated',
-            changes: $changes,
-        );
-
-        $this->notifyUserAboutNotificationSettingChanges($updatedUser, $changes);
+        $this->settingsChanges->notifications($updatedUser, $changes);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -329,34 +250,36 @@ class UserController extends Controller
 
     public function changePrivacySettings(Request $request)
     {
+        // Older member API clients still send the boolean preference.
+        $usesVisibility = $request->has('profile_visibility');
         $validated = $request->validate([
-            'public_profile' => ['required', 'boolean'],
+            ...($usesVisibility
+                ? ['profile_visibility' => ['required', Rule::in([User::PROFILE_EVERYONE, User::PROFILE_SIGNED_IN, User::PROFILE_PRIVATE])]]
+                : ['public_profile' => ['required', 'boolean']]),
             'public_characters' => ['required', 'boolean'],
+            'show_profile_achievements' => ['sometimes', 'required', 'boolean'],
+            'show_profile_groups' => ['sometimes', 'required', 'boolean'],
+            'show_profile_activity' => ['sometimes', 'required', 'boolean'],
         ]);
 
         $user = $request->user();
-        $originalValues = [
-            'public_profile' => $user->public_profile,
-            'public_characters' => $user->public_characters,
-        ];
+        $fields = array_keys($validated);
+        $originalValues = $user->only($fields);
 
         $user->update($validated);
 
         $updatedUser = $user->fresh();
-        $updatedValues = [
-            'public_profile' => $updatedUser->public_profile,
-            'public_characters' => $updatedUser->public_characters,
-        ];
+        $updatedValues = $updatedUser->only($fields);
         $changes = $this->buildSettingsChanges($originalValues, $updatedValues);
 
-        $this->logUserSettingsChange(
+        $this->settingsChanges->logUserSettingsChange(
             user: $updatedUser,
             action: 'user.settings.privacy_updated',
             message: 'audit_log.events.user.settings.privacy_updated',
             changes: $changes,
         );
 
-        $this->notifyUserAboutSettingsChange(
+        $this->settingsChanges->notify(
             user: $updatedUser,
             type: 'user.settings.privacy_updated',
             titleKey: 'notifications.user.settings.privacy_updated.title',
@@ -426,7 +349,7 @@ class UserController extends Controller
             ],
         );
 
-        $this->notifyUserAboutSettingsChange(
+        $this->settingsChanges->notify(
             user: $user->fresh(),
             type: 'user.settings.password_updated',
             titleKey: 'notifications.user.settings.password_updated.title',
@@ -460,34 +383,6 @@ class UserController extends Controller
     }
 
     /**
-     * @param  array<string, array{old: mixed, new: mixed}>  $changes
-     */
-    private function logUserSettingsChange(
-        User $user,
-        string $action,
-        string $message,
-        array $changes,
-    ): void {
-        if ($changes === []) {
-            return;
-        }
-
-        $this->auditLogger->log(
-            action: $action,
-            severity: AuditSeverity::INFO,
-            scopeType: AuditScope::USER,
-            scopeId: $user->id,
-            message: $message,
-            actor: $user,
-            subject: $user,
-            metadata: [
-                'changed_fields' => array_keys($changes),
-                'changes' => $changes,
-            ],
-        );
-    }
-
-    /**
      * @param  array<string, mixed>  $originalValues
      * @param  array<string, mixed>  $updatedValues
      * @return array<string, array{old: mixed, new: mixed}>
@@ -504,102 +399,5 @@ class UserController extends Controller
                 ],
             ])
             ->all();
-    }
-
-    /**
-     * @param  array<string, array{old: mixed, new: mixed}>  $changes
-     */
-    private function notifyUserAboutNotificationSettingChanges(User $user, array $changes): void
-    {
-        if ($changes === []) {
-            return;
-        }
-
-        $changedCategoryLabelKeys = [];
-        $changedChannelLabelKeys = [];
-
-        foreach (array_keys($changes) as $field) {
-            if (isset(self::NOTIFICATION_SETTING_LABEL_KEYS[$field])) {
-                $changedCategoryLabelKeys[] = self::NOTIFICATION_SETTING_LABEL_KEYS[$field];
-            }
-
-            if (isset(self::NOTIFICATION_CHANNEL_LABEL_KEYS[$field])) {
-                $changedChannelLabelKeys[] = self::NOTIFICATION_CHANNEL_LABEL_KEYS[$field];
-            }
-        }
-
-        $changedSettingLabelKeys = array_values([
-            ...$changedCategoryLabelKeys,
-            ...$changedChannelLabelKeys,
-        ]);
-
-        $this->notifyUserAboutSettingsChange(
-            user: $user,
-            type: 'user.settings.notifications_updated',
-            titleKey: 'notifications.user.settings.notifications_updated.title',
-            bodyKey: 'notifications.user.settings.notifications_updated.body',
-            changes: $changes,
-            fieldLabelKeys: [
-                ...self::NOTIFICATION_SETTING_LABEL_KEYS,
-                ...self::NOTIFICATION_CHANNEL_LABEL_KEYS,
-            ],
-            extraMessageParams: [
-                'changed_category_label_keys' => array_values($changedCategoryLabelKeys),
-                'changed_channel_label_keys' => array_values($changedChannelLabelKeys),
-            ],
-            extraPayload: [
-                'changed_category_label_keys' => array_values($changedCategoryLabelKeys),
-                'changed_channel_label_keys' => array_values($changedChannelLabelKeys),
-            ],
-        );
-    }
-
-    /**
-     * @param  array<string, array{old: mixed, new: mixed}>  $changes
-     * @param  array<string, string>  $fieldLabelKeys
-     * @param  array<string, mixed>  $extraMessageParams
-     * @param  array<string, mixed>  $extraPayload
-     */
-    private function notifyUserAboutSettingsChange(
-        User $user,
-        string $type,
-        string $titleKey,
-        string $bodyKey,
-        array $changes,
-        array $fieldLabelKeys,
-        array $extraMessageParams = [],
-        array $extraPayload = [],
-    ): void {
-        if ($changes === []) {
-            return;
-        }
-
-        $changedSettingLabelKeys = collect(array_keys($changes))
-            ->map(fn (string $field) => $fieldLabelKeys[$field] ?? null)
-            ->filter()
-            ->values()
-            ->all();
-
-        $event = $this->notificationService->createEvent(
-            type: $type,
-            category: NotificationCategory::ACCOUNT_CHARACTER_UPDATES,
-            titleKey: $titleKey,
-            bodyKey: $bodyKey,
-            messageParams: array_merge($extraMessageParams, [
-                'changed_setting_label_keys' => $changedSettingLabelKeys,
-            ]),
-            actionUrl: route('settings'),
-            actor: $user,
-            subject: $user,
-            payload: array_merge($extraPayload, [
-                'changed_fields' => array_keys($changes),
-                'changes' => $changes,
-                'changed_setting_label_keys' => $changedSettingLabelKeys,
-            ]),
-            isMandatory: false,
-            topic: NotificationTopic::ACCOUNT_SETTINGS,
-        );
-
-        $this->notificationService->sendInAppNotifications($event, $user);
     }
 }

@@ -1400,6 +1400,9 @@ it('prioritizes guest-friendly public runs and keeps private runs and personal a
     ]);
     $locked = $runs->create();
     $guestRun = $runs->create(['allow_guest_applications' => true, 'starts_at' => now()->addWeek()]);
+    $applicant = User::factory()->create(['profile_visibility' => User::PROFILE_SIGNED_IN, 'public_characters' => true]);
+    ActivityApplication::factory()->create(['activity_id' => $guestRun->id, 'user_id' => $applicant->id,
+        'status' => ActivityApplication::STATUS_PENDING, 'applicant_avatar_url' => '/members-only-avatar.png']);
     $runs->create(['is_public' => false, 'allow_guest_applications' => true]);
     $runs->create(['status' => Activity::STATUS_DRAFT, 'allow_guest_applications' => true]);
     $runs->create(['starts_at' => now()->subDay(), 'needs_application' => false]);
@@ -1414,6 +1417,7 @@ it('prioritizes guest-friendly public runs and keeps private runs and personal a
     $this->getJson(route('dashboard.runs.discover-count', $filters))->assertExactJson(['total' => 2]);
     $this->getJson(route('dashboard.runs.discover', $filters))->assertOk()
         ->assertJsonPath('ids', [$guestRun->id, $locked->id])
+        ->assertJsonPath('cards.0.applicant_avatars', [null])
         ->assertJsonPath('cards.0.guest_access', 'allowed')
         ->assertJsonPath('cards.0.can_bookmark', false)
         ->assertJsonPath('items.0.can_apply', true)

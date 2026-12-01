@@ -1,0 +1,86 @@
+{
+  "dev": {
+    "replay_setup": "Replay setup animation",
+    "label": "Profile view",
+    "owner": "My profile (owner)",
+    "private": "Private profile (visitor)",
+    "unavailable": "Unavailable profile (404)"
+  },
+  "private": {
+    "title": "This profile is private",
+    "description": "Only the owner can see what’s behind this rope, kupo.",
+    "home": "Back to home"
+  },
+  "add_bio": "Add a bio",
+  "actions": {
+    "verify": "Verify",
+    "add": "Add",
+    "choose": "Choose",
+    "browse": "Find groups",
+    "connect": "Connect",
+    "review": "Review"
+  },
+  "edit": "Edit profile",
+  "edit_hint": "Edit your photo, cover, displayed job and bio.",
+  "setup": "Finish setting up",
+  "of": "{count} of {total}",
+  "done": "{count} completed",
+  "add_character": "Add a character",
+  "achievements": "Achievements",
+  "preview": "Preview",
+  "earned": "Earned {date}",
+  "groups": "My groups",
+  "choose": "Choose featured groups",
+  "empty_groups": "Choose up to two of your groups to feature here.",
+  "no_featured_groups": "No groups featured yet.",
+  "no_memberships": "Join a group to feature it on your profile.",
+  "calendar": "Calendar",
+  "resources": "Resources",
+  "weekly": "Weekly participation",
+  "weekly_hint": "Assigned or on the bench over the last 14 weeks.",
+  "history": "Run history",
+  "no_runs": "No past runs yet.",
+  "history_error": "Couldn’t load more runs. Please try again.",
+  "awards": {
+    "reliable-raider": {
+      "title": "Reliable Raider",
+      "goal": "Complete 25 group runs"
+    },
+    "party-starter": {
+      "title": "Party Starter",
+      "goal": "Host 10 runs for Forked Tower Enjoyers"
+    },
+    "helping-hand": {
+      "title": "Helping Hand",
+      "goal": "Help 10 players earn a first clear"
+    },
+    "tower-regular": {
+      "title": "Tower Regular",
+      "goal": "Play 15 runs of The Forked Tower: Blood"
+    },
+    "delubrum-veteran": {
+      "title": "Delubrum Veteran",
+      "goal": "Clear Delubrum Reginae (Savage) 5 times"
+    },
+    "familiar-faces": {
+      "title": "Familiar Faces",
+      "goal": "Play 12 runs with Forked Tower Enjoyers"
+    }
+  },
+  "change_photo": "Change photo",
+  "change_cover": "Change cover",
+  "edit_showcase": "Edit Showcase",
+  "view_achievements": "View All Achievements",
+  "sample_progress": "Sample achievements and progress.",
+  "pick_showcase": "Choose up to {count} achievements to feature on your profile.",
+  "empty_showcase": "No achievements featured yet.",
+  "search_achievements": "Search achievements",
+  "achievement_type": "Achievement type",
+  "all_types": "All types",
+  "no_achievements": "No matching achievements.",
+  "types": {
+    "activity": "Activity Achievement",
+    "group": "Group Achievement",
+    "personal": "Personal Achievement"
+  }
+}

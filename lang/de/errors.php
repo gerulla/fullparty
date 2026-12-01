@@ -6,7 +6,7 @@ return [
     'guest_session_expired' => 'Diese Gastsitzung ist beendet. Öffne die Seite in dem Browser, den du für die Anmeldung verwendet hast.',
     'guest_character_now_linked' => 'Ein Charakter dieses Gastkontos wurde inzwischen mit einem FullParty-Konto verknüpft. Die Übernahme konnte nicht abgeschlossen werden.',
     'guest_character_linked' => 'Dieser Charakter ist mit einem FullParty-Konto verknüpft. Melde dich an, um ihn zu verwenden.',
-    'run_access_settings_locked' => 'Zielgruppe und Gastzugang werden beim Erstellen des Runs festgelegt. Erstelle oder dupliziere einen Run, um andere Einstellungen zu verwenden.',
+    'run_access_settings_locked' => 'Zielgruppe und Gastzugang lassen sich nur ändern, solange der Run ein Entwurf ist.',
     'image_dimensions_exceeded' => 'Bilder dürfen pro Seite höchstens :dimension Pixel und insgesamt höchstens :megapixels Megapixel groß sein.',
     'this_application_cannot_be_withdrawn' => 'Diese Bewerbung kann nicht zurückgezogen werden.',
     'an_english_activity_type_name_is_required' => 'Ein englischer Name für den Aktivitätstyp ist erforderlich.',

@@ -30,6 +30,7 @@ export type ActivityProgressPoint = {
 }
 
 export interface ActivityIndexItem {
+    is_recurring: boolean
     verification_status?: RunVerificationStatus | null
     is_bookmark_only?: boolean
     participation_status?: RunParticipationStatus | null

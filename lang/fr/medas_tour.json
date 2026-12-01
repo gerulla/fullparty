@@ -1,0 +1,83 @@
+{
+  "release": "Mise à jour Medas",
+  "preview": "Prévisualiser la visite de Medas",
+  "before": "Avant",
+  "now": "Maintenant",
+  "start": "Faire le tour",
+  "finish": "Terminer la visite",
+  "retry": "Impossible d’enregistrer la fin de la visite. Sélectionnez de nouveau « Terminer la visite ».",
+  "welcome": {
+    "title": "Bon retour sur FullParty",
+    "intro": "Vous cherchez une sortie, votre candidature ou le programme de votre groupe ? Voici où les retrouver depuis la mise à jour Medas.",
+    "home": "Après la connexion, vous arrivez sur votre accueil personnel. Le réglage qui permettait de choisir une autre page d’accueil a été retiré."
+  },
+  "runs": {
+    "title": "Trouver une sortie et la garder dans son calendrier",
+    "intro": "La barre de recherche en haut de la page permet de chercher une sortie.",
+    "old": "Mes sorties",
+    "new": "Accueil → Mon calendrier",
+    "rows": [
+      {
+        "title": "Trouver la bonne sortie",
+        "body": "Choisissez une activité, une période ou un groupe. Affinez les résultats à l’aide des filtres et du tri."
+      },
+      {
+        "title": "Garder une sortie pour plus tard",
+        "body": "Ajoutez-la aux favoris depuis sa fiche. Elle apparaîtra dans votre calendrier aux côtés des sorties que vous organisez ou auxquelles vous avez postulé, même en attente d’une place."
+      }
+    ]
+  },
+  "applications": {
+    "title": "Postuler depuis la sortie",
+    "intro": "Consultez les notes de l’organisateur et la composition du groupe, puis postulez sur la même page.",
+    "old": "Pages de candidature séparées",
+    "new": "Aperçu de la sortie → Postuler ou Voir la candidature",
+    "rows": [
+      {
+        "title": "Relire ou modifier vos réponses",
+        "body": "Ouvrez votre candidature pour relire vos réponses. Si les modifications sont encore possibles, vous y trouverez le bouton pour les effectuer."
+      },
+      {
+        "title": "Retrouver une candidature",
+        "body": "Sur l’accueil, choisissez « Voir toutes les candidatures ». Sélectionnez une entrée pour ouvrir votre candidature sur la sortie correspondante."
+      }
+    ]
+  },
+  "groups": {
+    "title": "Se repérer dans un groupe",
+    "intro": "Le calendrier a désormais son propre bouton dans la navigation du groupe.",
+    "old": "Groupe → Planning",
+    "new": "Groupe → Calendrier",
+    "rows": [
+      {
+        "title": "Préparer la prochaine sortie",
+        "body": "Sur ordinateur, parcourez le mois. Sur téléphone ou tablette, choisissez un jour pour afficher ses sorties en dessous."
+      },
+      {
+        "title": "Retrouver les joueurs dans Communauté",
+        "body": "Cette rubrique regroupe les membres, les anciens participants et les disponibilités. Les options visibles dépendent de vos droits dans le groupe."
+      }
+    ]
+  },
+  "profile": {
+    "title": "Choisir ce que montre votre profil",
+    "intro": "Ouvrez le menu de votre compte et choisissez Profil pour personnaliser votre page.",
+    "rows": [
+      {
+        "title": "Mettre vos groupes à l’honneur",
+        "body": "Modifiez votre photo, votre bannière et votre présentation, puis choisissez jusqu’à deux de vos groupes à afficher."
+      },
+      {
+        "title": "Définir votre audience",
+        "body": "Dans Paramètres → Confidentialité et sécurité, choisissez qui peut voir votre profil et si vous souhaitez afficher vos succès, vos groupes à la une et votre activité récente."
+      }
+    ]
+  },
+  "feedback": {
+    "title": "Que pensez-vous de Medas ?",
+    "intro": "Vous avez du mal à retrouver une fonctionnalité ou une page ne se comporte pas comme prévu ? Écrivez-nous sur le Discord de FullParty.",
+    "tip": "Pour un bug, indiquez la page, ce que vous avez sélectionné et ce qui s’est passé. Une capture d’écran nous aide à comprendre le problème.",
+    "discord": "Ouvrir le Discord de FullParty",
+    "unavailable": "L’invitation Discord est actuellement indisponible."
+  }
+}

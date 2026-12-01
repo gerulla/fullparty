@@ -59,7 +59,7 @@ final class HomeBannerDataService
         return [
             'last_run' => $this->serializeLastRun($user),
             'next_run' => $this->serializeNextRun($user),
-            'weekly_participation' => $this->serializeWeeklyParticipation($user),
+            'weekly_participation' => $this->weeklyParticipation($user),
         ];
     }
 
@@ -240,6 +240,7 @@ final class HomeBannerDataService
             ])
             ->whereIn('activity_slot_assignments.character_id', $characterIds)
             ->where('activities.status', Activity::STATUS_COMPLETE)
+            ->withoutReleasedPlacements()
             ->tap(fn ($query) => $this->transferHistory
                 ->excludeUnaccepted($query, 'activity_slot_assignments.character_id', 'activity_slot_assignments.activity_id'))
             ->whereIn('activity_slot_assignments.attendance_status', [
@@ -553,7 +554,7 @@ final class HomeBannerDataService
     /**
      * @return array<int, array{start: string, end: string, count: int}>
      */
-    private function serializeWeeklyParticipation(User $user): array
+    public function weeklyParticipation(User $user): array
     {
         $now = CarbonImmutable::now();
         $firstWeekStart = $now->startOfWeek()->subWeeks(13);

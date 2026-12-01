@@ -18,6 +18,7 @@ export type DashboardHomeProfile = {
 }
 
 export type DashboardProfile = {
+	setup_celebrated: boolean
 	id: number
 	name: string
 	email: string
@@ -192,6 +193,7 @@ export type DashboardAccountCompletionItem = {
 }
 
 export type DashboardAccountCompletion = {
+	is_complete: boolean
 	percent: number
 	completed_count: number
 	total_count: number

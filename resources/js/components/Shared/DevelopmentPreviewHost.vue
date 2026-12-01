@@ -1,11 +1,22 @@
 <script setup lang="ts">
+import { defineAsyncComponent, ref } from 'vue'
+import { usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import { useUiTheme } from '@/composables/useUiTheme'
 import { useDevelopmentPreviewMenu } from '@/composables/useDevelopmentPreviewMenu'
 
 const { t } = useI18n()
+const page = usePage()
 const { theme, previewTheme } = useUiTheme()
 const { open, controls } = useDevelopmentPreviewMenu()
+const WelcomeOnboardingModal = defineAsyncComponent(() => import('@/components/Home/WelcomeOnboardingModal.vue'))
+const MedasUpdateTour = defineAsyncComponent(() => import('@/components/Home/MedasUpdateTour.vue'))
+const tourPreview = ref<'onboarding' | 'medas' | null>(null)
+
+function previewTour(tour: 'onboarding' | 'medas') {
+    open.value = false
+    tourPreview.value = tour
+}
 </script>
 
 <template>
@@ -35,7 +46,13 @@ const { open, controls } = useDevelopmentPreviewMenu()
                     </div>
                 </div>
                 <div id="v2-preview-content" class="flex flex-col gap-2" />
+                <UButton v-if="page.props.auth?.user" icon="i-lucide-sparkles" color="neutral" variant="soft"
+                    class="justify-start rounded-md" :label="t('dashboard.preview.onboarding')" @click="previewTour('onboarding')" />
+                <UButton icon="i-lucide-map" color="neutral" variant="soft" class="justify-start rounded-md"
+                    :label="t('medas_tour.preview')" @click="previewTour('medas')" />
             </div>
         </template>
     </UPopover>
+    <WelcomeOnboardingModal v-if="tourPreview === 'onboarding'" preview @preview-closed="tourPreview = null" />
+    <MedasUpdateTour v-if="tourPreview === 'medas'" preview @finished="tourPreview = null" />
 </template>

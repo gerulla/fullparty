@@ -6,7 +6,7 @@ return [
     'guest_session_expired' => 'ゲストセッションが終了しました。申し込みに使用したブラウザで本登録ページを開き直してください。',
     'guest_character_now_linked' => 'このゲストアカウントで使用したキャラクターが別のFullPartyアカウントに紐づけられたため、本登録できませんでした。',
     'guest_character_linked' => 'このキャラクターはFullPartyアカウントに紐づいています。ログインしてご利用ください。',
-    'run_access_settings_locked' => '公開範囲とゲスト参加の設定は開催を作成した時点で確定します。別の設定を使う場合は、新しく作成するか複製してください。',
+    'run_access_settings_locked' => '公開範囲とゲスト参加の設定を変更できるのは、ランが下書きの間だけです。',
     'image_dimensions_exceeded' => '画像は各辺 :dimension ピクセル以下、合計 :megapixels メガピクセル以下にしてください。',
     'this_application_cannot_be_withdrawn' => 'この申請は取り下げられません。',
     'an_english_activity_type_name_is_required' => 'アクティビティタイプの英語名が必要です。',

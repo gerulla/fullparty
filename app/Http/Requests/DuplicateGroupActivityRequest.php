@@ -27,6 +27,7 @@ class DuplicateGroupActivityRequest extends FormRequest
             ])],
             'is_public' => ['sometimes', 'boolean'],
             'allow_guest_applications' => ['sometimes', 'boolean'],
+            'copy_roster' => ['sometimes', 'boolean'],
             'copy_bench' => ['required', 'boolean'],
             'copy_fill_ins' => ['required', 'boolean'],
         ];

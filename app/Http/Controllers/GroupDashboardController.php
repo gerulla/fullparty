@@ -444,6 +444,8 @@ class GroupDashboardController extends Controller
             'target_prog_point_key' => $activity->target_prog_point_key,
             'target_prog_point_label' => $this->resolveTargetProgPointLabel($activity),
             'is_public' => $activity->is_public,
+            'beginner_friendly' => (bool) $activity->beginner_friendly,
+            'is_recurring' => $activity->activity_series_id !== null,
             'secret_key' => null,
             'can_view_overview' => $canViewOverview,
             'has_existing_application' => $hasExistingApplication,

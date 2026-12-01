@@ -179,20 +179,21 @@ it('creates an in app notification when privacy settings are updated', function 
     $this->actingAs($user);
 
     $this->post(route('settings.privacy'), [
-        'public_profile' => false,
+        'profile_visibility' => 'signed_in',
         'public_characters' => false,
+        'show_profile_activity' => false,
     ])->assertRedirect(route('settings'));
 
     $user->refresh();
 
-    expect($user->public_profile)->toBeFalse()
+    expect($user->profile_visibility)->toBe('signed_in')
         ->and($user->public_characters)->toBeFalse();
 
     $auditLog = AuditLog::query()->where('action', 'user.settings.privacy_updated')->sole();
 
     expect($auditLog->actor_user_id)->toBe($user->id)
-        ->and($auditLog->metadata['changes']['public_profile']['old'])->toBeTrue()
-        ->and($auditLog->metadata['changes']['public_profile']['new'])->toBeFalse()
+        ->and($auditLog->metadata['changes']['profile_visibility']['old'])->toBe('everyone')
+        ->and($auditLog->metadata['changes']['profile_visibility']['new'])->toBe('signed_in')
         ->and($auditLog->metadata['changes']['public_characters']['old'])->toBeTrue()
         ->and($auditLog->metadata['changes']['public_characters']['new'])->toBeFalse();
 
@@ -209,11 +210,17 @@ it('creates an in app notification when privacy settings are updated', function 
         ->and($event->message_params['changed_setting_label_keys'])->toBe([
             'settings.privacy.profile_visibility',
             'settings.privacy.show_character_data',
+            'settings.privacy.recent_activity',
         ]);
 
     $userNotification = UserNotification::query()->where('notification_event_id', $event->id)->sole();
 
     expect($userNotification->user_id)->toBe($user->id);
+
+    // Saving from an older client must preserve the signed-in audience.
+    $this->post(route('settings.privacy'), ['public_profile' => true, 'public_characters' => true])->assertSessionHasNoErrors();
+    expect($user->fresh()->profile_visibility)->toBe('signed_in')
+        ->and($user->fresh()->show_profile_activity)->toBeFalse();
 });
 
 it('returns json when notification settings are updated from an async flow', function () {

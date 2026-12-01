@@ -34,6 +34,8 @@ it('filters group preview counts and recent run limits for the viewer', function
 
     $response = $this->actingAs($viewer)->getJson(route('groups.details', $group))
         ->assertOk()
+        ->assertJsonPath('data.stats.run_count', $total)
+        ->assertJsonPath('data.stats.completed_run_count', min($total, 7))
         ->assertJsonPath('data.activity_summary.total_runs', $total)
         ->assertJsonPath('data.content_summary.total_runs', $total)
         ->assertJsonCount($recentCount, 'data.recent_runs');

@@ -15,6 +15,7 @@ import GroupMobileNavigation from '@/components/Groups/GroupMobileNavigation.vue
 import SystemBanner from '@/components/SystemBanner.vue'
 import type { GroupDashboardHeaderGroup } from '@/Types/GroupNavigation'
 import DevelopmentPreviewHost from '@/components/Shared/DevelopmentPreviewHost.vue'
+import AccountWelcomeHost from '@/components/Home/AccountWelcomeHost.vue'
 import { usePersistentLocale } from '@/composables/usePersistentLocale'
 import { useUiTheme } from '@/composables/useUiTheme'
 import { provideDevelopmentPreviewMenu } from '@/composables/useDevelopmentPreviewMenu'
@@ -74,6 +75,7 @@ const isGroupHomepage = computed(() => ['Dashboard/Groups/CommunityDashboard', '
                 <slot v-else />
             </main>
             <V2Footer />
+            <AccountWelcomeHost />
         </div>
     </UApp>
 </template>

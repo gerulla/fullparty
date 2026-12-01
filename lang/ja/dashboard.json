@@ -1,6 +1,8 @@
 {
     "title": "ホーム",
     "preview": {
+        "onboarding": "初回ガイドをプレビュー",
+        "onboarding_local": "変更はこのプレビュー内でのみ反映されます。",
         "title": "開発用プレビュー操作",
         "refresh": "Inertiaで再読み込み",
         "refresh_help": "ブラウザーのページ全体を再読み込みせずにホームのデータを更新し、スケルトン表示を確認します。",
@@ -93,6 +95,71 @@
     },
     "welcome": "おかえりなさい、{name}",
     "welcome_subtitle": "また会えてうれしいです。",
+    "onboarding_v2": {
+        "welcome": {
+            "title": "FullPartyへようこそ！",
+            "hint": "どうぞこちらへ。初めての大規模コンテンツに一緒に挑む仲間も、毎週の消化に通うパーティも見つけられます。",
+            "start": "はじめる"
+        },
+        "profile": {
+            "title": "プロフィールを編集",
+            "hint": "表示名、プロフィール画像、バナーを設定できます。あとから変更することもできます。"
+        },
+        "platforms": {
+            "title": "プレイ環境",
+            "hint": "プレイしているプラットフォームをすべて選んでください。"
+        },
+        "email": {
+            "title": "メール通知",
+            "hint": "攻略やグループに関する通知をFullPartyからメールで受け取りますか？"
+        },
+        "overview": {
+            "title": "FullPartyでできること",
+            "hint": "一緒に遊ぶ仲間を見つけて、次の攻略を計画しましょう。"
+        },
+        "next": {
+            "title": "次のステップ",
+            "hint": "移動先を選ぶか、「完了」を押してこのページに戻りましょう。"
+        },
+        "features": {
+            "groups": {
+                "title": "グループ",
+                "hint": "仲間を見つけて、グループの活動予定を確認できます。"
+            },
+            "runs": {
+                "title": "攻略募集",
+                "hint": "攻略予定を探して応募し、自分の配置を確認できます。"
+            },
+            "statics": {
+                "title": "固定パーティ",
+                "hint": "定期的に一緒に遊ぶチームを探せます。"
+            }
+        },
+        "tba": "実装時期未定",
+        "actions": {
+            "discord": {
+                "label": "Discordアプリを連携",
+                "hint": "出発の支度をする頃に、Discordでリマインダーを受け取れます。"
+            },
+            "character": {
+                "label": "キャラクターを追加",
+                "hint": "いつものキャラクターで応募すれば、ゲーム内でも仲間に見つけてもらえます。"
+            },
+            "groups": {
+                "label": "グループを探す",
+                "hint": "遊べる時間が合って、好きなコンテンツに一緒に通える仲間を見つけましょう。"
+            }
+        },
+        "receive_email": "メール通知を受け取る",
+        "email_detail": "通知方法と通知内容は設定で変更できます。",
+        "change_photo": "写真を変更",
+        "change_cover": "バナーを変更",
+        "skip": "スキップ",
+        "complete": "完了",
+        "name_required": "表示名を入力するか、このステップをスキップしてください。",
+        "stale": "設定が変更されました。ページを再読み込みしてください。",
+        "retry": "このステップを保存できませんでした。もう一度お試しください。"
+    },
     "onboarding": {
         "title": "FullParty へようこそ",
         "eyebrow": "セットアップ",
@@ -287,6 +354,10 @@
             "connected_discord": {
                 "title": "Discordアプリを連携",
                 "description": "Discordでリマインダーやグループ更新を受け取れます。"
+            },
+            "platforms": {
+                "title": "プラットフォームを選択",
+                "description": "プレイしているプラットフォームを選択してください。"
             },
             "notification_preferences_reviewed": {
                 "title": "通知設定を確認する",

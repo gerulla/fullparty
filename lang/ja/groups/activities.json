@@ -1,4 +1,34 @@
 {
+    "repeats": {
+        "scheduled_runs": "予定 {count}回",
+        "draft_runs": "下書き {count}回",
+        "calendar_window": "最初の{count}回分がすぐに表示されます。以降の日程は順次自動で追加されます。",
+        "title": "定期開催",
+        "frequency": "繰り返し",
+        "daily": "毎日",
+        "weekly": "毎週",
+        "fortnightly": "2週間ごと",
+        "monthly": "毎月",
+        "ends": "繰り返しの終了",
+        "count": "回数を指定",
+        "ongoing": "停止するまで",
+        "number": "開催回数",
+        "count_help": "初回を含めて2～{max}回で指定してください。それ以上は「停止するまで」を選んでください。",
+        "schedule_ahead": "今すぐ予定に追加する回数",
+        "auto_disabled_help": "自動追加を有効にするには、1回以上を予定に追加してください。",
+        "all_drafts": "すべて下書き",
+        "scheduled_count": "全{total}回のうち{count}回を予定に追加",
+        "auto_schedule": "次の下書きを自動で予定に追加",
+        "auto_help": "1日1回、開始時刻を過ぎた回の分だけ、開催日が近い下書きから順に予定に追加します。",
+        "daily_scheduling": "毎日自動で予定に追加",
+        "manual_scheduling": "手動で予定に追加",
+        "monthly_help": "指定の日付がない月は月末に開催し、その翌月から元の日付に戻ります。",
+        "total": "全{count}回",
+        "scope": "対象",
+        "single": "今回のみ",
+        "following": "今回とそれ以降のすべての回",
+        "delete_help": "今後の下書きと予定済みの回は削除されます。公開済みの回は中止されます。"
+    },
     "activity_type_filter": {
         "label": "アクティビティの種類",
         "all": "すべてのアクティビティ"
@@ -156,21 +186,23 @@
         "summary_subtitle": "完全な管理ツールが入る前に、基本情報をすばやく確認できます。",
         "edit": "ランを編集",
         "duplicate_run": "ランを複製",
+        "recurring_options": "繰り返し設定",
         "mark_raid_leaders": "レイドリーダーに設定",
         "duplicate": {
             "title": "ランを複製",
-            "description": "同じ設定とロスターで新しいランを作成します。",
+            "description": "複製したランは元のランの公開範囲とゲスト参加設定を引き継ぎます。下書きの間はどちらも変更できます。",
             "name": "ラン名",
             "date": "新しい日付",
             "time": "新しい開始時刻",
-            "server_time_hint": "時刻はサーバー時間（ST）で入力します。",
             "create_as_planned": "予定済みとして作成",
             "draft_help": "予定済みにするまで、複製したランはモデレーターにのみ表示されます。",
             "planned_help": "複製したランはグループ予定に表示されますが、ロスターはまだ公開されません。",
+            "copy_roster": "メインロスターの割り当てをコピー",
             "copy_bench": "ベンチの割り当てをコピー",
             "copy_fill_ins": "補充メンバーの割り当てをコピー",
             "assignment_count": "{count}人割り当て済み",
-            "roster_summary": "メインロスターの割り当て{count}件をコピーします",
+            "roster_summary": "{count}件の割り当てをコピーします",
+            "empty_roster": "新しいランは全枠が空の状態で開始します",
             "reset_notice": "申請、出欠、パーティ募集情報、完了進捗、過去の通知はコピーされません。",
             "action": "ランを複製",
             "success_title": "ランを複製しました",
@@ -219,6 +251,7 @@
             "fill_in_create_failed": "補充スロットを追加できません。",
             "fill_in_party_update_failed": "補充先パーティを更新できません。",
             "load_slot_assignment_failed": "スロット割り当て詳細を読み込めません。",
+            "load_application_failed": "このランの応募を開けませんでした。",
             "load_manual_assignment_failed": "グループメンバーの割り当て候補を読み込めません。",
             "return_to_queue_failed": "このスロットをキューへ戻せません。",
             "clear_application_warning_failed": "この応募警告を解除できません。",
@@ -902,6 +935,31 @@
         }
     },
     "create": {
+        "choices": {
+            "audience": "誰が参加できますか？",
+            "everyone": "全員",
+            "everyone_help": "グループに所属していないプレイヤーも参加できます。",
+            "members_help": "このグループのメンバーだけが参加できます。",
+            "guests": "ゲストの参加を許可",
+            "method": "参加方法",
+            "apply": "参加を申請",
+            "apply_help": "主催者が申請内容を確認してから参加枠を割り当てます。",
+            "choose": "空き枠を選択",
+            "choose_help": "プレイヤーが自分で名簿の空き枠を選びます。",
+            "draft_help": "準備中はグループの運営メンバーだけが閲覧できます。",
+            "scheduled_help": "予定に追加し、参加条件を満たすプレイヤーの受付を開始します。",
+            "style_help": "どのような目的で活動するのかを伝えます。",
+            "intensity_help": "どの程度の集中や準備を求めるかを伝えます。",
+            "duration_help": "1〜24時間の範囲で、30分単位で指定してください。"
+        },
+        "library": {
+            "choose": "アクティビティを選択",
+            "selected": "選択中のアクティビティ",
+            "summary": "ランの概要",
+            "previous_form": "以前の作成フォーム",
+            "all_difficulties": "すべての難易度",
+            "organizer_hint": "主催者には、グループのモデレーター・管理者・オーナーのいずれかが所有するキャラクターを選択してください。"
+        },
         "cta": "ランを作成",
         "title": "ランを作成",
         "subtitle": "グループ用の新しいランを設定します。",
@@ -911,9 +969,19 @@
         "no_types_title": "利用できるアクティビティタイプがありません",
         "no_types_description": "グループ用アクティビティを作成する前に、管理画面でアクティビティ種別を作成して公開してください。",
         "validation": {
+            "clock_change": "時刻の切り替えにより、この現地時刻は存在しないか、2回発生します。別の時刻を選ぶか、サーバー時間に切り替えてください。",
             "starts_at_not_past": "過去の日時にランを予定することはできません。"
         },
         "steps": {
+            "info": {
+                "title": "基本情報"
+            },
+            "access": {
+                "title": "公開範囲と参加方法"
+            },
+            "miscellaneous": {
+                "title": "その他"
+            },
             "schedule": {
                 "title": "スケジュール",
                 "description": "いつ出発しますか？"
@@ -932,6 +1000,7 @@
             }
         },
         "navigation": {
+            "previous_step": "前のステップ",
             "back": "戻る",
             "next": "次へ",
             "review": "ランを確認"
@@ -1029,6 +1098,7 @@
                 "label": "開始日"
             },
             "start_time": {
+                "hint": "開始時刻は {zone}（{offset}）で指定します。UTCでの開始日時は {utc} です。",
                 "label": "開始時刻",
                 "hour_placeholder": "時",
                 "minute_placeholder": "分"
@@ -1100,6 +1170,7 @@
         }
     },
     "edit": {
+        "occurrence_only": "変更は定期開催のうち、この回にのみ適用されます。",
         "title": "ランを編集",
         "subtitle": "モデレーターが変更できるラン詳細を更新します。",
         "back": "ラン管理に戻る",

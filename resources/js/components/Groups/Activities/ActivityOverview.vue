@@ -251,6 +251,14 @@ const rosterViewOptions = computed(() => ([
 						color="neutral"
 						variant="outline"
 						class="bg-background shadow-sm"
+						icon="i-lucide-repeat-2"
+						:label="t('groups.activities.management.recurring_options')"
+						disabled
+					/>
+					<UButton
+						color="neutral"
+						variant="outline"
+						class="bg-background shadow-sm"
 						icon="i-lucide-crown"
 						:label="t('groups.activities.management.mark_raid_leaders')"
 						:disabled="!canMarkRaidLeaders"

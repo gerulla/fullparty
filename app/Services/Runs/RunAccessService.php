@@ -101,18 +101,33 @@ final class RunAccessService
         ];
     }
 
-    /** Existing forms may resend these settings, but cannot change them after creation. */
-    public function validateUnchangedSettings(Activity $activity, array $input): void
+    /** Resolve partial audience edits against the locked run. A members-only draft always excludes guests. */
+    public function accessUpdates(Activity $activity, array $input): array
     {
+        $fields = array_intersect_key($input, array_flip(['is_public', 'allow_guest_applications']));
+        if ($fields === []) {
+            return [];
+        }
+        if ($activity->status === Activity::STATUS_DRAFT) {
+            $public = (bool) ($fields['is_public'] ?? $activity->is_public);
+
+            return [
+                'is_public' => $public,
+                'allow_guest_applications' => $public && ($fields['allow_guest_applications'] ?? $activity->allow_guest_applications),
+            ];
+        }
+
         $errors = [];
-        foreach (['is_public', 'allow_guest_applications'] as $field) {
-            if (array_key_exists($field, $input) && (bool) $input[$field] !== (bool) $activity->{$field}) {
+        foreach ($fields as $field => $value) {
+            if ((bool) $value !== (bool) $activity->{$field}) {
                 $errors[$field] = __('errors.run_access_settings_locked');
             }
         }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+
+        return [];
     }
 
     /**

@@ -6,7 +6,7 @@ return [
     'guest_session_expired' => 'This guest session has ended. Reopen the claim page in the browser you used to sign up.',
     'guest_character_now_linked' => 'A character from this guest account has since been linked to a FullParty account. The claim could not be completed.',
     'guest_character_linked' => 'This character is linked to a FullParty account. Sign in to use it.',
-    'run_access_settings_locked' => 'Audience and guest access are fixed when the run is created. Create or duplicate a run to use different settings.',
+    'run_access_settings_locked' => 'Audience and guest access can only be changed while the run is a draft.',
     'image_dimensions_exceeded' => 'Images must be at most :dimension pixels on each side and :megapixels megapixels in total.',
     'this_application_cannot_be_withdrawn' => 'This application cannot be withdrawn.',
     'an_english_activity_type_name_is_required' => 'An English activity type name is required.',

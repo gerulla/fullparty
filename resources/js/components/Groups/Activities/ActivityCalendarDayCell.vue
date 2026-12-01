@@ -196,7 +196,12 @@ const dayContextMenuItems = computed<ContextMenuItem[][]>(() => (
 								description: 'whitespace-nowrap text-xs leading-5 text-muted xl:hidden',
 							}"
 						>
-							<template #name><span :title="activityLabel(activity)">{{ activityLabel(activity) }}</span></template>
+							<template #name>
+                                <span v-if="groupSlug && canManageActivity(activity) && activity.is_recurring" :title="t('groups.activities.repeats.title')" class="me-1 inline-flex align-middle">
+                                    <UIcon name="i-lucide-repeat-2" class="size-3.5 text-muted" /><span class="sr-only">{{ t('groups.activities.repeats.title') }}</span>
+                                </span>
+                                <span :title="activityLabel(activity)">{{ activityLabel(activity) }}</span>
+                            </template>
 						</UUser>
 
 						<span class="hidden whitespace-nowrap text-xs leading-5 text-muted xl:block">{{ activityTime(activity) }}</span>

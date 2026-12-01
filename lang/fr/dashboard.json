@@ -1,6 +1,8 @@
 {
     "title": "Accueil",
     "preview": {
+        "onboarding": "Prévisualiser le parcours d’accueil",
+        "onboarding_local": "Les modifications s’appliquent uniquement à cet aperçu.",
         "title": "Commandes d'aperçu pour le développement",
         "refresh": "Actualiser via Inertia",
         "refresh_help": "Recharger les données de l'accueil et afficher les squelettes sans recharger la page du navigateur.",
@@ -93,6 +95,71 @@
     },
     "welcome": "Bon retour, {name}",
     "welcome_subtitle": "Content de vous revoir.",
+    "onboarding_v2": {
+        "welcome": {
+            "title": "Bienvenue sur FullParty !",
+            "hint": "Prends place ! Trouve des partenaires pour ta première sortie en grand groupe ou retrouve ton équipe pour le clear de la semaine.",
+            "start": "Commencer"
+        },
+        "profile": {
+            "title": "Personnalise ton profil",
+            "hint": "Choisis ton nom affiché, ta photo de profil et ta bannière. Tu pourras y revenir plus tard."
+        },
+        "platforms": {
+            "title": "Tes plateformes",
+            "hint": "Sélectionne toutes les plateformes sur lesquelles tu joues."
+        },
+        "email": {
+            "title": "Notifications par e-mail",
+            "hint": "Souhaites-tu recevoir des e-mails de FullParty concernant tes sorties et tes groupes ?"
+        },
+        "overview": {
+            "title": "Découvre FullParty",
+            "hint": "Trouve des partenaires et prépare ta prochaine sortie."
+        },
+        "next": {
+            "title": "Prochaines étapes",
+            "hint": "Choisis une destination ou termine la configuration pour rester ici."
+        },
+        "features": {
+            "groups": {
+                "title": "Groupes",
+                "hint": "Trouve une communauté et découvre ses prochaines sorties."
+            },
+            "runs": {
+                "title": "Sorties",
+                "hint": "Parcours les sorties prévues, postule et vérifie ta place dans l’équipe."
+            },
+            "statics": {
+                "title": "Équipes fixes",
+                "hint": "Trouve une équipe avec laquelle jouer régulièrement."
+            }
+        },
+        "tba": "À venir",
+        "actions": {
+            "discord": {
+                "label": "Connecter l’application Discord",
+                "hint": "Reçois un petit rappel sur Discord quand il est temps de te préparer pour une sortie."
+            },
+            "character": {
+                "label": "Ajouter un personnage",
+                "hint": "Inscris-toi aux sorties avec le personnage que ton équipe retrouvera en jeu."
+            },
+            "groups": {
+                "label": "Trouver des groupes",
+                "hint": "Trouve une équipe qui fait tes combats préférés les soirs où tu joues."
+            }
+        },
+        "receive_email": "Recevoir les notifications par e-mail",
+        "email_detail": "Tu peux modifier les sujets et les modes de réception dans les paramètres.",
+        "change_photo": "Changer la photo",
+        "change_cover": "Changer la bannière",
+        "skip": "Passer",
+        "complete": "Terminer",
+        "name_required": "Saisis un nom affiché ou passe cette étape.",
+        "stale": "Ta configuration a changé. Actualise la page pour continuer.",
+        "retry": "Impossible d’enregistrer cette étape. Réessaie."
+    },
     "onboarding": {
         "title": "Bienvenue sur FullParty",
         "eyebrow": "Configuration",
@@ -287,6 +354,10 @@
             "connected_discord": {
                 "title": "Connecter l'application Discord",
                 "description": "Recevez les rappels et mises à jour de groupe dans Discord."
+            },
+            "platforms": {
+                "title": "Choisir tes plateformes",
+                "description": "Sélectionne les plateformes sur lesquelles tu joues."
             },
             "notification_preferences_reviewed": {
                 "title": "Vérifier les préférences de notification",

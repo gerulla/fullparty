@@ -3,6 +3,15 @@ import type { ActivityProgressPoint } from "@/Types/ActivityCore"
 import type { QueueFilterField } from "@/Types/ActivityQueue"
 import type { ActivityCompositionClassOption, ActivityMissingAssignment, ActivityRosterSummaryPreset, ActivitySlot, ActivitySlotCompositionHint } from "@/Types/ActivityRoster"
 
+export type DuplicateActivityPayload = {
+	title: string
+	starts_at: string
+	status: 'draft' | 'scheduled'
+	copy_roster: boolean
+	copy_bench: boolean
+	copy_fill_ins: boolean
+}
+
 export type ActivityProgressMilestone = {
 	id: number
 	milestone_key: string
@@ -65,6 +74,7 @@ export type FflogsProgressResponse = {
 } | null
 
 export type ActivityDetails = {
+    can_stop_series: boolean
 	id: number
 	discord_participant_sync_available_from: string | null
 	activity_type: {

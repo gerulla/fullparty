@@ -14,8 +14,9 @@ const feedback = computed(() => {
         return { key: 'cancelled', color: 'info' as const, icon: 'i-lucide-info' }
     }
     const success = page.props.flash?.success
-    const installed = Array.isArray(success) && success.find(key => key === 'discord_app_user_installed' || key === 'discord_app_guild_installed')
-    return installed ? { key: installed, color: 'success' as const, icon: 'i-lucide-circle-check' } : null
+    return Array.isArray(success) && success.includes('discord_app_guild_installed')
+        ? { key: 'discord_app_guild_installed', color: 'success' as const, icon: 'i-lucide-circle-check' }
+        : null
 })
 </script>
 

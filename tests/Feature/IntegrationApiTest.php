@@ -12,7 +12,6 @@ use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\IntegrationClient;
 use App\Models\User;
-use App\Models\UserOnboardingState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 
@@ -858,7 +857,7 @@ it('links a discord user to the account matching a generated token', function ()
         ->and($user->fresh()->discord_link_token_hash)->toBeNull()
         ->and($user->fresh()->discord_link_token_expires_at)->toBeNull()
         ->and(AuditLog::query()->where('action', 'user.discord_app.user_installed')->exists())->toBeTrue()
-        ->and($user->onboardingState()->sole()->current_step)->toBe(UserOnboardingState::STEP_NOTIFICATIONS);
+        ->and($user->onboardingState()->exists())->toBeFalse();
 });
 
 it('rejects expired or unknown discord user link tokens', function () {

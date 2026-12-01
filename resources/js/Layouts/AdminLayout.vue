@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import V2Layout from './V2Layout.vue'
 import AdminNavigation from '@/components/Admin/AdminNavigation.vue'
-import WelcomeOnboardingModal from '@/components/Home/WelcomeOnboardingModal.vue'
 import { adminUi, adminUiProps } from '@/components/Admin/adminTheme'
 import { useAdminNavigation } from '@/composables/useAdminNavigation'
 
@@ -21,7 +20,6 @@ const showNavigation = computed(() => page.props.auth?.user?.is_admin && page.co
                 <AdminNavigation v-if="showNavigation" />
                 <div class="min-w-0"><slot /></div>
             </div>
-            <WelcomeOnboardingModal />
         </V2Layout>
     </UTheme>
 </template>

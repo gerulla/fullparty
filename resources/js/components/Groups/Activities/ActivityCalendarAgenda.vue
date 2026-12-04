@@ -31,6 +31,7 @@ const runs = computed(() => sortActivitiesByStart(props.activities).map(activity
         canManage,
         card: {
             ...groupRunCard(activity, activity.group ?? { name: groupSlug, profile_picture_url: null }),
+            calendarBadge: activity.calendarBadge,
             is_bookmark_only: activity.is_bookmark_only,
             href: canManage
                 ? route('groups.dashboard.activities.show', { group: groupSlug, activity: activity.id })

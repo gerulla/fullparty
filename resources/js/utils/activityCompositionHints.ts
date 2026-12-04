@@ -151,8 +151,11 @@ const overviewHintColors: Record<CompositionRoleKey, string> = {
 	dps: "not-dark:border-red-500 not-dark:bg-red-100 not-dark:hover:border-red-700",
 };
 
-export const emptyCompositionSlotToneClass = (slot: Pick<ActivitySlot, "composition_hints">, view: "editor" | "overview" = "editor"): string | null => {
-	const roles = compositionHintRoles(slot);
+export const emptyCompositionSlotToneClass = (slot: Pick<ActivitySlot, "composition_hints">, view: "editor" | "overview" = "editor", fallbackClassRoles: readonly string[] = []): string | null => {
+	const hints = compositionHintRoles(slot);
+	const roles = hints.length ? hints : compositionRoleOrder.filter(role =>
+		fallbackClassRoles.some(classRole => role === "dps" ? classRole.endsWith("dps") : classRole === role)
+	);
 
 	if (roles.length === 0) {
 		return null;

@@ -9,10 +9,14 @@ import type { ManualAssignmentCharacter, QueueFilterField } from "@/Types/Activi
 import type { ActivityFillInPartyOption, ActivitySlot } from "@/Types/ActivityRoster";
 import type { ActivitySlotFieldSelection, HolsterPairValue } from "@/Types/ActivityHolsters";
 import HolsterPairSelector from "@/components/Groups/Activities/HolsterPairSelector.vue";
+import RosterAssignmentDialog from './RosterAssignmentDialog.vue'
+import RosterAssignmentField from './RosterAssignmentField.vue'
+import { assignmentOption, assignmentPickerSource, type AssignmentFieldOption } from './rosterAssignmentPicker'
 import { availableHolsterPairs, holsterPairKey } from '@/utils/holsterPlanner';
 
 const props = defineProps<{
 	open: boolean
+	slideover?: boolean
 	slot: ActivitySlot | null
 	characters: ManualAssignmentCharacter[]
 	slotFieldDefinitions: QueueFilterField[]
@@ -80,8 +84,10 @@ const selectedCharacter = computed(() => (
 const characterItems = computed(() => props.characters.map((character) => ({
 	label: `${character.name}${character.world ? ` (${character.world})` : ""}${character.user?.name ? ` - ${character.user.name}` : ""}`,
 	value: character.id,
-	avatar_url: character.avatar_url,
+	avatar: props.slideover ? { src: character.avatar_url || undefined, alt: character.name } : undefined,
 })))
+const characterName = computed(() => selectedCharacter.value?.name || t('groups.activities.management.roster.empty_slot'))
+const characterDetails = computed(() => [selectedCharacter.value?.world, selectedCharacter.value?.datacenter, selectedCharacter.value?.user?.name].filter(Boolean).join(' · '))
 
 const targetFieldDefinitions = computed(() => {
 	if (!props.slot || props.slot.is_bench) {
@@ -94,17 +100,14 @@ const targetFieldDefinitions = computed(() => {
 })
 
 const compatibleOptionsByField = computed(() => {
-	const map: Record<string, Array<{ label: string, value: string }>> = {}
+	const map: Record<string, AssignmentFieldOption[]> = {}
 
 	for (const field of targetFieldDefinitions.value) {
 		if (field.type === "holster_pair") {
 			continue
 		}
 
-		map[field.key] = field.options.map((option) => ({
-			label: localizedTextValue(option.label, option.key),
-			value: option.key,
-		}))
+		map[field.key] = field.options.map(option => assignmentOption(field, option, localizedTextValue(option.label, option.key)))
 	}
 
 	return map
@@ -282,7 +285,8 @@ const updateSelectedCharacter = (value: string | number | null | undefined) => {
 	selectedCharacterId.value = typeof value === "number" ? value : Number(value)
 }
 
-const updateSelectedFilledGroupKey = (value: string | number | null | undefined) => {
+const updateSelectedFilledGroupKey = (value: string | string[] | undefined) => {
+	if (Array.isArray(value)) return
 	selectedFilledGroupKey.value = value === null || value === undefined || value === ""
 		? null
 		: String(value)
@@ -303,141 +307,68 @@ const submit = () => {
 </script>
 
 <template>
-	<UModal
-		v-model:open="isOpen"
-		:title="t('groups.activities.management.manual_assignment.title')"
-		:description="slot ? displayedSlotLabel : undefined"
-		:ui="{ content: 'sm:max-w-2xl', body: 'max-h-[calc(100dvh-12rem)] overflow-y-auto' }"
-	>
-		<template #body>
-			<div class="space-y-5">
-				<div class="grid gap-4 md:grid-cols-2">
-					<div class="border border-default bg-default/60 p-4">
-						<p class="text-xs uppercase tracking-[0.12em] text-muted">
-							{{ t('groups.activities.management.manual_assignment.member_character') }}
-						</p>
-						<p class="mt-2 font-medium text-toned">
-							{{ selectedCharacter?.name || t('groups.activities.management.roster.empty_slot') }}
-						</p>
-						<p class="text-sm text-muted">
-							{{ selectedCharacter?.user?.name || "—" }}
-						</p>
-					</div>
+    <RosterAssignmentDialog v-model:open="isOpen" :slideover="slideover"
+        :title="t(slideover && lockCharacter ? 'groups.activities.management.assignment_sheet.edit' : 'groups.activities.management.manual_assignment.title')"
+        :group-label="displayedSlotGroupLabel" :slot-label="displayedSlotLabel" :position="slot?.position_in_group"
+        :person-label="t('groups.activities.management.manual_assignment.member_character')" :name="characterName"
+        :avatar="selectedCharacter?.avatar_url" :details="characterDetails" :legacy-details="selectedCharacter?.user?.name || '—'"
+        :locked="lockCharacter" :editing="slideover && lockCharacter" :can-submit="canSubmit" :submitting="isSubmitting"
+        :submit-label="t(slideover && lockCharacter ? 'groups.activities.management.assignment_sheet.save' : 'groups.activities.management.manual_assignment.confirm')"
+        @confirm="submit">
+        <template v-if="slideover && lockCharacter" #identityNote>
+            {{ t('groups.activities.management.manual_assignment.editing_assignment_body') }}
+        </template>
+        <template #picker>
+            <UFormField :label="t('groups.activities.management.manual_assignment.member_character')"
+                :ui="slideover ? { label: 'sr-only', container: 'mt-0' } : undefined">
+                <USelectMenu :model-value="selectedCharacterId" :items="characterItems" value-key="value" label-key="label"
+                    size="lg" class="w-full" :disabled="lockCharacter || isSubmitting"
+                    :aria-label="t('groups.activities.management.manual_assignment.member_character')"
+                    :placeholder="t('groups.activities.management.manual_assignment.select_character')"
+                    :ui="slideover ? { base: 'rounded-xl bg-elevated/60 p-4 pe-10 text-start', content: 'rounded-xl shadow-xl', trailing: 'pe-3' } : undefined"
+                    @update:model-value="updateSelectedCharacter">
+                    <template v-if="slideover" #default>
+                        <UUser v-if="selectedCharacter" :name="characterName" :description="characterDetails"
+                            :avatar="{ src: selectedCharacter.avatar_url || undefined, alt: characterName }"
+                            size="xl" :ui="{ name: 'text-lg font-semibold leading-tight', description: 'mt-1 text-sm text-toned' }" />
+                        <span v-else class="flex items-center gap-3">
+                            <span class="grid size-11 shrink-0 place-items-center rounded-full bg-accented/60">
+                                <UIcon name="i-lucide-user-round-search" class="size-5 text-muted" />
+                            </span>
+                            <span>
+                                <span class="block text-base font-semibold text-highlighted">{{ t('groups.activities.management.manual_assignment.member_character') }}</span>
+                                <span class="block text-sm text-toned">{{ t('groups.activities.management.manual_assignment.select_character') }}</span>
+                            </span>
+                        </span>
+                    </template>
+                </USelectMenu>
+            </UFormField>
+        </template>
 
-					<div class="border border-default bg-default/60 p-4">
-						<p class="text-xs uppercase tracking-[0.12em] text-muted">
-							{{ t('groups.activities.management.roster.title') }}
-						</p>
-						<p class="mt-2 font-medium text-toned">
-							{{ displayedSlotGroupLabel }}
-						</p>
-						<p class="text-sm text-muted">
-							{{ displayedSlotLabel }}
-						</p>
-					</div>
-				</div>
+        <RosterAssignmentField v-if="isFillInSlot" :slideover="slideover" source="party"
+            :label="t('groups.activities.management.roster.fill_ins.filled_party')" :model-value="selectedFilledGroupKey ?? ''"
+            :items="fillInPartyItems" :disabled="isSubmitting" @update:model-value="updateSelectedFilledGroupKey" />
 
-				<UFormField :label="t('groups.activities.management.manual_assignment.member_character')">
-					<USelectMenu
-						:model-value="selectedCharacterId"
-						:items="characterItems"
-						value-key="value"
-						label-key="label"
-						size="lg"
-						class="w-full"
-						searchable
-						:disabled="lockCharacter"
-						:placeholder="t('groups.activities.management.manual_assignment.select_character')"
-						@update:model-value="updateSelectedCharacter"
-					/>
-				</UFormField>
-
-				<UFormField
-					v-if="isFillInSlot"
-					:label="t('groups.activities.management.roster.fill_ins.filled_party')"
-				>
-					<USelectMenu
-						:model-value="selectedFilledGroupKey ?? ''"
-						:items="fillInPartyItems"
-						value-key="value"
-						label-key="label"
-						size="lg"
-						class="w-full"
-						:disabled="isSubmitting"
-						@update:model-value="updateSelectedFilledGroupKey"
-					/>
-				</UFormField>
-
-				<UAlert
-					v-if="slot?.assigned_character_id && slot.assignment_source === 'manual'"
-					color="warning"
-					variant="soft"
-					:title="t('groups.activities.management.manual_assignment.editing_assignment_title')"
-					:description="t('groups.activities.management.manual_assignment.editing_assignment_body')"
-				/>
-
-				<UAlert
-					v-if="!selectedCharacter"
-					color="warning"
-					variant="soft"
-					:title="t('groups.activities.management.messages.warning_title')"
-					:description="t('groups.activities.management.manual_assignment.select_character_warning')"
-				/>
-
-				<UAlert
-					v-else-if="!hasCompatibleOptions"
-					color="error"
-					variant="soft"
-					:title="t('general.error')"
-					:description="t('groups.activities.management.manual_assignment.incompatible_fields')"
-				/>
-
-				<div v-else-if="targetFieldDefinitions.length > 0" class="space-y-4">
-					<UFormField
-						v-for="field in targetFieldDefinitions"
-						:key="field.key"
-						:label="localizedTextValue(field.label, field.key)"
-					>
-						<HolsterPairSelector
-							v-if="field.type === 'holster_pair'"
-							:model-value="selections[field.key]"
-							:options="field.options"
-							@update:model-value="(value) => updateFieldSelection(field.key, value)"
-						/>
-						<USelectMenu
-							v-else
-							:model-value="selections[field.key]"
-							:multiple="field.type === 'multi_select'"
-							size="lg"
-							class="w-full"
-							:items="compatibleOptionsByField[field.key] ?? []"
-							value-key="value"
-							label-key="label"
-							:placeholder="t('groups.activities.management.queue.filter_any')"
-							@update:model-value="(value) => updateFieldSelection(field.key, value)"
-						/>
-					</UFormField>
-				</div>
-			</div>
-		</template>
-
-		<template #footer>
-			<div class="flex w-full items-center justify-end gap-3">
-				<UButton
-					color="neutral"
-					variant="ghost"
-					:label="t('general.cancel')"
-					@click="isOpen = false"
-				/>
-				<UButton
-					color="primary"
-					icon="i-lucide-user-plus"
-					:loading="isSubmitting"
-					:disabled="!canSubmit"
-					:label="t('groups.activities.management.manual_assignment.confirm')"
-					@click="submit"
-				/>
-			</div>
-		</template>
-	</UModal>
+        <UAlert v-if="slot?.assigned_character_id && slot.assignment_source === 'manual' && !(slideover && lockCharacter)" :class="{ 'rounded-xl': slideover }"
+            :color="slideover ? 'info' : 'warning'" variant="soft" icon="i-lucide-info"
+            :title="t('groups.activities.management.manual_assignment.editing_assignment_title')"
+            :description="t('groups.activities.management.manual_assignment.editing_assignment_body')" />
+        <UAlert v-if="!selectedCharacter" color="warning" variant="soft" icon="i-lucide-info" :class="{ 'rounded-xl': slideover }"
+            :title="t('groups.activities.management.messages.warning_title')"
+            :description="t('groups.activities.management.manual_assignment.select_character_warning')" />
+        <UAlert v-else-if="!hasCompatibleOptions" color="error" variant="soft" icon="i-lucide-circle-alert" :class="{ 'rounded-xl': slideover }"
+            :title="t('general.error')" :description="t('groups.activities.management.manual_assignment.incompatible_fields')" />
+        <div v-else-if="targetFieldDefinitions.length" :class="slideover ? 'divide-y divide-default border-y border-default' : 'space-y-4'">
+            <RosterAssignmentField v-for="field in targetFieldDefinitions" :key="field.key" :slideover="slideover"
+                :label="localizedTextValue(field.label, field.key)" :source="assignmentPickerSource(field)" :items="compatibleOptionsByField[field.key]"
+                :model-value="selections[field.key]" :multiple="field.type === 'multi_select'" :disabled="isSubmitting"
+                @update:model-value="value => updateFieldSelection(field.key, value)">
+                <template v-if="field.type === 'holster_pair'" #default>
+                    <HolsterPairSelector :model-value="selections[field.key]" :options="field.options" :disabled="isSubmitting"
+                        :row-label="slideover ? localizedTextValue(field.label, field.key) : undefined"
+                        @update:model-value="value => updateFieldSelection(field.key, value)" />
+                </template>
+            </RosterAssignmentField>
+        </div>
+    </RosterAssignmentDialog>
 </template>

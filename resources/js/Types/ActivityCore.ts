@@ -23,6 +23,8 @@ export type ActivityStatusMeta = {
 	dotClass: string
 }
 
+export type CalendarRunBadge = Pick<ActivityStatusMeta, 'color' | 'icon'> & { labelKey: string }
+
 export type ActivityProgressPoint = {
 	key: string
 	label: LocalizedText
@@ -30,6 +32,7 @@ export type ActivityProgressPoint = {
 }
 
 export interface ActivityIndexItem {
+    calendarBadge?: CalendarRunBadge
     is_recurring: boolean
     verification_status?: RunVerificationStatus | null
     is_bookmark_only?: boolean

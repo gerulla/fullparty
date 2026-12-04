@@ -4,7 +4,7 @@ import { usePreferredReducedMotion } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import type { ActivityCalendarDay } from '@/Types/ActivityCore';
 import { createDateTimeFormatter } from '@/utils/dateTimeFormat';
-import { getCalendarRunStatus } from '@/utils/activityStatusMeta';
+import { calendarStatusColor, getCalendarRunStatus } from '@/utils/activityStatusMeta';
 
 const props = defineProps<{
     days: ActivityCalendarDay[]
@@ -102,7 +102,7 @@ const dateLabel = (day: ActivityCalendarDay) => createDateTimeFormatter(locale.v
                         <time :datetime="day.key" class="font-semibold tabular-nums">{{ day.date.getDate() }}</time>
                         <span class="flex min-h-1.5 flex-wrap justify-center gap-1" aria-hidden="true">
                             <span v-for="activity in day.activities" :key="activity.id"
-                                class="size-1.5 shrink-0 rounded-full" :class="getCalendarRunStatus(activity).dotClass"
+                                class="size-1.5 shrink-0 rounded-full" :style="{ backgroundColor: calendarStatusColor(getCalendarRunStatus(activity).color) }"
                                 :title="t(getCalendarRunStatus(activity).labelKey)" />
                         </span>
                     </button>

@@ -1,4 +1,6 @@
-import type { ActivityStatus, ActivityStatusMeta } from "@/Types/ActivityCore"
+import type { ActivityIndexItem, ActivityStatus, ActivityStatusMeta, CalendarRunBadge } from "@/Types/ActivityCore"
+import type { RunParticipationStatus } from '@/Types/RunParticipation'
+import { RUN_PARTICIPATION_META } from '@/utils/runParticipationMeta'
 import { getRunStatusIcon } from '@/utils/runStatusIcons'
 
 const STATUS_META: Record<ActivityStatus, ActivityStatusMeta> = {
@@ -70,7 +72,24 @@ export const BOOKMARKED_RUN_META = {
 	labelKey: 'groups.activities.legend.bookmarked',
 } as const
 
-export function getCalendarRunStatus(run: { status: string; is_bookmark_only?: boolean }) {
+export function participationBadge(status: RunParticipationStatus) {
+	const placement = status === 'approved' ? 'pending' : status
+	return { ...RUN_PARTICIPATION_META[placement], labelKey: `runs.participation.statuses.${placement}` }
+}
+
+export function personalCalendarBadge(run: ActivityIndexItem, viewerId: number): CalendarRunBadge {
+	if (run.participation_status) return participationBadge(run.participation_status)
+	if (run.organized_by?.id === viewerId) return { color: 'secondary', icon: 'i-lucide-crown', labelKey: 'my_runs.hosted_by_me' }
+	if (run.is_saved) return BOOKMARKED_RUN_META
+	return { color: 'neutral', icon: 'i-lucide-user-round', labelKey: 'runs.participation.preview.not_applied' }
+}
+
+export function calendarStatusColor(color: string) {
+	return color === 'neutral' ? 'var(--ui-text-highlighted)' : `var(--ui-${color})`
+}
+
+export function getCalendarRunStatus(run: Pick<ActivityIndexItem, 'status' | 'is_bookmark_only' | 'calendarBadge'>): CalendarRunBadge {
+	if (run.calendarBadge) return run.calendarBadge
 	return run.is_bookmark_only ? BOOKMARKED_RUN_META : {
 		...getActivityStatusMeta(run.status),
 		labelKey: `groups.activities.statuses.${run.status}`,

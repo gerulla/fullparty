@@ -93,6 +93,16 @@
     "unknown_group": "Unknown group",
     "shared_badge": "Shared",
     "shared_from": "Shared by {author} on {date}",
+    "deletion": {
+      "note": {
+        "title": "Delete this note?",
+        "warning": "This will permanently delete the note and all its comments."
+      },
+      "comment": {
+        "title": "Delete this comment?",
+        "warning": "This will permanently delete this comment."
+      }
+    },
     "actions": {
       "add_context": "Add Context",
       "save_context": "Save Context"

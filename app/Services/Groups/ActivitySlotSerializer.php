@@ -26,6 +26,7 @@ class ActivitySlotSerializer
     public function __construct(
         private readonly ActivitySlotBench $slotBench,
         private readonly ActivitySlotKind $slotKind,
+        private readonly ActivitySlotRaidPositions $raidPositions,
         private readonly ActivitySlotStateTokenService $slotStateTokenService,
         private readonly ApplicationAnswerPresenter $applicationAnswerPresenter,
         private readonly ActivitySlotApplicationMatchService $applicationMatchService,
@@ -37,6 +38,7 @@ class ActivitySlotSerializer
     public function serialize(ActivitySlot $slot): array
     {
         $attendanceAssignment = $this->slotStateTokenService->resolveActiveAssignment($slot);
+        $positions = $this->raidPositions->choices($slot, $this->slotSchemaForSlot($slot));
 
         return [
             'id' => $slot->id,
@@ -64,6 +66,11 @@ class ActivitySlotSerializer
             'attendance_status' => $attendanceAssignment?->attendance_status ?? ($slot->assigned_character_id ? 'assigned' : null),
             'checked_in_at' => $attendanceAssignment?->checked_in_at?->toIso8601String(),
             'state_token' => $this->slotStateTokenService->generate($slot),
+            'shift_drop_positions' => $positions ? [
+                'field' => $positions['field'],
+                'keys' => array_column($positions['options'], 'key'),
+            ] : null,
+            'shift_drop_class_roles' => $this->raidPositions->classRoles($slot, $positions),
             'composition_hints' => $slot->compositionHints->map(fn ($hint) => [
                 'id' => $hint->id,
                 'type' => $hint->hint_type,

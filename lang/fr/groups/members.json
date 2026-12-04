@@ -93,6 +93,16 @@
         "unknown_group": "Groupe inconnu",
         "shared_badge": "Partagé",
         "shared_from": "Partagé par {author} le {date}",
+        "deletion": {
+            "note": {
+                "title": "Supprimer cette note ?",
+                "warning": "La note et tous ses commentaires seront définitivement supprimés."
+            },
+            "comment": {
+                "title": "Supprimer ce commentaire ?",
+                "warning": "Ce commentaire sera définitivement supprimé."
+            }
+        },
         "actions": {
             "add_context": "Ajouter du contexte",
             "save_context": "Enregistrer le contexte"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ApplicationQuestionOption } from "@/Types/ActivityApplications";
+import { createReusableTemplate } from "@vueuse/core";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePage } from "@inertiajs/vue3";
@@ -8,6 +9,8 @@ import { translateCharacterClassName } from "@/utils/characterJobTranslations";
 
 const props = defineProps<{
 	label: string
+	embedded?: boolean
+	optionLabels?: Record<string, string>
 	description?: string
 	required?: boolean
 	error?: string
@@ -26,6 +29,7 @@ const { t, locale } = useI18n();
 const page = usePage();
 const fallbackLocale = computed(() => String(page.props.locale?.fallback ?? 'en'));
 const isOpen = ref(false);
+const [DefinePicker, JobPicker] = createReusableTemplate();
 let lastTouchToggleAt = 0;
 let touchStartPosition: { x: number, y: number } | null = null;
 
@@ -62,7 +66,7 @@ const selectedKeys = computed<string[]>({
 
 const selectedItems = computed(() => props.options.filter((option) => selectedKeys.value.includes(option.key)));
 const rawOptionLabel = (option: ApplicationQuestionOption) => localizedValue(option.label, locale.value, fallbackLocale.value) || option.key;
-const optionLabel = (option: ApplicationQuestionOption) => translateCharacterClassName(
+const optionLabel = (option: ApplicationQuestionOption) => props.optionLabels?.[option.key] ?? translateCharacterClassName(
 	t,
 	{
 		shorthand: option.meta?.shorthand ?? null,
@@ -84,8 +88,12 @@ const groupedOptions = computed(() => roleGroups
 		options: props.options.filter((option) => option.meta?.role === group.key),
 	}))
 	.filter((group) => group.options.length > 0));
-const ungroupedOptions = computed(() => props.options.filter((option) => !option.meta?.role));
+const ungroupedOptions = computed(() => props.options.filter((option) => !roleGroups.some(group => group.key === option.meta?.role)));
 const ungroupedOptionLabel = computed(() => t('groups.activities.application.class_picker.categories.other'));
+
+const displayedGroups = computed(() => ungroupedOptions.value.length
+	? [...groupedOptions.value, { key: 'other', label: ungroupedOptionLabel.value, options: ungroupedOptions.value }]
+	: groupedOptions.value);
 
 const summaryLabel = computed(() => {
 	if (selectedItems.value.length === 0) {
@@ -112,12 +120,12 @@ const toggleOption = (optionKey: string) => {
 		return;
 	}
 
-	emit('update:modelValue', selectedKeys.value.includes(optionKey) ? '' : optionKey);
+	emit('update:modelValue', !props.embedded && selectedKeys.value.includes(optionKey) ? '' : optionKey);
 	isOpen.value = false;
 };
 
 const handlePointerToggle = (optionKey: string, event: PointerEvent) => {
-	if (event.pointerType === 'mouse') {
+	if (props.embedded || event.pointerType === 'mouse') {
 		return;
 	}
 
@@ -135,7 +143,7 @@ const handlePointerToggle = (optionKey: string, event: PointerEvent) => {
 };
 
 const handlePointerStart = (event: PointerEvent) => {
-	if (event.pointerType !== 'mouse') {
+	if (!props.embedded && event.pointerType !== 'mouse') {
 		touchStartPosition = { x: event.clientX, y: event.clientY };
 	}
 };
@@ -178,7 +186,7 @@ const isSelected = (optionKey: string) => selectedKeys.value.includes(optionKey)
 </script>
 
 <template>
-	<UFormField
+	<UFormField v-if="!embedded"
 		:label="label"
 		:description="description"
 		:error="error"
@@ -209,166 +217,137 @@ const isSelected = (optionKey: string) => selectedKeys.value.includes(optionKey)
 		</div>
 	</UFormField>
 
-	<UModal v-model:open="isOpen">
-		<template #content>
-			<div class="flex max-h-[calc(100dvh-2rem)] flex-col gap-5 overflow-y-auto p-4">
-				<div class="flex items-start justify-between gap-4">
-					<div class="space-y-1">
-						<h3 class="font-semibold text-lg text-toned">{{ label }}</h3>
-						<p v-if="description" class="text-sm text-muted">{{ description }}</p>
-					</div>
-
-					<UButton
-						color="neutral"
-						variant="ghost"
-						icon="i-lucide-x"
-						@click="isOpen = false"
-					/>
+	<DefinePicker>
+		<div class="flex flex-col gap-5" :class="{ 'max-h-[calc(100dvh-2rem)] overflow-y-auto p-4': !embedded }">
+			<div v-if="!embedded" class="flex items-start justify-between gap-4">
+				<div class="space-y-1">
+					<h3 class="font-semibold text-lg text-toned">{{ label }}</h3>
+					<p v-if="description" class="text-sm text-muted">{{ description }}</p>
 				</div>
 
-				<div class="flex flex-row flex-wrap gap-5">
-					<section
-						v-for="group in groupedOptions"
-						:key="group.key"
-						class="space-y-2"
-					>
-						<div class="flex items-center gap-3">
-							<p class="font-medium text-sm text-toned">{{ group.label }}</p>
-							<div class="h-px flex-1 bg-default"></div>
-						</div>
+				<UButton
+					color="neutral"
+					variant="ghost"
+					icon="i-lucide-x"
+					@click="isOpen = false"
+				/>
+			</div>
 
-						<div class="w-full flex flex-row gap-2 ">
-							<button
-								v-for="option in group.options"
-								:key="option.key"
-								type="button"
-								class="application-class-option"
-								:class="isSelected(option.key)
-									? 'application-class-option--selected'
-									: 'application-class-option--idle'"
-								@pointerdown="handlePointerStart"
-								@pointerup="handlePointerToggle(option.key, $event)"
-								@click="handleClickToggle(option.key)"
-							>
-								<img
-									v-if="option.meta?.icon_url"
-									:src="option.meta.icon_url"
-									:alt="optionLabel(option)"
-									class="size-10 rounded-sm"
-								/>
-								<div
-									v-else
-									class="flex size-10 items-center justify-center rounded-sm bg-muted text-xs font-semibold text-toned"
-								>
-									{{ option.meta?.shorthand || optionLabel(option).slice(0, 2) || option.key.slice(0, 2) }}
-								</div>
-							</button>
-						</div>
-					</section>
-
-					<section
-						v-if="ungroupedOptions.length > 0"
-						class="space-y-2"
-					>
-						<div class="flex items-center gap-3">
-							<p class="font-medium text-sm text-toned">{{ ungroupedOptionLabel }}</p>
-							<div class="h-px flex-1 bg-default"></div>
-						</div>
-
-						<div class="w-full flex flex-row gap-2 ">
-							<button
-								v-for="option in ungroupedOptions"
-								:key="option.key"
-								type="button"
-								class="application-class-option"
-								:class="isSelected(option.key)
-									? 'application-class-option--selected'
-									: 'application-class-option--idle'"
-								@pointerdown="handlePointerStart"
-								@pointerup="handlePointerToggle(option.key, $event)"
-								@click="handleClickToggle(option.key)"
-							>
-								<img
-									v-if="option.meta?.icon_url"
-									:src="option.meta.icon_url"
-									:alt="optionLabel(option)"
-									class="size-10 rounded-sm"
-								/>
-								<div
-									v-else
-									class="flex size-10 items-center justify-center rounded-sm bg-muted text-xs font-semibold text-toned"
-								>
-									{{ option.meta?.shorthand || optionLabel(option).slice(0, 2) || option.key.slice(0, 2) }}
-								</div>
-							</button>
-						</div>
-					</section>
-				</div>
-
-				<div
-					v-if="multiple && options.length > 0"
-					class="border-t border-default pt-4"
+			<div :class="embedded ? 'space-y-5' : 'flex flex-wrap gap-5'">
+				<section
+					v-for="group in displayedGroups"
+					:key="group.key"
+					class="space-y-2"
 				>
-					<p class="mb-2 text-xs font-medium uppercase text-muted">
-						{{ t('groups.activities.application.quick_select.title') }}
-					</p>
-
-					<div class="flex flex-wrap gap-2">
-						<UButton
-							color="neutral"
-							:variant="areOptionsSelected(options) ? 'solid' : 'soft'"
-							size="sm"
-							icon="i-lucide-check-check"
-							:label="t('groups.activities.application.quick_select.all')"
-							:disabled="disabled"
-							@click="toggleOptionGroup(options)"
-						/>
-
-						<UButton
-							color="neutral"
-							:variant="areOptionsSelected(favoriteOptions) ? 'solid' : 'soft'"
-							size="sm"
-							icon="i-lucide-star"
-							:label="t('groups.activities.application.quick_select.favorites')"
-							:disabled="disabled || favoriteOptions.length === 0"
-							@click="toggleOptionGroup(favoriteOptions)"
-						/>
-
-						<UButton
-							v-for="group in groupedOptions"
-							:key="`shortcut-${group.key}`"
-							color="neutral"
-							:variant="areOptionsSelected(group.options) ? 'solid' : 'soft'"
-							size="sm"
-							:icon="group.icon"
-							:label="group.label"
-							:disabled="disabled"
-							@click="toggleOptionGroup(group.options)"
-						/>
-
-						<UButton
-							v-if="ungroupedOptions.length > 0"
-							color="neutral"
-							:variant="areOptionsSelected(ungroupedOptions) ? 'solid' : 'soft'"
-							size="sm"
-							icon="i-lucide-asterisk"
-							:label="ungroupedOptionLabel"
-							:disabled="disabled"
-							@click="toggleOptionGroup(ungroupedOptions)"
-						/>
+					<div class="flex items-center gap-3">
+						<p class="font-medium text-sm text-toned">{{ group.label }}</p>
+						<div class="h-px flex-1 bg-default"></div>
 					</div>
-				</div>
 
-				<div class="flex justify-end">
+					<div class="w-full gap-2" :class="embedded ? 'grid grid-cols-3' : 'flex flex-wrap'">
+						<button
+							v-for="option in group.options"
+							:key="option.key"
+							type="button"
+							:aria-label="optionLabel(option)"
+							:title="optionLabel(option)"
+							:aria-pressed="isSelected(option.key)"
+							:disabled="disabled"
+							class="application-class-option"
+							:class="[embedded && 'relative min-w-0 flex-col gap-1.5 p-2', isSelected(option.key)
+								? 'application-class-option--selected'
+								: 'application-class-option--idle']"
+							@pointerdown="handlePointerStart"
+							@pointerup="handlePointerToggle(option.key, $event)"
+							@click="handleClickToggle(option.key)"
+						>
+							<img
+								v-if="option.meta?.icon_url"
+								:src="option.meta.icon_url"
+								:alt="optionLabel(option)"
+								class="size-10 rounded-sm"
+							/>
+							<div
+								v-else
+								class="flex size-10 items-center justify-center rounded-sm bg-muted text-xs font-semibold text-toned"
+							>
+								{{ option.meta?.shorthand || optionLabel(option).slice(0, 2) || option.key.slice(0, 2) }}
+							</div>
+							<span v-if="embedded" class="max-w-full text-xs font-medium leading-tight wrap-anywhere">{{ optionLabel(option) }}</span>
+							<UIcon v-if="embedded && favoriteOptionKeys?.includes(option.key)" name="mdi:heart" class="absolute end-1.5 top-1.5 size-3.5 text-red-500" />
+						</button>
+					</div>
+				</section>
+			</div>
+
+			<div
+				v-if="multiple && options.length > 0"
+				class="border-t border-default pt-4"
+			>
+				<p class="mb-2 text-xs font-medium uppercase text-muted">
+					{{ t('groups.activities.application.quick_select.title') }}
+				</p>
+
+				<div class="flex flex-wrap gap-2">
 					<UButton
 						color="neutral"
-						variant="outline"
-						:label="t('general.close')"
-						@click="isOpen = false"
+						:variant="areOptionsSelected(options) ? 'solid' : 'soft'"
+						size="sm"
+						icon="i-lucide-check-check"
+						:label="t('groups.activities.application.quick_select.all')"
+						:disabled="disabled"
+						@click="toggleOptionGroup(options)"
+					/>
+
+					<UButton
+						color="neutral"
+						:variant="areOptionsSelected(favoriteOptions) ? 'solid' : 'soft'"
+						size="sm"
+						icon="i-lucide-star"
+						:label="t('groups.activities.application.quick_select.favorites')"
+						:disabled="disabled || favoriteOptions.length === 0"
+						@click="toggleOptionGroup(favoriteOptions)"
+					/>
+
+					<UButton
+						v-for="group in groupedOptions"
+						:key="`shortcut-${group.key}`"
+						color="neutral"
+						:variant="areOptionsSelected(group.options) ? 'solid' : 'soft'"
+						size="sm"
+						:icon="group.icon"
+						:label="group.label"
+						:disabled="disabled"
+						@click="toggleOptionGroup(group.options)"
+					/>
+
+					<UButton
+						v-if="ungroupedOptions.length > 0"
+						color="neutral"
+						:variant="areOptionsSelected(ungroupedOptions) ? 'solid' : 'soft'"
+						size="sm"
+						icon="i-lucide-asterisk"
+						:label="ungroupedOptionLabel"
+						:disabled="disabled"
+						@click="toggleOptionGroup(ungroupedOptions)"
 					/>
 				</div>
 			</div>
-		</template>
+
+			<div v-if="!embedded" class="flex justify-end">
+				<UButton
+					color="neutral"
+					variant="outline"
+					:label="t('general.close')"
+					@click="isOpen = false"
+				/>
+			</div>
+		</div>
+	</DefinePicker>
+
+	<JobPicker v-if="embedded" />
+	<UModal v-else v-model:open="isOpen">
+		<template #content><JobPicker /></template>
 	</UModal>
 </template>
 

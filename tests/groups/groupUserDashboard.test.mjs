@@ -11,6 +11,7 @@ process.env.TZ = 'America/Los_Angeles'
 const dom = new JSDOM('<html><body></body></html>')
 for (const key of ['window', 'document', 'Element', 'HTMLElement', 'SVGElement', 'Node']) globalThis[key] = dom.window[key]
 const vue = await import('vue')
+const { useForm } = await import('@inertiajs/vue3')
 const messages = {
     runs: JSON.parse(readFileSync(new URL('../../lang/en/runs.json', import.meta.url), 'utf8')),
     reports: JSON.parse(readFileSync(new URL('../../lang/en/reports.json', import.meta.url), 'utf8')),
@@ -44,6 +45,7 @@ function context() {
     let postResult = 'success'
     const modules = {
         vue,
+        '@/assets/new-adventurer.png': { default: '/assets/new-adventurer.png' },
         axios: { default: {} },
         '@internationalized/date': internationalizedDate,
         '@nuxt/ui/composables': { useToast: () => ({ add: () => {} }) },
@@ -61,6 +63,7 @@ function context() {
             ? `/${params.locale}/runs?activity_type_id=${params.activity_type_id}&group=${params.group}`
             : name === 'groups.dashboard.settings' ? `/${params.locale}/groups/${params.group}/dashboard/settings` : `${name}:${params}` },
         '@inertiajs/vue3': {
+            useForm,
             usePage: () => page,
             Link: { props: ['href'], setup: (props, { slots }) => () => vue.h('a', { href: props.href }, slots.default?.()) },
             router: {
@@ -115,6 +118,7 @@ function context() {
 
 const activity = (id, starts_at, extra = {}) => ({
     id, starts_at, title: `Run ${id}`, status: 'scheduled', duration_hours: 2,
+    beginner_friendly: false, is_recurring: false,
     activity_type: { id: 10, draft_name: { en: 'Chaotic Alliance' }, slug: 'chaotic' },
     banner_image_url: '/run-banner.webp', small_image_url: null, is_public: true, application_count: 3,
     applicant_avatars: ['/applicant-1.webp', null, '/applicant-3.webp'], participation_status: null,
@@ -508,7 +512,7 @@ test('leaving requires confirmation, cancellation makes no request, and failed r
     assert.deepEqual(patches, [{ confirmLoading: true }, { confirmLoading: false }])
     ui.setPostResult('success')
     assert.equal(await ui.confirmations[1].onConfirm({ patch: () => {} }), true)
-    assert.deepEqual(ui.calls.at(-1), { url: 'groups.leave:storm', data: { redirect_to: 'profile' } })
+    assert.deepEqual(ui.calls.at(-1), { url: 'groups.leave:storm', data: { redirect_to: 'groups' } })
     ui.closeConfirmation(true)
 })
 
@@ -612,9 +616,19 @@ test('every shared participation status has a label in every supported locale', 
 
 test('bookmarked calendar date cards show the saved badge and fall back for unset run details', async t => {
     const ctx = context()
-    const run = ctx.load('utils/groupRunCards.ts').groupRunCard(activity(1, '2026-11-05T15:00:00Z'), group())
-    const ui = mount(t, group(), { run: { ...run, is_bookmark_only: true, is_saved: true }, type: 'date' })
+    const { getCalendarRunStatus, personalCalendarBadge } = ctx.load('utils/activityStatusMeta.ts')
+    const item = activity(1, '2026-11-05T15:00:00Z', { is_saved: true })
+    const run = ctx.load('utils/groupRunCards.ts').groupRunCard(item, group())
+    const ui = mount(t, group(), { run: { ...run, calendarBadge: personalCalendarBadge(item, 12) }, type: 'date' })
     assert.equal(ui.root.querySelector('[data-badge-color="bookmarked"]').textContent, 'Bookmarked')
+    assert.doesNotMatch(ui.root.textContent, /Scheduled/)
+    assert.equal(personalCalendarBadge(item, item.organized_by.id).labelKey, 'my_runs.hosted_by_me')
+    item.participation_status = 'on_bench'
+    ui.props.run.calendarBadge = personalCalendarBadge(item, item.organized_by.id)
+    await vue.nextTick()
+    assert.equal(ui.root.querySelector('[data-badge-color="info"]').textContent, 'On Bench')
+    assert.equal(getCalendarRunStatus(item).labelKey, 'groups.activities.statuses.scheduled')
+    assert.equal(getCalendarRunStatus({ ...item, calendarBadge: ui.props.run.calendarBadge }).labelKey, 'runs.participation.statuses.on_bench')
     const details = ui.root.querySelector('time:not([aria-label])').nextElementSibling
     ui.locale.value = 'fr'
     await vue.nextTick()

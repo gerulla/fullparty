@@ -1,5 +1,6 @@
 import type { LocalizedText } from './Common'
 import type { RunParticipationStatus } from './RunParticipation'
+import type { CalendarRunBadge } from './ActivityCore'
 
 export type RunCardType = 'default' | 'date' | 'finder'
 
@@ -16,6 +17,7 @@ export type RunCardData = {
     guest_access?: 'allowed' | 'sign_in_required' | null
     is_saved: boolean
     is_bookmark_only?: boolean
+    calendarBadge?: CalendarRunBadge
     can_bookmark: boolean
     participation_status: RunParticipationStatus | null
     host_name?: string | null

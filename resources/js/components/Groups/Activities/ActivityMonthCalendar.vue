@@ -74,6 +74,7 @@ const pickerDays = computed(() => expanded.value
     ? calendarDays.value
     : buildWeekCalendarDays(activityMap.value, agendaDate.value, todayKey.value));
 const selectedActivities = computed(() => activityMap.value[agendaDateKey.value] ?? []);
+const personalBadges = computed(() => props.groupSlug ? undefined : props.activities.flatMap(run => run.calendarBadge ?? []));
 watch(calendarDays, preview.close);
 watch(isCompact, preview.close);
 
@@ -151,7 +152,7 @@ const selectDay = (dayKey: string) => {
             />
         </div>
 
-        <ActivityCalendarStatusLegend :dots="isCompact" :show-bookmarked="!groupSlug" />
+        <ActivityCalendarStatusLegend :dots="isCompact" :personal-badges="personalBadges" />
         <ActivityCalendarRunPreview
             v-if="!isCompact && preview.activity.value && preview.reference.value"
             :key="preview.activity.value.id"

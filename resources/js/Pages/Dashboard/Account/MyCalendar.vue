@@ -10,6 +10,7 @@ import RunCalendar from '@/components/Runs/RunCalendar.vue'
 import PersonalCalendarFilters from '@/components/Runs/PersonalCalendarFilters.vue'
 import type { ActivityIndexItem } from '@/Types/ActivityCore'
 import { emptyCalendarFilters, filterPersonalCalendar } from '@/utils/personalCalendarFilters'
+import { personalCalendarBadge } from '@/utils/activityStatusMeta'
 import { getLocalTimeZone, parseDate } from '@internationalized/date'
 import { useTimeDisplayMode } from '@/composables/useTimeDisplayMode'
 
@@ -37,7 +38,12 @@ const visibleRuns = computed(() => {
 const filters = unref(useRemember(emptyCalendarFilters(), 'my-calendar.sidebar'))
 const compact = useBreakpoints(breakpointsTailwind).smaller('xl')
 const activeCount = computed(() => filters.statuses.length + filters.activityTypes.length + filters.groups.length + Number(filters.hostedByMe))
-const filteredRuns = computed(() => filterPersonalCalendar(visibleRuns.value, filters, page.props.auth.user.id))
+const filteredRuns = computed(() => {
+    const viewerId = page.props.auth.user.id
+    return filterPersonalCalendar(visibleRuns.value, filters, viewerId).map(run => ({
+        ...run, calendarBadge: personalCalendarBadge(run, viewerId),
+    }))
+})
 const loading = ref(false)
 const failed = ref(false)
 let request: AbortController | undefined

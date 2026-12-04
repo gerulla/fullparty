@@ -1,3 +1,7 @@
+import type { useHolsterPairPlanner } from '@/composables/useHolsterPairPlanner'
+
+export type HolsterPairPlanner = ReturnType<typeof useHolsterPairPlanner>
+
 export type HolsterLoadoutItem = {
     id: string | number
     name: string

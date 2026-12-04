@@ -7,6 +7,7 @@ import { localizedValue } from "@/utils/localizedValue";
 
 const props = withDefaults(defineProps<{
 	matches: ActivitySlotApplicationMatch[]
+	compact?: boolean
 }>(), {
 	matches: () => [],
 });
@@ -27,7 +28,7 @@ const matchLabel = (match: ActivitySlotApplicationMatch) => (
 		mode="hover"
 		enable-touch
 	>
-		<span class="ml-2 inline-flex items-center gap-1.5 normal-case tracking-normal">
+		<span class="inline-flex items-center normal-case tracking-normal" :class="compact ? 'min-w-0 flex-wrap gap-1' : 'ml-2 gap-1.5'">
 			<span
 				v-for="match in matches"
 				:key="match.key"
@@ -37,7 +38,7 @@ const matchLabel = (match: ActivitySlotApplicationMatch) => (
 				<span>{{ match.abbreviation }}</span>
 				<UIcon
 					:name="match.matches ? 'i-lucide-check' : 'i-lucide-x'"
-					class="size-3.5"
+					:class="compact ? 'size-2.5' : 'size-3.5'"
 				/>
 			</span>
 		</span>

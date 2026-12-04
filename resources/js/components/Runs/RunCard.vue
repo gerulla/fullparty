@@ -110,7 +110,9 @@ const applicantAvatars = computed(() => (props.run.applicant_avatars ?? []).slic
             :target-progress="targetProgress" />
         </Link>
         <div class="pointer-events-none absolute end-4 top-4 flex flex-col items-end gap-1.5">
-            <UBadge v-if="run.is_bookmark_only && saved" :label="t(BOOKMARKED_RUN_META.labelKey)"
+            <UBadge v-if="run.calendarBadge" :label="t(run.calendarBadge.labelKey)" :icon="run.calendarBadge.icon"
+                :color="run.calendarBadge.color" :variant="badgeVariant" size="md" class="rounded-md dark:bg-elevation-3/95" />
+            <UBadge v-else-if="run.is_bookmark_only && saved" :label="t(BOOKMARKED_RUN_META.labelKey)"
                 :color="BOOKMARKED_RUN_META.color" :icon="BOOKMARKED_RUN_META.icon" :variant="badgeVariant" size="md"
                 class="rounded-md dark:bg-elevation-3/95" />
             <UBadge v-else-if="participation" :label="t(`runs.participation.statuses.${participationStatus}`)"
@@ -132,9 +134,9 @@ const applicantAvatars = computed(() => (props.run.applicant_avatars ?? []).slic
         </div>
         <component :is="usesDateLayout ? Link : 'div'" :href="usesDateLayout ? run.href : undefined" :draggable="false"
             class="flex flex-row items-center justify-between gap-2 rounded-md text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-            <UBadge v-if="usesDateLayout" :label="t(`groups.activities.statuses.${run.status}`)" :icon="status.icon"
+            <UBadge v-if="usesDateLayout && !run.calendarBadge" :label="t(`groups.activities.statuses.${run.status}`)" :icon="status.icon"
                 :color="status.color" :variant="badgeVariant" size="md" class="shrink-0 rounded-md" />
-            <component v-else :is="run.group.dashboard_href ? Link : 'div'" :href="run.group.dashboard_href || undefined"
+            <component v-else-if="!usesDateLayout" :is="run.group.dashboard_href ? Link : 'div'" :href="run.group.dashboard_href || undefined"
                 :draggable="false" class="flex min-w-0 items-center gap-1.5 rounded-md" :title="run.group.name"
                 :class="run.group.dashboard_href ? 'cursor-pointer hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand' : 'cursor-default'">
                 <UAvatar :src="run.group.profile_picture_url ?? undefined" alt="" icon="i-lucide-users" size="2xs"
@@ -142,6 +144,7 @@ const applicantAvatars = computed(() => (props.run.applicant_avatars ?? []).slic
                 <p class="min-w-0 truncate text-sm">{{ run.group.name }}</p>
             </component>
             <component :is="type === 'default' ? Link : 'div'" :href="type === 'default' ? run.href : undefined" :draggable="false"
+                :class="{ 'ms-auto': run.calendarBadge }"
                 class="flex shrink-0 items-center gap-1.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                 <UAvatarGroup v-if="applicantAvatars.length" size="2xs" :max="3" aria-hidden="true">
                     <UAvatar v-for="(avatar, index) in applicantAvatars" :key="index" :src="avatar ?? undefined"

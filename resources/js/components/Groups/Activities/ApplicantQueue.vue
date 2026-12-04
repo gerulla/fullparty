@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import axios from "axios";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useId } from "vue";
+import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { usePage } from "@inertiajs/vue3";
 import { useToast } from "@nuxt/ui/composables";
@@ -9,12 +10,14 @@ import { isArchivedActivityStatus } from "@/utils/activityLifecycle";
 import { matchesQueueBooleanFilters, matchesQueueRoleFilter } from "@/utils/applicantQueueFilters";
 import { route } from "ziggy-js";
 import ApplicantQueueItem from "@/components/Groups/Activities/ApplicantQueueItem.vue";
+import ApplicantQueueFilterPanel from "./ApplicantQueueFilterPanel.vue";
 import ApplicantQueueDetailsModal from "@/components/Groups/Activities/ApplicantQueueDetailsModal.vue";
 import { getRosterSlotDragData, isRosterSlotDrag } from "@/components/Groups/Activities/rosterDragData";
 import MembersNotesModal from "@/components/Shared/Notes/MembersNotesModal.vue";
 import { useMemberNotes } from "@/composables/useMemberNotes";
 import { translateCharacterClassName, translatePhantomJobName, translateRaidPositionName } from "@/utils/characterJobTranslations";
 import type { LocalizedText } from "@/Types/Common";
+import type { ApplicantSlotPickerRoster } from "@/Types/ActivityRoster";
 import type {
 	QueueApplication,
 	QueueFilterField,
@@ -31,10 +34,13 @@ type QueueEventNotice = {
 const props = defineProps<{
 	groupSlug: string
 	activityId: number
+	inEditor?: boolean
+	slotPickerRoster?: ApplicantSlotPickerRoster | null
 	initialPendingApplicationCount?: number
 	activityStatus?: string | null
 }>();
 
+const emit = defineEmits<{ assign: [payload: { application: QueueApplication; slotId: number }] }>();
 const { t, locale } = useI18n();
 const toast = useToast();
 const page = usePage();
@@ -49,6 +55,22 @@ const queueFilters = ref<QueueFilters>({
 const searchTerm = ref('');
 const sortMode = ref<'oldest' | 'newest' | 'most_group_runs' | 'least_group_runs'>('oldest');
 const areFiltersOpen = ref(false);
+const filterPanelId = useId();
+const compact = useBreakpoints(breakpointsTailwind).smaller('xl');
+const useFilterSheet = computed(() => Boolean(props.inEditor && compact.value));
+const queueBody = ref<HTMLElement | null>(null);
+
+function toggleFilters() {
+	areFiltersOpen.value = !areFiltersOpen.value;
+	if (props.inEditor && !useFilterSheet.value && areFiltersOpen.value && queueBody.value) queueBody.value.scrollTop = 0;
+}
+const inputUi = computed(() => props.inEditor ? { base: 'rounded-lg' } : undefined);
+const selectUi = computed(() => props.inEditor ? {
+	base: 'rounded-lg',
+	content: 'rounded-xl shadow-lg',
+	viewport: 'p-1',
+	item: 'rounded-md',
+} : undefined);
 const milestoneFilter = ref<string[]>([]);
 const slotFieldFilters = ref<Record<string, string[]>>({});
 const roleFilter = ref<string[]>([]);
@@ -693,21 +715,27 @@ const visibleApplications = computed(() => {
 
 <template>
 	<aside
-		class="flex w-full max-h-[calc(100vh-2rem)] flex-col border border-default bg-muted transition duration-200 dark:bg-elevated/50 xl:max-h-[calc(100dvh-11rem)] xl:max-w-96"
-		:class="isQueueDropActive ? 'border-white shadow-[0_0_0_2px_rgba(255,255,255,0.95),0_0_0_10px_rgba(255,255,255,0.12)]' : ''"
+		data-roster-queue
+		class="flex w-full max-h-[calc(100vh-2rem)] flex-col transition duration-200"
+		:class="[inEditor ? 'overflow-hidden rounded-2xl bg-elevation-1 shadow-sm ring-1 ring-default xl:max-h-[calc(100dvh-var(--ui-header-height,4rem)-2rem)] dark:bg-elevation-2' : 'border border-default bg-muted dark:bg-elevated/50 xl:max-h-[calc(100dvh-11rem)] xl:max-w-96',
+			isQueueDropActive && 'border-white shadow-[0_0_0_2px_rgba(255,255,255,0.95),0_0_0_10px_rgba(255,255,255,0.12)]']"
 		@dragover="handleDragOver"
 		@dragleave="handleDragLeave"
 		@drop="handleDrop"
 	>
-		<div class="border-b border-default px-4 py-4">
+		<div :class="inEditor ? 'shrink-0 px-4 pt-4' : 'border-b border-default px-4 py-4'">
 			<div class="flex items-center justify-between gap-3">
 				<div class="flex items-center gap-3">
-					<h2 class="font-semibold text-sm uppercase tracking-[0.12em] text-toned">
+					<span v-if="inEditor" class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+						<UIcon name="i-lucide-inbox" class="size-4.5" />
+					</span>
+					<h2 :class="inEditor ? 'text-lg font-semibold tracking-tight text-highlighted' : 'font-semibold text-sm uppercase tracking-[0.12em] text-toned'">
 						{{ t('groups.activities.management.queue.title') }}
 					</h2>
 					<UBadge
 						color="primary"
 						variant="soft"
+						:class="{ 'rounded-full px-2 tabular-nums': inEditor }"
 						:label="String(isLoading ? (initialPendingApplicationCount ?? 0) : visibleApplications.length)"
 					/>
 				</div>
@@ -716,6 +744,7 @@ const visibleApplications = computed(() => {
 			<div
 				v-if="newApplicationNoticeCount > 0"
 				class="mt-3 flex items-center justify-between gap-3 border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-highlighted"
+				:class="{ 'rounded-lg': inEditor }"
 			>
 				<div class="flex items-center gap-2">
 					<UIcon name="i-lucide-inbox" class="size-4 text-primary" />
@@ -737,6 +766,7 @@ const visibleApplications = computed(() => {
 					:key="notice.id"
 					class="flex items-center justify-between gap-3 border px-3 py-2 text-sm text-highlighted"
 					:class="{
+						'rounded-lg': inEditor,
 						'border-warning/40 bg-warning/10': notice.color === 'warning',
 						'border-error/40 bg-error/10': notice.color === 'error',
 						'border-primary/40 bg-primary/10': notice.color === 'primary',
@@ -766,12 +796,13 @@ const visibleApplications = computed(() => {
 			</div>
 		</div>
 
-		<div class="border-b border-default px-4 py-4">
+		<div class="flex flex-col border-default px-4 pt-4" :class="[inEditor && 'shrink-0', (inEditor || !areFiltersOpen) && 'border-b pb-4']">
 			<div
 				v-if="canAcceptRosterDrop"
-				class="mb-4 rounded-sm border border-dashed border-default px-3 py-2 text-xs uppercase tracking-[0.12em] text-muted"
-				:class="isQueueDropActive ? 'border-white text-toned bg-white/5' : ''"
+				:class="[inEditor ? 'order-last mt-3 flex items-center gap-2 rounded-lg border border-dashed border-default/75 px-3 py-2 text-xs leading-snug text-muted' : 'mb-4 rounded-sm border border-dashed border-default px-3 py-2 text-xs uppercase tracking-[0.12em] text-muted',
+					isQueueDropActive && 'border-primary bg-primary/10 text-highlighted']"
 			>
+				<UIcon v-if="inEditor" name="i-lucide-list-restart" aria-hidden="true" class="size-4 shrink-0" />
 				{{ t('groups.activities.management.queue.drop_roster_slot_hint') }}
 			</div>
 
@@ -781,6 +812,8 @@ const visibleApplications = computed(() => {
 					size="lg"
 					icon="i-lucide-search"
 					class="w-full"
+					:ui="inputUi"
+					:aria-label="t('groups.activities.management.queue.search_placeholder')"
 					:placeholder="t('groups.activities.management.queue.search_placeholder')"
 				/>
 
@@ -791,6 +824,8 @@ const visibleApplications = computed(() => {
 						class="min-w-0 flex-1"
 						:items="sortItems"
 						value-key="value"
+						:ui="selectUi"
+						:aria-label="t('groups.activities.management.queue.sort.label')"
 						:placeholder="t('groups.activities.management.queue.sort.label')"
 						:search-input="false"
 						:content="{ class: 'min-w-64' }"
@@ -798,17 +833,24 @@ const visibleApplications = computed(() => {
 
 					<UButton
 						color="neutral"
-						variant="soft"
+						:variant="inEditor && (areFiltersOpen || activeFilterCount) ? 'subtle' : 'soft'"
+						:class="{ 'shrink-0 rounded-lg': inEditor }"
+						:aria-expanded="areFiltersOpen"
+						:id="filterPanelId + '-trigger'"
+						:aria-haspopup="useFilterSheet ? 'dialog' : undefined"
+						:aria-controls="filterPanelId"
 						icon="i-lucide-sliders-horizontal"
 						:label="activeFilterCount > 0
 							? t('groups.activities.management.queue.filters_with_count', { count: activeFilterCount })
 							: t('groups.activities.management.queue.filters')"
-						@click="areFiltersOpen = !areFiltersOpen"
+						@click="toggleFilters"
 					/>
 				</div>
 			</div>
+		</div>
 
-			<div v-if="areFiltersOpen" class="mt-4 max-h-[min(45dvh,28rem)] space-y-4 overflow-y-auto border-t border-default pr-1 pt-4">
+		<div ref="queueBody" :class="inEditor ? 'min-h-0 flex-auto overflow-y-auto' : 'contents'">
+			<ApplicantQueueFilterPanel v-model:open="areFiltersOpen" :panel-id="filterPanelId" :bottom-sheet="useFilterSheet" :in-editor="inEditor">
 				<UFormField
 					v-if="hasClassFilter"
 					:label="t('groups.activities.management.queue.role_filter')"
@@ -819,6 +861,7 @@ const visibleApplications = computed(() => {
 						size="lg"
 						class="w-full"
 						:items="roleFilterItems"
+						:ui="selectUi"
 						value-key="value"
 						:search-input="false"
 						:placeholder="t('groups.activities.management.queue.filter_any')"
@@ -840,6 +883,7 @@ const visibleApplications = computed(() => {
 							size="lg"
 							class="w-full"
 							:items="field.items"
+							:ui="selectUi"
 							value-key="value"
 							:placeholder="t('groups.activities.management.queue.filter_any')"
 							@update:model-value="(value) => updateSlotFieldFilter(field.key, value)"
@@ -857,15 +901,17 @@ const visibleApplications = computed(() => {
 						size="lg"
 						class="w-full"
 						:items="milestoneFilterItems"
+						:ui="selectUi"
 						value-key="value"
 						:placeholder="t('groups.activities.management.queue.filter_any_milestone')"
 					/>
 				</UFormField>
 
-				<div class="grid gap-4 sm:grid-cols-2">
+				<div class="grid gap-4" :class="inEditor ? '@min-[18rem]:grid-cols-2' : 'sm:grid-cols-2'">
 					<UFormField :label="t('groups.activities.management.queue.min_knowledge_level')">
 						<UInput
 							v-model="minimumKnowledgeLevel"
+							:ui="inputUi"
 							type="number"
 							min="0"
 							size="lg"
@@ -877,6 +923,7 @@ const visibleApplications = computed(() => {
 					<UFormField :label="t('groups.activities.management.queue.min_phantom_mastery')">
 						<UInput
 							v-model="minimumPhantomMastery"
+							:ui="inputUi"
 							type="number"
 							min="0"
 							size="lg"
@@ -892,6 +939,7 @@ const visibleApplications = computed(() => {
 						:key="question.key"
 						:model-value="booleanFilters[question.key] === true"
 						:label="question.labelText"
+						:ui="inEditor ? { root: 'w-full flex-row-reverse justify-between gap-3', wrapper: 'ms-0 flex-1' } : undefined"
 						@update:model-value="booleanFilters[question.key] = $event"
 					/>
 				</div>
@@ -902,38 +950,41 @@ const visibleApplications = computed(() => {
 						variant="ghost"
 						icon="i-lucide-x"
 						:label="t('groups.activities.management.queue.clear_filters')"
+						:disabled="inEditor && !activeFilterCount"
+						:class="{ 'rounded-lg': inEditor }"
 						@click="clearFilters"
 					/>
 				</div>
-			</div>
-		</div>
+			</ApplicantQueueFilterPanel>
+			<div :class="inEditor ? 'contents' : 'min-h-0 flex-1 overflow-y-auto'">
+				<div v-if="isLoading" class="flex flex-col gap-3 p-4">
+					<USkeleton class="h-28 w-full" />
+					<USkeleton class="h-28 w-full" />
+					<USkeleton class="h-28 w-full" />
+				</div>
 
-		<div class="min-h-0 flex-1 overflow-y-auto">
-			<div v-if="isLoading" class="flex flex-col gap-3 p-4">
-				<USkeleton class="h-28 w-full" />
-				<USkeleton class="h-28 w-full" />
-				<USkeleton class="h-28 w-full" />
-			</div>
-
-			<div
-				v-else-if="visibleApplications.length > 0"
-				class="flex flex-col gap-3 p-4"
-			>
+				<div v-else-if="visibleApplications.length > 0" class="flex flex-col gap-3 p-4">
 					<ApplicantQueueItem
 						v-for="application in visibleApplications"
 						:key="application.id"
 						:application="application"
+						:in-editor="inEditor"
+						:read-only="inEditor && isArchivedActivityStatus(activityStatus)"
 						@open-details="openApplicationDetails"
 						@open-notes="memberNotes.openMemberNotes"
 					/>
-			</div>
+				</div>
 
-			<div v-else class="px-4 py-10 text-center text-sm text-muted">
-				{{ t('groups.activities.management.queue.empty') }}
+				<div v-else class="px-4 py-10 text-center text-sm text-muted">
+					{{ t(inEditor && (searchTerm.trim() || activeFilterCount) ? 'general.no_results' : 'groups.activities.management.queue.empty') }}
+				</div>
 			</div>
 		</div>
 
 		<ApplicantQueueDetailsModal
+			:in-editor="inEditor"
+			:slot-picker-roster="slotPickerRoster"
+			@assign="emit('assign', $event)"
 			v-model:open="isApplicationModalOpen"
 			:group-slug="groupSlug"
 			:activity-id="activityId"

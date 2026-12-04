@@ -340,12 +340,14 @@ class GroupActivityController extends Controller
             ->with('success', 'activity_created');
     }
 
-    public function show(Group $group, Activity $activity): Response
+    public function show(Request $request, Group $group, Activity $activity): Response
     {
         $this->authorize('manageDashboard', [$activity, $group]);
         $group->loadMissing('memberships');
 
-        return Inertia::render('Dashboard/Groups/Activities/Show', [
+        $page = $request->boolean('legacy') ? 'Show' : 'RosterEditor';
+
+        return Inertia::render("Dashboard/Groups/Activities/{$page}", [
             'group' => $this->buildDashboardGroupPayload($group),
             'activity' => [
                 'id' => $activity->id,

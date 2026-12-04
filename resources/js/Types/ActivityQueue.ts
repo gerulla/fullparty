@@ -118,6 +118,7 @@ export type QueueFilterField = {
 		key: string
 		label: LocalizedText
 		meta?: {
+			class_role?: string | null
 			icon_url?: string | null
 			flaticon_url?: string | null
 			transparent_icon_url?: string | null

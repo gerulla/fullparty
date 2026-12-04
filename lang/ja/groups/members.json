@@ -93,6 +93,16 @@
         "unknown_group": "不明なグループ",
         "shared_badge": "共有",
         "shared_from": "{author} が {date} に共有",
+        "deletion": {
+            "note": {
+                "title": "このメモを削除しますか？",
+                "warning": "このメモとすべてのコメントが完全に削除されます。"
+            },
+            "comment": {
+                "title": "このコメントを削除しますか？",
+                "warning": "このコメントは完全に削除されます。"
+            }
+        },
         "actions": {
             "add_context": "補足を追加",
             "save_context": "補足を保存"

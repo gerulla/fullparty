@@ -166,6 +166,33 @@
         "milestones": "{count} étapes"
     },
     "management": {
+        "slot_picker": {
+            "assign": "Assigner",
+            "choose_party": "Choisir une équipe"
+        },
+        "assignment_sheet": {
+            "done": "Terminé",
+            "edit": "Modifier l’affectation",
+            "save": "Enregistrer les modifications",
+            "slot_number": "Place {number}",
+            "override_hint": "Permet de choisir des options que le joueur n’a pas sélectionnées dans sa candidature."
+        },
+        "wall": {
+            "title": "Formation de l’alliance",
+            "party_options": "Options de l’équipe",
+            "roster_display": "Affichage de l’effectif",
+            "run_actions": "Actions du run",
+            "view_as": "Mode d’affichage",
+            "dps_colors": "Couleurs des DPS",
+            "dps_hint": "Distingue les DPS de mêlée, à distance physiques et à distance magiques par couleur."
+        },
+        "editor_tabs": {
+            "roster": "Roster",
+            "assignments": "Affectations",
+            "operations": "Opérations",
+            "tools": "Outils du run",
+            "navigation": "Rubriques de l’éditeur de roster"
+        },
         "discord_sync": {
             "title": "Attribuer un ID Discord",
             "description": "Synchroniser {character} avec Discord pour cette sortie.",
@@ -247,6 +274,17 @@
             "retry": "Réessayer",
             "complete_failed": "Impossible de terminer ce run.",
             "swap_failed": "Impossible d'échanger les emplacements de la composition.",
+            "choose_class_role": "Choisir un rôle",
+            "ctrl_key": "Ctrl",
+            "shift_key": "Maj",
+            "reassignment": "Réaffectation",
+            "filtered_reassignment": "Réaffectation filtrée",
+            "no_reselection_options": "Aucune option compatible avec cet emplacement.",
+            "on_application": "Ce choix figure dans la candidature",
+            "outside_application": "Ce choix ne figure pas dans la candidature",
+            "choice_warning_class": "Vous avez choisi une classe qui ne figure pas dans la candidature.",
+            "choice_warning_position": "Vous avez choisi une position de raid qui ne figure pas dans la candidature.",
+            "choice_warning_both": "Vous avez choisi une classe et une position de raid qui ne figurent pas dans la candidature.",
             "prepare_move_failed": "Impossible de préparer ce déplacement dans la composition.",
             "fill_in_create_failed": "Impossible d'ajouter un emplacement de renfort.",
             "fill_in_party_update_failed": "Impossible de mettre à jour la party de renfort.",
@@ -275,6 +313,8 @@
             "missing_application_cancelled": "Ce joueur a annulé son inscription, l'entrée manquante a donc été retirée.",
             "manual_assign_failed": "Impossible d'assigner ce membre du groupe au emplacement sélectionné.",
             "missing_title": "Manquant",
+            "absent_players": "Joueurs absents",
+            "no_absent_players": "Aucun joueur n’est marqué absent.",
             "undo_missing": "Annuler manquant",
             "unknown_character": "Personnage inconnu",
             "unknown_world": "Monde inconnu",
@@ -292,7 +332,7 @@
             "incompatible_fields": "Le personnage sélectionné n'a pas d'options compatibles avec les champs de cet emplacement.",
             "editing_assignment_title": "Modification de l'affectation manuelle",
             "editing_assignment_body": "Ce emplacement a été assigné manuellement, vous pouvez donc mettre à jour les valeurs de ses champs ici. La remise dans la file reste désactivée.",
-            "confirm": "Assigner au emplacement"
+            "confirm": "Assigner à l’emplacement"
         },
         "complete_activity_modal": {
             "title": "Terminer le run",
@@ -395,6 +435,10 @@
             }
         },
         "roster": {
+            "alliance_roster": "Composition de l’alliance",
+            "job_icons": "Icônes des emplacements",
+            "icons_class": "Classes",
+            "icons_phantom": "Jobs fantômes",
             "title": "Affectations de la composition",
             "subtitle": "Les parties et les emplacements sont générés à partir de la disposition de l'activité et prêts à être remplis.",
             "slots_count": "{count} emplacements",
@@ -815,6 +859,7 @@
                 "melee": "Mêlée",
                 "phys": "Distance physique",
                 "magic": "Distance magique",
+                "ranged": "À distance",
                 "other": "Autre"
             }
         },

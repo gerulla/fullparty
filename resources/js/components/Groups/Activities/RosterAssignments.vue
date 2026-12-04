@@ -9,6 +9,8 @@ import { provideRosterDiscordCopy } from "@/composables/useRosterDiscordCopy";
 import { provideRosterDiscordSync } from "@/composables/useRosterDiscordSync";
 import ActivitySlotCompositionCustomModal from "@/components/Groups/Activities/ActivitySlotCompositionCustomModal.vue";
 import ActivityFillInSlotsSection from "@/components/Groups/Activities/ActivityFillInSlotsSection.vue";
+import ActivityRosterSlotCard from "./ActivityRosterSlotCard.vue";
+import RosterJobSummary from "./RosterJobSummary.vue";
 import ActivityRosterPartyView from "@/components/Groups/Activities/ActivityRosterPartyView.vue";
 import ActivityRosterRoleView from "@/components/Groups/Activities/ActivityRosterRoleView.vue";
 import ActivityRosterListView from "@/components/Groups/Activities/ActivityRosterListView.vue";
@@ -17,6 +19,11 @@ import type { ActivityCompositionClassOption, ActivitySlot, ActivitySlotComposit
 
 const props = defineProps<{
 	view: 'party' | 'role' | 'list'
+	allianceWall?: boolean
+	stackedParties?: boolean
+	desktop?: boolean
+	forkedTower?: boolean
+	selectedParty?: number | null
 	numberedSecondaryParties: boolean
 	slots: ActivitySlot[]
 	isSwapPending?: boolean
@@ -33,7 +40,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-	swapSlots: [payload: { sourceSlotId: number, targetSlotId: number }]
+	jump: [firstSlotId: number]
+	swapSlots: [payload: { sourceSlotId: number, targetSlotId: number }, event: DragEvent]
 	assignApplicationToSlot: [payload: { slotId: number, application: QueueApplication }]
 	clickSlot: [slotId: number]
 	viewApplication: [slotId: number]
@@ -102,6 +110,8 @@ const currentViewComponent = computed(() => {
 const currentViewProps = computed(() => (
 	props.view === 'party'
 		? {
+			allianceWall: props.allianceWall,
+			stackedParties: props.stackedParties,
 			groupSlug: props.groupSlug,
 			activityId: props.activityId,
 		}
@@ -148,7 +158,7 @@ const handleDragLeave = (slotId: number) => {
 	}
 };
 
-const handleDropSlot = (targetSlotId: number) => {
+const handleDropSlot = (targetSlotId: number, event: DragEvent) => {
 	if (
 		draggedSlotId.value === null
 		|| draggedSlotId.value === targetSlotId
@@ -162,7 +172,7 @@ const handleDropSlot = (targetSlotId: number) => {
 	emit('swapSlots', {
 		sourceSlotId: draggedSlotId.value,
 		targetSlotId,
-	});
+	}, event);
 
 	handleDragEnd();
 };
@@ -209,105 +219,88 @@ const replaceSlotCompositionHints = async (payload: { slotId: number, compositio
 		isCompositionHintPending.value = false;
 	}
 };
+const showDetailedRoster = computed(() => !props.stackedParties || props.desktop);
+const seatState = computed(() => ({
+	draggedSlotId: draggedSlotId.value,
+	dropTargetSlotId: dropTargetSlotId.value,
+	isSwapPending: props.isSwapPending || isCompositionHintPending.value,
+	cutSlotId: props.cutSlotId,
+	cutSlotIsBench: cutSlotIsBench.value,
+	canReturnToQueue: props.canReturnToQueue,
+	canMoveToBench: firstAvailableBenchSlotId.value !== null,
+	canMoveToFillIn: props.canReturnToQueue,
+	canMarkMissing: props.canMarkMissing,
+	canCheckIn: props.canCheckIn,
+}));
+const seatEvents = {
+	dragStart: handleDragStart,
+	dragEnd: handleDragEnd,
+	dragEnter: handleDragEnter,
+	dragLeave: handleDragLeave,
+	dropSlot: handleDropSlot,
+	dropApplication: (payload: { slotId: number, application: QueueApplication }) => emit('assignApplicationToSlot', payload),
+	clickSlot: (id: number) => emit('clickSlot', id),
+	viewApplication: (id: number) => emit('viewApplication', id),
+	returnSlotToQueue: (id: number) => emit('returnSlotToQueue', id),
+	clearApplicationWarning: (id: number) => emit('clearApplicationWarning', id),
+	moveSlotToBench: (id: number) => emit('moveSlotToBench', id),
+	moveSlotToFillIn: (id: number) => emit('moveSlotToFillIn', id),
+	markSlotMissing: (id: number) => emit('markSlotMissing', id),
+	checkInSlot: (id: number) => emit('checkInSlot', id),
+	markSlotLate: (id: number) => emit('markSlotLate', id),
+	markSlotHost: (id: number) => emit('markSlotHost', id),
+	markSlotRaidLeader: (id: number) => emit('markSlotRaidLeader', id),
+	markSlotDesignation: (id: number, designation: SlotDesignation) => emit('markSlotDesignation', id, designation),
+	cutSlot: (id: number) => emit('cutSlot', id),
+	pasteCutSlot: (id: number) => emit('pasteCutSlot', id),
+	clearCutSlot: () => emit('clearCutSlot'),
+	replaceCompositionHints: replaceSlotCompositionHints,
+	customizeCompositionHints: openCompositionHintModal,
+};
 </script>
 
 <template>
 	<section class="flex flex-col gap-4 transition-all duration-300 ease-in-out">
-		<h2 class="font-semibold text-lg text-toned">
+        <h2 v-if="!allianceWall" class="font-semibold text-lg text-toned">
 			{{ t('groups.activities.management.roster.title') }}
 		</h2>
 
+		<RosterJobSummary v-if="stackedParties" :slots="slots" :numbered="numberedSecondaryParties" :desktop="!!desktop"
+			:forked-tower="!!forkedTower" :selected-party="selectedParty ?? null" :locked="!canReturnToQueue || !!seatState.isSwapPending"
+			@edit="seatEvents.clickSlot" @assign="seatEvents.dropApplication" @swap="(move, event) => emit('swapSlots', move, event)" @jump="emit('jump', $event)">
+			<template #desktop-seat="{ slot, party }">
+				<ActivityRosterSlotCard :slot="slot" :summary="{ party, icons: forkedTower ? 'both' : 'class' }"
+					v-bind="seatState" :is-pending-swap="pendingSwapSlotIds?.includes(slot.id)"
+					:is-swap-pending="!canReturnToQueue || seatState.isSwapPending" v-on="seatEvents" />
+			</template>
+		</RosterJobSummary>
+
 		<ActivityFillInSlotsSection
-			v-if="canShowListFillIns"
+			v-if="showDetailedRoster && canShowListFillIns"
+			v-bind="seatState" v-on="seatEvents"
 			:slots="fillInSlots"
-			:dragged-slot-id="draggedSlotId"
-			:drop-target-slot-id="dropTargetSlotId"
-			:is-swap-pending="isSwapPending || isCompositionHintPending"
 			:is-creating="isFillInPending"
 			:can-create="canReturnToQueue"
 			:pending-swap-slot-ids="pendingSwapSlotIds"
-			:cut-slot-id="cutSlotId"
-			:cut-slot-is-bench="cutSlotIsBench"
-			:can-return-to-queue="canReturnToQueue"
-			:can-move-to-bench="firstAvailableBenchSlotId !== null"
-			:can-move-to-fill-in="canReturnToQueue"
-			:can-mark-missing="canMarkMissing"
-			:can-check-in="canCheckIn"
 			@create-fill-in-slot="emit('createFillInSlot')"
-			@drag-start="handleDragStart"
-			@drag-end="handleDragEnd"
-			@drag-enter="handleDragEnter"
-			@drag-leave="handleDragLeave"
-			@drop-slot="handleDropSlot"
-			@drop-application="emit('assignApplicationToSlot', $event)"
-			@cut-slot="emit('cutSlot', $event)"
-			@paste-cut-slot="emit('pasteCutSlot', $event)"
-			@clear-cut-slot="emit('clearCutSlot')"
-			@click-slot="emit('clickSlot', $event)"
-			@view-application="emit('viewApplication', $event)"
-			@return-slot-to-queue="emit('returnSlotToQueue', $event)"
-			@clear-application-warning="emit('clearApplicationWarning', $event)"
-			@move-slot-to-bench="emit('moveSlotToBench', $event)"
-			@move-slot-to-fill-in="emit('moveSlotToFillIn', $event)"
-			@mark-slot-missing="emit('markSlotMissing', $event)"
-			@check-in-slot="emit('checkInSlot', $event)"
-			@mark-slot-late="emit('markSlotLate', $event)"
-			@mark-slot-host="emit('markSlotHost', $event)"
-			@mark-slot-raid-leader="emit('markSlotRaidLeader', $event)"
-			@mark-slot-designation="(slotId, designation) => emit('markSlotDesignation', slotId, designation)"
-			@replace-composition-hints="replaceSlotCompositionHints"
-			@customize-composition-hints="openCompositionHintModal"
 		/>
 
 		<component
-			v-if="currentViewSlots.length > 0"
+			v-if="showDetailedRoster && currentViewSlots.length > 0"
 			:is="currentViewComponent"
 			:slots="currentViewSlots"
 			:numbered-secondary-parties="numberedSecondaryParties"
-			:dragged-slot-id="draggedSlotId"
-			:drop-target-slot-id="dropTargetSlotId"
-			:is-swap-pending="isSwapPending || isCompositionHintPending"
 			:pending-swap-slot-ids="pendingSwapSlotIds"
-			:cut-slot-id="cutSlotId"
-			:cut-slot-is-bench="cutSlotIsBench"
-			:can-return-to-queue="canReturnToQueue"
-			:can-move-to-bench="firstAvailableBenchSlotId !== null"
-			:can-move-to-fill-in="canReturnToQueue"
-			:can-mark-missing="canMarkMissing"
-			:can-check-in="canCheckIn"
 			:fill-in-slots="fillInSlots"
 			:is-creating-fill-in="isFillInPending"
-			v-bind="currentViewProps"
-			@drag-start="handleDragStart"
-			@drag-end="handleDragEnd"
-			@drag-enter="handleDragEnter"
-			@drag-leave="handleDragLeave"
-			@drop-slot="handleDropSlot"
-			@drop-application="emit('assignApplicationToSlot', $event)"
-			@cut-slot="emit('cutSlot', $event)"
-			@paste-cut-slot="emit('pasteCutSlot', $event)"
-			@clear-cut-slot="emit('clearCutSlot')"
-			@click-slot="emit('clickSlot', $event)"
-			@view-application="emit('viewApplication', $event)"
-			@return-slot-to-queue="emit('returnSlotToQueue', $event)"
-			@clear-application-warning="emit('clearApplicationWarning', $event)"
-			@move-slot-to-bench="emit('moveSlotToBench', $event)"
-			@move-slot-to-fill-in="emit('moveSlotToFillIn', $event)"
-			@mark-slot-missing="emit('markSlotMissing', $event)"
-			@check-in-slot="emit('checkInSlot', $event)"
-			@mark-slot-late="emit('markSlotLate', $event)"
-			@mark-slot-host="emit('markSlotHost', $event)"
-			@mark-slot-raid-leader="emit('markSlotRaidLeader', $event)"
-			@mark-slot-designation="(slotId, designation) => emit('markSlotDesignation', slotId, designation)"
+			v-bind="{ ...seatState, ...currentViewProps }" v-on="seatEvents"
 			@check-in-group="emit('checkInGroup', $event)"
 			@create-fill-in-slot="emit('createFillInSlot')"
 			@slots-updated="emit('slotsUpdated', $event)"
-			@replace-composition-hints="replaceSlotCompositionHints"
-			@customize-composition-hints="openCompositionHintModal"
 		/>
 
 		<div
-			v-else
+			v-else-if="showDetailedRoster"
 			class="border border-dashed border-default bg-muted/10 px-4 py-10 text-center text-sm text-muted"
 		>
 			{{ t('groups.activities.management.roster.empty') }}

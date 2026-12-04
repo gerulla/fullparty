@@ -12,6 +12,8 @@ import { translatePhantomJobName, translateRaidPositionName } from "@/utils/char
 
 const props = defineProps<{
 	application: QueueApplication
+	inEditor?: boolean
+	readOnly?: boolean
 }>();
 const emit = defineEmits<{
 	openDetails: [application: QueueApplication]
@@ -82,12 +84,17 @@ const displayName = computed(() => (
 ));
 
 const avatarUrl = computed(() => (
-	applicantCharacter.value?.avatar_url
+	(props.inEditor && props.application.user?.avatar_url)
+	|| applicantCharacter.value?.avatar_url
 	|| props.application.user?.avatar_url
 	|| undefined
 ));
 
 const description = computed(() => {
+	if (props.inEditor) {
+		const account = props.application.user?.name;
+		return [account !== displayName.value ? account : null, applicantCharacter.value?.world].filter(Boolean).join(' · ');
+	}
 	const parts = [
 		props.application.is_guest ? t('groups.activities.management.queue.guest_badge') : props.application.user?.name || null,
 		applicantCharacter.value?.world || null,
@@ -191,7 +198,7 @@ const notePreview = computed(() => {
 		: props.application.notes;
 });
 
-const canDragToRoster = computed(() => Boolean(props.application.selected_character));
+const canDragToRoster = computed(() => !props.readOnly && Boolean(props.application.selected_character));
 const handleDragStart = (event: DragEvent) => {
 	if (!canDragToRoster.value) {
 		event.preventDefault();
@@ -208,21 +215,33 @@ const handleDragStart = (event: DragEvent) => {
 
 <template>
 	<div
-		class="border border-default bg-default px-4 py-4 transition-all hover:border-brand hover:scale-105"
-		:class="canDragToRoster ? 'cursor-grab' : 'cursor-default'"
+		:class="[inEditor
+			? 'queue-card rounded-xl border border-default/65 bg-elevation-1 p-3.5 shadow-sm transition-shadow hover:border-primary/45 hover:shadow-md focus-within:ring-2 focus-within:ring-primary dark:bg-elevation-3'
+			: 'border border-default bg-default px-4 py-4 transition-all hover:border-brand hover:scale-105',
+			canDragToRoster ? 'cursor-grab active:cursor-grabbing' : 'cursor-default']"
+		:data-queue-applicant="inEditor && canDragToRoster ? application.id : undefined"
 		:draggable="canDragToRoster"
 		@dragstart="handleDragStart"
 	>
 		<!-- Queue card header: applicant identity and original application number -->
 		<div class="flex items-start justify-between gap-3">
-			<UUser
+			<div v-if="inEditor" class="flex min-w-0 items-center gap-2.5">
+				<span data-queue-avatar class="pointer-events-none inline-flex size-10 shrink-0 rounded-full ring-1 ring-default/70">
+					<UAvatar :src="avatarUrl" :alt="displayName" class="size-full rounded-full bg-elevation-3 text-toned dark:bg-elevation-4" />
+				</span>
+				<div class="min-w-0">
+					<p class="text-sm leading-5 font-semibold wrap-anywhere text-highlighted">{{ displayName }}</p>
+					<p v-if="description" class="mt-0.5 text-xs leading-4 wrap-anywhere text-muted">{{ description }}</p>
+				</div>
+			</div>
+			<UUser v-else
 				:name="displayName"
 				:description="description || undefined"
 				:avatar="avatarUrl ? { src: avatarUrl, loading: 'lazy' } : undefined"
 				size="lg"
 			/>
 
-			<div class="flex items-center gap-2">
+			<div class="flex shrink-0 flex-wrap items-center justify-end gap-1">
 				<UBadge
 					v-if="props.application.is_guest"
 					color="warning"
@@ -237,10 +256,12 @@ const handleDragStart = (event: DragEvent) => {
 					:title="t('groups.activities.management.queue.application_number', { number: application.application_number })"
 					:aria-label="t('groups.activities.management.queue.application_number', { number: application.application_number })"
 				/>
+				<UIcon v-if="inEditor && canDragToRoster" name="i-lucide-grip-vertical" aria-hidden="true" class="size-4 text-dimmed" />
 			</div>
 		</div>
 
 		<p class="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+			<UIcon v-if="inEditor" name="i-lucide-calendar-days" aria-hidden="true" class="size-3.5" />
 			<span>{{ submittedAtLabel }}</span>
 			<span v-if="editedAtLabel" class="inline-flex items-center gap-1">
 				<span aria-hidden="true">•</span>
@@ -251,7 +272,7 @@ const handleDragStart = (event: DragEvent) => {
 
 		<!-- Preview-only role summary for fast queue scanning -->
 		<div v-if="playableRoles.length > 0" class="mt-4 space-y-2">
-			<p class="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
+			<p :class="inEditor ? 'text-xs font-medium text-toned' : 'text-[11px] font-medium uppercase tracking-[0.12em] text-muted'">
 				{{ t('groups.activities.management.queue.can_play') }}
 			</p>
 
@@ -283,7 +304,7 @@ const handleDragStart = (event: DragEvent) => {
 				:key="answer.key"
 				class="space-y-2"
 			>
-				<p class="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
+				<p :class="inEditor ? 'text-xs font-medium text-toned' : 'text-[11px] font-medium uppercase tracking-[0.12em] text-muted'">
 					{{ answer.label }}
 				</p>
 
@@ -305,17 +326,17 @@ const handleDragStart = (event: DragEvent) => {
 			</div>
 		</div>
 
-		<p v-if="notePreview" class="mt-4 text-sm text-toned">
+		<p v-if="notePreview" class="mt-4 text-sm text-toned" :class="{ 'rounded-lg bg-elevation-2 px-3 py-2 leading-relaxed wrap-anywhere dark:bg-elevation-2/75': inEditor }">
 			{{ notePreview }}
 		</p>
 
 		<!-- Queue card action: opens the full application detail modal -->
-		<div class="mt-4 grid grid-cols-2 items-center gap-2">
+		<div class="mt-4 grid grid-cols-2 items-center gap-2" :class="{ 'border-t border-default/60 pt-3': inEditor }">
 			<UButton
 				color="neutral"
-				variant="outline"
+				:variant="inEditor ? 'soft' : 'outline'"
 				size="md"
-				icon="i-lucide-expand"
+				:icon="inEditor ? 'i-lucide-file-user' : 'i-lucide-expand'"
 				class="flex-1 items-center justify-center"
 				:class="{ 'col-span-2': !props.application.user?.note_summary.can_view }"
 				:label="t('general.view')"
@@ -335,3 +356,12 @@ const handleDragStart = (event: DragEvent) => {
 		</div>
 	</div>
 </template>
+
+<style scoped>
+.queue-card :deep(button) {
+	border-radius: var(--radius-lg);
+}
+.queue-card :deep(span[data-slot="base"]) {
+	border-radius: var(--radius-md);
+}
+</style>

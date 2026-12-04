@@ -98,43 +98,16 @@ class GroupActivitySlotGroupCompositionPresetController extends Controller
             ->all();
 
         $activityManagementRealtimeService->broadcastPatch($activity, [
-            'updated_slot_composition_hints' => $slots
-                ->map(fn (ActivitySlot $slot) => [
-                    'slot_id' => $slot->id,
-                    'composition_hints' => $this->serializeCompositionHints($slot),
-                ])
-                ->values()
-                ->all(),
+            'updated_slot_composition_hints' => array_map(fn (array $slot) => [
+                'slot_id' => $slot['id'],
+                'composition_hints' => $slot['composition_hints'],
+                'shift_drop_positions' => $slot['shift_drop_positions'],
+                'shift_drop_class_roles' => $slot['shift_drop_class_roles'],
+            ], $serializedSlots),
         ]);
 
         return response()->json([
             'slots' => $serializedSlots,
         ]);
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function serializeCompositionHints(ActivitySlot $slot): array
-    {
-        return $slot->compositionHints
-            ->map(fn ($hint) => [
-                'id' => $hint->id,
-                'type' => $hint->hint_type,
-                'key' => $hint->hint_key,
-                'role_key' => $hint->role_key,
-                'character_class_id' => $hint->character_class_id,
-                'sort_order' => $hint->sort_order,
-                'character_class' => $hint->characterClass ? [
-                    'id' => $hint->characterClass->id,
-                    'name' => $hint->characterClass->name,
-                    'shorthand' => $hint->characterClass->shorthand,
-                    'role' => $hint->characterClass->role,
-                    'icon_url' => $hint->characterClass->icon_url,
-                    'flaticon_url' => $hint->characterClass->flaticon_url,
-                ] : null,
-            ])
-            ->values()
-            ->all();
     }
 }

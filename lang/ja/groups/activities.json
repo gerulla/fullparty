@@ -166,6 +166,33 @@
         "milestones": "{count}マイルストーン"
     },
     "management": {
+        "slot_picker": {
+            "assign": "割り当て",
+            "choose_party": "パーティを選択"
+        },
+        "assignment_sheet": {
+            "done": "完了",
+            "edit": "割り当てを編集",
+            "save": "変更を保存",
+            "slot_number": "スロット {number}",
+            "override_hint": "申請時にプレイヤーが選択しなかった項目も割り当てられます。"
+        },
+        "wall": {
+            "title": "アライアンス編成",
+            "party_options": "パーティ設定",
+            "roster_display": "編成の表示",
+            "run_actions": "開催操作",
+            "view_as": "表示形式",
+            "dps_colors": "DPSの色分け",
+            "dps_hint": "近接・遠隔物理・遠隔魔法DPSをそれぞれ異なる色で表示します。"
+        },
+        "editor_tabs": {
+            "roster": "編成",
+            "assignments": "割り当て",
+            "operations": "運営",
+            "tools": "開催ツール",
+            "navigation": "編成エディターのセクション"
+        },
         "discord_sync": {
             "title": "Discord IDを割り当て",
             "description": "この開催回の参加者 {character} をDiscordと同期します。",
@@ -247,6 +274,17 @@
             "retry": "再試行",
             "complete_failed": "このランを完了できません。",
             "swap_failed": "ロスタースロットを入れ替えできません。",
+            "choose_class_role": "ロールを選択",
+            "ctrl_key": "Ctrl",
+            "shift_key": "Shift",
+            "reassignment": "再割り当て",
+            "filtered_reassignment": "候補を絞って再割り当て",
+            "no_reselection_options": "このスロットに合う選択肢がありません。",
+            "on_application": "応募時に選んだ項目",
+            "outside_application": "応募時に選んでいない項目",
+            "choice_warning_class": "応募者が希望していないクラスを選択しました。",
+            "choice_warning_position": "応募者が希望していないレイドポジションを選択しました。",
+            "choice_warning_both": "応募者が希望していないクラスとレイドポジションを選択しました。",
             "prepare_move_failed": "ロスター移動を準備できません。",
             "fill_in_create_failed": "補充スロットを追加できません。",
             "fill_in_party_update_failed": "補充先パーティを更新できません。",
@@ -275,6 +313,8 @@
             "missing_application_cancelled": "このプレイヤーは参加登録をキャンセルしたため、欠席エントリーを削除しました。",
             "manual_assign_failed": "このグループメンバーを選択したスロットへ割り当てできません。",
             "missing_title": "未設定",
+            "absent_players": "欠席者",
+            "no_absent_players": "欠席者はいません。",
             "undo_missing": "欠席を取り消す",
             "unknown_character": "不明なキャラクター",
             "unknown_world": "不明なワールド",
@@ -395,6 +435,10 @@
             }
         },
         "roster": {
+            "alliance_roster": "アライアンス編成",
+            "job_icons": "スロットのアイコン",
+            "icons_class": "クラス",
+            "icons_phantom": "サポートジョブ",
             "title": "ロスター割り当て",
             "subtitle": "パーティとスロットはアクティビティレイアウトから生成され、割り当て可能です。",
             "slots_count": "{count}スロット",
@@ -815,6 +859,7 @@
                 "melee": "近接",
                 "phys": "遠隔物理",
                 "magic": "遠隔魔法",
+                "ranged": "遠隔",
                 "other": "その他"
             }
         },

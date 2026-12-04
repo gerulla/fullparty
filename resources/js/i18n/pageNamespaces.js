@@ -37,6 +37,7 @@ const features = {
     'Dashboard/Groups/Activities/Edit': ['groups/activities'],
     'Dashboard/Groups/Activities/Index': ['calendar', 'group_invitations', 'groups/activities', 'groups/shortcuts', 'runs'],
     'Dashboard/Groups/Activities/Show': ['audit_log', 'groups/activities', 'groups/members', 'party_finder'],
+    'Dashboard/Groups/Activities/RosterEditor': ['audit_log', 'groups/activities', 'groups/members', 'party_finder'],
     'Dashboard/Groups/Availability': ['groups/availability'],
     'Dashboard/Groups/CommunityDashboard': ['group_invitations', 'groups/activities', 'groups/common', 'groups/notifications', 'runs'],
     'Dashboard/Groups/GroupProfile': ['groups/activities', 'groups/common', 'groups/notifications'],

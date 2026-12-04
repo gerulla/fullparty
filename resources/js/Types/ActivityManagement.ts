@@ -3,6 +3,20 @@ import type { ActivityProgressPoint } from "@/Types/ActivityCore"
 import type { QueueFilterField } from "@/Types/ActivityQueue"
 import type { ActivityCompositionClassOption, ActivityMissingAssignment, ActivityRosterSummaryPreset, ActivitySlot, ActivitySlotCompositionHint } from "@/Types/ActivityRoster"
 
+export const rosterEditorTabs = ['roster', 'assignments', 'operations', 'tools'] as const
+export type RosterEditorTab = typeof rosterEditorTabs[number]
+
+export type RosterEditorPage = {
+    group: {
+        id: number
+        name: string
+        slug: string
+        current_user_role: string | null
+        permissions: { can_manage_activities: boolean }
+    }
+    activity: { id: number }
+}
+
 export type DuplicateActivityPayload = {
 	title: string
 	starts_at: string
@@ -74,6 +88,7 @@ export type FflogsProgressResponse = {
 } | null
 
 export type ActivityDetails = {
+    uses_group_phantom_compositions: boolean
     can_stop_series: boolean
 	id: number
 	discord_participant_sync_available_from: string | null
@@ -146,6 +161,8 @@ export type ActivityManagementPatch = {
 	updated_slot_composition_hints?: Array<{
 		slot_id: number
 		composition_hints: ActivitySlotCompositionHint[]
+		shift_drop_positions?: ActivitySlot['shift_drop_positions']
+		shift_drop_class_roles?: ActivitySlot['shift_drop_class_roles']
 	}>
 	pending_application_count?: number
 	queue_invalidate?: boolean

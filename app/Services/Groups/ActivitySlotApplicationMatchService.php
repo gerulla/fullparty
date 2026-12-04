@@ -7,6 +7,7 @@ use App\Models\ActivityApplicationAnswer;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
 use App\Models\ActivityTypeVersion;
+use App\Support\RaidPositionRoles;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -19,6 +20,27 @@ class ActivitySlotApplicationMatchService
         private readonly ActivitySlotFieldDefinitionBuilder $fieldDefinitionBuilder,
         private readonly BozjaHolsterPairService $bozjaHolsterPairService,
     ) {}
+
+    /** Only expose answers used by the two drop pickers, from the application behind this placement. */
+    public function reselectionAnswers(?ActivitySlotAssignment $assignment, ?ActivityTypeVersion $version): ?object
+    {
+        if ($assignment?->assignment_source !== ActivitySlotAssignment::SOURCE_APPLICATION || ! $assignment->application_id) {
+            return null;
+        }
+
+        $application = $assignment->application()->first(['id', 'is_self_assignment']);
+        if (! $application || $application->is_self_assignment) {
+            return null;
+        }
+
+        $questionKeys = collect($version?->slot_schema ?? [])
+            ->filter(fn (array $field) => ($field['source'] ?? '') === 'character_classes' || RaidPositionRoles::isPositionField($field))
+            ->map(fn (array $field) => $this->fieldDefinitionBuilder->resolveApplicationQuestion($field, $version)['key'] ?? null)
+            ->filter()->unique()->values();
+
+        return (object) $application->answers()->whereIn('question_key', $questionKeys)
+            ->pluck('value', 'question_key')->all();
+    }
 
     /**
      * @return array<int, array<string, mixed>>

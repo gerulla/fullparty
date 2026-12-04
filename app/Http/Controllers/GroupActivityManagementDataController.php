@@ -139,6 +139,7 @@ class GroupActivityManagementDataController extends Controller
                     ->filter(fn (array $progPoint) => $progPoint['key'] !== '')
                     ->values()
                     ->all(),
+                'uses_group_phantom_compositions' => $rosterSummaryPresetBuilder->usesGroupPhantomCompositions($activity),
                 'roster_summary_presets' => $rosterSummaryPresetBuilder->buildForActivity($activity),
                 'can_use_fflogs_completion' => $completionService->supportsFflogsCompletion($activity->activityTypeVersion),
                 'slot_field_definitions' => $fieldDefinitionBuilder->build($activity->activityTypeVersion, $group->id),

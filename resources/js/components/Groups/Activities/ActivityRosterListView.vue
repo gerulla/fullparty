@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useRosterWallTone } from '@/composables/useRosterWallComposition';
+import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences';
+import { runOverviewSlotTone } from '@/utils/runOverviewSlotTone';
 import { getRunParticipationColor } from "@/utils/runParticipationMeta"
 import type { SlotDesignation } from "@/Types/ActivityRoster";
 import type { ContextMenuItem } from "@nuxt/ui";
@@ -38,7 +41,7 @@ const emit = defineEmits<{
 	dragEnd: []
 	dragEnter: [slotId: number]
 	dragLeave: [slotId: number]
-	dropSlot: [slotId: number]
+	dropSlot: [slotId: number, event: DragEvent]
 	dropApplication: [payload: { slotId: number, application: QueueApplication }]
 	clickSlot: [slotId: number]
 	viewApplication: [slotId: number]
@@ -59,6 +62,8 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+const wallTone = useRosterWallTone();
+const wallPreferences = wallTone ? useRunOverviewPreferences() : null;
 const page = usePage();
 const discordCopyMenuItems = useRosterDiscordCopyMenu();
 const discordSyncMenuItems = useRosterDiscordSyncMenu();
@@ -129,7 +134,7 @@ const handleDrop = (event: DragEvent, slotId: number) => {
 	}
 
 	event.preventDefault();
-	emit('dropSlot', slotId);
+	emit('dropSlot', slotId, event);
 };
 
 const handleRowClick = (slot: ActivitySlot) => {
@@ -379,8 +384,10 @@ const rows = computed(() => [...props.slots]
 			>
 				<div
 					class="grid grid-cols-4 items-center gap-4 border px-5 py-4 transition-colors duration-200"
+					:data-roster-cell="row.id"
+					:data-roster-occupant="row.slot.assigned_character_id"
 					:class="[
-						row.rowToneClass,
+						wallPreferences ? runOverviewSlotTone({ slot: row.slot, roleHighlights: !wallPreferences.plainDpsEnabled.value, compositionTone: wallTone?.(row.id) }) : row.rowToneClass,
 						row.slot.assigned_character_id ? 'cursor-grab' : '',
 						row.slot.id === cutSlotId && row.slot.assigned_character_id ? 'ring-2 ring-primary/70 ring-offset-2 ring-offset-background' : '',
 						draggedSlotId === row.id ? 'bg-primary/10 opacity-70' : '',

@@ -2,10 +2,15 @@
 import ReportButton from '@/components/Shared/Reports/ReportButton.vue';
 import axios from "axios";
 import { computed, ref, watch } from "vue";
+import { breakpointsTailwind, useBreakpoints } from '@vueuse/core';
+import UModal from '@nuxt/ui/components/Modal.vue';
+import USlideover from '@nuxt/ui/components/Slideover.vue';
 import { useI18n } from "vue-i18n";
 import { useToast } from "@nuxt/ui/composables";
 import { route } from "ziggy-js";
 import ApplicantInspectorLayout from "@/components/Groups/Activities/ApplicantInspectorLayout.vue";
+import ApplicantSlotPickerModal from "./ApplicantSlotPickerModal.vue";
+import type { ApplicantSlotPickerRoster } from "@/Types/ActivityRoster";
 import ApplicantApplicationPanel from "@/components/Groups/Activities/ApplicantApplicationPanel.vue";
 import ApplicantNotesPanel from "@/components/Groups/Activities/ApplicantNotesPanel.vue";
 import { useApplicantNotes } from "@/composables/useApplicantNotes";
@@ -20,17 +25,22 @@ import { useMinuteTicker } from "@/composables/useMinuteTicker";
 const CHARACTER_REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
 
 const props = defineProps<{
+	inEditor?: boolean
+	slotPickerRoster?: ApplicantSlotPickerRoster | null
 	groupSlug: string
 	activityId: number
 	fflogsZoneId: number | null
 	application: QueueApplication | null
 }>();
 const emit = defineEmits<{
+	assign: [payload: { application: QueueApplication; slotId: number }]
 	declined: [applicationId: number]
 	refreshed: [application: QueueApplication]
 }>();
 
 const isOpen = defineModel<boolean>('open', { required: true });
+const compact = useBreakpoints(breakpointsTailwind).smaller('xl');
+const bottomSheet = computed(() => props.inEditor && compact.value);
 const canFetchPanelData = ref(false);
 const section = ref('application');
 const isDeclineModalOpen = ref(false);
@@ -161,6 +171,17 @@ const userStatsEmptyMessage = computed(() => (
 		: t('groups.activities.management.queue.modal.no_user_stats')
 ));
 const canDeclineApplication = computed(() => props.application?.status === 'pending');
+const showAssign = computed(() => bottomSheet.value && props.slotPickerRoster && props.application?.status === 'pending');
+const pickingSlot = ref(false);
+
+function chooseSlot(slotId: number) {
+    if (!showAssign.value || !props.application?.selected_character || props.slotPickerRoster?.locked) return;
+    pickingSlot.value = false;
+    isOpen.value = false;
+    emit('assign', { application: props.application, slotId });
+}
+
+watch([isOpen, showAssign, () => props.application?.id], () => { pickingSlot.value = false; });
 const declineReasonValue = computed(() => {
 	const value = declineReason.value.trim();
 
@@ -321,11 +342,14 @@ watch(isOpen, (open) => {
 </script>
 
 <template>
-    <UModal
+    <component :is="bottomSheet ? USlideover : UModal"
+        v-bind="bottomSheet ? { side: 'bottom' } : {}"
         v-model:open="isOpen"
         :title="displayName"
         :description="description || undefined"
-        :ui="{ content: 'sm:max-w-4xl h-[min(40rem,calc(100dvh-2rem))] p-0 overflow-hidden' }"
+        :ui="{ content: bottomSheet
+            ? 'mx-auto h-[92dvh] max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-t-2xl bg-elevation-1 dark:bg-elevation-2 dark:[--ui-primary:var(--color-brand-400)]'
+            : 'sm:max-w-4xl h-[min(40rem,calc(100dvh-2rem))] p-0 overflow-hidden' }"
         @after:enter="handleAfterEnter"
         @after:leave="handleAfterLeave"
     >
@@ -338,6 +362,7 @@ watch(isOpen, (open) => {
                 :avatar-url="avatarUrl"
                 :description="[applicantCharacter?.world, applicantCharacter?.datacenter].filter(Boolean).join(' / ')"
                 :notes-count="notesCount"
+                :swipe-tabs="bottomSheet"
                 :notes-severity="notesSummary?.highest_severity"
                 class="h-full"
                 @close="isOpen = false"
@@ -402,31 +427,46 @@ watch(isOpen, (open) => {
                         @retry="applicantNotes.reload" />
                 </template>
 		<template #footer>
-			<div class="flex w-full flex-wrap items-center justify-between gap-3">
-				<p v-if="canDeclineApplication" class="max-w-sm text-xs text-muted">
+			<div :class="inEditor ? 'w-full space-y-3' : 'flex w-full flex-wrap items-center justify-between gap-3'">
+				<p v-if="canDeclineApplication" class="text-xs leading-relaxed text-muted">
 					{{ t('groups.activities.management.queue.decline_footer_hint') }}
 				</p>
-				<div class="ml-auto flex items-center gap-2">
+				<div :class="inEditor ? ['grid w-full gap-2', canDeclineApplication && 'grid-cols-2'] : 'ml-auto flex items-center gap-2'">
 					<UButton
+						v-if="!showAssign"
+						:class="{ 'min-h-11 justify-center rounded-lg': inEditor }"
 						color="neutral"
 						variant="outline"
-						:label="t('general.close')"
+						:label="t(inEditor && canDeclineApplication ? 'general.cancel' : 'general.close')"
 						@click="isOpen = false"
 					/>
 					<UButton
 						v-if="canDeclineApplication"
+						:class="{ 'min-h-11 justify-center rounded-lg': inEditor }"
 						color="error"
 						variant="soft"
 						icon="i-lucide-ban"
 						:label="t('groups.activities.management.queue.decline')"
 						@click="openDeclineModal"
 					/>
+					<template v-if="showAssign">
+						<UButton color="info" icon="i-lucide-user-round-plus" class="min-h-11 justify-center rounded-lg"
+							:label="t('groups.activities.management.slot_picker.assign')" :disabled="!application.selected_character || slotPickerRoster?.locked"
+							:title="!application.selected_character ? t('groups.activities.management.queue.no_selected_character') : undefined"
+							@click="pickingSlot = true" />
+						<UButton color="neutral" variant="outline" class="col-span-2 min-h-11 justify-center rounded-lg"
+							:label="t('general.cancel')" @click="isOpen = false" />
+					</template>
 				</div>
 			</div>
 		</template>
             </ApplicantInspectorLayout>
         </template>
-    </UModal>
+    </component>
+
+    <ApplicantSlotPickerModal v-if="showAssign && slotPickerRoster" v-model:open="pickingSlot"
+        :roster="slotPickerRoster" :name="displayName" :avatar="avatarUrl" :description="description"
+        @select="chooseSlot" />
 
 	<UModal
 		:open="isDeclineModalOpen"
@@ -473,8 +513,9 @@ watch(isOpen, (open) => {
 		</template>
 
 		<template #footer>
-			<div class="flex w-full items-center justify-end gap-2">
+			<div :class="inEditor ? 'grid w-full grid-cols-2 gap-2' : 'flex w-full items-center justify-end gap-2'">
 				<UButton
+					:class="{ 'min-h-11 justify-center rounded-lg': inEditor }"
 					color="neutral"
 					variant="outline"
 					:disabled="isDeclining"
@@ -482,6 +523,7 @@ watch(isOpen, (open) => {
 					@click="closeDeclineModal"
 				/>
 				<UButton
+					:class="{ 'min-h-11 justify-center rounded-lg': inEditor }"
 					color="error"
 					variant="soft"
 					icon="i-lucide-ban"

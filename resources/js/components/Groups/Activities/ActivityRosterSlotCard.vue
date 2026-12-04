@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { getRunParticipationColor } from "@/utils/runParticipationMeta"
+import { RUN_PARTICIPATION_META } from "@/utils/runParticipationMeta"
+import UContextMenu from '@nuxt/ui/components/ContextMenu.vue';
+import RosterWallSlotContent from './RosterWallSlotContent.vue';
+import RosterSummarySeat from './RosterSummarySeat.vue';
+import { useRosterWallTone } from '@/composables/useRosterWallComposition';
+import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences';
+import { primaryCompositionHintRole } from '@/utils/activityCompositionHints';
 import type { ContextMenuItem } from "@nuxt/ui";
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePage } from "@inertiajs/vue3";
 import { localizedValue } from "@/utils/localizedValue";
@@ -29,6 +35,7 @@ type SlotMarker = {
 
 const props = defineProps<{
 	slot: ActivitySlot
+	summary?: { party: string; icons: 'class' | 'both' }
 	numberedSecondaryParties?: boolean
 	draggedSlotId?: number | null
 	dropTargetSlotId?: number | null
@@ -48,7 +55,7 @@ const emit = defineEmits<{
 	dragEnd: []
 	dragEnter: [slotId: number]
 	dragLeave: [slotId: number]
-	dropSlot: [slotId: number]
+	dropSlot: [slotId: number, event: DragEvent]
 	dropApplication: [payload: { slotId: number, application: QueueApplication }]
 	clickSlot: [slotId: number]
 	viewApplication: [slotId: number]
@@ -75,6 +82,9 @@ const discordCopyMenuItems = useRosterDiscordCopyMenu();
 const discordSyncMenuItems = useRosterDiscordSyncMenu();
 const fallbackLocale = computed(() => String(page.props.locale?.fallback ?? 'en'));
 const slotCardElement = ref<HTMLElement | null>(null);
+const wallTone = useRosterWallTone();
+const wallPreferences = wallTone ? useRunOverviewPreferences() : null;
+const compositionTone = computed(() => wallTone?.(props.slot.id));
 let dragPreviewElement: HTMLElement | null = null;
 
 const localizedText = (value: LocalizedText, fallback: string) => (
@@ -208,11 +218,11 @@ const assignedCharacterNameClass = computed(() => {
 	}
 
 	if (props.slot.is_raid_leader) {
-		return 'text-amber-300';
+		return wallTone ? 'text-amber-700 dark:text-amber-300' : 'text-amber-300';
 	}
 
 	if (props.slot.is_host) {
-		return 'text-sky-300';
+		return wallTone ? 'text-sky-700 dark:text-sky-300' : 'text-sky-300';
 	}
 
 	if (props.slot.attendance_status === 'checked_in') {
@@ -220,7 +230,7 @@ const assignedCharacterNameClass = computed(() => {
 	}
 
 	if (props.slot.attendance_status === 'late') {
-		return 'text-orange-300';
+		return wallTone ? 'text-orange-700 dark:text-orange-300' : 'text-orange-300';
 	}
 
 	return '';
@@ -233,6 +243,10 @@ const classDisplayValue = computed(() => classField.value
 const phantomDisplayValue = computed(() => phantomField.value
 	? (typeof phantomField.value.display_value === 'string' ? phantomField.value.display_value : localizedText(phantomField.value.display_value, ''))
 	: null);
+const jobs = computed(() => [
+    { label: classDisplayValue.value, icon: classIconUrl.value },
+    { label: phantomDisplayValue.value, icon: phantomIconUrl.value },
+].flatMap(job => job.label || job.icon ? [{ label: job.label || '', icon: job.icon }] : []));
 const canDrag = computed(() => Boolean(props.slot.assigned_character_id) && !props.isSwapPending);
 const canShowContextMenu = computed(() => Boolean(props.slot.assigned_character_id));
 const isDraggedSource = computed(() => props.draggedSlotId === props.slot.id);
@@ -248,23 +262,10 @@ const canPasteCutSlot = computed(() => (
 	&& !props.isSwapPending
 ));
 const statusBadge = computed(() => {
-	if (props.slot.attendance_status === 'checked_in') {
-		return {
-			color: getRunParticipationColor('checked_in'),
-			label: t('groups.activities.management.roster.checked_in'),
-		};
-	}
-
-	if (props.slot.attendance_status === 'late') {
-		return {
-			color: getRunParticipationColor('late'),
-			label: t('groups.activities.management.roster.late'),
-		};
-	}
-
+	const status = props.slot.attendance_status ?? 'assigned';
 	return {
-		color: getRunParticipationColor('assigned'),
-		label: t('groups.activities.management.roster.assigned'),
+		...RUN_PARTICIPATION_META[status],
+		label: t(`groups.activities.management.roster.${status}`),
 	};
 });
 const cutContextMenuItems = computed<ContextMenuItem[]>(() => {
@@ -460,6 +461,8 @@ const createDragPreview = () => {
 	};
 };
 
+onBeforeUnmount(removeDragPreview);
+
 const handleDragStart = (event: DragEvent) => {
 	if (!canDrag.value) {
 		event.preventDefault();
@@ -468,7 +471,7 @@ const handleDragStart = (event: DragEvent) => {
 
 	event.dataTransfer?.setData('text/plain', String(props.slot.id));
 	setRosterSlotDragData(event, props.slot);
-	const preview = createDragPreview();
+	const preview = wallTone ? null : createDragPreview();
 
 	if (preview) {
 		event.dataTransfer?.setDragImage?.(preview.element, preview.offsetX, preview.offsetY);
@@ -531,13 +534,16 @@ const handleDrop = (event: DragEvent) => {
 	}
 
 	event.preventDefault();
-	emit('dropSlot', props.slot.id);
+	emit('dropSlot', props.slot.id, event);
 };
 
 const handleDragEnd = () => {
 	removeDragPreview();
 	emit('dragEnd');
 };
+
+const replaceHints = (payload: { slotId: number, compositionHints: ActivitySlotCompositionHintInput[] }) => emit('replaceCompositionHints', payload);
+const customizeHints = (slot: ActivitySlot) => emit('customizeCompositionHints', slot);
 
 const handleClick = () => {
 	if (props.isSwapPending) {
@@ -546,35 +552,61 @@ const handleClick = () => {
 
 	emit('clickSlot', props.slot.id);
 };
+
+const seatEvents = {
+	click: handleClick,
+	dragstart: handleDragStart,
+	dragend: handleDragEnd,
+	dragenter(event: DragEvent) {
+		event.preventDefault();
+		emit('dragEnter', props.slot.id);
+	},
+	dragleave(event: DragEvent) {
+		event.preventDefault();
+		emit('dragLeave', props.slot.id);
+	},
+	dragover: handleDragOver,
+	drop: handleDrop,
+};
 </script>
 
 <template>
-	<UContextMenu
-		v-if="canShowContextMenu"
-		:items="contextMenuItems"
-	>
-		<div
+	<component
+        :is="canShowContextMenu ? UContextMenu : ActivitySlotCompositionHintContextMenu"
+        v-bind="canShowContextMenu ? { items: contextMenuItems } : {
+            slot, disabled: isSwapPending, extraItems: emptySlotContextMenuItems,
+            onReplaceHints: replaceHints, onCustomize: customizeHints,
+        }"
+    >
+		<RosterSummarySeat v-if="summary" :slot="slot" v-bind="summary" :data-roster-cell="slot.id"
+			:draggable="canDrag" :locked="isSwapPending" :targeted="isDropTarget"
+			:class="{ 'cursor-grab': canDrag, 'opacity-35': isDraggedSource || isPendingSwap, 'ring-2 ring-primary': isCutSource }"
+			v-on="seatEvents" />
+		<div v-else
 			ref="slotCardElement"
-			class="roster-slot-card relative min-h-24 border px-4 py-4 transition duration-200 ease-out hover:shadow-lg"
+			:data-roster-cell="slot.id"
+			:data-roster-occupant="slot.assigned_character_id"
+			class="roster-slot-card relative border transition-colors"
+            :data-role="wallTone ? (roleField || primaryCompositionHintRole(slot) || (assignedCharacter ? 'dps' : undefined)) : undefined"
+            :data-dps-colors="wallPreferences && !wallPreferences.plainDpsEnabled.value ? true : undefined"
+            :data-bench="wallTone && slot.is_bench && assignedCharacter ? true : undefined"
+            :data-review="wallTone && needsApplicationReview ? true : undefined"
+            :data-tone="compositionTone"
+            :data-target="isDropTarget || undefined"
 			:class="[
 				roleToneClass,
-				canDrag ? 'cursor-grab hover:scale-[1.02]' : 'cursor-pointer',
+                wallTone ? 'wall-slot rounded-lg p-2.5' : 'min-h-24 px-4 py-4 transition duration-200 ease-out hover:shadow-lg',
+				canDrag ? (wallTone ? 'cursor-grab' : 'cursor-grab hover:scale-[1.02]') : 'cursor-pointer',
 				isCutSource ? 'ring-2 ring-primary/70 ring-offset-2 ring-offset-background' : '',
 				isDraggedSource ? 'scale-[0.98] opacity-35 saturate-75' : '',
 				isDropTarget ? 'border-white shadow-[0_0_0_2px_rgba(255,255,255,0.95),0_0_0_6px_rgba(255,255,255,0.22)]' : '',
 				props.isPendingSwap ? 'overflow-hidden' : '',
 			]"
 			:draggable="canDrag"
-			@dragstart="handleDragStart"
-			@dragend="handleDragEnd"
-			@dragenter.prevent="emit('dragEnter', slot.id)"
-			@dragleave.prevent="emit('dragLeave', slot.id)"
-			@dragover="handleDragOver"
-			@drop="handleDrop"
-		@click="handleClick"
+			v-on="seatEvents"
 	>
 			<div
-				v-for="marker in designationMarkers"
+				v-for="marker in wallTone ? [] : designationMarkers"
 				:key="marker.key"
 				class="pointer-events-none absolute z-20 flex h-8 w-8 items-center justify-center shadow-lg bg-transparent"
 				:class="marker.wrapperClass"
@@ -621,7 +653,10 @@ const handleClick = () => {
 				</div>
 			</div>
 
-			<div class="flex h-full flex-col gap-3">
+			<RosterWallSlotContent v-if="wallTone" :slot="slot" :label="slotLabel" :short-label="compactSlotLabel" :draggable="canDrag"
+                :status="statusBadge" :fields="visibleFieldEntries" :jobs="jobs" :markers="designationMarkers"
+                :name-class="assignedCharacterNameClass" />
+            <div v-else class="flex h-full flex-col gap-3">
 				<div class="flex items-start justify-between gap-3">
 					<div class="flex flex-col gap-1">
 						<p class="text-xs uppercase tracking-wide text-primary">
@@ -724,187 +759,7 @@ const handleClick = () => {
 
 			</div>
 		</div>
-	</UContextMenu>
-
-	<ActivitySlotCompositionHintContextMenu
-		v-else
-		:slot="slot"
-		:disabled="isSwapPending"
-		:extra-items="emptySlotContextMenuItems"
-		@replace-hints="emit('replaceCompositionHints', $event)"
-		@customize="emit('customizeCompositionHints', $event)"
-	>
-		<div
-			ref="slotCardElement"
-			class="roster-slot-card relative min-h-24 border px-4 py-4 transition duration-200 ease-out hover:shadow-lg"
-			:class="[
-				roleToneClass,
-				canDrag ? 'cursor-grab hover:scale-[1.02]' : 'cursor-pointer',
-				isCutSource ? 'ring-2 ring-primary/70 ring-offset-2 ring-offset-background' : '',
-				isDraggedSource ? 'scale-[0.98] opacity-35 saturate-75' : '',
-				isDropTarget ? 'border-white shadow-[0_0_0_2px_rgba(255,255,255,0.95),0_0_0_6px_rgba(255,255,255,0.22)]' : '',
-				props.isPendingSwap ? 'overflow-hidden' : '',
-			]"
-			:draggable="canDrag"
-			@dragstart="handleDragStart"
-			@dragend="handleDragEnd"
-			@dragenter.prevent="emit('dragEnter', slot.id)"
-			@dragleave.prevent="emit('dragLeave', slot.id)"
-			@dragover="handleDragOver"
-			@drop="handleDrop"
-			@click="handleClick"
-		>
-			<div
-				v-for="marker in designationMarkers"
-				:key="marker.key"
-				class="pointer-events-none absolute z-20 flex h-8 w-8 items-center justify-center shadow-lg bg-transparent"
-				:class="marker.wrapperClass"
-				:aria-label="marker.label"
-				:title="marker.label"
-			>
-				<UIcon
-					:name="marker.icon"
-					class="h-8 w-8"
-					:class="[marker.iconClass, marker.rotationClass]"
-				/>
-			</div>
-
-			<div
-				v-if="isPendingSwap"
-				class="absolute inset-0 z-10 flex flex-col gap-3 border border-white/10 bg-elevated/95 px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-[1px]"
-			>
-				<div class="flex items-start justify-between gap-3">
-					<div class="flex flex-col gap-2">
-						<USkeleton class="h-4 w-20 bg-muted/70" />
-						<USkeleton class="h-5 w-28 bg-muted/70" />
-					</div>
-					<USkeleton class="h-5 w-16 bg-muted/70" />
-				</div>
-
-				<div class="flex items-start justify-between gap-3">
-					<div class="flex items-center gap-3">
-						<USkeleton class="h-10 w-10 rounded-full bg-muted/70" />
-						<div class="flex flex-col gap-2">
-							<USkeleton class="h-4 w-28 bg-muted/70" />
-							<USkeleton class="h-4 w-16 bg-muted/70" />
-						</div>
-					</div>
-
-					<div class="flex items-center gap-2">
-						<USkeleton class="h-10 w-10 rounded-sm bg-muted/70" />
-						<USkeleton class="h-10 w-10 rounded-sm bg-muted/70" />
-					</div>
-				</div>
-
-				<div class="mt-auto flex flex-col gap-2">
-					<USkeleton class="h-4 w-full bg-muted/70" />
-					<USkeleton class="h-4 w-3/4 self-end bg-muted/70" />
-				</div>
-			</div>
-
-			<div class="flex h-full flex-col gap-3">
-				<div class="flex items-start justify-between gap-3">
-					<div class="flex flex-col gap-1">
-						<p class="text-xs uppercase tracking-wide text-primary">
-							<span class="roster-slot-card-label-full">{{ slotLabel }}</span>
-							<span class="roster-slot-card-label-compact hidden">{{ compactSlotLabel }}</span>
-							<ActivitySlotApplicationMatches :matches="slot.application_matches" />
-						</p>
-						<p v-if="!assignedCharacter" class="font-medium text-toned">
-							{{ t('groups.activities.management.roster.empty_slot') }}
-						</p>
-					</div>
-
-					<UBadge
-						v-if="assignedCharacter"
-						:color="statusBadge.color"
-						variant="subtle"
-						:label="statusBadge.label"
-					/>
-					<ActivitySlotCompositionHintBadge
-						v-else-if="!slot.is_bench && !slot.is_fill_in"
-						:slot="slot"
-					/>
-				</div>
-
-				<div v-if="assignedCharacter" class="space-y-3">
-					<div class="flex items-start justify-between gap-3">
-						<UUser
-							:name="assignedCharacter.name"
-							:description="assignedCharacter.world || undefined"
-							:avatar="assignedCharacter.avatar_url ? { src: assignedCharacter.avatar_url, loading: 'lazy' } : undefined"
-							size="lg"
-							:ui="{ avatar: 'roster-slot-card-avatar', name: assignedCharacterNameClass }"
-						>
-							<template #name>
-								<span class="inline-flex min-w-0 items-center gap-1.5">
-									<span class="truncate">{{ assignedCharacter.name }}</span>
-									<UIcon
-										v-if="isLate"
-										name="i-mdi-clock-outline"
-										class="size-3.5 shrink-0 text-current opacity-80"
-									/>
-									<UIcon
-										v-if="isCheckedIn"
-										name="i-mdi-check-bold"
-										class="size-3.5 shrink-0 text-current opacity-80"
-									/>
-								</span>
-							</template>
-						</UUser>
-
-						<div class="roster-slot-card-primary-icons flex items-center">
-							<img
-								v-if="classIconUrl"
-								:src="classIconUrl"
-								:alt="classDisplayValue || ''"
-								class="h-10 w-10 rounded-sm p-1 object-contain"
-							>
-							<img
-								v-if="phantomIconUrl"
-								:src="phantomIconUrl"
-								:alt="phantomDisplayValue || ''"
-								class="h-10 w-10 rounded-sm  p-1 object-contain"
-							>
-						</div>
-					</div>
-
-					<div v-if="visibleFieldEntries.length > 0" class="space-y-2">
-						<div
-							v-for="field in visibleFieldEntries"
-							:key="field.id"
-							class="flex items-start justify-between gap-3 text-sm"
-						>
-							<span class="roster-slot-card-field-label text-muted">
-								{{ field.label }}
-							</span>
-							<span class="roster-slot-card-field-value text-right font-medium text-toned">
-								{{ field.value }}
-							</span>
-						</div>
-					</div>
-
-					<div
-						v-if="classIconUrl || phantomIconUrl"
-						class="roster-slot-card-compact-icons hidden items-center justify-center gap-1"
-					>
-						<img
-							v-if="classIconUrl"
-							:src="classIconUrl"
-							:alt="classDisplayValue || ''"
-							class="h-10 w-10 rounded-sm p-1 object-contain"
-						>
-						<img
-							v-if="phantomIconUrl"
-							:src="phantomIconUrl"
-							:alt="phantomDisplayValue || ''"
-							class="h-10 w-10 rounded-sm p-1 object-contain"
-						>
-					</div>
-				</div>
-			</div>
-		</div>
-	</ActivitySlotCompositionHintContextMenu>
+	</component>
 </template>
 
 <style scoped>
@@ -940,4 +795,24 @@ const handleClick = () => {
 		display: flex;
 	}
 }
+
+.wall-slot {
+    --seat-accent: var(--ui-border-accented);
+    background-color: color-mix(in srgb, var(--seat-accent) 9%, var(--ui-bg-elevated));
+    border-color: color-mix(in srgb, var(--seat-accent) 40%, var(--ui-border-accented));
+}
+.wall-slot[data-role] { --seat-accent: var(--color-red-500); }
+.wall-slot[data-role="tank"] { --seat-accent: var(--color-blue-500); }
+.wall-slot[data-role="healer"] { --seat-accent: var(--color-emerald-500); }
+.wall-slot:where([data-dps-colors])[data-role="melee dps"] { --seat-accent: var(--color-rose-500); }
+.wall-slot:where([data-dps-colors])[data-role="physical ranged dps"] { --seat-accent: var(--color-amber-500); }
+.wall-slot:where([data-dps-colors])[data-role="magic ranged dps"] { --seat-accent: var(--color-violet-500); }
+.wall-slot[data-bench] { --seat-accent: var(--ui-primary); }
+.wall-slot[data-review] { --seat-accent: var(--color-amber-500); }
+.wall-slot[data-tone] { background-image: none; }
+.wall-slot[data-tone="neutral"] { --seat-accent: var(--ui-border-accented); }
+.wall-slot[data-tone="matched"] { --seat-accent: var(--color-green-500); }
+.wall-slot[data-tone="extra"] { --seat-accent: var(--color-orange-500); }
+.wall-slot:hover { border-color: var(--seat-accent); }
+.wall-slot[data-target] { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
 </style>

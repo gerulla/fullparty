@@ -3,17 +3,22 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePage } from "@inertiajs/vue3";
 import { localizedValue } from "@/utils/localizedValue";
+import { applicationIncludesChoice, rosterChoiceKeys } from '@/utils/rosterApplicationChoices'
 import { displayActivityPartyLabel, displayActivitySlotLabel } from "@/utils/activityPartyLabels";
 import type { LocalizedText } from "@/Types/Common";
 import type { QueueApplication, QueueFilterField } from "@/Types/ActivityQueue";
 import type { ActivityFillInPartyOption, ActivitySlot } from "@/Types/ActivityRoster";
 import type { ActivitySlotFieldSelection, HolsterPairValue } from '@/Types/ActivityHolsters'
 import HolsterPairSelector from '@/components/Groups/Activities/HolsterPairSelector.vue'
+import RosterAssignmentDialog from './RosterAssignmentDialog.vue'
+import RosterAssignmentField from './RosterAssignmentField.vue'
+import { assignmentOption, assignmentPickerSource, type AssignmentFieldOption } from './rosterAssignmentPicker'
 import { availableHolsterPairs, holsterPairKey, isAnyHolsterSelection, normalizeHolsterPairs } from '@/utils/holsterPlanner'
 import { translateCharacterClassName, translatePhantomJobName, translateRaidPositionName } from "@/utils/characterJobTranslations";
 
 const props = defineProps<{
 	open: boolean
+	slideover?: boolean
 	slot: ActivitySlot | null
 	application: QueueApplication | null
 	slotFieldDefinitions: QueueFilterField[]
@@ -44,11 +49,6 @@ const usesMissingLodestoneFallback = computed(() => ignoreApplicationChoices.val
 const selectedFilledGroupKey = ref<string | null>(null);
 const ANY_OPTION_KEY = 'any';
 
-type CompatibleOption = {
-	label: string
-	value: string
-	isFavorite: boolean
-}
 type AvailablePhantomJob = NonNullable<QueueApplication['selected_character']>['available_phantom_jobs'][number]
 
 const isOpen = computed({
@@ -56,6 +56,8 @@ const isOpen = computed({
 	set: (value: boolean) => emit('update:open', value),
 });
 const modalMode = computed(() => props.mode ?? 'assign');
+const character = computed(() => props.application?.selected_character ?? props.application?.applicant_character)
+const characterDetails = computed(() => [character.value?.world, character.value?.datacenter, props.application?.user?.name].filter(Boolean).join(' · '))
 const modalTitle = computed(() => modalMode.value === 'edit'
 	? t('groups.activities.management.queue.edit_slot_fields')
 	: t('groups.activities.management.queue.assign_to_roster'));
@@ -117,10 +119,6 @@ const optionLabel = (field: QueueFilterField, option: QueueFilterField["options"
 	return fallback;
 };
 
-const isRaidPositionField = (field: QueueFilterField) => (
-	field.source === 'raid_positions'
-	|| (field.source === 'static_options' && field.application_key.toLowerCase().includes('position'))
-);
 const isHolsterPairField = (field: QueueFilterField) => field.source === 'bozja_holsters'
 	&& field.type === 'holster_pair';
 
@@ -141,7 +139,7 @@ const compatibleHolsterPairs = (field: QueueFilterField): HolsterPairValue[] => 
 const canIgnoreChoicesForField = (field: QueueFilterField) => (
 	field.source === 'character_classes'
 	|| field.source === 'phantom_jobs'
-	|| isRaidPositionField(field)
+	|| assignmentPickerSource(field) === 'raid_positions'
 	|| isHolsterPairField(field)
 );
 
@@ -191,7 +189,7 @@ const targetFieldDefinitions = computed(() => {
 });
 
 const compatibleOptionsByField = computed(() => {
-	const map: Record<string, CompatibleOption[]> = {};
+	const map: Record<string, AssignmentFieldOption[]> = {};
 
 	for (const field of targetFieldDefinitions.value) {
 		if (isHolsterPairField(field)) {
@@ -200,11 +198,7 @@ const compatibleOptionsByField = computed(() => {
 		}
 
 		const answer = props.application?.answers.find((entry) => entry.question_key === field.application_key);
-		const rawValues = Array.isArray(answer?.raw_value)
-			? answer.raw_value.map((value) => String(value))
-			: answer?.raw_value !== null && answer?.raw_value !== undefined && answer?.raw_value !== ''
-				? [String(answer.raw_value)]
-				: [];
+		const rawValues = rosterChoiceKeys(answer?.raw_value);
 		const submittedValueSet = new Set(rawValues);
 		const preferredOptionKeys = new Set(
 			field.source === 'character_classes'
@@ -213,7 +207,6 @@ const compatibleOptionsByField = computed(() => {
 					? props.application?.selected_character?.preferred_phantom_job_ids ?? []
 					: [],
 		);
-		const selectedAnyOption = rawValues.includes(ANY_OPTION_KEY);
 		const availableClassLevels = new Map(
 			(props.application?.selected_character?.available_character_classes ?? [])
 				.map((entry) => [entry.id, entry.level]),
@@ -226,9 +219,7 @@ const compatibleOptionsByField = computed(() => {
 		const usesFieldFallback = ignoresChoicesForField && isMissingLodestoneDataForField(field);
 		const compatibleOptions = ignoresChoicesForField
 			? field.options.filter(option => optionAllowedWhenIgnoringChoices(field, option, availableClassLevels, availablePhantomJobs))
-			: selectedAnyOption
-				? field.options.filter((option) => option.key !== ANY_OPTION_KEY)
-				: field.options.filter((option) => rawValues.includes(option.key));
+			: field.options.filter(option => option.key !== ANY_OPTION_KEY && applicationIncludesChoice(rawValues, option.key));
 
 		map[field.key] = compatibleOptions
 			.map((option) => {
@@ -248,8 +239,7 @@ const compatibleOptionsByField = computed(() => {
 				}
 
 				return {
-					label,
-					value: option.key,
+					...assignmentOption(field, option, label),
 					isFavorite: !usesFieldFallback && submittedValueSet.has(option.key) && preferredOptionKeys.has(option.key),
 				};
 			});
@@ -288,50 +278,24 @@ const canSubmit = computed(() => {
 
 const normalizeCurrentSlotValue = (
 	currentSlotValue: unknown,
-	compatibleOptions: CompatibleOption[],
+	compatibleOptions: AssignmentFieldOption[],
 ): string | string[] => {
-	if (Array.isArray(currentSlotValue)) {
-		return currentSlotValue
-			.map((entry) => {
-				if (typeof entry === 'object' && entry !== null) {
-					const record = entry as Record<string, unknown>;
-
-					if (record.id !== undefined && record.id !== null) {
-						return String(record.id);
-					}
-
-					if (record.key !== undefined && record.key !== null) {
-						return String(record.key);
-					}
-				}
-
-				return String(entry);
-			})
-			.filter((value) => value !== '' && compatibleOptions.some((option) => option.value === value));
-	}
-
-	if (typeof currentSlotValue === 'object' && currentSlotValue !== null) {
-		const record = currentSlotValue as Record<string, unknown>;
-
-		if (record.id !== undefined && record.id !== null) {
-			const normalizedId = String(record.id);
-
-			if (compatibleOptions.some((option) => option.value === normalizedId)) {
-				return normalizedId;
-			}
-		}
-
-		if (record.key !== undefined && record.key !== null) {
-			const normalizedKey = String(record.key);
-
-			if (compatibleOptions.some((option) => option.value === normalizedKey)) {
-				return normalizedKey;
-			}
-		}
-	}
-
-	return '';
+	const keys = rosterChoiceKeys(currentSlotValue).filter(key => compatibleOptions.some(option => option.value === key));
+	return Array.isArray(currentSlotValue) ? keys : keys[0] ?? '';
 };
+
+// Derive the initial switch from the saved assignment so it also survives reloads and moderator handoffs.
+watch(() => props.open, open => {
+	if (!open) return;
+	ignoreApplicationChoices.value = Boolean(props.slideover && modalMode.value === 'edit' && props.slot?.assignment_source === 'application'
+		&& targetFieldDefinitions.value.some(field => {
+			if (!['character_classes', 'raid_positions'].includes(assignmentPickerSource(field) ?? '')) return false;
+			const answer = props.application?.answers.find(entry => entry.question_key === field.application_key);
+			const choices = rosterChoiceKeys(answer?.raw_value);
+			const saved = props.slot?.field_values.find(entry => entry.field_key === field.key);
+			return rosterChoiceKeys(saved?.value).some(key => !applicationIncludesChoice(choices, key));
+		}));
+}, { immediate: true });
 
 watch(
 	() => [props.open, props.slot?.id, props.application?.id, ignoreApplicationChoices.value] as const,
@@ -404,15 +368,6 @@ watch(
 	{ immediate: true },
 );
 
-watch(
-	() => props.open,
-	(open) => {
-		if (open) {
-			ignoreApplicationChoices.value = false;
-		}
-	},
-);
-
 const updateFieldSelection = (fieldKey: string, value: ActivitySlotFieldSelection | undefined) => {
 	selections.value = {
 		...selections.value,
@@ -420,7 +375,8 @@ const updateFieldSelection = (fieldKey: string, value: ActivitySlotFieldSelectio
 	};
 };
 
-const updateSelectedFilledGroupKey = (value: string | number | null | undefined) => {
+const updateSelectedFilledGroupKey = (value: string | string[] | undefined) => {
+	if (Array.isArray(value)) return
 	selectedFilledGroupKey.value = value === null || value === undefined || value === ''
 		? null
 		: String(value);
@@ -442,166 +398,61 @@ const submit = () => {
 </script>
 
 <template>
-	<UModal
-		v-model:open="isOpen"
-		:title="modalTitle"
-		:description="slot ? displayedSlotLabel : undefined"
-		:ui="{ content: 'sm:max-w-2xl', body: 'max-h-[calc(100dvh-12rem)] overflow-y-auto' }"
-	>
-		<template #body>
-			<div class="space-y-5">
-				<div class="flex items-center justify-between gap-4 border-b border-default pb-4">
-					<div class="min-w-0">
-						<p class="font-medium text-toned">
-							{{ t('groups.activities.management.queue.ignore_application_choices') }}
-						</p>
-					</div>
-					<USwitch v-model="ignoreApplicationChoices" />
-				</div>
+    <RosterAssignmentDialog v-model:open="isOpen" :slideover="slideover"
+        :title="slideover && modalMode === 'edit' ? t('groups.activities.management.assignment_sheet.edit') : modalTitle"
+        :group-label="displayedSlotGroupLabel" :slot-label="displayedSlotLabel" :position="slot?.position_in_group"
+        :person-label="t('groups.activities.management.queue.modal.applicant')" :name="character?.name || application?.user?.name || '—'"
+        :avatar="character?.avatar_url ?? application?.user?.avatar_url" :details="characterDetails"
+        :legacy-details="application?.selected_character?.world || application?.user?.name || '—'" locked
+        :editing="modalMode === 'edit'" :can-submit="canSubmit" :submitting="isSubmitting"
+        :submit-label="slideover && modalMode === 'edit' ? t('groups.activities.management.assignment_sheet.save') : submitLabel" @confirm="submit">
+        <template v-if="slideover && modalMode === 'edit' && slot?.assigned_character" #identityNote>
+            {{ t('groups.activities.management.queue.assignment_update_keeps_character', { character: slot.assigned_character.name }) }}
+        </template>
+        <template #preferences>
+            <div class="space-y-3">
+                <div class="flex items-start gap-3" :class="slideover ? 'py-1' : 'border-b border-default pb-4'">
+                    <UIcon v-if="slideover" name="i-lucide-sliders-horizontal" class="mt-1 size-5 shrink-0 text-muted" />
+                    <USwitch v-model="ignoreApplicationChoices" :disabled="isSubmitting"
+                        :label="t('groups.activities.management.queue.ignore_application_choices')"
+                        :description="slideover ? t('groups.activities.management.assignment_sheet.override_hint') : undefined"
+                        :ui="{ root: 'min-w-0 flex-1 flex-row-reverse justify-between gap-4', wrapper: 'ms-0 me-auto',
+                            label: 'text-base font-medium text-highlighted', description: 'mt-1 text-sm leading-5 text-toned' }" />
+                </div>
+                <UAlert v-if="ignoreApplicationChoices" color="warning" variant="soft" icon="i-lucide-triangle-alert" :class="{ 'rounded-xl': slideover }"
+                    :title="t('groups.activities.management.queue.ignore_application_choices_warning_title')"
+                    :description="t('groups.activities.management.queue.ignore_application_choices_warning')" />
+                <UAlert v-if="usesMissingLodestoneFallback" color="error" variant="soft" icon="i-lucide-triangle-alert" :class="{ 'rounded-xl': slideover }"
+                    :title="t('groups.activities.management.queue.missing_lodestone_data_warning_title')"
+                    :description="t('groups.activities.management.queue.missing_lodestone_data_warning')" />
+            </div>
+        </template>
 
-				<UAlert
-					v-if="ignoreApplicationChoices"
-					color="warning"
-					variant="soft"
-					icon="i-lucide-triangle-alert"
-					:title="t('groups.activities.management.queue.ignore_application_choices_warning_title')"
-					:description="t('groups.activities.management.queue.ignore_application_choices_warning')"
-				/>
+        <RosterAssignmentField v-if="isFillInSlot" :slideover="slideover" source="party"
+            :label="t('groups.activities.management.roster.fill_ins.filled_party')" :model-value="selectedFilledGroupKey ?? ''"
+            :items="fillInPartyItems" :disabled="isSubmitting" @update:model-value="updateSelectedFilledGroupKey" />
 
-				<UAlert
-					v-if="usesMissingLodestoneFallback"
-					color="error"
-					variant="soft"
-					icon="i-lucide-triangle-alert"
-					:title="t('groups.activities.management.queue.missing_lodestone_data_warning_title')"
-					:description="t('groups.activities.management.queue.missing_lodestone_data_warning')"
-				/>
-
-				<div class="grid gap-4 md:grid-cols-2">
-					<div class="border border-default bg-default/60 p-4">
-						<p class="text-xs uppercase tracking-[0.12em] text-muted">
-							{{ t('groups.activities.management.queue.modal.applicant') }}
-						</p>
-						<p class="mt-2 font-medium text-toned">
-							{{ application?.selected_character?.name || application?.user?.name || '—' }}
-						</p>
-						<p class="text-sm text-muted">
-							{{ application?.selected_character?.world || application?.user?.name || '—' }}
-						</p>
-					</div>
-
-					<div class="border border-default bg-default/60 p-4">
-						<p class="text-xs uppercase tracking-[0.12em] text-muted">
-							{{ t('groups.activities.management.roster.title') }}
-						</p>
-						<p class="mt-2 font-medium text-toned">
-							{{ displayedSlotGroupLabel }}
-						</p>
-						<p class="text-sm text-muted">
-							{{ displayedSlotLabel }}
-						</p>
-					</div>
-				</div>
-
-				<UFormField
-					v-if="isFillInSlot"
-					:label="t('groups.activities.management.roster.fill_ins.filled_party')"
-				>
-					<USelectMenu
-						:model-value="selectedFilledGroupKey ?? ''"
-						:items="fillInPartyItems"
-						value-key="value"
-						label-key="label"
-						size="lg"
-						class="w-full"
-						:disabled="isSubmitting"
-						@update:model-value="updateSelectedFilledGroupKey"
-					/>
-				</UFormField>
-
-				<UAlert
-					v-if="slot?.assigned_character"
-					color="warning"
-					variant="soft"
-					:title="modalTitle"
-					:description="modalMode === 'edit'
-						? t('groups.activities.management.queue.assignment_update_keeps_character', { character: slot.assigned_character.name })
-						: t('groups.activities.management.queue.assignment_replace_character', { character: slot.assigned_character.name })"
-				/>
-
-				<UAlert
-					v-if="!application?.selected_character"
-					color="error"
-					variant="soft"
-					:title="t('general.error')"
-					:description="t('groups.activities.management.queue.no_selected_character')"
-				/>
-
-				<UAlert
-					v-else-if="!hasCompatibleOptions"
-					color="error"
-					variant="soft"
-					:title="t('general.error')"
-					:description="t('groups.activities.management.queue.incompatible_slot_answers')"
-				/>
-
-				<div v-else class="space-y-4">
-					<UFormField
-						v-for="field in targetFieldDefinitions"
-						:key="field.key"
-						:label="localizedText(field.label, field.key)"
-					>
-						<HolsterPairSelector
-							v-if="isHolsterPairField(field)"
-							:model-value="selections[field.key]"
-							:options="field.options"
-							:allowed-pairs="compatibleHolsterPairs(field)"
-							@update:model-value="(value) => updateFieldSelection(field.key, value)"
-						/>
-						<USelectMenu
-							v-else
-							:model-value="selections[field.key]"
-							:multiple="field.type === 'multi_select'"
-							size="lg"
-							class="w-full"
-							:items="compatibleOptionsByField[field.key] ?? []"
-							value-key="value"
-							:placeholder="t('groups.activities.management.queue.filter_any')"
-							@update:model-value="(value) => updateFieldSelection(field.key, value)"
-						>
-							<template #item-label="{ item }">
-								<div class="flex min-w-0 items-center gap-2">
-									<span class="truncate">{{ (item as CompatibleOption).label }}</span>
-									<UIcon
-										v-if="(item as CompatibleOption).isFavorite"
-										name="mdi:heart"
-										class="size-4 shrink-0 text-red-500"
-									/>
-								</div>
-							</template>
-						</USelectMenu>
-					</UFormField>
-				</div>
-			</div>
-		</template>
-
-		<template #footer>
-			<div class="flex w-full items-center justify-end gap-3">
-				<UButton
-					color="neutral"
-					variant="ghost"
-					:label="t('general.cancel')"
-					@click="isOpen = false"
-				/>
-				<UButton
-					color="primary"
-					:icon="modalMode === 'edit' ? 'i-lucide-save' : 'i-lucide-user-plus'"
-					:loading="isSubmitting"
-					:disabled="!canSubmit"
-					:label="submitLabel"
-					@click="submit"
-				/>
-			</div>
-		</template>
-	</UModal>
+        <UAlert v-if="slot?.assigned_character && (!slideover || modalMode !== 'edit')" color="warning" variant="soft"
+            :icon="modalMode === 'edit' ? 'i-lucide-info' : 'i-lucide-triangle-alert'" :class="{ 'rounded-xl': slideover }"
+            :title="modalTitle"
+            :description="modalMode === 'edit'
+                ? t('groups.activities.management.queue.assignment_update_keeps_character', { character: slot.assigned_character.name })
+                : t('groups.activities.management.queue.assignment_replace_character', { character: slot.assigned_character.name })" />
+        <UAlert v-if="!application?.selected_character" color="error" variant="soft" icon="i-lucide-circle-alert" :class="{ 'rounded-xl': slideover }"
+            :title="t('general.error')" :description="t('groups.activities.management.queue.no_selected_character')" />
+        <UAlert v-else-if="!hasCompatibleOptions" color="error" variant="soft" icon="i-lucide-circle-alert" :class="{ 'rounded-xl': slideover }"
+            :title="t('general.error')" :description="t('groups.activities.management.queue.incompatible_slot_answers')" />
+        <div v-else-if="targetFieldDefinitions.length" :class="slideover ? 'divide-y divide-default border-y border-default' : 'space-y-4'">
+            <RosterAssignmentField v-for="field in targetFieldDefinitions" :key="field.key" :slideover="slideover"
+                :label="localizedText(field.label, field.key)" :source="assignmentPickerSource(field)"
+                :items="compatibleOptionsByField[field.key]" :model-value="selections[field.key]" :multiple="field.type === 'multi_select'" :disabled="isSubmitting"
+                @update:model-value="value => updateFieldSelection(field.key, value)">
+                <template v-if="isHolsterPairField(field)" #default>
+                    <HolsterPairSelector :model-value="selections[field.key]" :options="field.options" :allowed-pairs="compatibleHolsterPairs(field)"
+                        :row-label="slideover ? localizedText(field.label, field.key) : undefined"
+                        :disabled="isSubmitting" @update:model-value="value => updateFieldSelection(field.key, value)" />
+                </template>
+            </RosterAssignmentField>
+        </div>
+    </RosterAssignmentDialog>
 </template>

@@ -4,6 +4,23 @@ export type SlotDesignation = "host" | "raid_leader" | "duelist" | "trapper" | "
 
 export type RosterDiscordIds = Record<string, string>
 
+export type RosterMove = { sourceSlotId: number; targetSlotId: number }
+export type RosterClassProgress = Record<string, { level: number | null; is_preferred: boolean }>
+export type RosterClassProgressResponse = {
+	character_id: number
+	classes: RosterClassProgress
+	application_choices: Record<string, unknown> | null
+}
+export type RosterChoiceMismatch = 'class' | 'position' | 'both'
+export type RosterShortcutField = 'class' | 'position'
+export type RosterDropSelection = {
+	mode: 'slot' | 'unrestricted'
+	position?: string
+	classId?: string
+	sourceToken: string
+	targetToken: string
+}
+
 export type ActivitySlotFieldValue = {
 	id: number
 	field_key: string
@@ -115,6 +132,8 @@ export type ActivitySlot = {
 	attendance_status: "assigned" | "checked_in" | "late" | null
 	checked_in_at: string | null
 	state_token: string
+	shift_drop_positions?: { field: string; keys: string[] } | null
+	shift_drop_class_roles?: string[] | null
 	composition_hints: ActivitySlotCompositionHint[]
 	assigned_character: {
 		id: number
@@ -127,6 +146,13 @@ export type ActivitySlot = {
 	application_field_groups: ActivityApplicationFieldGroup[]
 	application_matches: ActivitySlotApplicationMatch[]
 	field_values: ActivitySlotFieldValue[]
+}
+
+export type ApplicantSlotPickerRoster = {
+    slots: ActivitySlot[]
+    numbered: boolean
+    forkedTower: boolean
+    locked: boolean
 }
 
 export type ActivityRosterSummaryRequirement = {

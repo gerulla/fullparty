@@ -166,6 +166,33 @@
         "milestones": "{count} milestones"
     },
     "management": {
+        "slot_picker": {
+            "assign": "Assign",
+            "choose_party": "Choose a party"
+        },
+        "assignment_sheet": {
+            "done": "Done",
+            "edit": "Edit assignment",
+            "save": "Save changes",
+            "slot_number": "Slot {number}",
+            "override_hint": "Choose from the available options even if the player didn’t select them on their application."
+        },
+        "wall": {
+            "title": "Alliance wall",
+            "party_options": "Party options",
+            "roster_display": "Roster display",
+            "run_actions": "Run actions",
+            "view_as": "View as",
+            "dps_colors": "DPS colors",
+            "dps_hint": "Use separate colors for melee, physical ranged, and magic ranged DPS."
+        },
+        "editor_tabs": {
+            "roster": "Roster",
+            "assignments": "Assignments",
+            "operations": "Operations",
+            "tools": "Run tools",
+            "navigation": "Roster editor sections"
+        },
         "discord_sync": {
             "title": "Assign Discord ID",
             "description": "Sync {character} with Discord for this run.",
@@ -247,6 +274,17 @@
             "retry": "Retry",
             "complete_failed": "Unable to complete this run.",
             "swap_failed": "Unable to swap roster slots.",
+            "choose_class_role": "Choose a role",
+            "ctrl_key": "Ctrl",
+            "shift_key": "Shift",
+            "reassignment": "Reassignment",
+            "filtered_reassignment": "Filtered Reassignment",
+            "no_reselection_options": "No matching options are available for this slot.",
+            "on_application": "Included in the player’s application",
+            "outside_application": "Outside the player’s application",
+            "choice_warning_class": "You selected a class the player didn’t list on their application.",
+            "choice_warning_position": "You selected a raid position the player didn’t list on their application.",
+            "choice_warning_both": "You selected a class and raid position the player didn’t list on their application.",
             "prepare_move_failed": "Unable to prepare this roster move.",
             "fill_in_create_failed": "Unable to add a fill-in slot.",
             "fill_in_party_update_failed": "Unable to update the fill-in party.",
@@ -275,6 +313,8 @@
             "missing_application_cancelled": "This player cancelled their registration, so the missing entry was removed.",
             "manual_assign_failed": "Unable to assign this group member to the selected slot.",
             "missing_title": "Missing",
+            "absent_players": "Absent players",
+            "no_absent_players": "No players are marked absent.",
             "undo_missing": "Undo missing",
             "unknown_character": "Unknown character",
             "unknown_world": "Unknown world",
@@ -395,6 +435,10 @@
             }
         },
         "roster": {
+            "alliance_roster": "Alliance roster",
+            "job_icons": "Slot icons",
+            "icons_class": "Classes",
+            "icons_phantom": "Phantom jobs",
             "title": "Roster Assignments",
             "subtitle": "Parties and slots are generated from the activity layout and ready to be filled.",
             "slots_count": "{count} slots",
@@ -815,6 +859,7 @@
                 "melee": "Melee",
                 "phys": "Physical Ranged",
                 "magic": "Magic Ranged",
+                "ranged": "Ranged",
                 "other": "Other"
             }
         },

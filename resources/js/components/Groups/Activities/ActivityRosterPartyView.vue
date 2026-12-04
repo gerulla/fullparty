@@ -2,19 +2,20 @@
 import type { SlotDesignation } from "@/Types/ActivityRoster";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { usePage } from "@inertiajs/vue3";
-import { localizedValue } from "@/utils/localizedValue";
-import { displayActivityPartyLabel } from "@/utils/activityPartyLabels";
+import { useRosterParties } from "@/composables/useRosterParties";
+import RosterWallPartyHeader from "./RosterWallPartyHeader.vue";
 import ActivityFillInSlotsSection from "@/components/Groups/Activities/ActivityFillInSlotsSection.vue";
 import ActivityPartyCompositionApplyAllButton from "@/components/Groups/Activities/ActivityPartyCompositionApplyAllButton.vue";
 import ActivityPartyCompositionPresetSelect from "@/components/Groups/Activities/ActivityPartyCompositionPresetSelect.vue";
 import ActivityRosterSlotCard from "@/components/Groups/Activities/ActivityRosterSlotCard.vue";
-import type { LocalizedText } from "@/Types/Common";
+import RosterSectionCard from "./RosterSectionCard.vue";
 import type { QueueApplication } from "@/Types/ActivityQueue";
 import type { ActivitySlot, ActivitySlotCompositionHintInput } from "@/Types/ActivityRoster";
 
 const props = defineProps<{
 	slots: ActivitySlot[]
+	allianceWall?: boolean
+	stackedParties?: boolean
 	numberedSecondaryParties: boolean
 	draggedSlotId?: number | null
 	dropTargetSlotId?: number | null
@@ -38,7 +39,7 @@ const emit = defineEmits<{
 	dragEnd: []
 	dragEnter: [slotId: number]
 	dragLeave: [slotId: number]
-	dropSlot: [slotId: number]
+	dropSlot: [slotId: number, event: DragEvent]
 	dropApplication: [payload: { slotId: number, application: QueueApplication }]
 	clickSlot: [slotId: number]
 	viewApplication: [slotId: number]
@@ -62,45 +63,9 @@ const emit = defineEmits<{
 	customizeCompositionHints: [slot: ActivitySlot]
 }>();
 
-const { t, locale } = useI18n();
-const page = usePage();
-const fallbackLocale = computed(() => String(page.props.locale?.fallback ?? 'en'));
-
-const localizedText = (value: LocalizedText, fallback: string) => (
-	localizedValue(value, locale.value, fallbackLocale.value) || fallback
-);
-
-const slotGroups = computed(() => {
-	const groups = new Map<string, {
-		key: string
-		label: string
-		slots: ActivitySlot[]
-	}>();
-
-	for (const slot of [...props.slots]
-		.filter((currentSlot) => !currentSlot.is_bench && !currentSlot.is_fill_in)
-		.sort((left, right) => left.sort_order - right.sort_order)) {
-		const existingGroup = groups.get(slot.group_key);
-
-		if (existingGroup) {
-			existingGroup.slots.push(slot);
-			continue;
-		}
-
-		groups.set(slot.group_key, {
-			key: slot.group_key,
-			label: displayActivityPartyLabel(
-				slot.group_key,
-				localizedText(slot.group_label, slot.group_key),
-				props.numberedSecondaryParties,
-				t("groups.activities.overview.board.party_label"),
-			),
-			slots: [slot],
-		});
-	}
-
-	return Array.from(groups.values());
-});
+const { t } = useI18n();
+const slotGroups = useRosterParties(() => props.slots, () => props.numberedSecondaryParties);
+const sideBySide = computed(() => props.allianceWall && !props.stackedParties);
 
 const mainSlotGroups = computed(() => slotGroups.value.filter((group) => group.key !== "bench"));
 const firstMainSlotGroupKey = computed(() => mainSlotGroups.value[0]?.key ?? null);
@@ -124,12 +89,21 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 
 <template>
 	<div v-if="hasRosterSections" class="flex flex-col gap-4">
+		<div :class="sideBySide ? ['alliance-wall', { 'single-party': slotGroups.length === 1 }] : 'contents'"
+			:style="sideBySide ? { '--party-count': slotGroups.length } : undefined">
 		<section
 			v-for="group in slotGroups"
 			:key="group.key"
-			class="border border-default bg-muted shadow-sm transition-all duration-300 ease-in-out dark:bg-elevated/50"
+			:id="stackedParties ? 'assignment-party-' + group.slots[0].id : undefined"
+			:tabindex="stackedParties ? -1 : undefined"
+			:class="stackedParties ? 'min-w-0 scroll-mt-[calc(var(--ui-header-height,4rem)+1rem)] rounded-2xl bg-elevation-1 p-4 shadow-sm ring-1 ring-default focus-visible:outline-primary dark:bg-elevation-2' : allianceWall ? 'min-w-0' : 'border border-default bg-muted shadow-sm transition-all duration-300 ease-in-out dark:bg-elevated/50'"
+			:style="sideBySide && slotGroups.length > 1 ? { gridRow: `1 / span ${group.slots.length + 1}` } : undefined"
 		>
-			<header class="border-b border-default px-5 py-4">
+			<RosterWallPartyHeader v-if="allianceWall" :label="group.label" :group-key="group.key" :slots="group.slots" :stacked="stackedParties"
+                :group-slug="groupSlug" :activity-id="activityId" :can-edit="!!canReturnToQueue && !isSwapPending"
+                :can-check-in="!!canCheckIn && !isSwapPending" :can-apply-to-all="group.key === firstMainSlotGroupKey && hasMultipleMainSlotGroups"
+                @slots-updated="emit('slotsUpdated', $event)" @check-in="emit('checkInGroup', group.key)" />
+            <header v-else class="border-b border-default px-5 py-4">
 				<div class="flex items-center justify-between gap-3">
 					<div class="flex items-center gap-3">
 						<div class="flex h-9 w-9 items-center justify-center rounded-sm bg-primary text-sm font-semibold text-inverted">
@@ -180,7 +154,7 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 				</div>
 			</header>
 
-			<div class="grid grid-cols-1 gap-3 px-5 py-5 transition-all duration-300 ease-in-out md:grid-cols-2 xl:grid-cols-4">
+			<div :class="stackedParties ? 'grid auto-rows-fr grid-cols-4 gap-2' : allianceWall ? 'wall-stack grid content-start gap-1.5' : 'grid grid-cols-1 gap-3 px-5 py-5 transition-all duration-300 ease-in-out md:grid-cols-2 xl:grid-cols-4'">
 				<ActivityRosterSlotCard
 					v-for="slot in group.slots"
 					:key="slot.id"
@@ -201,7 +175,7 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 					@drag-end="emit('dragEnd')"
 					@drag-enter="emit('dragEnter', $event)"
 					@drag-leave="emit('dragLeave', $event)"
-					@drop-slot="emit('dropSlot', $event)"
+					@drop-slot="(slotId, event) => emit('dropSlot', slotId, event)"
 					@drop-application="emit('dropApplication', $event)"
 					@cut-slot="emit('cutSlot', $event)"
 					@paste-cut-slot="emit('pasteCutSlot', $event)"
@@ -223,6 +197,8 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 				/>
 			</div>
 		</section>
+
+		</div>
 
 		<ActivityFillInSlotsSection
 			v-if="canShowFillIns"
@@ -245,7 +221,7 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 			@drag-end="emit('dragEnd')"
 			@drag-enter="emit('dragEnter', $event)"
 			@drag-leave="emit('dragLeave', $event)"
-			@drop-slot="emit('dropSlot', $event)"
+			@drop-slot="(slotId, event) => emit('dropSlot', slotId, event)"
 			@drop-application="emit('dropApplication', $event)"
 			@cut-slot="emit('cutSlot', $event)"
 			@paste-cut-slot="emit('pasteCutSlot', $event)"
@@ -266,34 +242,9 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 			@customize-composition-hints="emit('customizeCompositionHints', $event)"
 		/>
 
-		<section
-			v-if="benchGroup"
-			:key="benchGroup.key"
-			class="border border-default bg-muted shadow-sm transition-all duration-300 ease-in-out dark:bg-elevated/50"
-		>
-			<header class="border-b border-default px-5 py-4">
-				<div class="flex items-center justify-between gap-3">
-					<div class="flex items-center gap-3">
-						<div class="flex h-9 w-9 items-center justify-center rounded-sm bg-primary text-sm font-semibold text-inverted">
-							{{ benchGroup.label.charAt(0) }}
-						</div>
-
-						<div class="flex flex-wrap items-center gap-3">
-							<h3 class="font-semibold text-lg text-toned">
-								{{ benchGroup.label }}
-							</h3>
-
-							<UBadge
-								color="neutral"
-								variant="outline"
-								:label="`${benchGroup.slots.filter((slot) => slot.assigned_character_id !== null).length}/${benchGroup.slots.length}`"
-							/>
-						</div>
-					</div>
-				</div>
-			</header>
-
-			<div class="grid grid-cols-1 gap-3 px-5 py-5 transition-all duration-300 ease-in-out md:grid-cols-2 xl:grid-cols-4">
+		<RosterSectionCard v-if="benchGroup" kind="bench" :legacy="!allianceWall" legacy-initial
+			:count="benchGroup.slots.filter(slot => slot.assigned_character_id !== null).length" :total="benchGroup.slots.length">
+			<div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
 				<ActivityRosterSlotCard
 					v-for="slot in benchGroup.slots"
 					:key="slot.id"
@@ -314,7 +265,7 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 					@drag-end="emit('dragEnd')"
 					@drag-enter="emit('dragEnter', $event)"
 					@drag-leave="emit('dragLeave', $event)"
-					@drop-slot="emit('dropSlot', $event)"
+					@drop-slot="(slotId, event) => emit('dropSlot', slotId, event)"
 					@drop-application="emit('dropApplication', $event)"
 					@cut-slot="emit('cutSlot', $event)"
 					@paste-cut-slot="emit('pasteCutSlot', $event)"
@@ -335,6 +286,40 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 					@customize-composition-hints="emit('customizeCompositionHints', $event)"
 				/>
 			</div>
-		</section>
+		</RosterSectionCard>
 	</div>
 </template>
+
+<style scoped>
+.alliance-wall {
+    --visible-parties: 1;
+    --party-gap: .5rem;
+    --columns: min(var(--party-count), var(--visible-parties));
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% + var(--party-gap)) / var(--columns) - var(--party-gap));
+    column-gap: var(--party-gap);
+    row-gap: .375rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 2px 2px .5rem;
+    scroll-padding-inline: 2px;
+    scroll-snap-type: x proximity;
+}
+.alliance-wall > section { scroll-snap-align: start; }
+.alliance-wall:not(.single-party) > section {
+    display: grid;
+    grid-template-rows: subgrid;
+}
+.alliance-wall:not(.single-party) .wall-stack { display: contents; }
+@media (width >= 40rem) {
+    .alliance-wall { --visible-parties: 2; }
+}
+@media (width >= 48rem) {
+    .alliance-wall { --visible-parties: 3; }
+    .single-party .wall-stack { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+}
+@media (width >= 80rem) {
+    .alliance-wall { --visible-parties: 6; }
+}
+</style>

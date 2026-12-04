@@ -8,6 +8,7 @@ use App\Models\BozjaItem;
 use App\Models\CharacterClass;
 use App\Models\PhantomJob;
 use App\Models\RaidPosition;
+use App\Support\RaidPositionRoles;
 use Illuminate\Support\Str;
 
 class ActivitySlotFieldDefinitionBuilder
@@ -22,6 +23,12 @@ class ActivitySlotFieldDefinitionBuilder
         return collect($activityTypeVersion?->slot_schema ?? [])
             ->map(function (array $field) use ($activityTypeVersion, $groupId) {
                 $applicationQuestion = $this->resolveApplicationQuestion($field, $activityTypeVersion);
+                $options = $this->resolveOptions($field, groupId: $groupId);
+                if (RaidPositionRoles::isPositionField($field)) {
+                    foreach ($options as $index => $option) {
+                        $options[$index]['meta']['class_role'] = RaidPositionRoles::forOption($option);
+                    }
+                }
 
                 return [
                     'key' => (string) ($field['key'] ?? ''),
@@ -31,7 +38,7 @@ class ActivitySlotFieldDefinitionBuilder
                         : ['en' => (string) ($field['key'] ?? '')],
                     'type' => (string) ($field['type'] ?? 'text'),
                     'source' => $field['source'] ?? null,
-                    'options' => $this->resolveOptions($field, groupId: $groupId),
+                    'options' => $options,
                     'filter_options' => is_array($applicationQuestion)
                         ? $this->resolveOptions($applicationQuestion, includeAnySelection: true, groupId: $groupId)
                         : [],
@@ -45,7 +52,7 @@ class ActivitySlotFieldDefinitionBuilder
     /**
      * @return array<string, mixed>|null
      */
-    private function resolveApplicationQuestion(array $slotField, ?ActivityTypeVersion $activityTypeVersion): ?array
+    public function resolveApplicationQuestion(array $slotField, ?ActivityTypeVersion $activityTypeVersion): ?array
     {
         $slotKey = (string) ($slotField['key'] ?? '');
         $slotSource = $slotField['source'] ?? null;
@@ -85,7 +92,7 @@ class ActivitySlotFieldDefinitionBuilder
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function resolveOptions(array $field, bool $includeAnySelection = false, ?int $groupId = null): array
+    public function resolveOptions(array $field, bool $includeAnySelection = false, ?int $groupId = null): array
     {
         $options = match ($field['source'] ?? null) {
             'character_classes' => CharacterClass::query()

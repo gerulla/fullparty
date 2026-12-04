@@ -55,6 +55,7 @@ use App\Http\Controllers\GroupActivitySlotCompositionHintController;
 use App\Http\Controllers\GroupActivitySlotDesignationController;
 use App\Http\Controllers\GroupActivitySlotGroupCompositionPresetController;
 use App\Http\Controllers\GroupActivitySlotMissingController;
+use App\Http\Controllers\GroupActivitySlotReselectionController;
 use App\Http\Controllers\GroupActivitySlotSwapController;
 use App\Http\Controllers\GroupActivitySlotUnassignmentController;
 use App\Http\Controllers\GroupAuditLogController;
@@ -731,6 +732,7 @@ Route::prefix('{locale?}')
 
                 // Modal bootstrap payloads for assignment flows.
                 Route::get('/activities/{activity}/slots/{slot}/assignment-context', [GroupActivitySlotAssignmentContextController::class, 'show'])->name('groups.dashboard.activities.slot-assignments.context');
+                Route::get('/activities/{activity}/slots/{slot}/class-progress', [GroupActivitySlotAssignmentContextController::class, 'classProgress'])->name('groups.dashboard.activities.slot-assignments.class-progress');
                 Route::get('/activities/{activity}/slots/{slot}/manual-assignment-options', [GroupActivityManualSlotAssignmentOptionsController::class, 'show'])->name('groups.dashboard.activities.slot-manual-assignment-options.show');
 
                 /*
@@ -745,6 +747,7 @@ Route::prefix('{locale?}')
                     ->name('groups.dashboard.activities.discord-participants.store');
                 Route::middleware('roster.write')->group(function (): void {
                     Route::post('/activities/{activity}/slot-swaps', [GroupActivitySlotSwapController::class, 'store'])->name('groups.dashboard.activities.slot-swaps.store');
+                    Route::patch('/activities/{activity}/slots/{slot}/reselection', GroupActivitySlotReselectionController::class)->name('groups.dashboard.activities.slot-assignments.reselect');
                     Route::post('/activities/{activity}/fill-ins', [GroupActivityFillInSlotController::class, 'store'])->name('groups.dashboard.activities.fill-ins.store');
                     Route::patch('/activities/{activity}/fill-ins/{slot}', [GroupActivityFillInSlotController::class, 'update'])->name('groups.dashboard.activities.fill-ins.update');
                     Route::post('/activities/{activity}/slots/{slot}/assign-application', [GroupActivitySlotAssignmentController::class, 'store'])->name('groups.dashboard.activities.slot-assignments.store');

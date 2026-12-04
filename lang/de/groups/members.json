@@ -93,6 +93,16 @@
         "unknown_group": "Unbekannte Gruppe",
         "shared_badge": "Geteilt",
         "shared_from": "Geteilt von {author} am {date}",
+        "deletion": {
+            "note": {
+                "title": "Diese Notiz löschen?",
+                "warning": "Die Notiz und alle zugehörigen Kommentare werden dauerhaft gelöscht."
+            },
+            "comment": {
+                "title": "Diesen Kommentar löschen?",
+                "warning": "Dieser Kommentar wird dauerhaft gelöscht."
+            }
+        },
         "actions": {
             "add_context": "Kontext hinzufügen",
             "save_context": "Kontext speichern"

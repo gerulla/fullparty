@@ -125,6 +125,20 @@ class Character extends Model
         };
     }
 
+    /** @return array<int, array{level: ?int, is_preferred: bool}> */
+    public function rosterClassProgress(): array
+    {
+        $this->loadMissing('classes:id');
+        $hasLevels = $this->hasJobProgressData('character_classes');
+
+        return $this->classes->mapWithKeys(fn (CharacterClass $class) => [
+            $class->id => [
+                'level' => $hasLevels ? $class->pivot->level : null,
+                'is_preferred' => (bool) $class->pivot->is_preferred,
+            ],
+        ])->all();
+    }
+
     /**
      * Get the occult progression data for this character.
      */

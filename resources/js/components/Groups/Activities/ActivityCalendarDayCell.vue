@@ -8,7 +8,7 @@ import { Link, router, usePage } from "@inertiajs/vue3";
 import { route } from "ziggy-js";
 import ActivityContextMenu from "@/components/Groups/Activities/ActivityContextMenu.vue";
 import { localizedValue } from "@/utils/localizedValue";
-import { getCalendarRunStatus } from "@/utils/activityStatusMeta";
+import { calendarStatusColor, getCalendarRunStatus } from "@/utils/activityStatusMeta";
 import { isActiveRunParticipation } from "@/utils/runParticipationMeta";
 import { quickCreateTimeModeLabel, resolveQuickCreateStartsAt } from "@/utils/groupQuickCreateShortcuts";
 import { useDateTimeFormat } from "@/composables/useDateTimeFormat";
@@ -75,7 +75,7 @@ const activityAvatar = (activity: ActivityIndexItem) => ({
 
 const activityBorderColor = (activity: ActivityIndexItem, color: string) => {
 	const groupColor = activity.group ? props.groupColors?.[activity.group.id] : undefined;
-	return groupColor || (color === 'neutral' ? 'var(--ui-text-highlighted)' : `var(--ui-${color})`);
+	return groupColor || calendarStatusColor(color);
 };
 
 const activityGroupSlug = (activity: ActivityIndexItem) => activity.group?.slug ?? props.groupSlug ?? '';

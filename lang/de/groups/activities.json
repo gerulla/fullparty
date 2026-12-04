@@ -166,6 +166,33 @@
         "milestones": "{count} Meilensteine"
     },
     "management": {
+        "slot_picker": {
+            "assign": "Zuweisen",
+            "choose_party": "Gruppe auswählen"
+        },
+        "assignment_sheet": {
+            "done": "Fertig",
+            "edit": "Zuweisung bearbeiten",
+            "save": "Änderungen speichern",
+            "slot_number": "Platz {number}",
+            "override_hint": "Erlaubt auch Optionen, die in der Bewerbung nicht ausgewählt wurden."
+        },
+        "wall": {
+            "title": "Allianzaufstellung",
+            "party_options": "Gruppenoptionen",
+            "roster_display": "Kaderanzeige",
+            "run_actions": "Run-Aktionen",
+            "view_as": "Ansicht",
+            "dps_colors": "DPS-Farben",
+            "dps_hint": "Nahkampf-, physische Fernkampf- und magische Fernkampf-DPS in eigenen Farben anzeigen."
+        },
+        "editor_tabs": {
+            "roster": "Aufstellung",
+            "assignments": "Zuweisungen",
+            "operations": "Einsatzleitung",
+            "tools": "Run-Werkzeuge",
+            "navigation": "Bereiche des Aufstellungseditors"
+        },
         "discord_sync": {
             "title": "Discord-ID zuweisen",
             "description": "{character} für diesen Run mit Discord synchronisieren.",
@@ -247,6 +274,17 @@
             "retry": "Erneut versuchen",
             "complete_failed": "Dieser Run konnte nicht abgeschlossen werden.",
             "swap_failed": "Roster-Slots konnten nicht getauscht werden.",
+            "choose_class_role": "Rolle wählen",
+            "ctrl_key": "Strg",
+            "shift_key": "Umschalt",
+            "reassignment": "Neu zuweisen",
+            "filtered_reassignment": "Gefiltert neu zuweisen",
+            "no_reselection_options": "Für diesen Slot sind keine passenden Optionen verfügbar.",
+            "on_application": "In der Bewerbung angegeben",
+            "outside_application": "In der Bewerbung nicht angegeben",
+            "choice_warning_class": "Du hast eine Klasse gewählt, die in der Bewerbung nicht angegeben wurde.",
+            "choice_warning_position": "Du hast eine Raidposition gewählt, die in der Bewerbung nicht angegeben wurde.",
+            "choice_warning_both": "Du hast eine Klasse und eine Raidposition gewählt, die in der Bewerbung nicht angegeben wurden.",
             "prepare_move_failed": "Roster-Verschiebung konnte nicht vorbereitet werden.",
             "fill_in_create_failed": "Der Fill-in-Slot konnte nicht hinzugefügt werden.",
             "fill_in_party_update_failed": "Die Fill-in-Party konnte nicht aktualisiert werden.",
@@ -275,6 +313,8 @@
             "missing_application_cancelled": "Dieser Spieler hat seine Anmeldung abgebrochen, daher wurde der Fehlend-Eintrag entfernt.",
             "manual_assign_failed": "Dieses Gruppenmitglied konnte dem ausgewählten Slot nicht zugewiesen werden.",
             "missing_title": "Fehlt",
+            "absent_players": "Abwesende Spieler",
+            "no_absent_players": "Niemand ist als abwesend markiert.",
             "undo_missing": "Fehlend rückgängig",
             "unknown_character": "Unbekannter Charakter",
             "unknown_world": "Unbekannte Welt",
@@ -395,6 +435,10 @@
             }
         },
         "roster": {
+            "alliance_roster": "Allianzaufstellung",
+            "job_icons": "Platzsymbole",
+            "icons_class": "Klassen",
+            "icons_phantom": "Phantom-Jobs",
             "title": "Roster-Zuweisungen",
             "subtitle": "Partys und Slots werden aus dem Aktivitätslayout erzeugt und können gefüllt werden.",
             "slots_count": "{count} Slots",
@@ -815,6 +859,7 @@
                 "melee": "Nahkampf",
                 "phys": "Physischer Fernkampf",
                 "magic": "Magischer Fernkampf",
+                "ranged": "Fernkampf",
                 "other": "Andere"
             }
         },

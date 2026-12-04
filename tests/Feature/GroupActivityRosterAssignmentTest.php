@@ -1651,6 +1651,9 @@ it('manually assigns a group member character to an empty slot without creating 
 
     $auditLog = AuditLog::query()->where('action', 'group.activity.roster.manual_assigned')->sole();
 
+    $this->getJson(route('groups.dashboard.activities.slot-assignments.class-progress', [$group, $activity, $mainSlot]))
+        ->assertOk()->assertJsonPath('application_choices', null);
+
     expect($auditLog->metadata['selected_character_name'])->toBe($character->name)
         ->and($auditLog->metadata['assignment_source'])->toBe(ActivitySlotAssignment::SOURCE_MANUAL);
 });
@@ -2162,6 +2165,121 @@ it('keeps manually assigned bench moves manual even when the character has a wit
 
     expect($mainSlot->fresh()->assigned_character_id)->toBe($character->id)
         ->and($benchSlot->fresh()->assigned_character_id)->toBeNull();
+});
+
+it('offers the destination raid positions and moves the chosen position with the assignment atomically', function () {
+    extract(createRosterAssignmentSetup());
+    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
+    $this->actingAs($owner);
+
+    $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [$group, $activity, $mainSlot]), [
+        'application_id' => $application->id,
+        'expected_slot_state_token' => activity_slot_state_token($mainSlot),
+        'field_values' => ['character_class' => (string) $tankClass->id, 'phantom_job' => (string) $phantomKnight->id],
+    ])->assertOk();
+
+    $version = $activity->activityTypeVersion;
+    $positionField = ['key' => 'position', 'source' => 'static_options', 'type' => 'single_select', 'label' => ['en' => 'Raid position'],
+        'options' => [
+            ['value' => 'mt', 'label' => ['en' => 'Main Tank']],
+            ['value' => 'h1', 'label' => ['en' => 'Healer 1']],
+            ['value' => 'h2', 'label' => ['en' => 'Healer 2']],
+        ],
+    ];
+    $positionQuestion = [...$positionField, 'key' => 'preferred_position', 'type' => 'multi_select'];
+    $version->update([
+        'slot_schema' => [...$version->slot_schema, $positionField],
+        'application_schema' => [...$version->application_schema, $positionQuestion],
+    ]);
+    $application->answers()->create([
+        'question_key' => 'preferred_position', 'question_label' => $positionField['label'],
+        'question_type' => 'multi_select', 'source' => 'static_options', 'value' => ['any'],
+    ]);
+    $mainSlot->fieldValues()->create(['field_key' => 'position', 'field_label' => $positionField['label'], 'source' => 'static_options', 'field_type' => 'single_select', 'value' => ['key' => 'mt', 'label' => ['en' => 'Main Tank']]]);
+    $target = $activity->slots()->create(['group_key' => 'party-a', 'group_label' => ['en' => 'Party A'],
+        'slot_key' => 'party-a-2', 'slot_label' => ['en' => 'Party A 2'], 'position_in_group' => 2, 'sort_order' => 2]);
+    foreach ($mainSlot->fieldValues()->get() as $field) {
+        $target->fieldValues()->create([...$field->only(['field_key', 'field_label', 'source', 'field_type']), 'value' => null]);
+    }
+    $target->compositionHints()->create(['hint_type' => 'role', 'hint_key' => 'healer', 'role_key' => 'healer', 'sort_order' => 1]);
+    $data = fn () => $this->getJson(route('groups.dashboard.activities.management-data', [$group, $activity]))->assertOk()->json('activity');
+    $choices = fn () => collect($data()['slots'])->firstWhere('id', $target->id)['shift_drop_positions']['keys'];
+    $positions = collect($data()['slot_field_definitions'])->firstWhere('key', 'position')['options'];
+    expect(collect($positions)->pluck('meta.class_role', 'key')->all())->toBe(['mt' => 'tank', 'h1' => 'healer', 'h2' => 'healer']);
+    expect($choices())->toBe(['h1', 'h2']);
+    $target->update(['slot_label' => ['en' => 'Healer 1']]);
+    expect($choices())->toBe(['h1']);
+    $url = route('groups.dashboard.activities.slot-swaps.store', [$group, $activity]);
+    $progressUrl = route('groups.dashboard.activities.slot-assignments.class-progress', [$group, $activity, $mainSlot]);
+    $character->classes()->attach($healerClass->id, ['level' => 0, 'is_preferred' => false]);
+    $this->getJson($progressUrl)->assertOk()
+        ->assertJsonPath('application_choices.character_class', $application->answers()->where('question_key', 'character_class')->sole()->value)
+        ->assertJsonPath('application_choices.preferred_position', ['any'])
+        ->assertJsonMissingPath('application_choices.phantom_job')
+        ->assertJsonPath("classes.{$tankClass->id}.level", 100)
+        ->assertJsonPath("classes.{$tankClass->id}.is_preferred", true)
+        ->assertJsonPath("classes.{$healerClass->id}.level", 0);
+    $tokens = ['source_slot_id' => $mainSlot->id, 'target_slot_id' => $target->id,
+        'expected_source_slot_state_token' => activity_slot_state_token($mainSlot->fresh()),
+        'expected_target_slot_state_token' => activity_slot_state_token($target->fresh())];
+
+    $this->postJson($url, [...$tokens, 'raid_position' => 'h2', 'reselection' => 'slot', 'character_class_id' => $healerClass->id])->assertUnprocessable()->assertJsonValidationErrors('raid_position');
+    $this->postJson($url, [...$tokens, 'raid_position' => 'h1', 'reselection' => 'slot', 'character_class_id' => $tankClass->id])->assertUnprocessable()->assertJsonValidationErrors('character_class_id');
+    $this->postJson($url, [...$tokens, 'raid_position' => 'invalid', 'reselection' => 'unrestricted', 'character_class_id' => $healerClass->id])->assertUnprocessable()->assertJsonValidationErrors('raid_position');
+    foreach (['slot', 'unrestricted'] as $mode) {
+        $this->postJson($url, [...$tokens, 'raid_position' => 'h1', 'reselection' => $mode, 'character_class_id' => $healerClass->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('character_class_id');
+    }
+    expect($target->fresh()->assigned_character_id)->toBeNull();
+    $character->classes()->updateExistingPivot($healerClass->id, ['level' => 93, 'is_preferred' => true]);
+    $this->postJson($url, [...$tokens, 'raid_position' => 'h1', 'reselection' => 'slot', 'character_class_id' => $healerClass->id])->assertOk();
+    $placement = $target->assignments()->whereNull('ended_at')->sole();
+    expect($mainSlot->fresh()->assigned_character_id)->toBeNull()
+        ->and($target->fresh()->assigned_character_id)->toBe($character->id)
+        ->and($placement->application_id)->toBe($application->id)
+        ->and($placement->field_values_snapshot['position'])->toBe(['key' => 'h1', 'label' => ['en' => 'Healer 1']])
+        ->and($placement->field_values_snapshot['character_class']['id'])->toBe($healerClass->id)
+        ->and($placement->field_values_snapshot['phantom_job']['id'])->toBe($phantomKnight->id);
+    $this->postJson($url, [...$tokens, 'raid_position' => 'h1'])->assertConflict();
+
+    $this->postJson($url, ['source_slot_id' => $target->id, 'target_slot_id' => $mainSlot->id,
+        'expected_source_slot_state_token' => activity_slot_state_token($target->fresh()),
+        'expected_target_slot_state_token' => activity_slot_state_token($mainSlot->fresh()),
+        'reselection' => 'unrestricted', 'raid_position' => 'mt'])->assertOk();
+    $snapshot = $mainSlot->assignments()->whereNull('ended_at')->sole()->field_values_snapshot;
+    expect($snapshot['position']['key'])->toBe('mt')
+        ->and($snapshot['character_class']['id'])->toBe($healerClass->id);
+    // A scrape with no levels still retains the player's preferences.
+    $character->classes()->updateExistingPivot($tankClass->id, ['level' => 0]);
+    $character->classes()->updateExistingPivot($healerClass->id, ['level' => 0]);
+    $this->getJson($progressUrl)->assertOk()
+        ->assertJsonPath("classes.{$healerClass->id}.level", null)
+        ->assertJsonPath("classes.{$healerClass->id}.is_preferred", true);
+    $this->postJson($url, [...$tokens,
+        'expected_source_slot_state_token' => activity_slot_state_token($mainSlot->fresh()),
+        'expected_target_slot_state_token' => activity_slot_state_token($target->fresh()),
+        'reselection' => 'unrestricted', 'raid_position' => 'mt', 'character_class_id' => $healerClass->id,
+    ])->assertOk();
+    $placement = $target->assignments()->whereNull('ended_at')->sole();
+    expect($placement->field_values_snapshot['position']['key'])->toBe('mt')
+        ->and($placement->field_values_snapshot['character_class']['id'])->toBe($healerClass->id);
+
+    $this->getJson(route('groups.dashboard.activities.management-data', [$group, $activity]))->assertOk()
+        ->assertJsonFragment(['shift_drop_class_roles' => ['healer']]);
+    $edit = route('groups.dashboard.activities.slot-assignments.reselect', [$group, $activity, $target]);
+    $editToken = ['expected_slot_state_token' => activity_slot_state_token($target->fresh())];
+    $this->patchJson($edit, [...$editToken, 'reselection' => 'slot', 'character_class_id' => $tankClass->id])
+        ->assertUnprocessable()->assertJsonValidationErrors('character_class_id');
+    $this->patchJson($edit, [...$editToken, 'reselection' => 'slot', 'raid_position' => 'h1'])->assertOk();
+    $this->patchJson($edit, [...$editToken, 'reselection' => 'unrestricted', 'character_class_id' => $tankClass->id])->assertConflict();
+    $this->patchJson($edit, ['expected_slot_state_token' => activity_slot_state_token($target->fresh()), 'reselection' => 'unrestricted', 'character_class_id' => $tankClass->id])->assertOk();
+    $retained = $target->assignments()->whereNull('ended_at')->sole();
+    expect($retained->id)->toBe($placement->id)
+        ->and($retained->attendance_status)->toBe($placement->attendance_status)
+        ->and($retained->field_values_snapshot['character_class']['id'])->toBe($tankClass->id)
+        ->and($retained->field_values_snapshot['position']['key'])->toBe('h1')
+        ->and($retained->field_values_snapshot['phantom_job']['id'])->toBe($phantomKnight->id);
+    $this->actingAs($user)->patchJson($edit, ['expected_slot_state_token' => activity_slot_state_token($target->fresh()), 'reselection' => 'slot', 'raid_position' => 'h1'])->assertForbidden();
 });
 
 it('rejects filled roster and bench swaps while allowing empty-target moves without duplicating assignees', function () {

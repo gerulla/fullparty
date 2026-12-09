@@ -31,4 +31,22 @@ class ActivitySlotKind
     {
         return ! $this->isBench($slot) && ! $this->isFillIn($slot);
     }
+
+    /** @return array<string, string> Designation keys and their slot columns. */
+    public function designationColumns(ActivitySlot $slot): array
+    {
+        return match (true) {
+            $this->isBench($slot) => [],
+            $this->isFillIn($slot) => [ActivitySlot::DESIGNATION_RAID_LEADER => ActivitySlot::designationColumn(ActivitySlot::DESIGNATION_RAID_LEADER)],
+            default => ActivitySlot::DESIGNATION_COLUMN_MAP,
+        };
+    }
+
+    /** @param array<string, bool> $incoming */
+    public function designationsForAssignee(ActivitySlot $slot, array $incoming): array
+    {
+        $allowed = $slot->assigned_character_id ? array_flip($this->designationColumns($slot)) : [];
+
+        return array_intersect_key($incoming, $allowed) + ActivitySlot::emptyDesignationState();
+    }
 }

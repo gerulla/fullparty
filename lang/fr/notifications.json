@@ -10,6 +10,17 @@
         "just_now": "À l'instant"
     },
     "page": {
+        "search": "Rechercher dans les notifications",
+        "all_categories": "Toutes les catégories",
+        "category": "Catégorie",
+        "read_status": "État de lecture",
+        "all": "Toutes",
+        "read": "Lue | Lues",
+        "unread": "Non lue | Non lues",
+        "matches": "Notifications correspondantes · {count}",
+        "no_matches": "Aucune notification correspondante",
+        "clear_filters": "Effacer les filtres",
+        "load_error": "Impossible de charger les notifications. Réessayez.",
         "title": "Notifications",
         "subtitle": "Retrouvez les mises à jour de compte, de runs et de groupes de la plus récente à la plus ancienne.",
         "empty_title": "Aucune notification pour le moment",

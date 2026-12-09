@@ -104,7 +104,12 @@ it('uses whichever source is furthest and does not mistake final boss progress f
 it('recognizes explicit progression between bosses and targets without boss records', function () {
     [, $activity, $characters] = allianceProgressSetup();
     $activity->update(['target_prog_point_key' => 'bridges']);
-    allianceRecordedRun($activity, $characters[0], [], 'bridges');
+    $run = allianceRecordedRun($activity, $characters[0], ['bridges' => ['kills' => 2, 'best_progress_percent' => 100]], 'bridges');
+    $bridges = $run->progressMilestones()->where('milestone_key', 'bridges')->sole();
+    expect($bridges->kills)->toBe(2)
+        ->and($bridges->best_progress_percent)->toBe('100.00')
+        ->and($run->fresh()->furthest_progress_percent)->toBe('100.00')
+        ->and($run->progressMilestones()->pluck('milestone_key')->all())->toBe(['first', 'bridges', 'second', 'last']);
     allianceRecordedRun($activity, $characters[1], ['second' => ['best_progress_percent' => 1]]);
     $records = app(AllianceProgressService::class)->forCharacters($activity, $characters);
     expect($records[$characters[0]->id]['status'])->toBe('at_target')

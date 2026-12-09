@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Character;
 use App\Models\Group;
 use App\Models\User;
+use App\Services\Dashboard\V2HomeDataService;
 use App\Support\Audit\AuditScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -90,6 +91,24 @@ it('uses run updates and completions for the group timestamp without counting hi
         ->assertInertia(fn (Assert $page) => $page
             ->where('yourGroups.0.stats.last_activity_at', now()->subHour()->toIso8601String())
             ->where('yourGroups.0.last_interaction_at', now()->subMonths(2)->toIso8601String()));
+});
+
+it('uses the same join event across group surfaces and keeps it when the new member leaves', function () {
+    $group = ($this->group)();
+    ($this->run)($group, ['updated_at' => now()->addDay(), 'created_at' => now()->subHour()]);
+    $newMember = User::factory()->create();
+    $joined = now()->toIso8601String();
+    $this->actingAs($newMember)->post(route('groups.join', $group))->assertRedirect();
+    $this->travel(15)->minutes();
+    $this->post(route('groups.leave', $group))->assertRedirect();
+    $this->actingAs($this->user);
+
+    $this->getJson(route('groups.search', ['sort_by' => 'active_at_desc']))->assertOk()
+        ->assertJsonPath('data.0.stats.last_activity_at', $joined);
+    $this->getJson(route('groups.details', $group))->assertOk()->assertJsonPath('data.stats.last_activity_at', $joined);
+    $this->get(route('groups.index'))->assertInertia(fn (Assert $page) => $page->where('yourGroups.0.stats.last_activity_at', $joined));
+    $this->get(route('groups.dashboard', $group))->assertInertia(fn (Assert $page) => $page->where('group.stats.last_activity_at', $joined));
+    expect(app(V2HomeDataService::class)->groups($this->user)[0]['last_activity_at'])->toBe($joined);
 });
 
 it('sorts by application edits and actor actions without crediting someone elses review', function () {

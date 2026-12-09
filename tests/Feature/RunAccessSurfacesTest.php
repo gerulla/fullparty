@@ -62,7 +62,13 @@ it('rechecks calendar bookmark access for private runs, drafts and group bans', 
 
     $this->actingAs($viewer)->get(route('account.runs.index'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->has('activities', 1)
-            ->where('activities.0.id', $public->id));
+            ->where('activities.0.id', $public->id)
+            ->where('activities.0.group.href', route('groups.index', ['group' => $group->slug], false)));
+
+    $group->update(['is_visible' => false]);
+    $this->getJson(route('account.runs.index'))->assertOk()
+        ->assertJsonPath('activities.0.group.name', $group->name)
+        ->assertJsonPath('activities.0.group.href', null);
 
     $group->bans()->create(['user_id' => $viewer->id, 'banned_by_user_id' => $group->owner_id]);
     $this->get(route('account.runs.index'))->assertOk()
@@ -108,18 +114,18 @@ it('shares participant actions between run overview and application responses', 
         'requires_login' => ! $signedIn && ! $guests && ! $closed,
     ];
 
-    foreach (['groups.activities.overview', 'groups.activities.application'] as $route) {
-        $response = $this->get(route($route, [$run->group, $run]))->assertOk()
-            ->assertInertia(function (Assert $page) use ($expected) {
-                foreach ($expected as $key => $value) {
-                    $page->where('permissions.'.$key, $value);
-                }
-                $page->missing('permissions.requires_group_membership')
-                    ->missing('permissions.can_join_group')->missing('permissions.can_request_group_membership');
-            });
-        if ($expected['requires_login']) {
-            $response->assertSessionHas('url.intended', route('groups.activities.application', [$run->group, $run]));
-        }
+    $overview = route('groups.activities.overview', [$run->group, $run, 'view' => 'apply']);
+    $this->get(route('groups.activities.application', [$run->group, $run]))->assertRedirect($overview);
+    $response = $this->get($overview)->assertOk()
+        ->assertInertia(function (Assert $page) use ($expected) {
+            foreach ($expected as $key => $value) {
+                $page->where('permissions.'.$key, $value);
+            }
+            $page->missing('permissions.requires_group_membership')
+                ->missing('permissions.can_join_group')->missing('permissions.can_request_group_membership');
+        });
+    if ($expected['requires_login']) {
+        $response->assertSessionHas('url.intended', route('groups.activities.application', [$run->group, $run]));
     }
 
     $this->getJson(route('groups.activities.application', [$run->group, $run]))->assertOk()

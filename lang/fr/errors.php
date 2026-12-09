@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'invalid_tentative_phantom_jobs' => 'Choisissez jusqu’à trois jobs fantômes disponibles pour une composition non publiée de la Tour fourchue.',
+    'resolve_tentative_phantom_jobs' => 'Choisissez un job fantôme définitif pour chaque affectation provisoire avant de publier la composition. (:slots)',
     'guest_already_registered' => 'Ce compte invité a déjà une inscription pour cette sortie.',
     'guest_identity_taken' => 'Ces identifiants sont déjà associés à un compte FullParty. Votre compte invité reste disponible.',
     'guest_session_expired' => 'Cette session invitée a pris fin. Rouvrez la page dans le navigateur utilisé pour votre inscription.',
@@ -172,7 +174,7 @@ return [
     'the_original_slot_for_this_missing_assignment_could_not_be_found' => 'L’emplacement d’origine de cette affectation absente est introuvable.',
     'no_space_is_available_to_undo_this_missing_assignment_free_a_bench_slot_first' => 'Aucune place n’est disponible pour rétablir cette affectation absente. Libérez d’abord une place de réserve.',
     'only_assigned_roster_slots_can_be_marked_with_run_designations' => 'Seuls les emplacements affectés peuvent recevoir des fonctions de sortie.',
-    'only_main_roster_slots_can_be_marked_with_run_designations' => 'Seuls les emplacements principaux peuvent recevoir des fonctions de sortie.',
+    'slot_designation_unavailable' => 'Ce rôle ne peut pas être attribué à cet emplacement.',
     'this_slot_changed_while_you_were_editing_it_refresh_and_try_again' => 'Cet emplacement a changé pendant votre modification. Actualisez la page et réessayez.',
     'unable_to_create_the_destination_directory_for_the_downloaded_image' => 'Impossible de créer le dossier de destination de l’image téléchargée.',
     'unable_to_save_the_downloaded_image' => 'Impossible d’enregistrer l’image téléchargée.',

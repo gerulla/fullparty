@@ -9,6 +9,7 @@ import { useI18n } from "vue-i18n";
 import { useToast } from "@nuxt/ui/composables";
 import { route } from "ziggy-js";
 import ApplicantInspectorLayout from "@/components/Groups/Activities/ApplicantInspectorLayout.vue";
+import PlayerPlatformIcons from "@/components/Shared/PlayerPlatformIcons.vue";
 import ApplicantSlotPickerModal from "./ApplicantSlotPickerModal.vue";
 import type { ApplicantSlotPickerRoster } from "@/Types/ActivityRoster";
 import ApplicantApplicationPanel from "@/components/Groups/Activities/ApplicantApplicationPanel.vue";
@@ -374,7 +375,11 @@ watch(isOpen, (open) => {
                     <ReportButton v-if="activeSection === 'application'" :target="{ type: 'application', id: application.id, label: displayName }" />
                 </template>
                 <template #metadata>
-                    <dl class="space-y-4">
+                    <dl class="grid grid-cols-2 gap-4 sm:grid-cols-1">
+                        <div v-if="application.user?.platforms?.length" class="col-span-full">
+                            <dt class="mb-1 text-muted">{{ t('groups.activities.management.queue.modal.platforms') }}</dt>
+                            <dd class="flex"><PlayerPlatformIcons :platforms="application.user.platforms" /></dd>
+                        </div>
                         <div>
                             <dt class="mb-1 text-muted">{{ t('groups.activities.management.queue.modal.account') }}</dt>
                             <dd class="[overflow-wrap:anywhere]">{{ application.user?.name || t('groups.activities.management.queue.modal.guest_account') }}</dd>

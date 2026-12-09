@@ -35,10 +35,12 @@ class ActivitySlotSerializer
     /**
      * @return array<string, mixed>
      */
-    public function serialize(ActivitySlot $slot): array
+    public function serialize(ActivitySlot $slot, bool $forEditor = false): array
     {
         $attendanceAssignment = $this->slotStateTokenService->resolveActiveAssignment($slot);
         $positions = $this->raidPositions->choices($slot, $this->slotSchemaForSlot($slot));
+        $typeDesignations = $this->designationsByActivityId[$slot->activity_id]
+            ??= ActivitySlot::availableDesignationsForActivityType($slot->activity?->activityType?->slug);
 
         return [
             'id' => $slot->id,
@@ -54,8 +56,7 @@ class ActivitySlotSerializer
             'is_bench' => $this->slotBench->isBench($slot),
             'is_fill_in' => $this->slotKind->isFillIn($slot),
             ...$slot->designationState(),
-            'available_designations' => $this->designationsByActivityId[$slot->activity_id]
-                ??= ActivitySlot::availableDesignationsForActivityType($slot->activity?->activityType?->slug),
+            'available_designations' => array_values(array_intersect($typeDesignations, array_keys($this->slotKind->designationColumns($slot)))),
             'assigned_character_id' => $slot->assigned_character_id,
             'application_review_required' => $slot->application_review_required_at !== null,
             'application_review_required_at' => $slot->application_review_required_at?->toIso8601String(),
@@ -104,6 +105,8 @@ class ActivitySlotSerializer
                 'field_type' => $fieldValue->field_type,
                 'source' => $fieldValue->source,
                 'value' => $fieldValue->value,
+                ...($forEditor && $slot->assigned_character_id && $fieldValue->tentative_phantom_jobs
+                    ? ['tentative_phantom_jobs' => $fieldValue->tentative_phantom_jobs] : []),
                 'display_value' => $this->resolveSlotFieldDisplayValue($fieldValue),
                 'display_meta' => $this->resolveSlotFieldDisplayMeta($fieldValue),
             ])->values(),

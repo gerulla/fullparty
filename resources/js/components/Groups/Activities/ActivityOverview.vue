@@ -9,12 +9,11 @@ import type { ActivityCompletionSummary } from "@/Types/ActivityProgression";
 import { formatRelativeTime } from "@/utils/formatRelativeTime";
 import { useMinuteTicker } from "@/composables/useMinuteTicker";
 import { useDateTimeFormat } from "@/composables/useDateTimeFormat";
-import type { RosterEditorTab } from "@/Types/ActivityManagement";
 
 const props = defineProps<{
-	section?: RosterEditorTab
 	title: string
 	status: string
+	canManageSeries?: boolean
 	canEdit: boolean
 	canSchedule: boolean
 	canComplete: boolean
@@ -23,7 +22,7 @@ const props = defineProps<{
 	canCancel: boolean
 	rosterView: 'party' | 'role' | 'list'
 	numberedSecondaryParties: boolean
-	showApplicantQueue?: boolean
+	showApplicantQueue: boolean
 	groupName: string
 	activityTypeName: string
 	startsAt: string | null
@@ -75,6 +74,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+	recurring: []
 	edit: []
 	viewOverview: []
 	goToApplication: []
@@ -161,9 +161,9 @@ const rosterViewOptions = computed(() => ([
 </script>
 
 <template>
-	<section :class="section ? 'rounded-xl bg-elevation-1 p-4 shadow-sm dark:bg-elevation-2' : 'border border-default bg-muted dark:bg-elevated/50 px-5 py-5 shadow-sm'">
+	<section class="border border-default bg-muted dark:bg-elevated/50 px-5 py-5 shadow-sm">
 		<div class="flex flex-col gap-4">
-				<div v-if="!section" class="flex flex-col gap-4 border-b border-default pb-4 md:flex-row md:items-start md:justify-between">
+				<div class="flex flex-col gap-4 border-b border-default pb-4 md:flex-row md:items-start md:justify-between">
 					<div class="flex min-w-0 flex-1 flex-col gap-2">
 						<div class="flex min-w-0 flex-wrap items-start gap-3">
 							<h1 class="min-w-0 break-words [overflow-wrap:anywhere] font-semibold text-2xl text-toned">
@@ -215,7 +215,7 @@ const rosterViewOptions = computed(() => ([
 			</div>
 
 			<div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-				<div v-if="!section || section === 'assignments'" class="flex flex-col gap-4">
+				<div class="flex flex-col gap-4">
 					<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted">
 						<div class="inline-flex items-center gap-2">
 							<UIcon name="i-lucide-calendar-days" class="size-4" />
@@ -239,9 +239,8 @@ const rosterViewOptions = computed(() => ([
 					</div>
 				</div>
 
-				<div v-if="!section || section === 'operations' || section === 'tools'" class="flex flex-wrap items-center gap-2 md:justify-end">
+				<div class="flex flex-wrap items-center gap-2 md:justify-end">
 					<UButton
-						v-if="section !== 'tools'"
 						color="neutral"
 						variant="outline"
 						class="bg-background shadow-sm"
@@ -250,28 +249,26 @@ const rosterViewOptions = computed(() => ([
 						:disabled="!canPublishPartyFinderInfo"
 						@click="emit('publishPartyFinderInfo')"
 					/>
-					<UButton
+					<UButton v-if="canManageSeries"
 						color="neutral"
 						variant="outline"
 						class="bg-background shadow-sm"
 						icon="i-lucide-repeat-2"
-						v-if="!section"
 						:label="t('groups.activities.management.recurring_options')"
-						disabled
+						@click="emit('recurring')"
 					/>
 					<UButton
 						color="neutral"
 						variant="outline"
 						class="bg-background shadow-sm"
 						icon="i-lucide-crown"
-						v-if="section !== 'tools'"
 						:label="t('groups.activities.management.mark_raid_leaders')"
 						:disabled="!canMarkRaidLeaders"
 						:loading="isMarkingRaidLeaders"
 						@click="emit('markRaidLeaders')"
 					/>
 					<div
-						v-if="needsApplication && !section"
+						v-if="needsApplication"
 						class="inline-flex items-stretch"
 					>
 						<UButton
@@ -295,15 +292,14 @@ const rosterViewOptions = computed(() => ([
 						variant="outline"
 						class="bg-background shadow-sm"
 						icon="i-lucide-download"
-						v-if="section !== 'operations'"
 						:label="t('groups.activities.management.overview.export_csv')"
 						@click="emit('exportRoster')"
 					/>
 				</div>
 			</div>
 
-				<div v-if="!section || section === 'assignments' || section === 'tools'" class="flex flex-col gap-3 border-t border-default pt-4 text-sm md:flex-row md:items-start md:justify-between">
-				<div v-if="section !== 'tools'" class="flex flex-wrap items-center gap-x-6 gap-y-2">
+				<div class="flex flex-col gap-3 border-t border-default pt-4 text-sm md:flex-row md:items-start md:justify-between">
+				<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
 				<div class="inline-flex items-center gap-2">
 					<span class="text-muted">{{ t('groups.activities.management.overview.group') }}:</span>
 					<span class="font-medium text-toned break-words [overflow-wrap:anywhere]">{{ groupName }}</span>
@@ -330,7 +326,7 @@ const rosterViewOptions = computed(() => ([
 				</div>
 				</div>
 
-				<div v-if="section !== 'assignments'" class="flex flex-wrap items-center gap-2 md:justify-end">
+				<div class="flex flex-wrap items-center gap-2 md:justify-end">
 					<UButton
 						v-if="canSchedule"
 						color="primary"
@@ -379,7 +375,7 @@ const rosterViewOptions = computed(() => ([
 				</div>
 			</div>
 
-			<div v-if="!section || (section === 'operations' && (description || notes))" class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between" :class="{ 'border-t border-default pt-4': !section }">
+			<div class="flex flex-col gap-4 border-t border-default pt-4 xl:flex-row xl:items-start xl:justify-between">
 				<div
 					v-if="description || notes || completedProgression"
 					class="flex min-w-0 flex-1 flex-col gap-4"
@@ -394,7 +390,7 @@ const rosterViewOptions = computed(() => ([
 
 				</div>
 
-				<div v-if="!section" class="hidden flex-wrap items-center gap-3 xl:ml-auto xl:flex xl:justify-end">
+				<div class="hidden flex-wrap items-center gap-3 xl:ml-auto xl:flex xl:justify-end">
 					<div class="flex flex-wrap items-center gap-3">
 						<span class="text-sm font-medium text-toned">
 							{{ t('groups.activities.management.controls.view') }}
@@ -435,7 +431,7 @@ const rosterViewOptions = computed(() => ([
 				</div>
 			</div>
 
-			<div v-if="(!section || section === 'operations') && rosterSummaryPresets.length" :class="{ 'hidden xl:block': !section }">
+			<div v-if="rosterSummaryPresets.length" class="hidden xl:block">
 				<ActivityRosterSummaryPanel
 					v-if="rosterSummaryPresets.length > 0"
 					:presets="rosterSummaryPresets"
@@ -446,7 +442,7 @@ const rosterViewOptions = computed(() => ([
 		</div>
 	</section>
 	<ActivityCompletionSummaryPanel
-		v-if="completedProgression && (!section || section === 'operations')"
+		v-if="completedProgression"
 		class="mt-4"
 		:completed-progression="completedProgression"
 	/>

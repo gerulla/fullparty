@@ -93,7 +93,7 @@ class GroupActivitySlotGroupCompositionPresetController extends Controller
         ActivityManagementRealtimeService $activityManagementRealtimeService,
     ): JsonResponse {
         $serializedSlots = $slots
-            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot))
+            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot, forEditor: true))
             ->values()
             ->all();
 

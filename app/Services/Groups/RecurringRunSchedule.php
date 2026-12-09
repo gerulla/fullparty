@@ -61,7 +61,7 @@ final class RecurringRunSchedule
                 'generated_count' => 0,
             ]);
             $series->setRelation('group', $group)->setRelation('version', $version)->setRelation('creator', $creator);
-            $this->fillSchedule($series, CarbonImmutable::now('UTC'));
+            $this->applyWindow($series, CarbonImmutable::now('UTC'));
         });
     }
 
@@ -70,29 +70,29 @@ final class RecurringRunSchedule
         DB::transaction(function () use ($seriesId, $now) {
             $series = ActivitySeries::lockForUpdate()->find($seriesId);
             if ($series) {
-                $this->fillSchedule($series, $now);
+                $this->applyWindow($series, $now);
             }
         });
     }
 
-    private function fillSchedule(ActivitySeries $series, CarbonImmutable $now): void
+    public function applyWindow(ActivitySeries $series, CarbonImmutable $now, ?int $window = null, ?User $actor = null): void
     {
         $initial = $series->generated_count === 0;
         $future = $series->activities()->where('starts_at', '>', $now)
             ->whereNotIn('status', Activity::ARCHIVED_STATUSES)
             ->orderBy('occurrence_number')->lockForUpdate()->get(['id', 'status', 'starts_at', 'occurrence_number']);
         // Existing long, fixed series keep their rolling calendar until their original end.
-        $window = $initial ? ($series->total_occurrences ?? self::OCCURRENCES_AHEAD) : self::OCCURRENCES_AHEAD;
+        $window ??= $initial ? ($series->total_occurrences ?? self::OCCURRENCES_AHEAD) : self::OCCURRENCES_AHEAD;
         $dates = $this->nextDates($series, max(0, $window - $future->count()), $now);
         $scheduleNumbers = [];
-        if ($series->scheduled_ahead > 0 && ($initial || $series->auto_schedule)) {
+        if ($series->scheduled_ahead > 0 && ($initial || $actor !== null || $series->auto_schedule)) {
             $drafts = $future->where('status', Activity::STATUS_DRAFT);
             $alreadyOpen = $future->count() - $drafts->count();
             // A moderator may move a draft beyond the next generated date. Rank both by actual start time.
             $scheduleNumbers = $drafts->pluck('starts_at', 'occurrence_number')->union($dates)
                 ->sort()->take(max(0, $series->scheduled_ahead - $alreadyOpen))->keys()->all();
             foreach ($drafts->whereIn('occurrence_number', $scheduleNumbers) as $draft) {
-                $this->scheduling->schedule($draft, null);
+                $this->scheduling->schedule($draft, $actor);
             }
         }
 
@@ -107,7 +107,7 @@ final class RecurringRunSchedule
                 'starts_at' => $date,
                 'activity_series_id' => $series->id,
                 'occurrence_number' => $number,
-            ], $series->creator);
+            ], $actor ?? $series->creator);
         }
         if ($series->isDirty()) {
             $series->save();

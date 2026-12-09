@@ -8,12 +8,14 @@ import ProfileGroups from '@/components/Profile/ProfileGroups.vue'
 import ProfileParticipation from '@/components/Profile/ProfileParticipation.vue'
 import ProfileRunList from '@/components/Profile/ProfileRunList.vue'
 import type { DashboardHomeBanner } from '@/Types/Dashboard'
+import type { PlayerPlatform } from '@/Types/Settings'
 import type { ParticipationWeeks, ProfileAchievementsData, ProfileGroup, ProfileRunPage } from '@/Types/Profile'
 
 defineOptions({ layout: (h, page) => h(V2Layout, { fullBleed: true, showSystemBanner: true }, () => page) })
 defineProps<{
     profileId: number
     name: string
+    platforms: PlayerPlatform[]
     avatarUrl: string | null
     backgroundImage: string | null
     description: string | null
@@ -29,7 +31,7 @@ defineProps<{
 
 <template>
     <Head :title="character?.name || name" />
-    <ProfileHeader :name="name" :avatar-url="avatarUrl" :character="character" :background-image="backgroundImage" :description="description">
+    <ProfileHeader :name="name" :platforms="platforms" :avatar-url="avatarUrl" :character="character" :background-image="backgroundImage" :description="description">
         <template #badge><ProfileCompletionSeal v-if="setupComplete" /></template>
     </ProfileHeader>
     <div :key="profileId" class="mx-auto w-full max-w-6xl space-y-7 px-4 pb-12 sm:space-y-9 sm:px-6 lg:px-8">

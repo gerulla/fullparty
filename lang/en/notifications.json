@@ -10,6 +10,17 @@
     "just_now": "Just now"
   },
   "page": {
+    "search": "Search notifications",
+    "all_categories": "All categories",
+    "category": "Category",
+    "read_status": "Read status",
+    "all": "All",
+    "read": "Read",
+    "unread": "Unread",
+    "matches": "Matching notifications · {count}",
+    "no_matches": "No matching notifications",
+    "clear_filters": "Clear filters",
+    "load_error": "Couldn’t load notifications. Try again.",
     "title": "Notifications",
     "subtitle": "Catch up on account, run, and group updates from newest to oldest.",
     "empty_title": "No notifications yet",

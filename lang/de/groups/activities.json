@@ -170,6 +170,13 @@
             "assign": "Zuweisen",
             "choose_party": "Gruppe auswählen"
         },
+        "tentative_jobs": {
+            "status": "Vorläufig",
+            "count": "Vorläufige Jobs · {count}/3",
+            "shortlist": "Vorläufige Jobs wählen",
+            "final": "Endgültigen Job wählen",
+            "confirm": "Auswahl übernehmen"
+        },
         "assignment_sheet": {
             "done": "Fertig",
             "edit": "Zuweisung bearbeiten",
@@ -186,11 +193,131 @@
             "dps_colors": "DPS-Farben",
             "dps_hint": "Nahkampf-, physische Fernkampf- und magische Fernkampf-DPS in eigenen Farben anzeigen."
         },
+        "confirmation_preview": {
+            "numbered_encounter": "Kampf {n}",
+            "title": "Vorschau der Run-Bestätigungen",
+            "help": "Wähle einen Dialog als Einstieg. Bestätige ihn, um den nächsten Schritt zu sehen. Dieser Beispiel-Run bleibt im Browser und sendet keine Benachrichtigungen.",
+            "schedule": "Entwurf → Geplant",
+            "publish": "Geplant → Roster veröffentlicht",
+            "complete": "Mit Fortschrittsmeilensteinen",
+            "archive": "Ohne Fortschrittsmeilensteine",
+            "encounter": "Erster Kampf",
+            "report": "Beispielbericht",
+            "finished": "Run-Vorschau abgeschlossen"
+        },
+        "confirmation": {
+            "access_locks": "Beim Planen wird der Run in den Gruppenkalender eingetragen. Danach lassen sich Zielgruppe und Gastzugang nicht mehr ändern.",
+            "placement_notices": "Benachrichtigungen zur Platzierung",
+            "empty_roster": "Das Roster ist leer. Du kannst es jetzt veröffentlichen, aber niemand erhält eine Platzierungsnachricht.",
+            "after_publish": "Änderungen nach der Veröffentlichung",
+            "pending_queue": "Offene Bewerbungen bleiben zur Prüfung in der Warteschlange.",
+            "attendance": "Anwesenheit prüfen",
+            "attendance_help": "Markiere abwesende Spieler vor dem Abschluss. Bestätigte Teilnahmen können für die Charakterverifizierung zählen.",
+            "archive": "Was wird gesperrt?",
+            "archive_progress": "Du prüfst zuerst den Fortschritt. Beim Abschluss wird das Ergebnis in der Übersicht gespeichert. Run-Details, Bewerbungen und Roster werden gesperrt.",
+            "archive_only": "Für diese Aktivität gibt es keine Fortschrittsmeilensteine. Beim Abschluss werden Run-Details, Bewerbungen und Roster gesperrt."
+        },
+        "stages": {
+            "guest_access": {
+                "allowed": "Gäste willkommen",
+                "sign_in": "Zum Teilnehmen anmelden"
+            },
+            "no_start": "Lege unter „Run bearbeiten“ eine Startzeit für die automatischen Phasen fest. Du kannst den Run auch abschließen, um das Ergebnis zu prüfen und zu archivieren.",
+            "title": "Run-Phasen",
+            "current": "Aktuelle Phase",
+            "previous": "Abgeschlossene Phase",
+            "preview": "Phasendetails",
+            "live": "Live",
+            "automatic": "Automatisch",
+            "draft": {
+                "caption": "Run erstellt",
+                "host": "Lege vor dem Ansetzen fest, wer den Run sehen und ob Gäste teilnehmen dürfen.",
+                "notice": "Beim Erstellen erhalten die anderen Mitglieder des Gruppenteams eine In-App-Mitteilung.",
+                "next_public": "Beim Ansetzen wird die Übersicht öffentlich. Zielgruppe und Gastzugang stehen dann fest.",
+                "next_members": "Beim Ansetzen können Gruppenmitglieder die Übersicht öffnen. Zielgruppe und Gastzugang stehen dann fest."
+            },
+            "scheduled": {
+                "caption": "Im Kalender",
+                "host": "Prüfe offene Bewerbungen und freie Plätze. Du kannst einen unvollständigen Kader veröffentlichen.",
+                "notice": "Beim Ansetzen erhalten die anderen Gruppenmitglieder eine In-App-Ankündigung.",
+                "next": "Beim Veröffentlichen werden Spieler mit Platz über ihre Zuweisung informiert. Offene Bewerbungen bleiben in der Warteschlange.",
+                "host_slots": "Prüfe freie und bereits belegte Plätze. Du kannst einen unvollständigen Kader veröffentlichen.",
+                "next_slots": "Beim Veröffentlichen werden Spieler mit Platz informiert. Weitere berechtigte Spieler können freie Plätze belegen."
+            },
+            "assigned": {
+                "caption": "Aufstellung bekannt",
+                "host": "Du kannst freie Plätze besetzen und Spieler verschieben. Eine geänderte Zuweisung kann eine neue Mitteilung auslösen.",
+                "notice": "Beim Veröffentlichen werden Spieler im Hauptkader, auf der Bank und auf Ersatzplätzen informiert. Offene Bewerbungen erhalten keine Platzmitteilung.",
+                "next": "„Startet bald“ beginnt automatisch eine Stunde vor dem Run. Schließe den Run erst ab, wenn du das Ergebnis eintragen möchtest."
+            },
+            "upcoming": {
+                "host": "Prüfe die Anwesenheit und sende die Gruppensuche-Infos, sobald das Gesuch bereit ist.",
+                "notice": "Spieler im Kader, auf der Bank und auf Ersatzplätzen können in der letzten Stunde eine Erinnerung erhalten.",
+                "next": "Zum geplanten Start wechselt der Run automatisch zu „Live“. Nach dem Run musst du ihn noch abschließen."
+            },
+            "ongoing": {
+                "host": "Markiere fehlende Spieler und prüfe den endgültigen Kader, bevor du das Ergebnis einträgst.",
+                "notice": "Zum geplanten Start können Spieler im Kader, auf der Bank und auf Ersatzplätzen eine Starterinnerung erhalten.",
+                "next": "Der Abschluss speichert das Ergebnis, sperrt den Kader und informiert Spieler mit Platz."
+            },
+            "complete": {
+                "caption": "Run archiviert",
+                "host": "Die Übersicht zeigt den endgültigen Kader und den erfassten Fortschritt. Bestätigte Teilnahme kann zur Charakterverifizierung beitragen.",
+                "notice": "Beim Abschluss erhalten Spieler mit Platz das Ergebnis, einschließlich Bank und Ersatzplätzen."
+            },
+            "cancelled": {
+                "caption": "Run beendet",
+                "host": "Der angegebene Absagegrund bleibt in der Run-Übersicht sichtbar.",
+                "notice": "Spieler mit offener Bewerbung oder Platz, einschließlich Bank und Ersatzplätzen, erhalten die Absage und den angegebenen Grund."
+            },
+            "labels": {
+                "visibility": "Wer sieht den Run?",
+                "joining": "Wer kann teilnehmen?",
+                "notifications": "Wer wird benachrichtigt?"
+            },
+            "visibility": {
+                "draft": "Nur die organisierende Person, die Gruppenleitung, Admins und Moderatoren können den Run öffnen.",
+                "public": "Alle können die Run-Übersicht öffnen, auch ohne Anmeldung.",
+                "members": "Die organisierende Person und angemeldete Gruppenmitglieder können die Übersicht öffnen."
+            },
+            "audience": {
+                "staff": "Die organisierende Person und das Gruppenteam",
+                "members": "Gruppenmitglieder und die organisierende Person",
+                "guests": "Angemeldete Spieler und Gäste",
+                "accounts": "Angemeldete Spieler"
+            },
+            "joining": {
+                "slot": "{who} können einen freien Platz direkt belegen, auch nach Beginn.",
+                "apply_until_start": "{who} können sich bis zum geplanten Start bewerben.",
+                "apply": "{who} können sich bewerben.",
+                "closed_at_start": "Mit dem geplanten Start endet die Bewerbungsfrist. Der Host kann bestehende Zuweisungen weiter bearbeiten.",
+                "complete": "Die Anmeldung ist geschlossen. Der endgültige Kader kann nur noch angesehen werden.",
+                "cancelled": "Die Anmeldung ist geschlossen. Offene Bewerbungen und Bewerbungen mit Platz werden storniert.",
+                "cancelled_slots": "Es können keine Plätze mehr belegt werden. Bestehende Zuweisungen enden."
+            }
+        },
+        "operations": {
+            "unavailable": "Nicht verfügbar",
+            "edit": "Zeit, Leitung oder Run-Details ändern.",
+            "duplicate": "Die Einstellungen für einen neuen Run übernehmen.",
+            "recurring": "Die wiederkehrende Serie verwalten.",
+            "overview": "Die Run-Übersicht für Spieler öffnen.",
+            "copy": "Den Bewerbungslink zum Teilen kopieren.",
+            "application": "Das Bewerbungsformular für diesen Run öffnen.",
+            "pf": "Informationen zur Gruppensuche an eingeteilte Spieler senden.",
+            "leaders": "Eingeteilte Mitglieder des Gruppenteams als Raid-Leiter markieren.",
+            "export": "Die Aufstellung als Tabelle herunterladen.",
+            "delete": "Diesen unveröffentlichten Run endgültig löschen.",
+            "cancel": "Den Run absagen und die Teilnehmer benachrichtigen."
+        },
+        "action_groups": {
+            "run_settings": "Run-Einstellungen",
+            "players_and_roster": "Spieler und Aufstellung"
+        },
         "editor_tabs": {
             "roster": "Aufstellung",
             "assignments": "Zuweisungen",
             "operations": "Einsatzleitung",
-            "tools": "Run-Werkzeuge",
             "navigation": "Bereiche des Aufstellungseditors"
         },
         "discord_sync": {
@@ -335,6 +462,35 @@
             "confirm": "Slot zuweisen"
         },
         "complete_activity_modal": {
+            "timeline": {
+                "title": "Run-Fortschritt erfassen",
+                "notes": "Run-Notizen (optional)",
+                "choose": "Wie weit ist die Gruppe gekommen?",
+                "choose_help": "Wähle den weitesten erreichten Punkt. Für frühere Kämpfe werden 1 Kill und 100 % Fortschritt eingetragen.",
+                "passes": "Durchgänge",
+                "pass_count": "0 Durchgänge | 1 Durchgang | {count} Durchgänge",
+                "add_pass": "Einen Durchgang für {name} hinzufügen",
+                "subtract_pass": "Einen Durchgang für {name} abziehen",
+                "unrecorded": "Kein Ergebnis erfasst",
+                "kill_count": "0 Kills | 1 Kill | {count} Kills",
+                "furthest": "Weitester Punkt",
+                "set_point": "Als weitesten Punkt setzen",
+                "rewind_to": "{name} wieder als weitesten Punkt setzen",
+                "add": "Einen Kill für {name} hinzufügen",
+                "subtract": "Einen Kill für {name} abziehen",
+                "review": "Ergebnisse prüfen"
+            },
+            "attendance": {
+                "count": "Alle Anwesenheiten sind erfasst | Für 1 Person fehlt der Anwesenheitsstatus | Für {count} Personen fehlt der Anwesenheitsstatus",
+                "review": "Markiere verspätete oder fehlende Spieler im Roster, bevor du fortfährst.",
+                "continue_help": "Wenn du fortfährst, werden alle übrigen zugewiesenen Spieler sofort eingecheckt. Plätze auf der Ersatzbank sind ausgenommen.",
+                "review_roster": "Roster prüfen",
+                "check_in_continue": "Einchecken und weiter",
+                "check_in_complete": "Einchecken und Run abschließen",
+                "changed": "Das Roster hat sich geändert. Prüfe die aktualisierte Anwesenheit, bevor du fortfährst.",
+                "failed": "Die Anwesenheit konnte nicht gespeichert werden. Versuche es erneut.",
+                "gif_alt": "Ein Moderator öffnet das Menü eines Roster-Platzes und wählt den Anwesenheitsstatus."
+            },
             "title": "Run abschliessen",
             "description": "Erfasse das endgültige Run-Ergebnis, bevor der Run archiviert wird.",
             "progress": "Schritt {current} von {total}",
@@ -346,7 +502,7 @@
             },
             "no_milestones": "Für diesen Aktivitätstyp sind keine Fortschrittsmeilensteine konfiguriert, daher archiviert dieser Abschluss nur den Run.",
             "method_label": "Methode für Fortschrittserfassung",
-            "method_help": "Wähle, ob du einen FF-Logs-Bericht zum automatischen Ausfuellen einfügen oder das normalisierte Ergebnis manuell eingeben möchtest.",
+            "method_help": "Wähle, wie du den Fortschritt für diesen Run erfassen möchtest.",
             "fflogs_link": "FF-Logs-Link",
             "fflogs_link_placeholder": "FF-Logs-Bericht oder Kampflink einfügen",
             "fflogs_step_help": "Füge den FF-Logs-Berichtlink für diesen Run ein. Der nächste Schritt verarbeitet ihn und fuellt das Fortschrittsergebnis zur Prüfung vor.",
@@ -356,9 +512,9 @@
             "furthest_progress": "Weitester erreichter Punkt",
             "furthest_progress_placeholder": "Tatsaechlich weitesten erreichten Punkt auswählen",
             "milestones": "Fortschrittsmeilensteine",
-            "milestones_hint": "Gib das normalisierte Endergebnis ein, das für diesen Run gespeichert werden soll.",
+            "milestones_hint": "Gib für jeden Meilenstein die Kills und den besten Fortschritt ein.",
             "milestones_autofilled_hint": "Prüfe das automatisch ausgefüllte Ergebnis und passe alles an, was korrigiert werden muss.",
-            "manual_step_help": "Gib das endgültige normalisierte Fortschrittsergebnis für diesen Run ein.",
+            "manual_step_help": "Halte fest, wie weit die Gruppe gekommen ist. Ergänze bei Bedarf Hinweise für die Spieler.",
             "empty_progress_warning_title": "Einige Fortschrittsfelder sind leer",
             "empty_progress_warning_body": "Wenn du sie leer lassen möchtest, klicke erneut auf Weiter.",
             "kills": "Kills",
@@ -370,8 +526,8 @@
             },
             "notes": "Notizen",
             "notes_placeholder": "Optionale Notizen zum Ergebnis oder Nachweis.",
-            "confirm_title": "Endgültige Bestaetigung",
-            "confirm_body": "Prüfe dieses Fortschrittsergebnis noch einmal, bevor du die Aktivität abschliesst.",
+            "confirm_title": "Run-Ergebnis prüfen",
+            "confirm_body": "Mit dem Abschluss speicherst du das folgende Ergebnis und sperrst das Roster. Mit „Zurück“ kannst du Angaben korrigieren.",
             "none_selected": "Nichts ausgewählt",
             "confirm": "Run abschliessen",
             "methods": {
@@ -381,7 +537,8 @@
                 "manual_help": "Gib das endgültige Fortschrittsergebnis direkt aus dem Run-Ergebnis ein."
             },
             "steps": {
-                "warning": "Warnung",
+                "warning": "Vor dem Abschluss",
+                "attendance": "Anwesenheit prüfen",
                 "method": "Methode",
                 "fflogs_link": "FF-Logs-Link",
                 "fflogs_review": "Auto-Ausfüllung prüfen",
@@ -486,8 +643,8 @@
             "paste_assignment_action": "Zuweisung hier einfügen",
             "mark_host_action": "Als Host markieren",
             "unmark_host_action": "Host-Markierung entfernen",
-            "mark_raid_leader_action": "Als Raid-Leitung markieren",
-            "unmark_raid_leader_action": "Raid-Leitungs-Markierung entfernen",
+            "mark_raid_leader_action": "Als Party-Leitung markieren",
+            "unmark_raid_leader_action": "Party-Leitung entfernen",
             "undo_check_in": "Check-in rückgängig",
             "unmark_late_action": "Verspätung entfernen",
             "host_badge": "Host",
@@ -500,7 +657,7 @@
             "darter_badge": "Darter",
             "mark_darter_action": "Als Darter markieren",
             "unmark_darter_action": "Darter-Markierung entfernen",
-            "raid_leader_badge": "Raid-Leitung",
+            "raid_leader_badge": "Party-Leitung",
             "self_badge": "Dein Charakter",
             "application_review_required_badge": "Bewerbung bearbeitet; Prüfung nötig",
             "application_match": {
@@ -612,6 +769,7 @@
             "modal": {
                 "applicant": "Bewerber",
                 "account": "Konto",
+                "platforms": "Plattformen",
                     "submitted": "Gesendet am",
                     "edited": "Bearbeitet am",
                 "world": "Welt",
@@ -938,6 +1096,7 @@
             "no_characters_description": "Füge deinem Konto vor der Bewerbung einen Charakter hinzu.",
             "locked_title": "Bewerbung gesperrt",
             "locked_description": "Du kannst deine Angaben weiterhin einsehen. Änderungen an dieser Bewerbung sind gesperrt.",
+            "submit_failed": "Deine Bewerbung konnte nicht gesendet werden",
             "update_failed": "Deine Bewerbung konnte nicht aktualisiert werden"
         },
         "confirmation": {

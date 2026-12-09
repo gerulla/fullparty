@@ -1,8 +1,12 @@
-import { computed, readonly, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { usePage } from '@inertiajs/vue3'
 import type { Appearance } from '../Types/Appearance'
 
 export const APPEARANCE_STORAGE_KEY = 'fullparty-appearance'
-const appearance = ref<Appearance>('dark')
+const preference = ref<Appearance>('dark')
+const page = usePage()
+const isAppearanceLocked = computed(() => page.component === 'Dashboard/Groups/Activities/Show')
+const appearance = computed(() => isAppearanceLocked.value ? 'dark' : preference.value)
 
 function readAppearance(): Appearance {
     try {
@@ -14,8 +18,10 @@ function readAppearance(): Appearance {
 
 /** Installed once by the main app; individual controls share useAppearance(). */
 export function initializeAppearance(): () => void {
-    appearance.value = readAppearance()
-    const stop = watch(appearance, value => {
+    preference.value = readAppearance()
+    // Keep the first-paint mode until Inertia has mounted the initial page.
+    const stop = watch(() => page.component ? appearance.value : null, value => {
+        if (!value) return
         const root = document.documentElement
         root.classList.toggle('dark', value === 'dark')
         root.classList.toggle('light', value === 'light')
@@ -24,7 +30,7 @@ export function initializeAppearance(): () => void {
 
     const onStorage = (event: StorageEvent) => {
         if (event.key === APPEARANCE_STORAGE_KEY || event.key === null) {
-            appearance.value = readAppearance()
+            preference.value = readAppearance()
         }
     }
     window.addEventListener('storage', onStorage)
@@ -37,7 +43,8 @@ export function initializeAppearance(): () => void {
 
 export function useAppearance() {
     function setAppearance(value: Appearance) {
-        appearance.value = value
+        if (isAppearanceLocked.value) return
+        preference.value = value
         try {
             localStorage.setItem(APPEARANCE_STORAGE_KEY, value)
         } catch { /* The current session can still switch when storage is unavailable. */ }
@@ -48,7 +55,8 @@ export function useAppearance() {
     }
 
     return {
-        appearance: readonly(appearance),
+        appearance,
+        isAppearanceLocked,
         isDark: computed(() => appearance.value === 'dark'),
         setAppearance,
         toggleAppearance,

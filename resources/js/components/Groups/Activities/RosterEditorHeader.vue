@@ -2,13 +2,16 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RosterEditorBanner from './RosterEditorBanner.vue'
+import RosterRunNextAction from './RosterRunNextAction.vue'
 import { useDateTimeFormat } from '@/composables/useDateTimeFormat'
 import { getActivityStatusMeta } from '@/utils/activityStatusMeta'
-import { canCompleteActivity, canPublishActivityRoster, canScheduleActivity, isArchivedActivityStatus } from '@/utils/activityLifecycle'
+import { isArchivedActivityStatus } from '@/utils/activityLifecycle'
 import type { ActivityDetails, RosterEditorPage, RosterEditorTab } from '../../../Types/ActivityManagement'
+import type { ActivityStatus } from '@/Types/ActivityCore'
 
 const props = defineProps<{
     run: ActivityDetails
+    stage: ActivityStatus
     title: string
     activityType: string
     assigned: number
@@ -18,7 +21,7 @@ const section = defineModel<RosterEditorTab>({ required: true })
 const emit = defineEmits<{ schedule: []; publish: []; complete: []; overview: []; partyFinder: [] }>()
 const { t } = useI18n()
 const { formatDateTime, formatTimeWithMode } = useDateTimeFormat()
-const status = computed(() => getActivityStatusMeta(props.run.status))
+const status = computed(() => getActivityStatusMeta(props.stage))
 const bannerUrl = computed(() => props.run.banner_image_url || props.run.small_image_url)
 const organizer = computed(() => props.run.organized_by_character || props.run.organized_by)
 const facts = computed(() => [
@@ -35,8 +38,7 @@ const facts = computed(() => [
 const tabs = computed(() => [
     { value: 'roster', label: t('groups.activities.management.editor_tabs.roster'), icon: 'i-lucide-layout-grid' },
     { value: 'assignments', label: t('groups.activities.management.editor_tabs.assignments'), icon: 'i-lucide-user-round-check' },
-    { value: 'operations', label: t('groups.activities.management.editor_tabs.operations'), icon: 'i-lucide-radio', badge: props.run.management_warnings.length || undefined },
-    { value: 'tools', label: t('groups.activities.management.editor_tabs.tools'), icon: 'i-lucide-ellipsis', ui: { trigger: 'sm:ms-auto' } },
+    { value: 'operations', label: t('groups.activities.management.editor_tabs.operations'), icon: 'i-lucide-settings-2', badge: props.run.management_warnings.length || undefined },
 ])
 </script>
 
@@ -47,18 +49,12 @@ const tabs = computed(() => [
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <h1 class="text-2xl leading-tight font-bold tracking-tight text-balance wrap-anywhere sm:text-3xl">{{ title }}</h1>
                     <UBadge :color="status.color" variant="subtle" class="shrink-0 rounded-md bg-elevation-1"
-                        :icon="status.icon" :label="t(`groups.activities.statuses.${run.status}`)" />
+                        :icon="status.icon" :label="stage === 'ongoing' ? t('groups.activities.management.stages.live') : t(`groups.activities.statuses.${stage}`)" />
                 </div>
             </template>
             <template #actions>
-                <UButton v-if="canScheduleActivity(run.status)" icon="i-lucide-calendar-check-2" class="rounded-lg"
-                    :label="t('groups.activities.management.schedule_activity')" @click="emit('schedule')" />
-                <UButton v-else-if="canPublishActivityRoster(run.status)" icon="i-lucide-send" class="rounded-lg"
-                    :label="t('groups.activities.management.publish_roster')" @click="emit('publish')" />
-                <UButton v-else-if="canCompleteActivity(run.status)" icon="i-lucide-flag" class="rounded-lg"
-                    :label="t('groups.activities.management.complete_activity')" @click="emit('complete')" />
-                <UButton v-else icon="i-lucide-eye" class="rounded-lg"
-                    :label="t('groups.activities.management.view_overview')" @click="emit('overview')" />
+                <RosterRunNextAction :status="run.status" @schedule="emit('schedule')" @publish="emit('publish')"
+                    @complete="emit('complete')" @overview="emit('overview')" />
                 <UButton v-if="!isArchivedActivityStatus(run.status)" icon="i-lucide-radio" color="neutral" variant="soft"
                     class="rounded-lg bg-zinc-900/90 text-white ring ring-white/25 hover:bg-zinc-800"
                     :label="t('party_finder.publish.button')" @click="emit('partyFinder')" />
@@ -72,6 +68,12 @@ const tabs = computed(() => [
                         <time v-if="fact.key === 'start' && run.starts_at" :datetime="run.starts_at">{{ fact.value }}</time>
                         <span v-else class="wrap-anywhere">{{ fact.value }}</span>
                     </dd>
+                </div>
+            </template>
+            <template v-if="run.description || run.notes" #notes>
+                <div class="min-w-0 space-y-1 lg:col-span-2">
+                    <p class="text-xs font-medium text-white/75">{{ t('groups.activities.overview.host_note') }}</p>
+                    <p v-for="note in new Set([run.description, run.notes].filter(Boolean))" :key="note" class="max-w-prose whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-white">{{ note }}</p>
                 </div>
             </template>
         </RosterEditorBanner>

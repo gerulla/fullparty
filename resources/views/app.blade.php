@@ -35,7 +35,7 @@
             (() => {
                 let appearance = 'dark';
                 try {
-                    if (localStorage.getItem('fullparty-appearance') === 'light') appearance = 'light';
+                    if (!@js($pageComponent === 'Dashboard/Groups/Activities/Show') && localStorage.getItem('fullparty-appearance') === 'light') appearance = 'light';
                 } catch {}
                 const root = document.documentElement;
                 root.classList.toggle('dark', appearance === 'dark');

@@ -1,5 +1,6 @@
 import type { LocalizedText } from "@/Types/Common"
 import type { MemberNoteSummary } from "@/Types/Groups"
+import type { PlayerPlatform } from "@/Types/Settings"
 
 export type QueueApplicationAnswerDisplayItem = {
 	label: string
@@ -56,6 +57,7 @@ export type QueueApplication = {
 		name: string
 		avatar_url: string | null
 		note_summary: MemberNoteSummary
+		platforms: PlayerPlatform[]
 	} | null
 	applicant_character: {
 		lodestone_id: string

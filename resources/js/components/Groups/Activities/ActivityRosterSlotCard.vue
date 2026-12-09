@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RUN_PARTICIPATION_META } from "@/utils/runParticipationMeta"
 import UContextMenu from '@nuxt/ui/components/ContextMenu.vue';
+import { translatePhantomJobName } from '@/utils/characterJobTranslations';
 import RosterWallSlotContent from './RosterWallSlotContent.vue';
 import RosterSummarySeat from './RosterSummarySeat.vue';
 import { useRosterWallTone } from '@/composables/useRosterWallComposition';
@@ -243,10 +244,13 @@ const classDisplayValue = computed(() => classField.value
 const phantomDisplayValue = computed(() => phantomField.value
 	? (typeof phantomField.value.display_value === 'string' ? phantomField.value.display_value : localizedText(phantomField.value.display_value, ''))
 	: null);
+const tentativeJobs = computed(() => wallTone && props.slot.assigned_character_id ? phantomField.value?.tentative_phantom_jobs ?? [] : []);
 const jobs = computed(() => [
-    { label: classDisplayValue.value, icon: classIconUrl.value },
-    { label: phantomDisplayValue.value, icon: phantomIconUrl.value },
-].flatMap(job => job.label || job.icon ? [{ label: job.label || '', icon: job.icon }] : []));
+    { label: classDisplayValue.value, icon: classIconUrl.value, tentative: false },
+    ...(tentativeJobs.value.length
+        ? tentativeJobs.value.map(job => ({ label: translatePhantomJobName(t, job, job.name), icon: job.icon_url, tentative: true }))
+        : [{ label: phantomDisplayValue.value, icon: phantomIconUrl.value, tentative: false }]),
+].flatMap(job => job.label || job.icon ? [{ ...job, label: job.label || '' }] : []));
 const canDrag = computed(() => Boolean(props.slot.assigned_character_id) && !props.isSwapPending);
 const canShowContextMenu = computed(() => Boolean(props.slot.assigned_character_id));
 const isDraggedSource = computed(() => props.draggedSlotId === props.slot.id);
@@ -262,6 +266,9 @@ const canPasteCutSlot = computed(() => (
 	&& !props.isSwapPending
 ));
 const statusBadge = computed(() => {
+    if (tentativeJobs.value.length) return {
+        label: t('groups.activities.management.tentative_jobs.status'), icon: 'i-lucide-circle-help', color: 'warning' as const,
+    };
 	const status = props.slot.attendance_status ?? 'assigned';
 	return {
 		...RUN_PARTICIPATION_META[status],
@@ -368,7 +375,7 @@ const contextMenuItems = computed<ContextMenuItem[][]>(() => [
 				: t('groups.activities.management.roster.mark_raid_leader_action'),
 			icon: 'i-lucide-crown',
 			color: 'warning',
-			disabled: props.slot.is_bench || props.slot.is_fill_in || props.isSwapPending,
+			disabled: props.slot.is_bench || props.isSwapPending,
 			onSelect: () => emit('markSlotRaidLeader', props.slot.id),
 		},
 		...specialistDesignationActions(props.slot, t, (slotId, designation) => emit('markSlotDesignation', slotId, designation), Boolean(props.isSwapPending)),
@@ -589,6 +596,7 @@ const seatEvents = {
 			class="roster-slot-card relative border transition-colors"
             :data-role="wallTone ? (roleField || primaryCompositionHintRole(slot) || (assignedCharacter ? 'dps' : undefined)) : undefined"
             :data-dps-colors="wallPreferences && !wallPreferences.plainDpsEnabled.value ? true : undefined"
+            :data-tentative="tentativeJobs.length || undefined"
             :data-bench="wallTone && slot.is_bench && assignedCharacter ? true : undefined"
             :data-review="wallTone && needsApplicationReview ? true : undefined"
             :data-tone="compositionTone"
@@ -813,6 +821,7 @@ const seatEvents = {
 .wall-slot[data-tone="neutral"] { --seat-accent: var(--ui-border-accented); }
 .wall-slot[data-tone="matched"] { --seat-accent: var(--color-green-500); }
 .wall-slot[data-tone="extra"] { --seat-accent: var(--color-orange-500); }
+.wall-slot[data-tentative] { --seat-accent: var(--color-orange-500); background-image: none; }
 .wall-slot:hover { border-color: var(--seat-accent); }
 .wall-slot[data-target] { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
 </style>

@@ -84,7 +84,7 @@ class GroupActivitySlotMissingController extends Controller
             );
         }
 
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
         $serializedMissingAssignment = $missingAssignment
             ? $activityManagementRealtimeService->serializeMissingAssignment($missingAssignment)
             : null;
@@ -182,7 +182,7 @@ class GroupActivitySlotMissingController extends Controller
         }
 
         $serializedSlots = collect($result['slots'])
-            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot))
+            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot, forEditor: true))
             ->values()
             ->all();
 

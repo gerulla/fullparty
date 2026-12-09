@@ -6,6 +6,7 @@ import { route } from 'ziggy-js'
 import ActivityCompletionSummaryPanel from '@/components/Groups/Activities/ActivityCompletionSummaryPanel.vue'
 import RunOverviewParticipationCard from '@/components/Groups/Activities/RunOverviewParticipationCard.vue'
 import RunOverviewPreviewControls from '@/components/Groups/Activities/RunOverviewPreviewControls.vue'
+import PostRunJoinPrompt from './PostRunJoinPrompt.vue'
 import RunOverviewPoster from '@/components/Groups/Activities/RunOverviewPoster.vue'
 import SeoHead from '@/components/Shared/SeoHead.vue'
 import type { ActivityOverviewPermissions, AttendeeActivity, RunOverviewGroup, RunOverviewViewerParticipation } from '@/Types/ActivityAttendee'
@@ -122,6 +123,8 @@ function showRoster() {
             :ui="{ title: 'text-green-800 dark:text-green-300', description: 'text-green-900 dark:text-green-200', icon: 'text-green-700 dark:text-green-400' }"
             :title="t('groups.activities.overview.complete_alert.title')"
             :description="t(completedProgression ? 'groups.activities.overview.complete_alert.description' : 'groups.activities.overview.complete_alert.no_results')" />
+        <PostRunJoinPrompt v-if="activity.join_suggestion && displayedActivity.status === 'complete'"
+            :suggestion="activity.join_suggestion" :group-name="group.name" />
         <ActivityCompletionSummaryPanel v-if="completedProgression" :completed-progression="completedProgression" />
         <div id="run-overview-roster" ref="roster" tabindex="-1" aria-labelledby="run-overview-roster-title" class="min-w-0 scroll-mt-[var(--ui-header-height)] rounded-xl">
             <slot name="roster" :activity="displayedActivity" :previewingRun="previewingRun" />

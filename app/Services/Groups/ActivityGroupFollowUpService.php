@@ -30,7 +30,8 @@ final class ActivityGroupFollowUpService
             }
             $group = $activity->group->load(['memberships', 'bans']);
             $kind = $group->allowsOpenJoin() ? ActivityGroupFollowUp::JOIN_GROUP : ActivityGroupFollowUp::INVITE_CANDIDATE;
-            $attendees = $this->participants->attendees($activity)
+            $snapshot = $this->participants->snapshot($activity, $group);
+            $attendees = $snapshot['attendees']
                 ->filter(fn (array $entry) => $this->participants->canJoin($group, $entry['user']));
             foreach ($attendees as $entry) {
                 ActivityGroupFollowUp::query()->create([
@@ -50,7 +51,10 @@ final class ActivityGroupFollowUpService
                     }
                 }
             }
-            $activity->forceFill(['group_follow_up_prepared_at' => now()])->save();
+            $activity->forceFill([
+                'group_follow_up_prepared_at' => now(),
+                'settings' => [...($activity->settings ?? []), 'non_member_attendance' => $snapshot['non_member_count']],
+            ])->save();
         });
     }
 
@@ -62,16 +66,16 @@ final class ActivityGroupFollowUpService
         }
         if ($group->join_mode === Group::JOIN_MODE_INVITE_ONLY && $group->hasModeratorAccess($viewer->id)) {
             $this->invitations->authorizeSender($group, $viewer);
-            $candidates = $this->participants->eligible($activity, ActivityGroupFollowUp::INVITE_CANDIDATE);
+            $candidates = $this->participants->inviteCandidates($activity);
             $invites = $group->invites()->whereIn('recipient_user_id', $candidates->keys())->latest('id')->get()->unique('recipient_user_id')->keyBy('recipient_user_id');
             $declinedIds = $group->invites()->where('source_activity_id', $activity->id)
                 ->where('status', GroupInvite::STATUS_DECLINED)->pluck('recipient_user_id');
-            $candidates = $candidates->map(function (ActivityGroupFollowUp $entry) use ($invites, $declinedIds) {
-                $invite = $invites->get($entry->user_id);
+            $candidates = $candidates->map(function (array $candidate) use ($invites, $declinedIds) {
+                $invite = $invites->get($candidate['user_id']);
 
                 return [
-                    'user_id' => $entry->user_id, 'characters' => $entry->characters,
-                    'can_invite' => ! $declinedIds->contains($entry->user_id) && ! $invite?->canBeAccepted(),
+                    ...$candidate,
+                    'can_invite' => ! $declinedIds->contains($candidate['user_id']) && ! $invite?->canBeAccepted(),
                     'invitation' => $invite ? $this->invitationSummary($invite) : null,
                 ];
             })->values();
@@ -80,6 +84,7 @@ final class ActivityGroupFollowUpService
             return [...$this->summary($activity, ActivityGroupFollowUp::INVITE_PARTICIPANTS, $prompt),
                 'should_prompt' => $this->unseen($prompt) && $candidates->contains('can_invite', true),
                 'candidates' => $candidates->all(),
+                'non_member_count' => $activity->settings['non_member_attendance'] ?? null,
                 'send_url' => route('groups.activities.follow-up.invites.store', [$group, $activity]),
             ];
         }

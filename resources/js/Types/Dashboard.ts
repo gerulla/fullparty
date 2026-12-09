@@ -1,5 +1,6 @@
 import type { LocalizedText } from "@/Types/Common"
 import type { NotificationRecord } from "@/Types/Notifications"
+import type { PlayerPlatform } from "@/Types/Settings"
 
 export type DashboardCharacterClassOption = {
 	id: number
@@ -18,6 +19,7 @@ export type DashboardHomeProfile = {
 }
 
 export type DashboardProfile = {
+	platforms: PlayerPlatform[]
 	setup_celebrated: boolean
 	id: number
 	name: string

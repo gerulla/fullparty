@@ -29,12 +29,14 @@ final class ActivitySlotFieldReselectionService
                 throw ValidationException::withMessages(['slot' => __('errors.only_filled_slots_can_be_dragged')]);
             }
 
-            $values = $this->choices->reselectedFields($slot, $slot->assignedCharacter, $selection);
+            $values = isset($selection['phantom_job_id'])
+                ? $this->finalPhantomJob($slot, (int) $selection['phantom_job_id'])
+                : $this->choices->reselectedFields($slot, $slot->assignedCharacter, $selection);
             $changed = false;
             foreach ($values as $key => $value) {
                 $field = $slot->fieldValues->firstWhere('field_key', $key);
                 if ($field->value != $value) {
-                    $field->update(['value' => $value]);
+                    $field->update(['value' => $value, 'tentative_phantom_jobs' => null]);
                     $changed = true;
                 }
             }
@@ -64,5 +66,16 @@ final class ActivitySlotFieldReselectionService
                 }
             }
         });
+    }
+
+    private function finalPhantomJob(ActivitySlot $slot, int $id): array
+    {
+        $field = $slot->fieldValues->first(fn ($field) => $field->source === 'phantom_jobs' && $field->tentative_phantom_jobs);
+        $job = collect($field?->tentative_phantom_jobs)->firstWhere('id', $id);
+        if (! $job || ! in_array($slot->activity->status, [Activity::STATUS_DRAFT, Activity::STATUS_SCHEDULED], true)) {
+            throw ValidationException::withMessages(['phantom_job_id' => __('errors.invalid_tentative_phantom_jobs')]);
+        }
+
+        return [$field->field_key => ['id' => $job['id'], 'name' => $job['name']]];
     }
 }

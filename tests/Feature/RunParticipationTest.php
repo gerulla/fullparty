@@ -103,6 +103,7 @@ it('shows a directly assigned seat in both finder carousels and search results w
 });
 
 it('shows only the authenticated viewer’s application and gives it the same editability as the form', function () {
+    $this->viewer->update(['platforms' => ['pc', 'xbox']]);
     $overview = route('groups.activities.overview', [$this->group, $this->run]);
     $form = route('groups.activities.application', [$this->group, $this->run]);
     $status = $form.'?view=status';
@@ -132,20 +133,19 @@ it('shows only the authenticated viewer’s application and gives it the same ed
             ->where('viewer_participation.placement', null)
             ->missing('viewer_participation.application.notes')->missing('viewer_participation.application.guest_access_token'));
     $this->getJson($selected)->assertOk()->assertJsonPath('application.id', $withdrawn->id)
+        ->assertJsonPath('application.platforms', ['pc', 'xbox'])
         ->assertJsonPath('participationStatus', 'withdrawn')->assertJsonPath('confirmation.can_edit', false);
     $foreign = ActivityApplication::factory()->create(['activity_id' => $this->run->id]);
     $this->getJson($status.'&application_id='.$foreign->id)->assertNotFound();
-    $this->get($status)->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('Groups/Activities/ApplicationConfirmation')->where('application.id', $this->application->id)
-        ->where('confirmation.view', 'status')->where('confirmation.can_edit', true)->where('guestAccessToken', null));
+    $this->get($status)->assertRedirect($overview.'?view=application&application_id='.$this->application->id);
+    $this->get($selected)->assertRedirect($overview.'?view=application&application_id='.$withdrawn->id);
 
     $this->application->update(['status' => ActivityApplication::STATUS_DECLINED]);
     $this->get($overview)->assertInertia(fn (Assert $page) => $page
         ->where('viewer_participation.application.can_edit', false)->where('viewer_participation.application.url', $form));
-    $this->get($form)->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('application.status', 'declined')->where('permissions.can_edit_application', false));
-    $this->get($status)->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('application.status', 'declined')->where('confirmation.can_edit', false)->where('confirmation.show_edit', true));
+    $this->get($form)->assertRedirect($overview.'?view=apply');
+    $this->getJson($status)->assertOk()->assertJsonPath('application.status', 'declined')
+        ->assertJsonPath('confirmation.can_edit', false)->assertJsonPath('confirmation.show_edit', true);
 
     $this->application->update(['status' => ActivityApplication::STATUS_APPROVED]);
     $this->application->answers()->create([
@@ -160,9 +160,8 @@ it('shows only the authenticated viewer’s application and gives it the same ed
         }
         $this->get($overview)->assertInertia(fn (Assert $page) => $page
             ->where('viewer_participation.application.view_url', $status)->where('viewer_participation.application.can_edit', false));
-        $this->get($status)->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('application.id', $this->application->id)->where('confirmation.view', 'status')
-            ->where('confirmation.can_edit', false)->where('confirmation.can_withdraw', false));
+        $this->get($form)->assertRedirect($overview.'?view=apply');
+        $this->get($status)->assertRedirect($overview.'?view=application&application_id='.$this->application->id);
         $this->getJson($status)->assertOk()
             ->assertJsonPath('application.id', $this->application->id)
             ->assertJsonPath('application.answers.experience', 'Practiced through enrage.')
@@ -180,9 +179,10 @@ it('shows only the authenticated viewer’s application and gives it the same ed
         ->where('viewer_participation.application.status', 'withdrawn')
         ->where('viewer_participation.application.view_url', $status)
         ->where('viewer_participation.application.url', null)->where('permissions.can_apply', true));
-    $this->get($form)->assertOk()->assertInertia(fn (Assert $page) => $page->where('application', null));
-    $this->get($status)->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('application.status', 'withdrawn')->where('confirmation.can_edit', false)->where('confirmation.show_edit', false));
+    $this->get($form)->assertRedirect($overview.'?view=apply');
+    $this->getJson($form)->assertOk()->assertJsonPath('application', null);
+    $this->getJson($status)->assertOk()->assertJsonPath('application.status', 'withdrawn')
+        ->assertJsonPath('confirmation.can_edit', false)->assertJsonPath('confirmation.show_edit', false);
 });
 
 it('recognizes a legacy manual bench seat and drops ended or transferred placements', function () {

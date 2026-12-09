@@ -27,11 +27,12 @@ class GroupActivitySlotReselectionController extends Controller
         $selection = $request->validate([
             'expected_slot_state_token' => ['required', 'string'],
             'reselection' => ['required', 'in:slot,unrestricted'],
-            'raid_position' => ['required_without:character_class_id', 'prohibits:character_class_id', 'string', 'max:255'],
-            'character_class_id' => ['required_without:raid_position', 'integer', 'min:1'],
+            'raid_position' => ['required_without_all:character_class_id,phantom_job_id', 'prohibits:character_class_id,phantom_job_id', 'string', 'max:255'],
+            'character_class_id' => ['required_without_all:raid_position,phantom_job_id', 'prohibits:phantom_job_id', 'integer', 'min:1'],
+            'phantom_job_id' => ['sometimes', 'integer', 'min:1'],
         ]);
         $reselection->update($slot, $selection, $request->user());
-        $updated = $serializer->serialize($slot->fresh(['fieldValues', 'assignments', 'assignedCharacter']));
+        $updated = $serializer->serialize($slot->fresh(['fieldValues', 'assignments', 'assignedCharacter']), forEditor: true);
         $patch = ['updated_slots' => [$updated], 'queue_application_sync_ids' => array_values(array_filter([$updated['assignment_application_id']]))];
         $realtime->broadcastPatch($activity, $patch);
 

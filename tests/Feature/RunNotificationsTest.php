@@ -767,8 +767,7 @@ it('stores manually recorded completion progress', function () {
             'furthest_progress_key' => 'boss-4',
             'milestones' => [
                 ['milestone_key' => 'boss-1', 'kills' => 1, 'best_progress_percent' => 100],
-                ['milestone_key' => 'boss-2', 'kills' => 1, 'best_progress_percent' => 100],
-                ['milestone_key' => 'boss-3', 'kills' => 1, 'best_progress_percent' => 100],
+                ['milestone_key' => 'boss-2', 'kills' => null, 'best_progress_percent' => null],
                 ['milestone_key' => 'boss-4', 'kills' => 0, 'best_progress_percent' => 50],
             ],
         ])
@@ -785,8 +784,10 @@ it('stores manually recorded completion progress', function () {
         ->and($milestones)->toHaveCount(4)
         ->and($milestones->get('boss-1')->kills)->toBe(1)
         ->and($milestones->get('boss-1')->best_progress_percent)->toBe('100.00')
-        ->and($milestones->get('boss-2')->best_progress_percent)->toBe('100.00')
-        ->and($milestones->get('boss-3')->best_progress_percent)->toBe('100.00')
+        ->and($milestones->get('boss-2')->kills)->toBe(0)
+        ->and($milestones->get('boss-2')->best_progress_percent)->toBe('0.00')
+        ->and($milestones->get('boss-3')->kills)->toBe(0)
+        ->and($milestones->get('boss-3')->best_progress_percent)->toBe('0.00')
         ->and($milestones->get('boss-4')->best_progress_percent)->toBe('50.00')
         ->and($event->payload['completion']['progress_entry_mode'])->toBe('manual')
         ->and($event->payload['completion']['progress_recorded_by_user_id'])->toBe($owner->id)

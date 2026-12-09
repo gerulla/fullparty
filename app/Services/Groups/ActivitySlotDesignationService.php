@@ -15,6 +15,7 @@ class ActivitySlotDesignationService
 {
     public function __construct(
         private readonly ActivitySlotKind $slotKind,
+        private readonly ActivitySlotStateTokenService $stateTokens,
         private readonly GroupActivityAuditService $activityAuditService,
         private readonly AssignmentNotificationService $assignmentNotificationService,
     ) {}
@@ -73,24 +74,13 @@ class ActivitySlotDesignationService
         ActivitySlot $slot,
         string $designation,
         int $actorUserId,
+        ?string $expectedStateToken = null,
     ): array {
         $activity = $slot->activity;
 
         if (! $activity instanceof Activity) {
             throw ValidationException::withMessages([
                 'slot' => __('errors.slot_activity_missing'),
-            ]);
-        }
-
-        if (! $slot->assigned_character_id) {
-            throw ValidationException::withMessages([
-                'slot' => __('errors.only_assigned_roster_slots_can_be_marked_with_run_designations'),
-            ]);
-        }
-
-        if (! $this->slotKind->isMainRoster($slot)) {
-            throw ValidationException::withMessages([
-                'slot' => __('errors.only_main_roster_slots_can_be_marked_with_run_designations'),
             ]);
         }
 
@@ -110,11 +100,21 @@ class ActivitySlotDesignationService
         $actor = User::query()->find($actorUserId);
 
         /** @var array{updated_slots: array<int, ActivitySlot>, notifications: array<int, array{slot: ActivitySlot, designation: string, assigned: bool}>} $result */
-        $result = DB::transaction(function () use ($slot, $column, $designation, $oppositeColumn, $oppositeDesignation, $actorUserId, $actor) {
+        $result = DB::transaction(function () use ($slot, $column, $designation, $oppositeColumn, $oppositeDesignation, $actorUserId, $actor, $expectedStateToken) {
             $targetSlot = ActivitySlot::query()
                 ->with(['activity.group', 'assignedCharacter', 'fieldValues', 'assignments'])
                 ->lockForUpdate()
                 ->findOrFail($slot->id);
+
+            if ($expectedStateToken !== null) {
+                $this->stateTokens->assertMatches($targetSlot, $expectedStateToken);
+            }
+            if (! $targetSlot->assigned_character_id) {
+                throw ValidationException::withMessages(['slot' => __('errors.only_assigned_roster_slots_can_be_marked_with_run_designations')]);
+            }
+            if (! isset($this->slotKind->designationColumns($targetSlot)[$designation])) {
+                throw ValidationException::withMessages(['slot' => __('errors.slot_designation_unavailable')]);
+            }
 
             $shouldAssignDesignation = ! (bool) $targetSlot->{$column};
 
@@ -211,15 +211,9 @@ class ActivitySlotDesignationService
         foreach ($slots as $slot) {
             $slot->loadMissing(['activity.group', 'assignedCharacter', 'fieldValues', 'assignments']);
 
-            if (
-                $slot->assigned_character_id !== null
-                && $this->slotKind->isMainRoster($slot)
-            ) {
-                continue;
-            }
-
+            $allowedState = $this->slotKind->designationsForAssignee($slot, $slot->designationState());
             $removedDesignations = collect(ActivitySlot::DESIGNATION_COLUMN_MAP)
-                ->filter(fn (string $column) => (bool) $slot->{$column})
+                ->filter(fn (string $column) => $slot->{$column} && ! $allowedState[$column])
                 ->keys()
                 ->values();
 
@@ -227,7 +221,7 @@ class ActivitySlotDesignationService
                 continue;
             }
 
-            $slot->update(ActivitySlot::emptyDesignationState());
+            $slot->update($allowedState);
 
             $updatedSlot = $slot->fresh(['activity.group', 'assignedCharacter', 'fieldValues', 'assignments']);
 

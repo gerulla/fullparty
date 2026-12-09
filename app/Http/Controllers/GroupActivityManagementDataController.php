@@ -79,6 +79,10 @@ class GroupActivityManagementDataController extends Controller
                 'banner_image_url' => $activity->bannerImageUrl(),
                 'notes' => $activity->notes,
                 'status' => $activity->status,
+                'can_manage_series' => $activity->activity_series_id !== null && ! $activity->isArchived()
+                    && $activity->series()->whereNull('stop_from')->exists(),
+                'can_invite_attendees' => $activity->status === Activity::STATUS_COMPLETE
+                    && $activity->group_follow_up_prepared_at !== null && $group->join_mode === Group::JOIN_MODE_INVITE_ONLY,
                 'can_stop_series' => $activity->activity_series_id !== null
                     && $activity->starts_at?->isFuture()
                     && $activity->series()->whereNull('total_occurrences')->exists(),
@@ -132,6 +136,7 @@ class GroupActivityManagementDataController extends Controller
                 'prog_points' => collect($activity->activityTypeVersion?->prog_points ?? [])
                     ->map(fn (array $progPoint) => [
                         'key' => (string) ($progPoint['key'] ?? ''),
+                        'banner_image_url' => $progPoint['banner_image_url'] ?? null,
                         'label' => is_array($progPoint['label'] ?? null)
                             ? $progPoint['label']
                             : ['en' => (string) ($progPoint['key'] ?? '')],
@@ -157,7 +162,7 @@ class GroupActivityManagementDataController extends Controller
                     ])
                     ->values()
                     ->all(),
-                'slots' => $activity->slots->map(fn ($slot) => $slotSerializer->serialize($slot))->values(),
+                'slots' => $activity->slots->map(fn ($slot) => $slotSerializer->serialize($slot, forEditor: true))->values(),
                 'missing_assignments' => $activity->slotAssignments
                     ->where('attendance_status', ActivitySlotAssignment::STATUS_MISSING)
                     ->filter(fn (ActivitySlotAssignment $assignment) => ! $assignment->application

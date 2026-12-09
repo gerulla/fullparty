@@ -2,9 +2,12 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DashboardHomeBanner } from '@/Types/Dashboard'
+import type { PlayerPlatform } from '@/Types/Settings'
+import PlayerPlatformIcons from '@/components/Shared/PlayerPlatformIcons.vue'
 
 const props = defineProps<{
     name: string
+    platforms: PlayerPlatform[]
     avatarUrl: string | null
     backgroundImage: string | null
     description: string | null
@@ -32,7 +35,10 @@ defineExpose({ avatar })
                     <slot name="badge" />
                 </div>
                 <div class="col-span-full row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:pt-4">
-                    <h1 class="text-2xl leading-tight font-bold tracking-tight wrap-anywhere text-highlighted sm:text-3xl">{{ displayName }}</h1>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <h1 class="text-2xl leading-tight font-bold tracking-tight wrap-anywhere text-highlighted sm:text-3xl">{{ displayName }}</h1>
+                        <PlayerPlatformIcons :platforms="platforms" class="sm:text-lg" />
+                    </div>
                     <p v-if="character?.world || character?.datacenter" class="mt-1 text-sm text-muted">
                         {{ [character?.world, character?.datacenter].filter(Boolean).join(' · ') }}
                     </p>

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { BadgeProps } from '@nuxt/ui'
 import type { ActivitySlot } from '@/Types/ActivityRoster'
+import TentativeJobIcon from './TentativeJobIcon.vue'
 import ActivitySlotApplicationMatches from './ActivitySlotApplicationMatches.vue'
 import ActivitySlotCompositionHintBadge from './ActivitySlotCompositionHintBadge.vue'
 
@@ -13,7 +14,7 @@ const props = defineProps<{
     draggable: boolean
     status: { color: BadgeProps['color']; icon: string; label: string }
     fields: { id: number; label: string; value: string; source: string | null }[]
-    jobs: { label: string; icon: string | null }[]
+    jobs: { label: string; icon: string | null; tentative?: boolean }[]
     markers: { key: string; icon: string; label: string; iconClass: string; rotationClass: string }[]
     nameClass: string
 }>()
@@ -46,7 +47,7 @@ function shortFieldLabel(source: string | null, label: string) {
             </UBadge>
         </div>
         <template v-if="slot.assigned_character">
-            <div class="slot-player">
+            <div class="slot-player" :class="{ 'slot-player--tentative': jobs.some(job => job.tentative) }">
                 <div class="relative inline-flex">
                     <UAvatar :src="slot.assigned_character.avatar_url || undefined" :alt="slot.assigned_character.name" size="sm" />
                     <span v-if="leader" role="img" :aria-label="leader.label" :title="leader.label"
@@ -66,7 +67,8 @@ function shortFieldLabel(source: string | null, label: string) {
                 </div>
                 <div v-if="jobs.length" class="slot-jobs flex min-w-0 flex-wrap items-center gap-1">
                     <template v-for="job in jobs" :key="job.label">
-                        <img v-if="job.icon" :src="job.icon" :alt="job.label" :title="job.label" draggable="false" class="size-5 object-contain" />
+                        <TentativeJobIcon v-if="job.tentative" :icon="job.icon" :label="job.label" class="size-7" />
+                        <img v-else-if="job.icon" :src="job.icon" :alt="job.label" :title="job.label" draggable="false" class="object-contain" :class="jobs.some(option => option.tentative) ? 'size-7' : 'size-5'" />
                         <span v-else class="text-xs text-toned">{{ job.label }}</span>
                     </template>
                 </div>
@@ -108,6 +110,10 @@ function shortFieldLabel(source: string | null, label: string) {
 .slot-field dd { margin-inline-start: auto; text-align: end; }
 .short-label, .status-icon { display: none; }
 
+@container (width < 20rem) {
+    .slot-player--tentative { grid-template-columns: auto minmax(0, 1fr); }
+    .slot-player--tentative .slot-jobs { grid-column: 1 / -1; }
+}
 @container (width < 17rem) {
     .full-label, .status-text { @apply sr-only; }
     .short-label { display: inline; }

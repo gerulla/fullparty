@@ -77,7 +77,7 @@ const afterScroll = useDebounceFn(selectSettledPage, 150)
                         <UBadge v-if="item.value === 'notes' && notesCount" :label="String(notesCount)" size="xs" :color="notesColor" variant="soft" class="shrink-0 sm:ms-auto" />
                     </TabsTrigger>
                 </TabsList>
-                <div class="hidden pt-6 text-xs sm:block"><slot name="metadata" /></div>
+                <div v-if="sideRail" class="pt-6 text-xs"><slot name="metadata" /></div>
             </div>
 
             <div ref="pages" class="min-h-0 min-w-0"
@@ -94,6 +94,9 @@ const afterScroll = useDebounceFn(selectSettledPage, 150)
                             <UButton class="hidden sm:inline-flex" icon="i-lucide-x" color="neutral" variant="ghost" :aria-label="t('general.close')" @click="$emit('close')" />
                         </div>
                     </header>
+                    <div v-if="!sideRail && item.value === 'application'" class="mb-5 border-b border-default pb-5 text-xs">
+                        <slot name="metadata" />
+                    </div>
                     <slot :name="item.value" />
                 </TabsContent>
             </div>

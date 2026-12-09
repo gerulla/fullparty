@@ -24,7 +24,7 @@ it('renders the participant homepage separately from the users profile', functio
 });
 
 it('opens an owner-only profile with no featured groups and deferred participation and run history', function () {
-    $user = User::factory()->create(['public_profile' => false]);
+    $user = User::factory()->create(['public_profile' => false, 'platforms' => ['xbox']]);
     $user->homeProfile()->create(['description' => 'Ready for the next run.']);
     $this->actingAs($user)->postJson(route('profile.setup.celebration', $user))
         ->assertExactJson(['completed' => false, 'play' => false]);
@@ -35,6 +35,7 @@ it('opens an owner-only profile with no featured groups and deferred participati
         ->assertInertia(fn (Assert $page) => $page
             ->component('Profile/Show')
             ->where('profile.id', $user->id)
+            ->where('profile.platforms', ['xbox'])
             ->where('profile.home_profile.description', 'Ready for the next run.')
             ->where('featuredGroups', [])
             ->loadDeferredProps('default', fn (Assert $page) => $page
@@ -43,10 +44,11 @@ it('opens an owner-only profile with no featured groups and deferred participati
 });
 
 it('lets guests read public profiles while keeping owner actions behind sign-in and verification', function () {
-    $user = User::factory()->unverified()->create();
+    $user = User::factory()->unverified()->create(['platforms' => ['pc', 'ps5']]);
     $url = route('profile.show', ['user' => $user->id]);
 
     $this->get($url)->assertInertia(fn (Assert $page) => $page->component('Profile/Public')
+        ->where('platforms', ['pc', 'ps5'])
         ->missing('profile')->missing('homeAccountCompletion')->has('achievements')->has('featuredGroups')
         ->loadDeferredProps('default', fn (Assert $page) => $page->has('weeklyParticipation', 14)->where('runHistory.data', [])));
     $this->get(route('profile.groups', $user))->assertRedirect(route('login'));

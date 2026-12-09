@@ -26,20 +26,20 @@ const badgeLabel = (badge: GroupLegacyLeaderboardBadge) => t(`groups.legacy_lead
 const badgeTone = (badge: GroupLegacyLeaderboardBadge) => {
 	if (badge.type === "participation") {
 		return {
-			active: "border-neutral-400/35 bg-neutral-500/12 text-neutral-200",
-			veteran: "border-sky-400/45 bg-sky-500/15 text-sky-200",
-			elite: "border-violet-300/50 bg-violet-500/18 text-violet-100",
-		}[badge.key] ?? "border-neutral-400/35 bg-neutral-500/12 text-neutral-200";
+			active: "border-neutral-400/35 bg-neutral-500/12 text-neutral-800 dark:text-neutral-200",
+			veteran: "border-sky-400/45 bg-sky-500/15 text-sky-800 dark:text-sky-200",
+			elite: "border-violet-300/50 bg-violet-500/18 text-violet-800 dark:text-violet-100",
+		}[badge.key] ?? "border-neutral-400/35 bg-neutral-500/12 text-neutral-800 dark:text-neutral-200";
 	}
 
 	return {
-		bronze: "border-orange-400/45 bg-orange-500/14 text-orange-200",
-		silver: "border-zinc-300/45 bg-zinc-400/14 text-zinc-100",
-		gold: "border-yellow-300/55 bg-yellow-500/16 text-yellow-100",
-		platinum: "border-cyan-200/50 bg-cyan-400/14 text-cyan-100",
-		diamond: "border-blue-300/55 bg-blue-500/16 text-blue-100",
-		legendary: "border-fuchsia-300/55 bg-fuchsia-500/18 text-fuchsia-100",
-	}[badge.key] ?? "border-neutral-400/35 bg-neutral-500/12 text-neutral-200";
+		bronze: "border-orange-400/45 bg-orange-500/14 text-orange-800 dark:text-orange-200",
+		silver: "border-zinc-300/45 bg-zinc-400/14 text-zinc-800 dark:text-zinc-100",
+		gold: "border-yellow-300/55 bg-yellow-500/16 text-yellow-800 dark:text-yellow-100",
+		platinum: "border-cyan-200/50 bg-cyan-400/14 text-cyan-800 dark:text-cyan-100",
+		diamond: "border-blue-300/55 bg-blue-500/16 text-blue-800 dark:text-blue-100",
+		legendary: "border-fuchsia-300/55 bg-fuchsia-500/18 text-fuchsia-800 dark:text-fuchsia-100",
+	}[badge.key] ?? "border-neutral-400/35 bg-neutral-500/12 text-neutral-800 dark:text-neutral-200";
 };
 const entryBadges = (entry: GroupLegacyLeaderboardEntry, type: GroupLegacyLeaderboardBadge["type"]) => (
 	entry.badges.filter((badge) => badge.type === type)
@@ -101,15 +101,15 @@ const boards = computed(() => [
 
 const rankTone = (rank: number) => {
 	if (rank === 1) {
-		return "text-warning";
+		return "text-amber-800 dark:text-amber-300";
 	}
 
 	if (rank === 2) {
-		return "text-info";
+		return "text-sky-800 dark:text-sky-300";
 	}
 
 	if (rank === 3) {
-		return "text-success";
+		return "text-emerald-800 dark:text-emerald-300";
 	}
 
 	return "text-muted";

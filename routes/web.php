@@ -36,6 +36,7 @@ use App\Http\Controllers\GroupActivityCompletionController;
 use App\Http\Controllers\GroupActivityController;
 use App\Http\Controllers\GroupActivityDiscordParticipantController;
 use App\Http\Controllers\GroupActivityDuplicationController;
+use App\Http\Controllers\GroupActivitySeriesController;
 use App\Http\Controllers\GroupActivityFflogsCompletionPreviewController;
 use App\Http\Controllers\GroupActivityFflogsController;
 use App\Http\Controllers\GroupActivityFillInSlotController;
@@ -701,6 +702,7 @@ Route::prefix('{locale?}')
                 Route::get('/activities/{activity}/management-data', [GroupActivityManagementDataController::class, 'show'])->name('groups.dashboard.activities.management-data');
                 Route::get('/activities/{activity}/roster-discord-ids', [GroupActivityRosterDiscordController::class, 'show'])->name('groups.dashboard.activities.roster-discord-ids');
                 Route::delete('/activities/{activity}/management-warnings/{managementWarning}', [GroupActivityManagementWarningController::class, 'destroy'])->name('groups.dashboard.activities.management-warnings.destroy');
+                Route::get('/activities/{activity}/party-finder-info/characters', [GroupActivityPartyFinderInfoController::class, 'characters'])->name('groups.dashboard.activities.party-finder-info.characters');
                 Route::post('/activities/{activity}/party-finder-info', [GroupActivityPartyFinderInfoController::class, 'store'])->name('groups.dashboard.activities.party-finder-info.store');
                 Route::get('/activities/{activity}/export-roster', [GroupActivityRosterExportController::class, 'show'])->name('groups.dashboard.activities.export-roster');
                 Route::get('/activities/{activity}/applicant-queue', [GroupActivityApplicantQueueController::class, 'show'])->name('groups.dashboard.activities.applicant-queue');
@@ -778,11 +780,15 @@ Route::prefix('{locale?}')
                 */
 
                 Route::post('/activities/{activity}/schedule', [GroupActivityController::class, 'schedule'])->name('groups.dashboard.activities.schedule');
+                Route::get('/activities/{activity}/series', [GroupActivitySeriesController::class, 'show'])->name('groups.dashboard.activities.series.show');
+                Route::patch('/activities/{activity}/series', [GroupActivitySeriesController::class, 'update'])
+                    ->middleware('throttle:run.create')->name('groups.dashboard.activities.series.update');
                 Route::post('/activities/{activity}/duplicate', [GroupActivityDuplicationController::class, 'store'])
                     ->middleware('throttle:run.create')
                     ->name('groups.dashboard.activities.duplicate');
                 Route::post('/activities/{activity}/publish-roster', [GroupActivityController::class, 'publishRoster'])->middleware('roster.write')->name('groups.dashboard.activities.publish-roster');
                 Route::post('/activities/{activity}/complete', [GroupActivityCompletionController::class, 'store'])->middleware('roster.write')->name('groups.dashboard.activities.complete');
+                Route::post('/activities/{activity}/complete/attendance', [GroupActivityCompletionController::class, 'confirmAttendance'])->middleware('roster.write')->name('groups.dashboard.activities.complete.attendance');
                 Route::post('/activities/{activity}/cancel', [GroupActivityController::class, 'cancel'])->middleware('roster.write')->name('groups.dashboard.activities.cancel');
             });
 

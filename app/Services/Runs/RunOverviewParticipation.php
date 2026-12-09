@@ -22,14 +22,16 @@ final class RunOverviewParticipation
     public function forViewer(Group $group, Activity $activity, ?int $userId, ?string $guestToken = null, ?GuestAccount $guest = null, ?int $requestedId = null): ?array
     {
         if ($userId === null) {
-            $application = $guest?->applications()->where('activity_id', $activity->id)
-                ->when($requestedId !== null, fn ($query) => $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$requestedId]))
-                ->orderByRaw('CASE WHEN status = ? THEN 1 ELSE 0 END', [ActivityApplication::STATUS_WITHDRAWN])
-                ->latest('id')->first();
-            if (! $application && $guestToken && $activity->allow_guest_applications && ! $activity->isArchived()) {
+            $application = null;
+            if ($guestToken && $activity->allow_guest_applications && ! $activity->isArchived()) {
                 $application = $activity->applications()->whereNull('user_id')->where('guest_access_token', $guestToken)
+                    ->when($requestedId !== null, fn ($query) => $query->whereKey($requestedId))
                     ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)->first();
             }
+            $application ??= $guest?->applications()->where('activity_id', $activity->id)
+                ->when($requestedId !== null, fn ($query) => $query->whereKey($requestedId))
+                ->orderByRaw('CASE WHEN status = ? THEN 1 ELSE 0 END', [ActivityApplication::STATUS_WITHDRAWN])
+                ->latest('id')->first();
             if (! $application) {
                 return null;
             }
@@ -41,7 +43,11 @@ final class RunOverviewParticipation
 
         $application?->loadMissing('selectedCharacter:id,user_id,name,avatar_url,world,datacenter');
 
-        $ownedSlots = $activity->slots->filter(function (ActivitySlot $slot) use ($userId, $application): bool {
+        $slots = $activity->relationLoaded('slots') ? $activity->slots : $activity->slots()
+            ->when($userId === null, fn ($query) => $query->where('assigned_character_id', $application->selected_character_id),
+                fn ($query) => $query->whereHas('assignedCharacter', fn ($character) => $character->where('user_id', $userId)))
+            ->with(['assignedCharacter', 'assignments'])->get();
+        $ownedSlots = $slots->filter(function (ActivitySlot $slot) use ($userId, $application): bool {
             if ($userId === null) {
                 return $this->slotState->resolveActiveAssignment($slot)?->application_id === $application->id
                     && $slot->assigned_character_id === $application->selected_character_id;

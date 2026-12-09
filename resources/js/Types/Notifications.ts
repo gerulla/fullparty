@@ -35,6 +35,12 @@ export type NotificationPageData = {
 	}
 }
 
+export type NotificationHistoryFilters = {
+	q?: string | null
+	status?: 'read' | 'unread' | null
+	category?: string | null
+}
+
 export type SystemNotificationHistoryItem = Pick<
 	NotificationRecord,
 	"id" | "type" | "is_mandatory" | "title_key" | "body_key" | "message_params" | "payload" | "action_url" | "created_at"

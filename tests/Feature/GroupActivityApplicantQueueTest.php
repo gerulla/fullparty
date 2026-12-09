@@ -124,7 +124,7 @@ function createQueueApplication(Activity $activity, CharacterClass $characterCla
 it('returns only pending applications in the applicant queue payload and includes guest applicant data', function () {
     extract(createApplicantQueueActivity());
 
-    $member = User::factory()->create();
+    $member = User::factory()->create(['platforms' => ['steam', 'switch']]);
     createQueueApplication($activity, $characterClass, [
         'user_id' => $member->id,
         'status' => ActivityApplication::STATUS_PENDING,
@@ -157,8 +157,9 @@ it('returns only pending applications in the applicant queue payload and include
         ->assertJsonPath('pending_application_count', 2)
         ->assertJsonCount(2, 'applications');
 
-    $guestQueueItem = collect($response->json('applications'))
-        ->firstWhere('id', $guestApplication->id);
+    $applications = collect($response->json('applications'));
+    expect($applications->firstWhere('user.id', $member->id)['user']['platforms'])->toBe(['steam', 'switch']);
+    $guestQueueItem = $applications->firstWhere('id', $guestApplication->id);
 
     expect($guestQueueItem)->not->toBeNull();
     expect($guestQueueItem['is_guest'])->toBeTrue();

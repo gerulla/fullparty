@@ -32,7 +32,7 @@ class GroupActivityFillInSlotController extends Controller
             $activity,
             $validated['filled_group_key'] ?? null,
         );
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
 
         $activityManagementRealtimeService->broadcastPatch($activity, [
             'updated_slots' => [$serializedSlot],
@@ -65,7 +65,7 @@ class GroupActivityFillInSlotController extends Controller
             $slot,
             $validated['filled_group_key'] ?? null,
         );
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
 
         $activityManagementRealtimeService->broadcastPatch($activity, [
             'updated_slots' => [$serializedSlot],

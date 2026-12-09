@@ -119,7 +119,7 @@ const submit = () => {
 		:title="t('groups.activities.management.duplicate.title')"
 		:description="t('groups.activities.management.duplicate.description')"
 		:dismissible="!pending"
-		:ui="{ content: 'sm:max-w-2xl rounded-sm' }"
+		:ui="{ content: 'sm:max-w-2xl rounded-sm dark:[--ui-primary:var(--color-brand-400)]' }"
 		@update:open="emit('update:open', $event)"
 	>
 		<template #body>
@@ -142,7 +142,7 @@ const submit = () => {
 						:label="t('groups.activities.management.duplicate.date')"
 						required
 					>
-						<UPopover v-model:open="dateCalendarOpen">
+						<UPopover v-model:open="dateCalendarOpen" :ui="{ content: 'dark:[--ui-primary:var(--color-brand-400)]' }">
 							<UButton
 								color="neutral"
 								variant="outline"
@@ -153,11 +153,11 @@ const submit = () => {
 							/>
 
 							<template #content>
-								<div class="border border-default bg-neutral-950 p-3">
+								<div class="bg-default p-3">
 									<UCalendar
 										:model-value="selectedDate"
-									:min-value="today(zone)"
-									:locale="locale"
+										:min-value="today(zone)"
+										:locale="locale"
 										:week-starts-on="1"
 										:year-controls="false"
 										:prevent-deselect="true"

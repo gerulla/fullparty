@@ -147,7 +147,7 @@ const sheetUi = computed(() => ({
             <div v-if="picker" class="assignment-pane" :class="{ 'assignment-pane--next': !inPicker, 'assignment-pane--holster': picker.kind === 'holster', 'touch-pan-y touch-pinch-zoom': bottom }" :inert="!inPicker" :aria-hidden="!inPicker || undefined">
                 <HolsterPickerContent v-if="picker.kind === 'holster'" :key="visit" class="assignment-picker" embedded
                     :planner="picker.planner" :multiple="picker.field.multiple" :disabled="picker.field.disabled" @close="backToAssignment" />
-                <RosterAssignmentPicker v-else :key="visit" v-bind="picker.field" @update:model-value="choose" />
+                <RosterAssignmentPicker v-else-if="inPicker || !picker.field.allowTentative" :key="visit" v-bind="picker.field" @update:model-value="choose" />
             </div>
         </template>
         <template #footer>

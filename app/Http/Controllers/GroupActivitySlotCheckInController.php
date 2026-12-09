@@ -61,7 +61,7 @@ class GroupActivitySlotCheckInController extends Controller
             ],
         );
 
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
         $activityManagementRealtimeService->broadcastPatch($activity, [
             'updated_slots' => [$serializedSlot],
         ]);
@@ -116,7 +116,7 @@ class GroupActivitySlotCheckInController extends Controller
             ],
         );
 
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
         $activityManagementRealtimeService->broadcastPatch($activity, [
             'updated_slots' => [$serializedSlot],
         ]);
@@ -175,7 +175,7 @@ class GroupActivitySlotCheckInController extends Controller
             auth()->user(),
         );
 
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
         $activityManagementRealtimeService->broadcastPatch($activity, [
             'updated_slots' => [$serializedSlot],
         ]);
@@ -228,7 +228,7 @@ class GroupActivitySlotCheckInController extends Controller
         }
 
         $serializedSlots = $slots
-            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot))
+            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot, forEditor: true))
             ->values()
             ->all();
 

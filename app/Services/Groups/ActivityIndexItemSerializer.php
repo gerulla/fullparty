@@ -36,6 +36,7 @@ final class ActivityIndexItemSerializer
                 'id' => $activity->group->id,
                 'name' => $activity->group->name,
                 'slug' => $activity->group->slug,
+                'href' => $activity->group->profileUrlFor($viewerUserId),
                 'profile_picture_url' => $activity->group->profile_picture_url,
                 'discord_invite_url' => $activity->group->discord_invite_url,
                 'group_type' => $activity->group->group_type,

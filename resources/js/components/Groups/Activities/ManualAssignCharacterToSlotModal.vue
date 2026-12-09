@@ -16,6 +16,7 @@ import { availableHolsterPairs, holsterPairKey } from '@/utils/holsterPlanner';
 
 const props = defineProps<{
 	open: boolean
+	allowTentativeJobs?: boolean
 	slideover?: boolean
 	slot: ActivitySlot | null
 	characters: ManualAssignmentCharacter[]
@@ -249,7 +250,14 @@ watch(
 				continue
 			}
 
-			const currentSlotValue = props.slot.field_values.find((fieldValue) => fieldValue.field_key === field.key)?.value
+			const savedField = props.slot.field_values.find(fieldValue => fieldValue.field_key === field.key)
+            if (props.allowTentativeJobs && savedField?.tentative_phantom_jobs?.length
+                && props.slot.assigned_character_id === selectedCharacterId.value) {
+                const keys = savedField.tentative_phantom_jobs.map(job => String(job.id))
+                defaults[field.key] = keys.filter(key => compatibleOptions.some(option => option.value === key))
+                continue
+            }
+            const currentSlotValue = savedField?.value
 			const normalizedCurrentValue = normalizeCurrentSlotValue(currentSlotValue, compatibleOptions)
 
 			if (field.type === "multi_select") {
@@ -360,6 +368,7 @@ const submit = () => {
             :title="t('general.error')" :description="t('groups.activities.management.manual_assignment.incompatible_fields')" />
         <div v-else-if="targetFieldDefinitions.length" :class="slideover ? 'divide-y divide-default border-y border-default' : 'space-y-4'">
             <RosterAssignmentField v-for="field in targetFieldDefinitions" :key="field.key" :slideover="slideover"
+                :allow-tentative="allowTentativeJobs && field.source === 'phantom_jobs' && field.type === 'single_select'"
                 :label="localizedTextValue(field.label, field.key)" :source="assignmentPickerSource(field)" :items="compatibleOptionsByField[field.key]"
                 :model-value="selections[field.key]" :multiple="field.type === 'multi_select'" :disabled="isSubmitting"
                 @update:model-value="value => updateFieldSelection(field.key, value)">

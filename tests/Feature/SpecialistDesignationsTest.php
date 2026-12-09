@@ -104,6 +104,27 @@ it('does not allow specialist marks on empty bench or fill-in slots', function (
     ($this->toggle)('trapper')->assertUnprocessable()->assertJsonValidationErrors('slot');
 })->with([['roster', false], ['bench', true], ['fill_in', true]]);
 
+it('allows an assigned fill-in to be marked and unmarked as party lead', function () {
+    $this->slot->update(['slot_kind' => 'fill_in']);
+    ($this->toggle)('host')->assertUnprocessable()->assertJsonValidationErrors('slot');
+    ($this->toggle)('raid_leader')->assertOk()->assertJsonPath('slot.is_raid_leader', true)
+        ->assertJsonPath('slot.available_designations', ['raid_leader']);
+    app(ActivitySlotDesignationService::class)->clearInvalidDesignations([$this->slot->fresh()], $this->owner);
+    expect($this->slot->fresh()->is_raid_leader)->toBeTrue();
+    ($this->toggle)('raid_leader')->assertOk()->assertJsonPath('slot.is_raid_leader', false);
+
+    ($this->toggle)('raid_leader')->assertOk();
+    $target = $this->activity->slots()->whereKeyNot($this->slot->id)->firstOrFail();
+    $this->postJson(route('groups.dashboard.activities.slot-swaps.store', [$this->group, $this->activity]), [
+        'source_slot_id' => $this->slot->id, 'target_slot_id' => $target->id,
+        'expected_source_slot_state_token' => activity_slot_state_token($this->slot->fresh()),
+        'expected_target_slot_state_token' => activity_slot_state_token($target),
+    ])->assertOk();
+    expect($target->fresh()->is_raid_leader)->toBeTrue()
+        ->and($this->slot->fresh()->is_raid_leader)->toBeFalse();
+    ($this->toggle)('raid_leader')->assertUnprocessable()->assertJsonValidationErrors('slot');
+});
+
 it('does not allow darter marks on empty bench or fill-in slots', function ($kind, $occupied) {
     $this->type->update(['slug' => 'the-baldesion-arsenal']);
     $this->slot->update(['slot_kind' => $kind, 'assigned_character_id' => $occupied ? $this->character->id : null]);

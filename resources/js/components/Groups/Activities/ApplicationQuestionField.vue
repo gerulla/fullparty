@@ -155,6 +155,9 @@ const booleanValue = computed({
 			size="lg"
 			class="w-full"
 			type="number"
+			:min="question.integer_range?.[0]"
+			:max="question.integer_range?.[1]"
+			:placeholder="question.integer_range?.join('–')"
 			:disabled="disabled"
 		/>
 

@@ -303,6 +303,44 @@ it('keeps only the chosen number of future runs open in a fixed series', functio
         ->and($runs[3]->fresh()->status)->toBe(Activity::STATUS_DRAFT);
 })->with(['daily automatic scheduling' => true, 'manual scheduling' => false]);
 
+it('resizes a recurring calendar, cancels excess runs and stops further scheduling', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-01', 'UTC'));
+    $group = Group::factory()->create();
+    $owner = $group->owner;
+    $this->actingAs($owner)->post(route('groups.dashboard.activities.store', $group), [
+        'activity_type_id' => createCrudActivityType($owner)->id, 'status' => 'scheduled',
+        'starts_at' => '2027-01-02T18:00', 'frequency' => 'weekly', 'recurrence_timezone' => 'UTC',
+        'recurrence' => 'ongoing', 'scheduled_ahead' => 4, 'auto_schedule' => true,
+    ])->assertSessionHasNoErrors();
+
+    $runs = $group->activities()->orderBy('occurrence_number')->get();
+    $this->travelTo($runs[0]->starts_at->toImmutable()->addHour());
+    $url = route('groups.dashboard.activities.series.show', [$group, $runs[1]]);
+    $member = User::factory()->create();
+    $group->memberships()->create(['user_id' => $member->id, 'role' => 'member']);
+    $this->actingAs($member)->patchJson($url, [])->assertForbidden();
+    $this->actingAs($owner);
+    $options = $this->getJson($url)->assertOk()->assertJsonPath('future_count', 7)->json();
+    $application = ActivityApplication::factory()->create(['activity_id' => $runs[3]->id]);
+    $changes = ['revision' => $options['revision'], 'mode' => 'count', 'remaining' => 2, 'scheduled_ahead' => 1, 'auto_schedule' => false];
+    $this->patchJson($url, $changes)->assertOk();
+    $this->patchJson($url, $changes)->assertConflict();
+    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_CANCELLED)
+        ->and($runs[0]->fresh()->status)->toBe(Activity::STATUS_SCHEDULED)
+        ->and($group->activities()->where('status', Activity::STATUS_CANCELLED)->count())->toBe(5);
+
+    $options = $this->getJson($url)->assertJsonPath('remaining', 2)->json();
+    $this->patchJson($url, [...$changes, 'revision' => $options['revision'], 'remaining' => 5, 'scheduled_ahead' => 3])->assertOk();
+    expect($group->activities()->where('occurrence_number', '>', 8)->count())->toBe(3)
+        ->and($group->activities()->where('starts_at', '>', now())->where('status', Activity::STATUS_SCHEDULED)->count())->toBe(3);
+
+    $options = $this->getJson($url)->assertJsonPath('remaining', 5)->json();
+    $this->patchJson($url, ['revision' => $options['revision'], 'mode' => 'stop'])->assertOk();
+    $this->artisan('runs:extend-recurring-schedules')->assertSuccessful();
+    expect($group->activities()->where('starts_at', '>', now())->whereNotIn('status', Activity::ARCHIVED_STATUSES)->exists())->toBeFalse()
+        ->and($runs[0]->fresh()->status)->toBe(Activity::STATUS_SCHEDULED);
+});
+
 it('defaults activity discovery metadata from the group and activity type version', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([

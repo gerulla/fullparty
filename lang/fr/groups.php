@@ -2,6 +2,11 @@
 
 return [
     'activities' => [
+        'bozjan_suns' => [
+            'suns_of_fortitude' => 'Comètes de l’égide (PV)',
+            'suns_of_valor' => 'Comètes de la furie (dégâts)',
+            'suns_of_succor' => 'Comètes du salut (puissance des soins)',
+        ],
         'management' => [
             'messages' => [
                 'application_cancelled_assignment' => 'Cette candidature a été annulée et retirée de la file.',

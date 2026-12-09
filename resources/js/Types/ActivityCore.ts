@@ -42,6 +42,7 @@ export interface ActivityIndexItem {
 		id: number
 		name: string
 		slug: string
+		href: string | null
 		profile_picture_url: string | null
 		discord_invite_url: string | null
 		group_type: string | null

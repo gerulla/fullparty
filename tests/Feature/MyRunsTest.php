@@ -103,6 +103,7 @@ it('renders the personal calendar with the hosting group and its management perm
             ->has('activities', 1)
             ->where('activities.0.id', $run->id)
             ->where('activities.0.group.slug', $group->slug)
+            ->where('activities.0.group.href', route('groups.dashboard', $group, false))
             ->where('activities.0.group.can_manage_activities', true)
             ->where('group_dashboard', null));
 });

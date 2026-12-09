@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ActivityApplicationCharacterOption, ActivityApplicationRecord, ApplicationQuestion, GuestCharacterSearchResult, GuestWorldOption, RememberedApplicationDefaults } from "@/Types/ActivityApplications";
+import type { ActivityApplicationCharacterOption, ActivityApplicationRecord, ApplicationQuestion, GuestCharacterSearchResult, GuestWorldOption, RememberedApplicationDefaults, RunApplicationSubmission } from "@/Types/ActivityApplications";
 import { computed, ref } from "vue";
 import axios from "axios";
 import { router, useForm } from "@inertiajs/vue3";
@@ -35,6 +35,7 @@ const emit = defineEmits<{
 	withdraw: []
 	saving: [value: boolean]
 	editFinished: [saved: boolean]
+	submitted: [result: RunApplicationSubmission]
 }>();
 
 const { t } = useI18n();
@@ -165,25 +166,31 @@ const submit = async () => {
 	};
 
 	const url = route(targetRoute, routeParams);
-	if (props.embedded && props.application) {
+	if (props.embedded) {
 		form.processing = true;
 		form.clearErrors();
 		emit('saving', true);
 		try {
-			const response = await axios.put(url, { ...payload, application_id: props.application.id }, {
-				headers: { Accept: 'application/json' },
-			});
-			emit('editFinished', response.data?.updated === true);
+			const config = { headers: { Accept: 'application/json' } };
+			if (props.application) {
+				const response = await axios.put(url, { ...payload, application_id: props.application.id }, config);
+				emit('editFinished', response.data?.updated === true);
+			} else {
+				const response = await axios.post<RunApplicationSubmission>(url, payload, config);
+				emit('submitted', response.data);
+			}
 		} catch (error) {
+			const title = t(props.application ? 'groups.activities.application.form.update_failed' : 'groups.activities.application.form.submit_failed');
 			if (axios.isAxiosError(error) && error.response?.status === 422) {
 				const { errors, message } = error.response.data;
 				const fieldErrors = Object.fromEntries(Object.entries(errors ?? {}).map(([key, messages]) =>
 					[key, Array.isArray(messages) ? messages[0] : messages]));
 				form.setError(fieldErrors);
-				toast.add({ color: 'error', title: t('groups.activities.application.form.update_failed'),
-					description: Object.values(fieldErrors)[0] || message });
-			} else {
+				toast.add({ color: 'error', title, description: Object.values(fieldErrors)[0] || message });
+			} else if (props.application) {
 				emit('editFinished', false);
+			} else {
+				toast.add({ color: 'error', title, description: axios.isAxiosError(error) ? error.response?.data?.message : undefined });
 			}
 		} finally {
 			form.processing = false;

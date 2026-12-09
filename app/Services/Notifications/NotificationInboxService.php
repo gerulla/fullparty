@@ -8,16 +8,29 @@ use App\Models\User;
 use App\Support\Notifications\NotificationPreferenceChannel;
 use DateTimeInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class NotificationInboxService
 {
-    public function paginate(User $user, int $page = 1, int $perPage = 50): array
+    public function paginate(User $user, int $page = 1, int $perPage = 50, array $filters = []): array
     {
         $baseQuery = $this->combinedQuery($user);
+        if ($category = $filters['category'] ?? null) {
+            $baseQuery->where('category', $category);
+        }
+        match ($filters['status'] ?? null) {
+            'read' => $baseQuery->whereNotNull('read_at'),
+            'unread' => $baseQuery->whereNull('read_at'),
+            default => null,
+        };
+        if (($search = trim($filters['q'] ?? '')) !== '') {
+            $this->search($baseQuery, $search);
+        }
         $total = (clone $baseQuery)->count();
 
         $items = (clone $baseQuery)
@@ -182,7 +195,36 @@ class NotificationInboxService
         ];
     }
 
-    private function combinedQuery(User $user)
+    private function search(Builder $query, string $search): void
+    {
+        $catalog = Arr::dot([
+            'notifications' => __('notifications'),
+            'group_invitations' => __('group_invitations'),
+        ]);
+        $templates = array_map(fn (string $line) => mb_strtolower(preg_replace('/:\w+/u', '', $line)), $catalog);
+        $terms = array_unique(preg_split('/\s+/u', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY));
+        // Search decoded values: SQLite can store non-ASCII names as JSON escapes.
+        $values = $query->getConnection()->getDriverName() === 'pgsql'
+            ? "jsonb_each_text(CASE WHEN jsonb_typeof(CAST(notifications.message_params AS jsonb)) = 'object' THEN CAST(notifications.message_params AS jsonb) ELSE '{}'::jsonb END)"
+            : 'json_each(notifications.message_params)';
+
+        foreach ($terms as $term) {
+            $keys = [];
+            foreach ($templates as $key => $template) {
+                if (str_contains($template, $term)) {
+                    $keys[] = $key;
+                }
+            }
+            $pattern = '%'.strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $query->where(function (Builder $match) use ($keys, $pattern, $values) {
+                $match->whereIn('title_key', $keys)->orWhereIn('body_key', $keys)
+                    ->orWhereExists(fn (Builder $params) => $params->selectRaw('1')->fromRaw($values.' AS params')
+                        ->whereRaw("LOWER(CAST(params.value AS TEXT)) LIKE ? ESCAPE '!'", [$pattern]));
+            });
+        }
+    }
+
+    private function combinedQuery(User $user): Builder
     {
         $userNotifications = DB::table('user_notifications')
             ->join('notification_events as events', 'events.id', '=', 'user_notifications.notification_event_id')
@@ -240,7 +282,9 @@ class NotificationInboxService
 
         return DB::query()
             ->fromSub($userNotifications->unionAll($broadcasts), 'notifications')
-            ->orderByDesc('created_at');
+            ->orderByDesc('created_at')
+            ->orderBy('source_type')
+            ->orderByDesc('source_id');
     }
 
     /**

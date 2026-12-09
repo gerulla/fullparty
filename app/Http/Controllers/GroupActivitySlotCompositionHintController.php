@@ -48,7 +48,7 @@ class GroupActivitySlotCompositionHintController extends Controller
         $compositionHints = $this->validatedCompositionHints($validated['composition_hints']);
         $slot = $compositionHintService->replaceSlotHints($activity, $slot, $compositionHints);
 
-        $serialized = $slotSerializer->serialize($slot);
+        $serialized = $slotSerializer->serialize($slot, forEditor: true);
         $activityManagementRealtimeService->broadcastPatch($activity, [
             'updated_slot_composition_hints' => [[
                 'slot_id' => $slot->id,

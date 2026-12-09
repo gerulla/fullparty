@@ -25,6 +25,7 @@ class ActivityCompletionService
         private readonly ParticipationVerification $verification,
         private readonly GroupActivityAuditService $activityAuditService,
         private readonly RunNotificationService $runNotificationService,
+        private readonly ActivitySlotAttendanceService $attendance,
     ) {}
 
     /**
@@ -53,6 +54,11 @@ class ActivityCompletionService
                 return;
             }
             abort_unless($current->canBeCompleted(), 403);
+            if (($payload['attendance_reviewed'] ?? false) && $this->attendance->unconfirmedRoster($current)->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'attendance' => __('groups.activities.management.complete_activity_modal.attendance.changed'),
+                ]);
+            }
 
             $changes = $this->recordCompletion($current, $payload, $actor->id);
             $completed = $current->fresh(['group', 'applications.user', 'applications.selectedCharacter']);
@@ -69,10 +75,10 @@ class ActivityCompletionService
     {
         $activity->loadMissing(['activityTypeVersion', 'progressMilestones']);
 
-        $hasMilestones = $activity->progressMilestones->isNotEmpty();
+        $milestones = $this->completionMilestones($activity);
         $supportsFflogs = $this->supportsFflogsCompletion($activity->activityTypeVersion);
 
-        if (! $hasMilestones) {
+        if ($milestones->isEmpty()) {
             return DB::transaction(function () use ($activity, $payload, $recordedByUserId) {
                 $previousStatus = $activity->status;
                 $previousProgressNotes = $activity->progress_notes;
@@ -129,7 +135,7 @@ class ActivityCompletionService
 
         $normalizedMilestones = $this->normalizeMilestonePayload(
             $payload['milestones'] ?? [],
-            $activity->progressMilestones
+            $milestones
         );
 
         $furthestProgressKey = $this->normalizeFurthestProgressKey(
@@ -142,6 +148,7 @@ class ActivityCompletionService
             $entryMode,
             $payload,
             $normalizedMilestones,
+            $milestones,
             $furthestProgressKey,
             $recordedByUserId,
         ) {
@@ -151,18 +158,19 @@ class ActivityCompletionService
             $previousProgressNotes = $activity->progress_notes;
             $previousFurthestProgressKey = $activity->furthest_progress_key;
 
-            foreach ($activity->progressMilestones as $milestone) {
+            foreach ($milestones as $index => $milestone) {
                 $values = $normalizedMilestones->get($milestone->milestone_key, [
                     'kills' => 0,
-                    'best_progress_percent' => null,
+                    'best_progress_percent' => 0,
                 ]);
 
-                $milestone->update([
+                $milestone->fill([
+                    'sort_order' => $index + 1,
                     'kills' => $values['kills'],
                     'best_progress_percent' => $values['best_progress_percent'],
                     'source' => $entryMode,
                     'notes' => null,
-                ]);
+                ])->save();
             }
 
             $activity->update([
@@ -171,7 +179,7 @@ class ActivityCompletionService
                 'progress_link_url' => blank($payload['progress_link_url'] ?? null) ? null : $payload['progress_link_url'],
                 'progress_notes' => blank($payload['progress_notes'] ?? null) ? null : $payload['progress_notes'],
                 'furthest_progress_key' => $furthestProgressKey,
-                'furthest_progress_percent' => $this->resolveFurthestProgressPercent($activity->progressMilestones, $furthestProgressKey),
+                'furthest_progress_percent' => $this->resolveFurthestProgressPercent($milestones, $furthestProgressKey),
                 'is_completed' => true,
                 'completed_at' => now(),
                 'progress_recorded_by_user_id' => $recordedByUserId,
@@ -208,6 +216,28 @@ class ActivityCompletionService
         });
     }
 
+    /** @return Collection<int, ActivityProgressMilestone> */
+    private function completionMilestones(Activity $activity): Collection
+    {
+        $existing = $activity->progressMilestones->keyBy('milestone_key');
+        $ordered = collect();
+
+        foreach ($activity->activityTypeVersion?->prog_points ?? [] as $point) {
+            $key = (string) ($point['key'] ?? '');
+            if ($key === '' || $ordered->has($key)) {
+                continue;
+            }
+
+            // Some points, such as Bridges, have no encounter milestone when the run is created.
+            $ordered->put($key, $existing->pull($key) ?? $activity->progressMilestones()->make([
+                'milestone_key' => $key,
+                'milestone_label' => is_array($point['label'] ?? null) ? $point['label'] : ['en' => $key],
+            ]));
+        }
+
+        return $ordered->union($existing)->values();
+    }
+
     public function supportsFflogsCompletion(?ActivityTypeVersion $activityTypeVersion): bool
     {
         if ((int) ($activityTypeVersion?->fflogs_zone_id ?? 0) <= 0) {
@@ -220,7 +250,7 @@ class ActivityCompletionService
 
     /**
      * @param  Collection<int, ActivityProgressMilestone>  $activityMilestones
-     * @return Collection<string, array{milestone_key: string, kills: int, best_progress_percent: float|null}>
+     * @return Collection<string, array{milestone_key: string, kills: int, best_progress_percent: float}>
      */
     private function normalizeMilestonePayload(mixed $milestones, Collection $activityMilestones): Collection
     {
@@ -254,9 +284,7 @@ class ActivityCompletionService
                 }
 
                 $kills = max(0, (int) ($entry['kills'] ?? 0));
-                $bestProgressPercent = blank($entry['best_progress_percent'] ?? null)
-                    ? null
-                    : round(min(100, max(0, (float) $entry['best_progress_percent'])), 2);
+                $bestProgressPercent = round(min(100, max(0, (float) ($entry['best_progress_percent'] ?? 0))), 2);
 
                 return [
                     $milestoneKey => [

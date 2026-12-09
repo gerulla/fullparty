@@ -10,6 +10,17 @@
         "just_now": "Gerade eben"
     },
     "page": {
+        "search": "Benachrichtigungen durchsuchen",
+        "all_categories": "Alle Kategorien",
+        "category": "Kategorie",
+        "read_status": "Lesestatus",
+        "all": "Alle",
+        "read": "Gelesen",
+        "unread": "Ungelesen",
+        "matches": "Passende Benachrichtigungen · {count}",
+        "no_matches": "Keine passenden Benachrichtigungen",
+        "clear_filters": "Filter zurücksetzen",
+        "load_error": "Benachrichtigungen konnten nicht geladen werden. Versuche es erneut.",
         "title": "Benachrichtigungen",
         "subtitle": "Behalte Konto-, Run- und Gruppen-Updates vom neuesten bis zum ältesten im Blick.",
         "empty_title": "Noch keine Benachrichtigungen",

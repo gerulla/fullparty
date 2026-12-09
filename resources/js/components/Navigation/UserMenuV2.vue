@@ -18,7 +18,7 @@ const user = computed(() => page.props.auth?.user)
 const guestName = computed(() => page.props.guestAccount as string | null)
 const adminMenuItems = useAdminMenuItems()
 const { t } = useI18n();
-const { isDark, toggleAppearance } = useAppearance()
+const { isDark, isAppearanceLocked, toggleAppearance } = useAppearance()
 const { currentLocale, localeOptions, updateLocale } = usePersistentLocale()
 const { timeDisplayMode, isSaving, updateMode } = useTimeDisplayPreference()
 const logoutRedirect = () => {
@@ -37,6 +37,7 @@ const preferences = computed<DropdownMenuItem[]>(() => [
     {
         label: t(`navigation.topbar.appearance.${isDark.value ? 'light' : 'dark'}`),
         icon: isDark.value ? 'i-lucide-sun' : 'i-lucide-moon',
+        disabled: isAppearanceLocked.value,
         onSelect(event) {
             event.preventDefault()
             toggleAppearance()

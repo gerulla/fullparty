@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
 import type { ActivityOverviewPermissions, AttendeeActivity, PublicGroupSummary, RunOverviewViewerParticipation } from '@/Types/ActivityAttendee'
@@ -31,6 +32,7 @@ const props = withDefaults(defineProps<{
 }>(), { hasSelfAssignmentCharacters: false })
 const emit = defineEmits<{ 'show-roster': [] }>()
 const { t, locale } = useI18n()
+const page = usePage()
 const { formatDateTime, formatTimeWithMode, timeDisplayLabel } = useDateTimeFormat()
 const now = useMinuteTicker()
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -81,9 +83,13 @@ const archived = computed(() => isArchivedActivityStatus(props.activity.status))
 const showViewApplication = computed(() => Boolean(application.value?.view_url))
 const applicationsOpen = computed(() => props.activity.needs_application && canAcceptActivityApplications(props.activity.status)
     && (!start.value || start.value.getTime() > now.value))
+const applyRequested = computed(() => new URLSearchParams(page.url.split('?')[1]?.split('#')[0] ?? '').get('view') === 'apply')
+const reapplying = computed(() => applyRequested.value && application.value?.status === 'withdrawn' && !placement.value)
 const canApply = computed(() => applicationsOpen.value && (props.previewState !== 'live' || props.permissions.can_apply || props.permissions.can_apply_as_guest)
-    && !hasParticipation.value)
+    && (!hasParticipation.value || reapplying.value))
 const loginRequired = computed(() => props.previewState === 'live' && props.permissions.requires_login && !archived.value && (!props.activity.needs_application || applicationsOpen.value))
+const showApplicationForm = computed(() => canApply.value
+    || (applyRequested.value && applicationsOpen.value && loginRequired.value && !hasParticipation.value))
 const showApplicationCount = computed(() => !hasParticipation.value && props.activity.needs_application && (canApply.value || loginRequired.value))
 const needsCharacter = computed(() => !props.activity.needs_application && props.permissions.can_self_assign && !archived.value
     && !props.hasSelfAssignmentCharacters && !placement.value)
@@ -188,10 +194,8 @@ const badge = computed(() => {
             :description="t('groups.activities.overview.self_signup.alerts.no_characters_description')" />
 
         <div v-if="showViewApplication || canApply || loginRequired || chooseSlot" class="mt-4 grid gap-2">
-            <RunApplicationSlideover v-if="canApply" :group-slug="group.slug" :activity-id="activity.id"
-                :secret-key="secretKey" :disabled="previewing" />
-            <RunApplicationSlideover v-else-if="showViewApplication" :group-slug="group.slug" :activity-id="activity.id"
-                :secret-key="secretKey" :view-url="application?.view_url"
+            <RunApplicationSlideover v-if="showApplicationForm || showViewApplication" :group-slug="group.slug" :activity-id="activity.id"
+                :secret-key="secretKey" :view-url="showApplicationForm ? null : application?.view_url"
                 :guest-access-token="application?.guest_access_token"
                 :disabled="previewing" />
             <UButton v-else-if="loginRequired" :to="route('login')" color="primary" block size="lg" icon="i-lucide-log-in" class="min-h-11 rounded-lg" :label="t('auth.login')" />

@@ -2,6 +2,11 @@
 
 return [
     'activities' => [
+        'bozjan_suns' => [
+            'suns_of_fortitude' => 'Suns of Fortitude (HP)',
+            'suns_of_valor' => 'Suns of Valor (Damage)',
+            'suns_of_succor' => 'Suns of Succor (Healing Potency)',
+        ],
         'management' => [
             'messages' => [
                 'application_cancelled_assignment' => 'This application was cancelled and has been removed from the queue.',

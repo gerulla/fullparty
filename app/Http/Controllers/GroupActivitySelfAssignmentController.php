@@ -203,9 +203,7 @@ class GroupActivitySelfAssignmentController extends Controller
             ]);
 
             foreach ($slot->fieldValues as $fieldValue) {
-                $fieldValue->update([
-                    'value' => null,
-                ]);
+                $fieldValue->clearSelection();
             }
 
             $attendanceService->endActiveAssignment($activity, $slotCharacterId);

@@ -69,6 +69,7 @@ class GroupActivitySlotAssignmentController extends Controller
         }
 
         $fieldDefinitions = collect($fieldDefinitionBuilder->build($activity->activityTypeVersion, $group->id))
+            ->map(fn (array $definition) => $definition + ['allows_tentative_jobs' => true])
             ->keyBy(fn (array $definition) => (string) $definition['key'])
             ->all();
 
@@ -198,11 +199,11 @@ class GroupActivitySlotAssignmentController extends Controller
         }
 
         $slot->load(['assignedCharacter', 'fieldValues', 'assignments']);
-        $updatedSlots = [$slotSerializer->serialize($slot)];
+        $updatedSlots = [$slotSerializer->serialize($slot, forEditor: true)];
 
         if ($sourceSlot) {
             $sourceSlot->load(['assignedCharacter', 'fieldValues', 'assignments']);
-            $updatedSlots[] = $slotSerializer->serialize($sourceSlot);
+            $updatedSlots[] = $slotSerializer->serialize($sourceSlot, forEditor: true);
         }
 
         if ($applicationReviewCleanup['updated_slots'] !== []) {
@@ -250,7 +251,7 @@ class GroupActivitySlotAssignmentController extends Controller
         ]);
 
         return response()->json([
-            'slot' => $slotSerializer->serialize($slot),
+            'slot' => $slotSerializer->serialize($slot, forEditor: true),
             'slots' => $updatedSlots,
             'removed_slot_ids' => array_values(array_unique($removedSlotIds)),
             'pending_application_count' => $pendingApplicationCount,

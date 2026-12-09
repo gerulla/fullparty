@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'invalid_tentative_phantom_jobs' => 'Choose up to three available Phantom Jobs for an unpublished Forked Tower roster.',
+    'resolve_tentative_phantom_jobs' => 'Choose one final Phantom Job for every tentative assignment before publishing the roster. (:slots)',
     'guest_already_registered' => 'This guest account already has a registration for this run.',
     'guest_identity_taken' => 'Those details already belong to a FullParty account. Your guest account is still available.',
     'guest_session_expired' => 'This guest session has ended. Reopen the claim page in the browser you used to sign up.',
@@ -172,7 +174,7 @@ return [
     'the_original_slot_for_this_missing_assignment_could_not_be_found' => 'The original slot for this missing assignment could not be found.',
     'no_space_is_available_to_undo_this_missing_assignment_free_a_bench_slot_first' => 'No space is available to undo this missing assignment. Free a bench slot first.',
     'only_assigned_roster_slots_can_be_marked_with_run_designations' => 'Only assigned roster slots can be marked with run designations.',
-    'only_main_roster_slots_can_be_marked_with_run_designations' => 'Only main roster slots can be marked with run designations.',
+    'slot_designation_unavailable' => 'This designation is unavailable for this slot.',
     'this_slot_changed_while_you_were_editing_it_refresh_and_try_again' => 'This slot changed while you were editing it. Refresh and try again.',
     'unable_to_create_the_destination_directory_for_the_downloaded_image' => 'Unable to create the destination directory for the downloaded image.',
     'unable_to_save_the_downloaded_image' => 'Unable to save the downloaded image.',

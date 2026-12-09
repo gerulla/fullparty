@@ -4,8 +4,10 @@ import { useRosterPointerGestures } from '@/composables/useRosterPointerGestures
 import { useRosterDropReselection } from '@/composables/useRosterDropReselection';
 import RadialMenu from '@/components/Shared/RadialMenu.vue';
 import RosterChoiceWarnings from './RosterChoiceWarnings.vue';
+import { assignmentFieldPayload } from './rosterAssignmentPicker';
 import RosterHoverShortcuts from './RosterHoverShortcuts.vue';
 import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences';
+import RecurringRunOptionsModal from './RecurringRunOptionsModal.vue';
 import RosterWallToolbar from './RosterWallToolbar.vue';
 import RosterEditorSkeleton from './RosterEditorSkeleton.vue';
 import { provideRosterWallComposition } from '@/composables/useRosterWallComposition';
@@ -16,21 +18,18 @@ import type { ManualAssignmentCharacter, QueueApplication } from "@/Types/Activi
 import type { ActivitySlotFieldSelection } from "@/Types/ActivityHolsters";
 import type { ActivityFillInPartyOption, ActivitySlot, RosterMove, RosterDropSelection } from "@/Types/ActivityRoster";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import type { RunCompletionPayload } from "@/Types/ActivityManagement";
 import { useI18n } from "vue-i18n";
 import { router, useForm, usePage } from "@inertiajs/vue3";
 import { localizedValue } from "@/utils/localizedValue";
-import {
-	canCancelActivity as canCancelActivityStatus,
-	canCompleteActivity,
-	canDeleteActivity as canDeleteActivityStatus,
-	canPublishActivityRoster,
-	canScheduleActivity,
-	isArchivedActivityStatus,
-} from "@/utils/activityLifecycle";
+import { isArchivedActivityStatus, rosterEditorStage } from "@/utils/activityLifecycle";
+import { useMinuteTicker } from "@/composables/useMinuteTicker";
 import { buildActivityCompletionSummary } from "@/utils/buildActivityCompletionSummary";
 import { route } from "ziggy-js";
 import { useToast } from "@nuxt/ui/composables";
-import ActivityOverview from "@/components/Groups/Activities/ActivityOverview.vue";
+import RosterOperationsPanel from "./RosterOperationsPanel.vue";
+import PostRunInvitationsModal from "./PostRunInvitationsModal.vue";
+import ActivityCompletionSummaryPanel from "./ActivityCompletionSummaryPanel.vue";
 import ActivityManagementWarningsPanel from "@/components/Groups/Activities/ActivityManagementWarningsPanel.vue";
 import RosterAssignments from "@/components/Groups/Activities/RosterAssignments.vue";
 import ApplicantQueue from "@/components/Groups/Activities/ApplicantQueue.vue";
@@ -38,6 +37,7 @@ import ApplicantQueueDetailsModal from "@/components/Groups/Activities/Applicant
 import AssignApplicantToSlotModal from "@/components/Groups/Activities/AssignApplicantToSlotModal.vue";
 import ManualAssignCharacterToSlotModal from "@/components/Groups/Activities/ManualAssignCharacterToSlotModal.vue";
 import CompleteActivityModal from "@/components/Groups/Activities/CompleteActivityModal.vue";
+import RunStageConfirmationModal from "@/components/Groups/Activities/RunStageConfirmationModal.vue";
 import PartyFinderInfoModal from "@/components/Groups/Activities/PartyFinderInfoModal.vue";
 import DuplicateActivityModal from "@/components/Groups/Activities/DuplicateActivityModal.vue";
 import ConfirmationModal from "@/components/Shared/Modals/ConfirmationModal.vue";
@@ -48,6 +48,7 @@ import RunRemovalScope from "@/components/Groups/Activities/RunRemovalScope.vue"
 import type { RosterEditorPage, RosterEditorTab } from "../../../Types/ActivityManagement";
 
 const props = defineProps<RosterEditorPage & { section: RosterEditorTab }>();
+const emit = defineEmits<{ reviewRoster: [] }>();
 
 const { t, locale } = useI18n();
 const page = usePage();
@@ -88,11 +89,14 @@ const pendingSwapSlotIds = ref<number[]>([]);
 const isSlotAssignmentPending = ref(false);
 const isFillInPending = ref(false);
 const cutSlotId = ref<number | null>(null);
+const seriesOptionsOpen = ref(false);
+const invitationPicker = ref<'automatic' | 'manual' | null>(null);
+let offerInvitationsAfterRefresh = false;
 const isCompleteModalOpen = ref(false);
 const isCompletingActivity = ref(false);
-const isScheduleConfirmOpen = ref(false);
+const stageAction = ref<'schedule' | 'publish'>('schedule');
+const isStageConfirmOpen = ref(false);
 const isSchedulingActivity = ref(false);
-const isPublishRosterConfirmOpen = ref(false);
 const isPublishingRoster = ref(false);
 const isDeleteConfirmOpen = ref(false);
 const isDeletingActivity = ref(false);
@@ -133,6 +137,12 @@ const duplicateForm = useForm<DuplicateActivityPayload>({
 });
 
 const currentActivity = computed(() => activityData.value);
+const allowTentativeJobs = computed(() => Boolean(currentActivity.value?.uses_group_phantom_compositions
+    && ['draft', 'scheduled'].includes(currentActivity.value.status)));
+const clock = useMinuteTicker();
+const currentStage = computed(() => currentActivity.value
+	? rosterEditorStage(currentActivity.value.status, currentActivity.value.starts_at, clock.value)
+	: null);
 const wall = provideRosterWallComposition(
 	() => currentActivity.value?.uses_group_phantom_compositions ? currentActivity.value.roster_summary_presets : [],
 	() => currentActivity.value?.slots ?? [],
@@ -163,13 +173,6 @@ const slotPickerRoster = computed(() => {
         locked: isSlotAssignmentPending.value || isSlotSwapPending.value };
 });
 const canEditActivity = computed(() => !currentActivity.value || !isActivityArchived.value);
-const canScheduleActivityAction = computed(() => Boolean(currentActivity.value && canScheduleActivity(currentActivity.value.status)));
-const canCompleteActivityAction = computed(() => Boolean(currentActivity.value && canCompleteActivity(currentActivity.value.status)));
-const canPublishRoster = computed(() => Boolean(currentActivity.value && canPublishActivityRoster(currentActivity.value.status)));
-const canDeleteActivity = computed(() => Boolean(currentActivity.value && canDeleteActivityStatus(currentActivity.value.status)));
-const canCancelActivity = computed(() => Boolean(currentActivity.value && canCancelActivityStatus(currentActivity.value.status)));
-const organizerName = computed(() => currentActivity.value?.organized_by_character?.name || null);
-const organizerAvatarUrl = computed(() => currentActivity.value?.organized_by_character?.avatar_url || null);
 const assignedCount = computed(() => currentActivity.value?.slots.filter((slot) => !slot.is_bench && !slot.is_fill_in && slot.assigned_character_id !== null).length ?? 0);
 const assignedBenchCount = computed(() => currentActivity.value?.slots.filter((slot) => slot.is_bench && slot.assigned_character_id !== null).length ?? 0);
 const assignedFillInCount = computed(() => currentActivity.value?.slots.filter((slot) => slot.is_fill_in && slot.assigned_character_id !== null).length ?? 0);
@@ -189,7 +192,6 @@ const fillInPartyOptions = computed<ActivityFillInPartyOption[]>(() => {
 
 	return Array.from(groups.values());
 });
-const pendingApplicationCount = computed(() => currentActivity.value?.pending_application_count ?? 0);
 const managementWarnings = computed(() => currentActivity.value?.management_warnings ?? []);
 const missingAssignments = computed(() => currentActivity.value?.missing_assignments ?? []);
 const completedProgression = computed(() => buildActivityCompletionSummary({
@@ -278,7 +280,7 @@ const publishPartyFinderInfo = async (payload: { character_name: string, world: 
 			activity: currentActivity.value.id,
 		}), payload);
 
-		currentActivity.value = {
+		activityData.value = {
 			...currentActivity.value,
 			party_finder_info: response.data?.data ?? null,
 		};
@@ -383,7 +385,8 @@ const scheduleActivity = () => {
 		return;
 	}
 
-	isScheduleConfirmOpen.value = true;
+	stageAction.value = 'schedule';
+	isStageConfirmOpen.value = true;
 };
 
 const confirmScheduleActivity = () => {
@@ -397,7 +400,7 @@ const confirmScheduleActivity = () => {
 		activity: props.activity.id,
 	}), {}, {
 		onSuccess: () => {
-			isScheduleConfirmOpen.value = false;
+			isStageConfirmOpen.value = false;
 			void fetchManagementData();
 		},
 		onFinish: () => {
@@ -456,17 +459,7 @@ const completeActivity = () => {
 	isCompleteModalOpen.value = true;
 };
 
-const confirmCompleteActivity = async (payload: {
-	progress_entry_mode: 'manual' | 'fflogs' | null
-	progress_link_url: string | null
-	progress_notes: string | null
-	furthest_progress_key: string | null
-	milestones: Array<{
-		milestone_key: string
-		kills: number
-		best_progress_percent: number | null
-	}>
-}) => {
+const confirmCompleteActivity = async (payload: RunCompletionPayload) => {
 	if (!currentActivity.value || isCompletingActivity.value) {
 		return;
 	}
@@ -481,11 +474,11 @@ const confirmCompleteActivity = async (payload: {
 		}), payload);
 
 		isCompleteModalOpen.value = false;
-		void fetchManagementData();
+		offerInvitationsAfterRefresh = true;
+		await fetchManagementData();
 	} catch (error: any) {
-		console.error(error);
-
 		completionErrors.value = error?.response?.data?.errors ?? {};
+		if (completionErrors.value.attendance?.length) await fetchManagementData();
 
 		toast.add({
 			title: t('general.error'),
@@ -503,7 +496,8 @@ const publishRoster = () => {
 		return;
 	}
 
-	isPublishRosterConfirmOpen.value = true;
+	stageAction.value = 'publish';
+	isStageConfirmOpen.value = true;
 };
 
 const confirmPublishRoster = () => {
@@ -517,9 +511,12 @@ const confirmPublishRoster = () => {
 		activity: props.activity.id,
 	}), {}, {
 		onSuccess: () => {
-			isPublishRosterConfirmOpen.value = false;
+			isStageConfirmOpen.value = false;
 			void fetchManagementData();
 		},
+		onError: errors => {
+            toast.add({ title: t('general.error'), description: errors.roster ?? Object.values(errors)[0], color: 'error' });
+        },
 		onFinish: () => {
 			isPublishingRoster.value = false;
 		},
@@ -548,6 +545,12 @@ const exportRoster = () => {
 	});
 };
 
+const goToApplicationPage = () => {
+	if (canOpenApplicationPage.value && activityApplicationRouteParams.value) {
+		router.get(route('groups.activities.application', activityApplicationRouteParams.value));
+	}
+};
+
 const copyApplicationLink = async () => {
 	if (!activityApplicationRouteParams.value || !canOpenApplicationPage.value) {
 		return;
@@ -573,6 +576,10 @@ const fetchManagementData = async () => {
 		}));
 
 		activityData.value = response.data?.activity ?? null;
+		if (offerInvitationsAfterRefresh && activityData.value?.status === 'complete') {
+			offerInvitationsAfterRefresh = false;
+			if (activityData.value.can_invite_attendees && !invitationPicker.value) invitationPicker.value = 'automatic';
+		}
 	} catch (error) {
 		console.error(error);
 		activityData.value = null;
@@ -948,7 +955,7 @@ const { menu: positionMenu, drop: dropRosterSlot, shortcut: editFromHover, selec
 				group: props.group.slug, activity: props.activity.id, slot: slot.id,
 			}), {
 				expected_slot_state_token: slot.state_token, reselection: selection.mode,
-				raid_position: selection.position, character_class_id: selection.classId,
+				raid_position: selection.position, character_class_id: selection.classId, phantom_job_id: selection.phantomJobId,
 			});
 			applyManagementPatch(data);
 			return true;
@@ -1557,7 +1564,7 @@ const updateSlotDesignation = async (slotId: number, designation: SlotDesignatio
 
 	const slot = currentActivity.value.slots.find((entry) => entry.id === slotId);
 
-	if (!slot || !slot.assigned_character_id || slot.is_bench || slot.is_fill_in) {
+	if (!slot || !slot.assigned_character_id || slot.is_bench || (slot.is_fill_in && designation !== 'raid_leader')) {
 		return;
 	}
 
@@ -1803,7 +1810,7 @@ const handleAssignApplicantToSlot = async (payload: {
 			slot: payload.slotId,
 		}), {
 			application_id: payload.applicationId,
-			field_values: payload.fieldValues,
+			field_values: assignmentFieldPayload(payload.fieldValues, currentActivity.value.slot_field_definitions),
 			ignore_application_choices: payload.ignoreApplicationChoices ?? false,
 			...filledGroupKeyPayload,
 			source_slot_id: sourceSlotId,
@@ -1918,7 +1925,7 @@ const handleAssignCharacterToSlot = async (payload: { characterId: number, slotI
 			slot: payload.slotId,
 		}), {
 			character_id: payload.characterId,
-			field_values: payload.fieldValues,
+			field_values: assignmentFieldPayload(payload.fieldValues, currentActivity.value.slot_field_definitions),
 			...filledGroupKeyPayload,
 			source_slot_id: sourceSlotId,
 			expected_slot_state_token: targetSlot.state_token,
@@ -1996,10 +2003,10 @@ onBeforeUnmount(() => {
 		<RadialMenu :menu="positionMenu" @choose="selectDropOption" @back="previousDropStep" @cancel="skipDropStep" @dismiss="closePositionMenu" />
 		<RosterHoverShortcuts :board="workspace" :slots="currentActivity?.slots" :enabled="!positionMenu && !isActivityArchived && !isSlotSwapPending && !isSlotAssignmentPending" @open="editFromHover" />
 		<RosterChoiceWarnings ref="choiceWarnings" :key="section + rosterView" :board="workspace" :slots="currentActivity?.slots" />
-		<RosterEditorSkeleton v-if="isLoading && !currentActivity" :group="group" />
+		<RosterEditorSkeleton v-if="isLoading && !currentActivity" :group="group" :section="section" />
 		<slot v-if="currentActivity" name="header"
 			:run="currentActivity" :title="activityTitle" :activity-type="activityTypeName"
-			:assigned="assignedCount"
+			:assigned="assignedCount" :stage="currentStage"
 			:schedule="scheduleActivity" :publish="publishRoster" :complete="completeActivity"
 			:open-overview="goToOverviewPage" :open-party-finder="openPartyFinderInfoModal"
 		/>
@@ -2019,55 +2026,25 @@ onBeforeUnmount(() => {
 			</template>
 		</UAlert>
 
-		<div v-if="currentActivity ? section === 'operations' || section === 'tools' : !isLoading" class="mt-4">
-			<ActivityOverview
-				v-if="currentActivity"
-				:section="section"
-				:title="activityTitle"
-				:status="currentActivity.status"
-				:can-edit="canEditActivity"
-				:can-schedule="canScheduleActivityAction"
-				:can-complete="canCompleteActivityAction"
-				:can-publish-roster="canPublishRoster"
-				:can-delete="canDeleteActivity"
-				:can-cancel="canCancelActivity"
-				:roster-view="rosterView"
-				:numbered-secondary-parties="numberedSecondaryParties"
-				:group-name="group.name"
-				:activity-type-name="activityTypeName"
-				:starts-at="currentActivity.starts_at"
-				:duration-hours="currentActivity.duration_hours"
-				:organizer-name="organizerName"
-				:organizer-avatar-url="organizerAvatarUrl"
-				:slot-count="currentActivity.slot_count"
-				:assigned-count="assignedCount"
-				:pending-application-count="pendingApplicationCount"
-				:needs-application="canOpenApplicationPage"
-				:has-applicant-queue="hasApplicantQueue"
-				:description="currentActivity.description"
-				:notes="currentActivity.notes"
-				:roster-summary-presets="currentActivity.roster_summary_presets"
-				:slots="currentActivity.slots"
-				:completed-progression="completedProgression"
-				:can-publish-party-finder-info="!isActivityArchived"
-				:can-mark-raid-leaders="!isActivityArchived"
-				:is-marking-raid-leaders="isMarkingRaidLeaders"
-				@edit="goToEditPage"
-				@duplicate="openDuplicateModal"
-				@view-overview="goToOverviewPage"
-				@copy-application-link="copyApplicationLink"
-				@export-roster="exportRoster"
-				@schedule="scheduleActivity"
-				@complete="completeActivity"
-				@publish-roster="publishRoster"
-				@delete="deleteActivity"
-				@cancel="cancelActivity"
-				@publish-party-finder-info="openPartyFinderInfoModal"
-				@mark-raid-leaders="markGroupStaffRaidLeaders"
-			/>
+		<template v-if="section === 'operations' && currentActivity">
+			<slot name="operations-preview" :run="currentActivity">
+				<RosterOperationsPanel v-if="currentStage" class="mt-4" :group-slug="group.slug" :run="currentActivity" :stage="currentStage" :now="clock" @recurring="seriesOptionsOpen = true"
+					:can-open-application="canOpenApplicationPage"
+					:can-mark-raid-leaders="!isSlotAssignmentPending && !isSlotSwapPending" :marking-raid-leaders="isMarkingRaidLeaders"
+					@edit="goToEditPage" @duplicate="openDuplicateModal" @overview="goToOverviewPage"
+					@open-application="goToApplicationPage" @copy-application-link="copyApplicationLink" @export-roster="exportRoster" @invite="invitationPicker = 'manual'"
+					@schedule="scheduleActivity" @publish="publishRoster" @complete="completeActivity"
+					@delete="deleteActivity" @cancel="cancelActivity" @party-finder="openPartyFinderInfoModal"
+					@mark-raid-leaders="markGroupStaffRaidLeaders" />
+				<ActivityCompletionSummaryPanel v-if="completedProgression" class="mt-4" :completed-progression="completedProgression" />
+			</slot>
+		</template>
 
+		<PostRunInvitationsModal v-if="invitationPicker" :open="true" :automatic="invitationPicker === 'automatic'"
+			:group-slug="group.slug" :activity-id="activity.id" @update:open="value => { if (!value) invitationPicker = null }" />
+
+		<div v-if="!currentActivity && !isLoading" class="mt-4">
 			<UAlert
-				v-else
 				color="error"
 				variant="soft"
 				:title="t('general.error')"
@@ -2094,7 +2071,7 @@ onBeforeUnmount(() => {
 			@dismiss="dismissManagementWarning"
 		/>
 
-		<RosterWallToolbar v-if="currentActivity && (section === 'roster' || section === 'assignments')"
+		<RosterWallToolbar :can-manage-series="!!currentActivity?.can_manage_series" @recurring="seriesOptionsOpen = true" v-if="currentActivity && (section === 'roster' || section === 'assignments')"
 			v-model:view="rosterView" v-model:numbered="numberedSecondaryParties"
 			v-model:preset="wall.selectedKey.value" :presets="wall.items.value"
 			:hide-view="section === 'assignments' && !desktop"
@@ -2106,7 +2083,6 @@ onBeforeUnmount(() => {
 
 		<div
 			v-if="currentActivity"
-			v-show="['roster', 'assignments', 'operations'].includes(section)"
 			class="mt-4 grid min-w-0 items-start gap-4"
 			:class="{ 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]': section === 'assignments' && hasApplicantQueue }"
 		>
@@ -2193,6 +2169,7 @@ onBeforeUnmount(() => {
 		</div>
 
 		<AssignApplicantToSlotModal
+            :allow-tentative-jobs="allowTentativeJobs"
 			slideover
 			v-model:open="assignmentModalOpen"
 			:slot="assignmentModalSlot"
@@ -2220,6 +2197,7 @@ onBeforeUnmount(() => {
 		/>
 
 		<ManualAssignCharacterToSlotModal
+            :allow-tentative-jobs="allowTentativeJobs"
 			slideover
 			v-model:open="manualAssignmentModalOpen"
 			:slot="manualAssignmentModalSlot"
@@ -2233,10 +2211,17 @@ onBeforeUnmount(() => {
 			@confirm="handleAssignCharacterToSlot"
 		/>
 
+        <RecurringRunOptionsModal v-if="seriesOptionsOpen && currentActivity" v-model:open="seriesOptionsOpen"
+            :group-slug="group.slug" :activity-id="currentActivity.id" @saved="fetchManagementData()" />
+
 		<CompleteActivityModal
+			:activity-name="activityTypeName"
+			v-if="currentActivity"
 			v-model:open="isCompleteModalOpen"
-			:group-slug="group.slug"
-			:activity-id="activity.id"
+			:slots="currentActivity.slots"
+			:reload-roster="fetchManagementData"
+			@review-roster="emit('reviewRoster')"
+			:report-source="{ group: group.slug, activity: activity.id }"
 			:is-submitting="isCompletingActivity"
 			:can-use-fflogs-completion="currentActivity?.can_use_fflogs_completion ?? false"
 			:prog-points="currentActivity?.prog_points ?? []"
@@ -2245,72 +2230,20 @@ onBeforeUnmount(() => {
 			@confirm="confirmCompleteActivity"
 		/>
 
-		<UModal
-			v-model:open="isScheduleConfirmOpen"
-			:title="t('groups.activities.management.schedule_activity_modal.title')"
-			:description="t('groups.activities.management.schedule_activity_confirm')"
-		>
-			<template #body>
-				<p class="text-sm text-muted">
-					{{ t('groups.activities.management.schedule_activity_modal.body') }}
-				</p>
-			</template>
-
-			<template #footer>
-				<div class="flex w-full items-center justify-end gap-3">
-					<UButton
-						color="neutral"
-						variant="ghost"
-						:label="t('general.cancel')"
-						@click="isScheduleConfirmOpen = false"
-					/>
-					<UButton
-						color="primary"
-						icon="i-lucide-calendar-check-2"
-						:label="t('groups.activities.management.schedule_activity_modal.confirm')"
-						:loading="isSchedulingActivity"
-						@click="confirmScheduleActivity"
-					/>
-				</div>
-			</template>
-		</UModal>
-
-		<UModal
-			v-model:open="isPublishRosterConfirmOpen"
-			:title="t('groups.activities.management.publish_roster_modal.title')"
-			:description="t('groups.activities.management.publish_roster_confirm')"
-		>
-			<template #body>
-				<UAlert
-					color="warning"
-					variant="subtle"
-					icon="i-lucide-triangle-alert"
-					:title="t('groups.activities.management.publish_roster_modal.warning_title')"
-					:description="t('groups.activities.management.publish_roster_modal.body')"
-				/>
-			</template>
-
-			<template #footer>
-				<div class="flex w-full items-center justify-end gap-3">
-					<UButton
-						color="neutral"
-						variant="ghost"
-						:label="t('general.cancel')"
-						@click="isPublishRosterConfirmOpen = false"
-					/>
-					<UButton
-						color="primary"
-						icon="i-lucide-send"
-						:label="t('groups.activities.management.publish_roster_modal.confirm')"
-						:loading="isPublishingRoster"
-						@click="confirmPublishRoster"
-					/>
-				</div>
-			</template>
-		</UModal>
+		<RunStageConfirmationModal
+			v-if="currentActivity"
+			v-model:open="isStageConfirmOpen"
+			:action="stageAction"
+			:run="currentActivity"
+			:pending="isSchedulingActivity || isPublishingRoster"
+			@confirm="stageAction === 'schedule' ? confirmScheduleActivity() : confirmPublishRoster()"
+		/>
 
 		<PartyFinderInfoModal
+			v-if="currentActivity"
 			v-model:open="isPartyFinderInfoModalOpen"
+			:group-slug="group.slug"
+			:activity-id="currentActivity.id"
 			:info="currentActivity?.party_finder_info ?? null"
 			:pending="isPublishingPartyFinderInfo"
 			:errors="partyFinderInfoErrors"

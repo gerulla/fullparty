@@ -14,6 +14,7 @@ use App\Models\Group;
 use App\Models\PhantomJob;
 use App\Models\RaidPosition;
 use App\Models\User;
+use App\Services\Groups\ActivitySlotSerializer;
 use App\Support\ActivityCompositionPresets;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -2069,6 +2070,49 @@ it('allows manual assignments to use the full slot field option list', function 
             'id' => $phantomBard->id,
             'name' => 'Phantom Bard',
         ]);
+});
+
+it('keeps tentative Phantom Jobs private until a moderator resolves the slot and publishes the roster', function () {
+    extract(createRosterAssignmentSetup());
+    extract(createGroupMemberCharacterForManualAssignment($group));
+    $activity->activityType->update(['slug' => 'forked-tower']);
+    $activity->update(['status' => Activity::STATUS_SCHEDULED]);
+    $this->actingAs($owner);
+    $params = [$group, $activity, $mainSlot];
+    $assign = fn (array $jobs) => $this->postJson(route('groups.dashboard.activities.slot-assignments.store', $params), [
+        'character_id' => $character->id,
+        'expected_slot_state_token' => activity_slot_state_token($mainSlot->fresh()),
+        'field_values' => ['character_class' => (string) $tankClass->id, 'phantom_job' => ['tentative_phantom_jobs' => $jobs]],
+    ]);
+
+    $oracle = PhantomJob::create(['name' => 'Phantom Oracle', 'max_level' => 6]);
+    $thief = PhantomJob::create(['name' => 'Phantom Thief', 'max_level' => 6]);
+    $jobs = [$phantomBard->id, $phantomKnight->id, $oracle->id];
+    $assign($jobs)->assertOk();
+    $slot = $mainSlot->fresh();
+    $serializer = app(ActivitySlotSerializer::class);
+    $public = collect($serializer->serialize($slot)['field_values'])->firstWhere('source', 'phantom_jobs');
+    $editor = collect($serializer->serialize($slot, forEditor: true)['field_values'])->firstWhere('source', 'phantom_jobs');
+    expect($public['value'])->toBeNull()->and($public)->not->toHaveKey('tentative_phantom_jobs')
+        ->and(array_column($editor['tentative_phantom_jobs'], 'id'))->toBe($jobs)
+        ->and($slot->assigned_character_id)->toBe($character->id);
+
+    $publish = route('groups.dashboard.activities.publish-roster', [$group, $activity]);
+    $this->post($publish)->assertSessionHasErrors('roster');
+    expect($activity->fresh()->status)->toBe(Activity::STATUS_SCHEDULED);
+    $assign([...$jobs, $thief->id])->assertUnprocessable()->assertJsonValidationErrors('field_values.phantom_job');
+
+    $resolve = fn (int $id) => $this->patchJson(route('groups.dashboard.activities.slot-assignments.reselect', $params), [
+        'expected_slot_state_token' => activity_slot_state_token($slot->fresh()),
+        'reselection' => 'slot', 'phantom_job_id' => $id,
+    ]);
+    $resolve($thief->id)->assertUnprocessable()->assertJsonValidationErrors('phantom_job_id');
+    $resolve($phantomBard->id)->assertOk();
+    $final = $slot->fresh()->fieldValues->firstWhere('source', 'phantom_jobs');
+    expect($final->value['id'])->toBe($phantomBard->id)->and($final->tentative_phantom_jobs)->toBeNull();
+    $this->post($publish)->assertSessionHasNoErrors();
+    expect($activity->fresh()->status)->toBe(Activity::STATUS_ASSIGNED);
+    $assign([$phantomKnight->id])->assertUnprocessable()->assertJsonValidationErrors('field_values.phantom_job');
 });
 
 it('keeps manually assigned bench moves manual even when the character has a withdrawn application history', function () {

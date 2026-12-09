@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
-import { route } from 'ziggy-js'
 import type { ActivityIndexItem } from '@/Types/ActivityCore'
 import { useDateTimeFormat } from '@/composables/useDateTimeFormat'
 import { localizedValue } from '@/utils/localizedValue'
@@ -33,7 +32,6 @@ const progress = computed(() => localizedValue(props.activity.target_prog_point_
 const host = computed(() => props.activity.organized_by_character || props.activity.organized_by)
 const hostLocation = computed(() => [props.activity.organized_by_character?.world, props.activity.organized_by_character?.datacenter]
     .filter(Boolean).join(' · '))
-const groupHref = computed(() => props.activity.group ? route('groups.dashboard', { group: props.activity.group.slug }) : null)
 const traitLabel = (namespace: string, value: string | null | undefined) => {
     if (!value) return '—'
     const key = `groups.activities.${namespace}.${value}`
@@ -146,9 +144,10 @@ const content = computed(() => ({
                     <div class="preview-fold preview-group relative z-10">
                         <section class="border-t border-default/50 bg-white px-4 py-3 dark:bg-elevation-3">
                             <p class="mb-2 text-xs font-medium text-muted">{{ t('groups.activities.management.overview.group') }}</p>
-                            <Link v-if="activity.group && groupHref" :href="groupHref" class="block rounded-md outline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
+                            <component v-if="activity.group" :is="activity.group.href ? Link : 'div'" :href="activity.group.href ?? undefined"
+                                class="block" :class="{ 'rounded-md outline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary': activity.group.href }">
                                 <UUser :name="activity.group.name" :avatar="{ src: activity.group.profile_picture_url || undefined, icon: 'i-lucide-users' }" :ui="{ wrapper: 'min-w-0', name: 'whitespace-normal break-words text-inherit' }" />
-                            </Link>
+                            </component>
                             <p v-else class="text-sm text-muted">—</p>
                         </section>
                         <div class="preview-fold preview-traits">

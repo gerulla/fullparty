@@ -110,6 +110,7 @@ class ApplicantQueuePayloadBuilder
                 'id' => $application->user->id,
                 'name' => $application->user->name,
                 'avatar_url' => $application->user->avatar_url,
+                'platforms' => $application->user->platforms ?? [],
                 'note_summary' => $group
                     ? $this->noteVisibilityService->serializeVisibleNoteSummaryForUser(
                         $group,

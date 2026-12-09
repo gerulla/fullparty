@@ -5,7 +5,8 @@ import { useClipboard } from '@vueuse/core'
 import { computed, defineAsyncComponent, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
-import type { RunApplicationFormData, SubmittedApplicationData } from '@/Types/ActivityApplications'
+import type { RunApplicationFormData, RunApplicationSubmission, SubmittedApplicationData } from '@/Types/ActivityApplications'
+import type { AttendeeActivity } from '@/Types/ActivityAttendee'
 
 const ActivityApplicationForm = defineAsyncComponent(() => import('./ActivityApplicationForm.vue'))
 const SubmittedApplicationDetails = defineAsyncComponent(() => import('./SubmittedApplicationDetails.vue'))
@@ -24,6 +25,7 @@ const { copy, copied } = useClipboard({ legacy: true })
 const open = ref(false)
 const editRequested = ref(false)
 const editing = ref(false)
+const saving = ref(false)
 const fields = shallowRef<RunApplicationFormData | null>(null)
 const submitted = shallowRef<SubmittedApplicationData | null>(null)
 const viewing = computed(() => Boolean(props.viewUrl || submitted.value))
@@ -31,9 +33,10 @@ const failed = ref(false)
 let request: AbortController | undefined
 
 const drawerRequest = computed(() => {
-    if (!props.viewUrl || props.disabled) return null
+    if (props.disabled) return null
     const params = new URLSearchParams(page.url.split('?')[1]?.split('#')[0] ?? '')
-    return params.get('view') === 'application' ? params.get('application_id') || 'latest' : null
+    if (params.get('view') === 'apply') return 'latest'
+    return props.viewUrl && params.get('view') === 'application' ? params.get('application_id') || 'latest' : null
 })
 
 function applicationUrl(view?: 'status') {
@@ -76,6 +79,7 @@ function setOpen(value: boolean) {
 }
 
 function toggleDrawer(value: boolean) {
+    if (!value && saving.value) return
     setOpen(value)
     if (!value && drawerRequest.value) {
         const url = new URL(page.url, window.location.origin)
@@ -83,6 +87,23 @@ function toggleDrawer(value: boolean) {
         url.searchParams.delete('application_id')
         router.replace({ url: url.pathname + url.search + url.hash, preserveScroll: true, preserveState: true })
     }
+}
+
+function showSubmitted(result: RunApplicationSubmission) {
+    const url = new URL(page.url, window.location.origin)
+    url.searchParams.set('view', 'application')
+    url.searchParams.set('application_id', String(result.application_id))
+    router.replace({
+        url: url.pathname + url.search + url.hash,
+        preserveScroll: true,
+        preserveState: true,
+        props: current => ({
+            ...current,
+            activity: { ...current.activity as AttendeeActivity, pending_application_count: result.pending_application_count },
+            viewer_participation: result.viewer_participation,
+            guestAccount: result.guestAccount,
+        }),
+    })
 }
 
 watch(drawerRequest, target => {
@@ -111,7 +132,7 @@ onUnmounted(() => request?.abort())
 </script>
 
 <template>
-    <USlideover :open="open" side="right"
+    <USlideover :open="open" side="right" :dismissible="!saving" :close="!saving"
         :title="t(viewing ? 'groups.activities.overview.participation.your_application' : 'groups.activities.application.form.title')"
         :description="viewing ? undefined : t('groups.activities.application.form.subtitle')"
         :ui="{ content: 'max-w-4xl bg-elevation-1 sm:rounded-s-2xl dark:bg-elevation-2 dark:[--ui-primary:var(--color-brand-400)]',
@@ -140,7 +161,8 @@ onUnmounted(() => request?.abort())
                 :application="null" :remembered-application-defaults="fields.rememberedApplicationDefaults"
                 :accepts-applications="fields.acceptsApplications" :can-apply="fields.permissions.can_apply"
                 :can-apply-as-guest="fields.permissions.can_apply_as_guest" :can-edit-application="false"
-                :requires-login="fields.permissions.requires_login" :guest-worlds="fields.guestCharacterSearch.worlds" />
+                :requires-login="fields.permissions.requires_login" :guest-worlds="fields.guestCharacterSearch.worlds"
+                @saving="saving = $event" @submitted="showSubmitted" />
             <UAlert v-else-if="failed" color="error" variant="soft" icon="i-lucide-circle-alert"
                 :title="t('groups.activities.application.form.load_failed')"
                 :actions="[{ label: t('general.try_again'), onClick: loadApplication }]" />

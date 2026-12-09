@@ -90,6 +90,7 @@ it('returns discovery details for visible groups', function () {
         ->assertJsonPath('data.stats.member_count', 1)
         ->assertJsonPath('data.activity_summary.completed_runs', 1)
         ->assertJsonPath('data.activity_summary.total_runs', 3)
+        ->assertJsonPath('data.activity_summary.runs_per_week', 0.3)
         ->assertJsonPath('data.recent_runs.0.id', $completedActivity->id)
         ->assertJsonPath('data.recent_runs.0.status', Activity::STATUS_COMPLETE)
         ->assertJsonPath('data.recent_runs.0.activity_image_url', $completedActivity->activityTypeVersion?->small_image_url)

@@ -2,6 +2,11 @@
 
 return [
     'activities' => [
+        'bozjan_suns' => [
+            'suns_of_fortitude' => 'Eisenschild-Orden (LP)',
+            'suns_of_valor' => 'Blutrausch-Orden (Schaden)',
+            'suns_of_succor' => 'Lebensretter-Orden (Heilwirkung)',
+        ],
         'management' => [
             'messages' => [
                 'application_cancelled_assignment' => 'Diese Bewerbung wurde abgebrochen und aus der Warteschlange entfernt.',

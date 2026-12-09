@@ -96,7 +96,7 @@ final class CharacterTransferRunService
                     $this->warnings->createRaidLeaderWithdrawal($application, $slot);
                 }
                 $slot->update(['assigned_character_id' => null, 'assigned_by_user_id' => null]);
-                $slot->fieldValues()->update(['value' => null]);
+                $slot->fieldValues()->update(['value' => null, 'tentative_phantom_jobs' => null]);
                 $this->designations->clearInvalidDesignations([$slot], $actor);
             }
         }

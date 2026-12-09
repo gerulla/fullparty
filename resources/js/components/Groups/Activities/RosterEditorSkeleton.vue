@@ -2,10 +2,10 @@
 import { computed } from 'vue'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import type { RosterEditorPage } from '@/Types/ActivityManagement'
+import { rosterEditorTabs, type RosterEditorPage, type RosterEditorTab } from '@/Types/ActivityManagement'
 import RosterEditorBanner from './RosterEditorBanner.vue'
 
-defineProps<{ group: RosterEditorPage['group'] }>()
+defineProps<{ group: RosterEditorPage['group']; section: RosterEditorTab }>()
 const { t } = useI18n()
 const breakpoints = useBreakpoints(breakpointsTailwind).current()
 const visibleParties = computed(() => {
@@ -40,8 +40,8 @@ const visibleParties = computed(() => {
 
         <div aria-hidden="true">
             <div class="mt-2 flex items-stretch border-b border-default">
-                <div v-for="tab in 4" :key="tab" class="flex min-h-11 flex-1 items-center justify-center gap-2 sm:flex-none sm:px-4"
-                    :class="{ 'border-b-2 border-primary/40': tab === 1, 'sm:ms-auto': tab === 4 }">
+                <div v-for="tab in rosterEditorTabs" :key="tab" class="flex min-h-11 flex-1 items-center justify-center gap-2 sm:flex-none sm:px-4"
+                    :class="{ 'border-b-2 border-primary/40': tab === section }">
                     <USkeleton class="size-5 rounded sm:size-4" />
                     <USkeleton class="hidden h-3 w-16 rounded sm:block" />
                 </div>

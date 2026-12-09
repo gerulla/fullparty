@@ -7,7 +7,7 @@ import type { ActivitySlot, RosterChoiceMismatch, RosterClassProgress, RosterCla
 import type { RadialMenuItem, RadialMenuRequest } from '@/Types/Shared'
 import { localizedValue } from '@/utils/localizedValue'
 import { applicationIncludesChoice, rosterChoiceKeys } from '@/utils/rosterApplicationChoices'
-import { raidPositionCode, translateCharacterClassName, translateRaidPositionName } from '@/utils/characterJobTranslations'
+import { raidPositionCode, translateCharacterClassName, translatePhantomJobName, translateRaidPositionName } from '@/utils/characterJobTranslations'
 import { rosterDesktopMedia } from '@/composables/useRosterPointerGestures'
 import { rosterReassignmentMode } from '@/components/Groups/Activities/rosterDragData'
 
@@ -27,7 +27,7 @@ const roleOf = (role?: string | null) => roles.find(group => group.matches.inclu
 export function useRosterDropReselection(
     activity: () => ActivityDetails | null | undefined,
     move: (slots: RosterMove, selection?: RosterDropSelection) => Promise<boolean>,
-    edit: (slot: ActivitySlot, selection: Selection) => Promise<boolean>,
+    edit: (slot: ActivitySlot, selection: Selection & { phantomJobId?: string }) => Promise<boolean>,
     fetchProgress: (slotId: number, signal: AbortSignal) => Promise<RosterClassProgressResponse>,
     warn: (slotId: number, characterId: number, mismatch: RosterChoiceMismatch, seatGroup: Element | null) => void,
 ) {
@@ -71,6 +71,23 @@ export function useRosterDropReselection(
     function shortcut(slot: ActivitySlot, field: RosterShortcutField, filtered: boolean, point: Point) {
         const run = activity()
         if (!run || menu.value || !slot.assigned_character_id || slot.is_bench) return
+        if (field === 'phantom') {
+            const jobs = slot.field_values.find(value => value.tentative_phantom_jobs?.length)?.tentative_phantom_jobs
+            if (!jobs?.length || !['draft', 'scheduled'].includes(run.status)) return
+            const next: RadialMenuRequest = {
+                ...point, label: t('groups.activities.management.tentative_jobs.final'),
+                items: jobs.map(job => ({
+                    key: String(job.id), label: translatePhantomJobName(t, job, job.name),
+                    image: job.icon_url ?? undefined, icon: 'i-lucide-venetian-mask', color: 'var(--ui-primary)',
+                })),
+            }
+            steps.push({ menu: next, skip: cancel, select: key => {
+                cancel()
+                void edit(slot, { mode: 'slot', phantomJobId: key })
+            } })
+            menu.value = next
+            return
+        }
         void open(run, slot, slot, filtered ? 'slot' : 'unrestricted', point, field, selection => edit(slot, selection))
     }
 

@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'invalid_tentative_phantom_jobs' => '未公開のフォークタワーの編成では、使用可能なサポートジョブを3つまで仮選択できます。',
+    'resolve_tentative_phantom_jobs' => '編成を公開する前に、仮選択中の各枠のサポートジョブを1つに確定してください。 (:slots)',
     'guest_already_registered' => 'このゲストアカウントは、すでにこの募集に申し込んでいます。',
     'guest_identity_taken' => 'この情報はすでにFullPartyの別のアカウントで使用されています。ゲストアカウントは引き続き利用できます。',
     'guest_session_expired' => 'ゲストセッションが終了しました。申し込みに使用したブラウザで本登録ページを開き直してください。',
@@ -172,7 +174,7 @@ return [
     'the_original_slot_for_this_missing_assignment_could_not_be_found' => 'この欠席者の元の枠が見つかりませんでした。',
     'no_space_is_available_to_undo_this_missing_assignment_free_a_bench_slot_first' => 'この欠席者を復元できる空き枠がありません。先に補欠枠を空けてください。',
     'only_assigned_roster_slots_can_be_marked_with_run_designations' => '割り当て済みの名簿枠にのみ開催回の担当を設定できます。',
-    'only_main_roster_slots_can_be_marked_with_run_designations' => 'メインの名簿枠にのみ開催回の担当を設定できます。',
+    'slot_designation_unavailable' => 'この枠にはこの役割を設定できません。',
     'this_slot_changed_while_you_were_editing_it_refresh_and_try_again' => '編集中にこの枠が変更されました。ページを更新して再試行してください。',
     'unable_to_create_the_destination_directory_for_the_downloaded_image' => 'ダウンロードした画像の保存先ディレクトリを作成できませんでした。',
     'unable_to_save_the_downloaded_image' => 'ダウンロードした画像を保存できませんでした。',

@@ -2,6 +2,11 @@
 
 return [
     'activities' => [
+        'bozjan_suns' => [
+            'suns_of_fortitude' => '堅守彗星章（最大HP）',
+            'suns_of_valor' => '勇猛彗星章（与ダメージ）',
+            'suns_of_succor' => '救命彗星章（回復量）',
+        ],
         'management' => [
             'messages' => [
                 'application_cancelled_assignment' => 'この申請はキャンセルされたため、キューから削除されました。',

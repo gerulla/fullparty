@@ -57,7 +57,8 @@ class ActivitySlotStateTokenService
             ...$slot->designationState(),
             'field_values' => $slot->fieldValues
                 ->sortBy('field_key')
-                ->mapWithKeys(fn ($fieldValue) => [$fieldValue->field_key => $fieldValue->value])
+                ->mapWithKeys(fn ($fieldValue) => [$fieldValue->field_key => $fieldValue->tentative_phantom_jobs
+                    ? ['tentative' => $fieldValue->tentative_phantom_jobs] : $fieldValue->value])
                 ->all(),
             'assignment' => $assignment ? [
                 'id' => (int) $assignment->id,

@@ -170,6 +170,13 @@
             "assign": "Assign",
             "choose_party": "Choose a party"
         },
+        "tentative_jobs": {
+            "status": "Tentative",
+            "count": "Tentative jobs · {count}/3",
+            "shortlist": "Choose tentative jobs",
+            "final": "Choose a final job",
+            "confirm": "Use these choices"
+        },
         "assignment_sheet": {
             "done": "Done",
             "edit": "Edit assignment",
@@ -186,11 +193,131 @@
             "dps_colors": "DPS colors",
             "dps_hint": "Use separate colors for melee, physical ranged, and magic ranged DPS."
         },
+        "confirmation_preview": {
+            "numbered_encounter": "Encounter {n}",
+            "title": "Run confirmation previews",
+            "help": "Choose a dialog to start there. Confirm to preview the next step. This sample run stays in your browser and sends no notifications.",
+            "schedule": "Draft → Scheduled",
+            "publish": "Scheduled → Roster published",
+            "complete": "With progress milestones",
+            "archive": "Without progress milestones",
+            "encounter": "First encounter",
+            "report": "Sample run report",
+            "finished": "Run preview complete"
+        },
+        "confirmation": {
+            "access_locks": "Scheduling adds the run to the group calendar and locks the audience and guest settings.",
+            "placement_notices": "Placement notifications",
+            "empty_roster": "The roster is empty. You can publish it now, but nobody will receive a placement notice.",
+            "after_publish": "Changes after publishing",
+            "pending_queue": "Pending applications stay in the queue for review.",
+            "attendance": "Check attendance",
+            "attendance_help": "Mark any absent players before completing the run. Confirmed attendance can count toward character verification.",
+            "archive": "What gets locked?",
+            "archive_progress": "You’ll review the progress before finishing. Completing the run saves the result to the overview and locks the run details, applications and roster.",
+            "archive_only": "This activity has no progress milestones. Completing it now locks the run details, applications and roster."
+        },
+        "stages": {
+            "guest_access": {
+                "allowed": "Guests allowed",
+                "sign_in": "Sign in to join"
+            },
+            "no_start": "Set a start time in Edit Run for the automatic stages. You can also choose Complete Run to review and archive the result.",
+            "title": "Run stages",
+            "current": "Current stage",
+            "previous": "Completed stage",
+            "preview": "Stage details",
+            "live": "Live",
+            "automatic": "Automatic",
+            "draft": {
+                "caption": "Run created",
+                "host": "Choose the audience and whether guests can join before you schedule the run.",
+                "notice": "Creating a draft sends an in-app notice to the other group staff.",
+                "next_public": "Scheduling makes the overview public and locks the audience and guest settings.",
+                "next_members": "Scheduling opens the overview to group members and locks the audience and guest settings."
+            },
+            "scheduled": {
+                "caption": "On the calendar",
+                "host": "Review pending applications and open slots before you publish. You can publish a partially filled roster.",
+                "notice": "Scheduling sends an in-app run announcement to the other group members.",
+                "next": "Publishing sends placement notices to players with slots. Pending applications stay in the queue.",
+                "host_slots": "Check open slots and the players who claimed them. You can publish a partially filled roster.",
+                "next_slots": "Publishing alerts players with slots. Other eligible players can still claim an open slot."
+            },
+            "assigned": {
+                "caption": "Roster announced",
+                "host": "You can still fill empty slots and move players. Changing a placement can send the affected player a new notice.",
+                "notice": "Publishing alerts players in main, bench and fill-in slots. Pending applicants receive no placement notice.",
+                "next": "Starting Soon begins automatically one hour before the run. Choose Complete Run only when you’re ready to record the result."
+            },
+            "upcoming": {
+                "host": "Check attendance and send the Party Finder listing when it’s ready.",
+                "notice": "Players on the roster, including bench and fill-ins, are eligible for a reminder in the final hour.",
+                "next": "The run goes live automatically at the scheduled start. You’ll still need to complete it after the run."
+            },
+            "ongoing": {
+                "host": "Mark anyone missing and check the final roster before recording the result.",
+                "notice": "At the scheduled start, rostered players, including bench and fill-ins, are eligible for a start reminder.",
+                "next": "Completing the run saves the result, locks the roster and notifies placed players."
+            },
+            "complete": {
+                "caption": "Run archived",
+                "host": "Players can review the final roster and any recorded progression on the overview. Confirmed attendance can count toward character verification.",
+                "notice": "Completing the run sends the result to placed players, including bench and fill-ins."
+            },
+            "cancelled": {
+                "caption": "Run ended",
+                "host": "The overview keeps the cancellation reason so players can check what happened.",
+                "notice": "Players with pending applications or placements, including bench and fill-ins, receive the cancellation reason when supplied."
+            },
+            "labels": {
+                "visibility": "Who can see it?",
+                "joining": "Who can join?",
+                "notifications": "Who gets notified?"
+            },
+            "visibility": {
+                "draft": "Only the organizer, group owner, admins and moderators can open the run.",
+                "public": "Anyone can open the run overview, including signed-out visitors.",
+                "members": "The organizer and signed-in group members can open the run overview."
+            },
+            "audience": {
+                "staff": "The organizer and group staff",
+                "members": "Group members and the organizer",
+                "guests": "Signed-in players and guests",
+                "accounts": "Signed-in players"
+            },
+            "joining": {
+                "slot": "{who} can claim an open slot directly, even after the start time.",
+                "apply_until_start": "{who} can apply until the scheduled start.",
+                "apply": "{who} can submit an application.",
+                "closed_at_start": "Applications close at the scheduled start. The host can still manage existing placements.",
+                "complete": "Signups are closed and the final roster is read-only.",
+                "cancelled": "Signups are closed. Pending and placed applications are cancelled.",
+                "cancelled_slots": "Players can no longer claim a slot. Existing assignments are ended."
+            }
+        },
+        "operations": {
+            "unavailable": "Unavailable",
+            "edit": "Change the time, organizer or run details.",
+            "duplicate": "Copy the run settings to a new run.",
+            "recurring": "Manage the recurring series.",
+            "overview": "Open the player-facing run page.",
+            "copy": "Copy the application link to share with players.",
+            "application": "Open this run’s application form.",
+            "pf": "Share Party Finder details with placed players.",
+            "leaders": "Mark assigned group staff as raid leaders.",
+            "export": "Download the roster as a spreadsheet.",
+            "delete": "Permanently remove this unpublished run.",
+            "cancel": "Cancel the run and notify participants."
+        },
+        "action_groups": {
+            "run_settings": "Run settings",
+            "players_and_roster": "Players and roster"
+        },
         "editor_tabs": {
             "roster": "Roster",
             "assignments": "Assignments",
             "operations": "Operations",
-            "tools": "Run tools",
             "navigation": "Roster editor sections"
         },
         "discord_sync": {
@@ -335,6 +462,35 @@
             "confirm": "Assign to Slot"
         },
         "complete_activity_modal": {
+            "timeline": {
+                "title": "Record run progress",
+                "notes": "Run notes (optional)",
+                "choose": "How far did the group get?",
+                "choose_help": "Choose the furthest point reached. Earlier encounters will start at 1 kill and 100% progress.",
+                "passes": "Passes",
+                "pass_count": "0 passes | 1 pass | {count} passes",
+                "add_pass": "Add one pass for {name}",
+                "subtract_pass": "Subtract one pass for {name}",
+                "unrecorded": "No result recorded",
+                "kill_count": "0 kills | 1 kill | {count} kills",
+                "furthest": "Furthest point",
+                "set_point": "Set as furthest point",
+                "rewind_to": "Move furthest point back to {name}",
+                "add": "Add one kill for {name}",
+                "subtract": "Subtract one kill for {name}",
+                "review": "Review results"
+            },
+            "attendance": {
+                "count": "Everyone’s attendance is recorded | 1 player still needs an attendance status | {count} players still need an attendance status",
+                "review": "Mark anyone who arrived late or missed the run on the roster before you continue.",
+                "continue_help": "Continuing marks every remaining assigned player as checked in now. Bench players are excluded.",
+                "review_roster": "Review roster",
+                "check_in_continue": "Check in and continue",
+                "check_in_complete": "Check in and complete run",
+                "changed": "The roster changed. Review the updated attendance before continuing.",
+                "failed": "Attendance could not be saved. Try again.",
+                "gif_alt": "A moderator opens a player’s slot menu and selects an attendance status."
+            },
             "title": "Complete Run",
             "description": "Record the final run outcome before this run is archived.",
             "progress": "Step {current} of {total}",
@@ -346,7 +502,7 @@
             },
             "no_milestones": "This activity type has no progress milestones configured, so this completion will only archive the run.",
             "method_label": "Progress entry method",
-            "method_help": "Choose whether to paste an FF Logs report for autofill or enter the normalized result manually.",
+            "method_help": "Choose how to record progress for this run.",
             "fflogs_link": "FF Logs Link",
             "fflogs_link_placeholder": "Paste the FF Logs report or fight link",
             "fflogs_step_help": "Paste the FF Logs report link for this run. The next step will process it and prefill the progression result for review.",
@@ -356,9 +512,9 @@
             "furthest_progress": "Furthest Point Reached",
             "furthest_progress_placeholder": "Select the actual furthest point reached",
             "milestones": "Progress Milestones",
-            "milestones_hint": "Enter the normalized final result that should be stored for this run.",
+            "milestones_hint": "Enter kills and best progress for each milestone.",
             "milestones_autofilled_hint": "Review the autofilled result and adjust anything that needs correction.",
-            "manual_step_help": "Enter the final normalized progression result for this run.",
+            "manual_step_help": "Record how far the group got and add any notes players should see.",
             "empty_progress_warning_title": "Some progress fields are empty",
             "empty_progress_warning_body": "If you want to leave them empty, click Continue again.",
             "kills": "Kills",
@@ -370,8 +526,8 @@
             },
             "notes": "Notes",
             "notes_placeholder": "Optional notes about the result or evidence.",
-            "confirm_title": "Final Confirmation",
-            "confirm_body": "Double check this progression result before completing the activity.",
+            "confirm_title": "Review the run result",
+            "confirm_body": "Complete Run saves the result below and locks the roster. Use Back to make a correction.",
             "none_selected": "None selected",
             "confirm": "Complete Run",
             "methods": {
@@ -381,7 +537,8 @@
                 "manual_help": "Enter the final progression result directly from the run outcome."
             },
             "steps": {
-                "warning": "Warning",
+                "warning": "Before you finish",
+                "attendance": "Review attendance",
                 "method": "Method",
                 "fflogs_link": "FF Logs Link",
                 "fflogs_review": "Review Autofill",
@@ -486,8 +643,8 @@
             "paste_assignment_action": "Paste assignment here",
             "mark_host_action": "Mark Host",
             "unmark_host_action": "Unmark Host",
-            "mark_raid_leader_action": "Mark Raid Leader",
-            "unmark_raid_leader_action": "Unmark Raid Leader",
+            "mark_raid_leader_action": "Mark as Party Lead",
+            "unmark_raid_leader_action": "Remove Party Lead",
             "undo_check_in": "Undo Checkin",
             "unmark_late_action": "Unmark Late",
             "host_badge": "Host",
@@ -500,7 +657,7 @@
             "darter_badge": "Darter",
             "mark_darter_action": "Mark as Darter",
             "unmark_darter_action": "Unmark Darter",
-            "raid_leader_badge": "Raid Leader",
+            "raid_leader_badge": "Party Lead",
             "self_badge": "Your Character",
             "application_review_required_badge": "Application edited; review needed",
             "application_match": {
@@ -612,6 +769,7 @@
                 "modal": {
                     "applicant": "Applicant",
                     "account": "Account",
+                    "platforms": "Platforms",
                     "submitted": "Submitted At",
                     "edited": "Edited At",
                     "world": "World",
@@ -938,6 +1096,7 @@
             "no_characters_description": "Add a character to your account before applying.",
             "locked_title": "Application locked",
             "locked_description": "You can still view the details you submitted. Editing is closed for this application.",
+            "submit_failed": "Couldn’t submit your application",
             "update_failed": "Couldn’t update your application"
         },
         "confirmation": {

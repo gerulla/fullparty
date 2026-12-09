@@ -18,6 +18,7 @@ export type AssignmentPickerField = {
     items?: AssignmentFieldOption[]
     modelValue?: ActivitySlotFieldSelection
     multiple?: boolean
+    allowTentative?: boolean
     disabled?: boolean
 }
 
@@ -49,4 +50,16 @@ export function assignmentOption(field: QueueFilterField, option: QueueFilterFie
             ? raidPositionCode({ key: option.key, name: option.label?.en })
             : undefined,
     }
+}
+
+// Multiple candidates for a single Phantom Job field are an editor plan, not a final selection.
+export function assignmentFieldPayload(values: Record<string, ActivitySlotFieldSelection>, definitions: QueueFilterField[]) {
+    const fields: Record<string, ActivitySlotFieldSelection | { tentative_phantom_jobs: string[] }> = { ...values }
+    for (const field of definitions) {
+        const picked = values[field.key]
+        if (field.source === 'phantom_jobs' && field.type === 'single_select' && Array.isArray(picked)) {
+            fields[field.key] = { tentative_phantom_jobs: picked }
+        }
+    }
+    return fields
 }

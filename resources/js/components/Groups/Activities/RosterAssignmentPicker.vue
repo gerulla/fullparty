@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import TentativePhantomJobPicker from './TentativePhantomJobPicker.vue'
 import ApplicationClassSelector from './ApplicationClassSelector.vue'
 import ApplicationPhantomJobSelector from './ApplicationPhantomJobSelector.vue'
 import type { AssignmentPickerField } from './rosterAssignmentPicker'
@@ -58,7 +59,9 @@ function chooseJobs(value: unknown) {
     <div class="assignment-picker space-y-4">
         <UInput v-model="query" type="search" icon="i-lucide-search" class="w-full" size="lg"
             :aria-label="t('navigation.topbar.search')" :placeholder="t('navigation.topbar.search')" :ui="{ base: 'rounded-lg' }" />
-        <p v-if="!cards.length" role="status" class="py-5 text-center text-sm text-muted">{{ t('general.no_results') }}</p>
+        <TentativePhantomJobPicker v-if="allowTentative" :items="cards" :model-value="modelValue" :disabled="disabled"
+            @choose="chooseJobs" />
+        <p v-else-if="!cards.length" role="status" class="py-5 text-center text-sm text-muted">{{ t('general.no_results') }}</p>
         <component v-else-if="jobPicker" :is="jobPicker" embedded :label="label" :model-value="modelValue" :multiple="multiple"
             :disabled="disabled" :options="jobOptions" :option-labels="jobLabels" :favorite-option-keys="favorites" @update:model-value="chooseJobs" />
         <div v-else role="group" :aria-label="label" class="grid gap-2.5" :class="{ 'grid-cols-2': pairedCards }">

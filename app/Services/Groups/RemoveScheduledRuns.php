@@ -43,15 +43,20 @@ final class RemoveScheduledRuns
                     $run->delete();
                     $this->discord->notifyChanged($run);
                 } else {
-                    $previous = $run->status;
-                    $this->cancellations->cancel($run, $actor, $reason);
-                    $changes = ['status' => ['old' => $previous, 'new' => Activity::STATUS_CANCELLED]];
-                    if ($reason !== null) {
-                        $changes['review_reason'] = ['old' => null, 'new' => $reason];
-                    }
-                    $this->audit->logActivityUpdated($run, $actor, $changes);
+                    $this->cancelOccurrence($run, $actor, $reason);
                 }
             }
         });
+    }
+
+    public function cancelOccurrence(Activity $run, User $actor, ?string $reason = null): void
+    {
+        $previous = $run->status;
+        $this->cancellations->cancel($run, $actor, $reason);
+        $changes = ['status' => ['old' => $previous, 'new' => Activity::STATUS_CANCELLED]];
+        if ($reason !== null) {
+            $changes['review_reason'] = ['old' => null, 'new' => $reason];
+        }
+        $this->audit->logActivityUpdated($run, $actor, $changes);
     }
 }

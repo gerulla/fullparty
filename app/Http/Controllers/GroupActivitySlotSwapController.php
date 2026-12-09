@@ -73,8 +73,6 @@ class GroupActivitySlotSwapController extends Controller
 
         $sourceIsBench = $slotBench->isBench($sourceSlot);
         $targetIsBench = $slotBench->isBench($targetSlot);
-        $sourceCanCarryDesignation = $slotKind->isMainRoster($sourceSlot);
-        $targetCanCarryDesignation = $slotKind->isMainRoster($targetSlot);
         $sourceCharacterName = $sourceSlot->assignedCharacter?->name;
         $targetCharacterName = $targetSlot->assignedCharacter?->name;
         $involvedCharacterIds = array_values(array_filter([
@@ -82,7 +80,7 @@ class GroupActivitySlotSwapController extends Controller
             $targetSlot->assigned_character_id,
         ]));
 
-        $rosterLock->run($activity->id, function () use ($rosterLock, $validated, $sourceSlot, $targetSlot, $sourceIsBench, $targetIsBench, $sourceCanCarryDesignation, $targetCanCarryDesignation, $attendanceService, $raidPositions) {
+        $rosterLock->run($activity->id, function () use ($rosterLock, $validated, $sourceSlot, $targetSlot, $sourceIsBench, $targetIsBench, $slotKind, $attendanceService, $raidPositions) {
             $rosterLock->refreshSlot($sourceSlot, $validated['expected_source_slot_state_token']);
             $rosterLock->refreshSlot($targetSlot, $validated['expected_target_slot_state_token']);
             abort_if($sourceSlot->activity->isArchived(), 403);
@@ -105,7 +103,7 @@ class GroupActivitySlotSwapController extends Controller
 
             $fieldOverrides = [];
             if (isset($validated['raid_position']) || isset($validated['reselection'])) {
-                if (! $sourceCanCarryDesignation || ! $targetCanCarryDesignation || $targetSlot->assigned_character_id) {
+                if (! $slotKind->isMainRoster($sourceSlot) || ! $slotKind->isMainRoster($targetSlot) || $targetSlot->assigned_character_id) {
                     throw ValidationException::withMessages([
                         'raid_position' => __('errors.selected_raid_position_values_must_be_valid_options_for_this_field'),
                     ]);
@@ -128,21 +126,19 @@ class GroupActivitySlotSwapController extends Controller
             $targetDesignationState = $targetSlot->designationState();
 
             $sourceFieldValues = $sourceSlot->fieldValues
-                ->mapWithKeys(fn ($fieldValue) => [$fieldValue->field_key => $fieldValue->value])
+                ->mapWithKeys(fn ($fieldValue) => [$fieldValue->field_key => $fieldValue->only(['value', 'tentative_phantom_jobs'])])
                 ->all();
             $targetFieldValues = $targetSlot->fieldValues
-                ->mapWithKeys(fn ($fieldValue) => [$fieldValue->field_key => $fieldValue->value])
+                ->mapWithKeys(fn ($fieldValue) => [$fieldValue->field_key => $fieldValue->only(['value', 'tentative_phantom_jobs'])])
                 ->all();
 
             $sourceSlot->update($targetAssignment);
             $targetSlot->update($sourceAssignment);
-            $sourceSlot->update($targetAssignment['assigned_character_id'] !== null && $sourceCanCarryDesignation
-                ? $targetDesignationState : ActivitySlot::emptyDesignationState());
-            $targetSlot->update($sourceAssignment['assigned_character_id'] !== null && $targetCanCarryDesignation
-                ? $sourceDesignationState : ActivitySlot::emptyDesignationState());
+            $sourceSlot->update($slotKind->designationsForAssignee($sourceSlot, $targetDesignationState));
+            $targetSlot->update($slotKind->designationsForAssignee($targetSlot, $sourceDesignationState));
 
             $this->syncFieldValues($sourceSlot, $targetFieldValues, $sourceIsBench, $targetIsBench);
-            $this->syncFieldValues($targetSlot, array_replace($sourceFieldValues, $fieldOverrides), $targetIsBench, $sourceIsBench);
+            $this->syncFieldValues($targetSlot, array_replace($sourceFieldValues, array_map(fn ($value) => ['value' => $value], $fieldOverrides)), $targetIsBench, $sourceIsBench);
             $this->syncApplicationStatuses($sourceSlot, $targetSlot, $sourceAssignment['assigned_character_id'], $targetAssignment['assigned_character_id'], $sourceIsBench, $targetIsBench);
             $applicationsByCharacter = $sourceSlot->activity?->applications()
                 ->whereIn('selected_character_id', array_filter([
@@ -222,8 +218,8 @@ class GroupActivitySlotSwapController extends Controller
         }
 
         $serializedSlots = [
-            $slotSerializer->serialize($sourceSlot),
-            $slotSerializer->serialize($targetSlot),
+            $slotSerializer->serialize($sourceSlot, forEditor: true),
+            $slotSerializer->serialize($targetSlot, forEditor: true),
         ];
 
         $activityManagementRealtimeService->broadcastPatch($activity, [
@@ -241,10 +237,10 @@ class GroupActivitySlotSwapController extends Controller
     private function syncFieldValues(ActivitySlot $slot, array $incomingValues, bool $slotIsBench, bool $incomingIsBench): void
     {
         foreach ($slot->fieldValues as $fieldValue) {
+            $incoming = $slotIsBench || $incomingIsBench ? [] : ($incomingValues[$fieldValue->field_key] ?? []);
             $fieldValue->update([
-                'value' => $slotIsBench || $incomingIsBench
-                    ? null
-                    : ($incomingValues[$fieldValue->field_key] ?? null),
+                'value' => $incoming['value'] ?? null,
+                'tentative_phantom_jobs' => $incoming['tentative_phantom_jobs'] ?? null,
             ]);
         }
     }

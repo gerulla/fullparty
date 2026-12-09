@@ -10,6 +10,7 @@ use App\Models\GroupMembership;
 use App\Models\GroupMembershipApplication;
 use App\Services\Groups\GroupHomeProfilePresenter;
 use App\Services\Groups\GroupHostedRunUpdatesService;
+use App\Services\Groups\GroupRecentActivityService;
 use App\Services\Notifications\NotificationPreferenceSettingsService;
 use App\Services\Runs\RunAccessService;
 use App\Services\Runs\RunBookmarkState;
@@ -28,6 +29,7 @@ class GroupDashboardController extends Controller
         private readonly NotificationPreferenceSettingsService $notificationPreferenceSettingsService,
         private readonly ServerMeta $serverMeta,
         private readonly GroupHostedRunUpdatesService $hostedRunUpdates,
+        private readonly GroupRecentActivityService $recentActivity,
     ) {}
 
     public function show(Group $group): Response
@@ -142,7 +144,6 @@ class GroupDashboardController extends Controller
             ->mapWithKeys(fn (string $role) => [
                 $role => $isMember ? $group->memberships->where('role', $role)->count() : 0,
             ]);
-        $lastActivityAt = $activities->first()?->updated_at?->toIso8601String();
         $latestMemberJoinAt = $isMember
             ? $group->memberships->sortByDesc('joined_at')->first()?->joined_at?->toIso8601String()
             : null;
@@ -209,7 +210,7 @@ class GroupDashboardController extends Controller
                     'public_activity_count' => $activities
                         ->where('is_public', true)
                         ->count(),
-                    'last_activity_at' => $lastActivityAt,
+                    'last_activity_at' => $this->recentActivity->forGroup($group, $currentUserId)?->toIso8601String(),
                     'latest_member_join_at' => $latestMemberJoinAt,
                 ],
                 'member_role_breakdown' => [

@@ -2,6 +2,8 @@ import type { LocalizedText } from "@/Types/Common"
 import type { CharacterPickerOption } from "./Characters"
 import type { RunParticipationPermissions } from "@/Types/RunAccess"
 import type { RunParticipationStatus } from "./RunParticipation"
+import type { PlayerPlatform } from "./Settings"
+import type { RunOverviewViewerParticipation } from "./ActivityAttendee"
 
 export type ActivityApplicationPermissions = RunParticipationPermissions & {
     can_edit_application: boolean
@@ -30,6 +32,7 @@ export type ApplicationQuestion = {
 	type: string
 	source: string | null
 	required?: boolean
+	integer_range?: [number, number]
 	help_text?: LocalizedText
 	options: ApplicationQuestionOption[]
 	accepts_any?: boolean
@@ -93,7 +96,7 @@ export type RunApplicationFormData = {
 
 export type SubmittedApplicationData = {
     applicationSchema: ApplicationQuestion[]
-    application: ActivityApplicationRecord
+    application: ActivityApplicationRecord & { platforms: PlayerPlatform[] }
     participationStatus?: RunParticipationStatus | null
     confirmation: {
         view: 'status' | 'confirmation'
@@ -102,4 +105,11 @@ export type SubmittedApplicationData = {
         can_edit: boolean
         can_withdraw: boolean
     }
+}
+
+export type RunApplicationSubmission = {
+    application_id: number
+    viewer_participation: RunOverviewViewerParticipation
+    pending_application_count: number
+    guestAccount: string | null
 }

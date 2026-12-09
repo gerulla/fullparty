@@ -41,13 +41,6 @@ final class YourGroupsService
         $this->runAccess->scopeVisibleTo($runs, $user->id);
         $runIds = (clone $runs)->select('activities.id');
 
-        $runActivity = $this->latestByGroup(clone $runs, 'activities.group_id', [
-            'activities.created_at', 'activities.updated_at', 'activities.completed_at',
-        ], $now);
-        $membershipActivity = $this->latestByGroup(
-            GroupMembership::query()->whereIn('group_id', $ids), 'group_id', ['joined_at'], $now,
-        );
-
         $interactions = [
             $this->latestByGroup(GroupMembership::query()->whereIn('group_id', $ids)
                 ->where('user_id', $user->id), 'group_id', ['joined_at', 'created_at'], $now),
@@ -84,15 +77,10 @@ final class YourGroupsService
                 'activities.group_id', ['activities.completed_at'], $now);
         }
 
-        return $groups->map(function (array $group) use ($user, $runActivity, $membershipActivity, $interactions, $now): array {
+        return $groups->map(function (array $group) use ($user, $interactions, $now): array {
             if ((int) $group['owner']['id'] === (int) $user->id) {
                 $group['current_user_role'] = GroupMembership::ROLE_OWNER;
             }
-            $group['stats']['last_activity_at'] = $this->latest([
-                $group['stats']['last_activity_at'],
-                $runActivity->get($group['id']),
-                $membershipActivity->get($group['id']),
-            ], $now)?->toIso8601String();
             $group['last_interaction_at'] = $this->latest(array_map(
                 fn (Collection $timestamps) => $timestamps->get($group['id']), $interactions,
             ), $now)?->toIso8601String();

@@ -310,7 +310,7 @@ it('hides members-only overviews and application pages from non-members', functi
             'group' => $group->slug,
             'activity' => $activity->id,
         ]))
-        ->assertOk();
+        ->assertRedirect(route('groups.activities.overview', [$group, $activity, 'view' => 'apply']));
 });
 
 it('lets group owners apply to members-only runs even without a membership row', function () {
@@ -324,17 +324,14 @@ it('lets group owners apply to members-only runs even without a membership row',
     expect($group->memberships()->where('user_id', $owner->id)->exists())->toBeFalse();
 
     $this->actingAs($owner)
-        ->get(route('groups.activities.application', [
+        ->getJson(route('groups.activities.application', [
             'group' => $group->slug,
             'activity' => $activity->id,
         ]))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Groups/Activities/Application')
-            ->where('permissions.can_apply', true)
-            ->missing('permissions.requires_group_membership')
-            ->missing('permissions.can_join_group')
-        );
+        ->assertJsonPath('permissions.can_apply', true)
+        ->assertJsonMissingPath('permissions.requires_group_membership')
+        ->assertJsonMissingPath('permissions.can_join_group');
 });
 
 it('lets owners apply to public application runs in hidden invite-only static groups', function () {
@@ -353,17 +350,14 @@ it('lets owners apply to public application runs in hidden invite-only static gr
     $group->unsetRelation('memberships');
 
     $this->actingAs($owner)
-        ->get(route('groups.activities.application', [
+        ->getJson(route('groups.activities.application', [
             'group' => $group->slug,
             'activity' => $activity->id,
         ]))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Groups/Activities/Application')
-            ->where('permissions.can_apply', true)
-            ->missing('permissions.requires_group_membership')
-            ->missing('permissions.can_join_group')
-        );
+        ->assertJsonPath('permissions.can_apply', true)
+        ->assertJsonMissingPath('permissions.requires_group_membership')
+        ->assertJsonMissingPath('permissions.can_join_group');
 });
 
 it('lets run organizers apply to public application runs in hidden invite-only static groups', function () {
@@ -389,17 +383,14 @@ it('lets run organizers apply to public application runs in hidden invite-only s
     $group->unsetRelation('memberships');
 
     $this->actingAs($organizer)
-        ->get(route('groups.activities.application', [
+        ->getJson(route('groups.activities.application', [
             'group' => $group->slug,
             'activity' => $activity->id,
         ]))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Groups/Activities/Application')
-            ->where('permissions.can_apply', true)
-            ->missing('permissions.requires_group_membership')
-            ->missing('permissions.can_join_group')
-        );
+        ->assertJsonPath('permissions.can_apply', true)
+        ->assertJsonMissingPath('permissions.requires_group_membership')
+        ->assertJsonMissingPath('permissions.can_join_group');
 });
 
 it('lets owners apply to draft application runs in hidden invite-only static groups', function () {
@@ -415,17 +406,14 @@ it('lets owners apply to draft application runs in hidden invite-only static gro
     ]));
 
     $this->actingAs($owner)
-        ->get(route('groups.activities.application', [
+        ->getJson(route('groups.activities.application', [
             'group' => $group->slug,
             'activity' => $activity->id,
         ]))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Groups/Activities/Application')
-            ->where('permissions.can_apply', true)
-            ->missing('permissions.requires_group_membership')
-            ->missing('permissions.can_join_group')
-        );
+        ->assertJsonPath('permissions.can_apply', true)
+        ->assertJsonMissingPath('permissions.requires_group_membership')
+        ->assertJsonMissingPath('permissions.can_join_group');
 });
 
 it('does not offer retired group membership requests to non members', function () {

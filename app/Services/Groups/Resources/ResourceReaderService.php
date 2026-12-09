@@ -28,18 +28,19 @@ class ResourceReaderService
         abort_if($public && $manage, 403);
         if ($public) {
             abort_unless($this->libraries->isPublic($group), 404);
-            $levels = ['everyone'];
         } else {
             abort_unless($this->policy->library($user, $group), 403);
             abort_if($manage && ! $this->policy->manageLibrary($user, $group), 403);
-            $levels = $this->policy->levels($user, $group);
         }
 
         $this->holsters->synchronize($group);
 
-        return GroupResource::where('group_id', $group->id)->withAvailableSource(includeHidden: $manage)->with('holster')
-            ->whereIn($manage ? 'management_access_level' : 'access_level', $levels)
-            ->when(! $manage, fn ($q) => $q->where('status', 'published')->whereNotNull('published_revision_id'));
+        $resources = $manage
+            ? GroupResource::query()->withAvailableSource(includeHidden: true)
+                ->whereIn('management_access_level', $this->policy->levels($user, $group))
+            : $this->policy->readablePublications($public ? null : $user?->id);
+
+        return $resources->where('group_id', $group->id)->with('holster');
     }
 
     public function index(Group $group, Request $request, bool $public = false, bool $manage = false, ?string $collectionSlug = null): array

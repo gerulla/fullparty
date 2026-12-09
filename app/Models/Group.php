@@ -362,6 +362,15 @@ class Group extends Model
             && ($this->allowsOpenJoin() || $this->join_mode === self::JOIN_MODE_APPLICATION);
     }
 
+    public function profileUrlFor(?int $viewerId): ?string
+    {
+        return match (true) {
+            $this->allowsPublicDashboardAccess(), $this->hasMember($viewerId) => route('groups.dashboard', $this, false),
+            (bool) $this->is_visible => route('groups.index', ['group' => $this->slug], false),
+            default => null,
+        };
+    }
+
     public function hasPermanentInvite(): bool
     {
         return $this->allowsOpenJoin();

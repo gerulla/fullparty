@@ -88,9 +88,7 @@ class GroupActivitySlotUnassignmentController extends Controller
                 ]);
 
                 foreach ($slot->fieldValues as $fieldValue) {
-                    $fieldValue->update([
-                        'value' => null,
-                    ]);
+                    $fieldValue->clearSelection();
                 }
 
                 $attendanceService->endActiveAssignment($activity, $slotCharacterId);
@@ -121,7 +119,7 @@ class GroupActivitySlotUnassignmentController extends Controller
             $pendingApplicationCount = $activity->applications()
                 ->where('status', ActivityApplication::STATUS_PENDING)
                 ->count();
-            $serializedSlot = $isFillInSlot ? null : $slotSerializer->serialize($slot);
+            $serializedSlot = $isFillInSlot ? null : $slotSerializer->serialize($slot, forEditor: true);
             $removedSlotIds = $isFillInSlot ? [(int) $slot->id] : [];
 
             if ($isFillInSlot) {
@@ -189,9 +187,7 @@ class GroupActivitySlotUnassignmentController extends Controller
             ]);
 
             foreach ($slot->fieldValues as $fieldValue) {
-                $fieldValue->update([
-                    'value' => null,
-                ]);
+                $fieldValue->clearSelection();
             }
 
             $application->update([
@@ -234,7 +230,7 @@ class GroupActivitySlotUnassignmentController extends Controller
             $activity->group,
             (int) auth()->id(),
         );
-        $serializedSlot = $isFillInSlot ? null : $slotSerializer->serialize($slot);
+        $serializedSlot = $isFillInSlot ? null : $slotSerializer->serialize($slot, forEditor: true);
         $removedSlotIds = $isFillInSlot ? [(int) $slot->id] : [];
 
         if ($isFillInSlot) {

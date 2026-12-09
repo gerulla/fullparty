@@ -3,14 +3,46 @@
 namespace App\Policies;
 
 use App\Models\Group;
+use App\Models\GroupMembership;
 use App\Models\GroupResource;
 use App\Models\GroupResourceImage;
+use App\Models\GroupResourceLibrary;
 use App\Models\GroupResourceRevision;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
 class GroupResourcePolicy
 {
+    /** Published resources available through either the public reader or the viewer's group library. */
+    public function readablePublications(?int $viewerId): Builder
+    {
+        return GroupResource::query()->withAvailableSource()->where('status', 'published')->whereNotNull('published_revision_id')
+            ->whereIn('access_level', GroupResource::ACCESS_LEVELS)
+            ->whereHas('group.features', fn (Builder $features) => $features->where('resource_hub_enabled', true))
+            ->where(function (Builder $resources) use ($viewerId) {
+                $resources->where(fn (Builder $public) => $public->where('access_level', 'everyone')
+                    ->whereHas('group', fn (Builder $group) => $group
+                        ->whereHas('resourceLibrary', fn (Builder $library) => $library->where('visibility', 'public'))
+                        ->when(GroupResourceLibrary::DEFAULT_VISIBILITY === 'public', fn (Builder $default) => $default->orWhereDoesntHave('resourceLibrary'))));
+
+                if ($viewerId !== null) {
+                    $resources->orWhereHas('group', fn (Builder $group) => $this->scopeMemberReader($group, $viewerId));
+                }
+            });
+    }
+
+    private function scopeMemberReader(Builder $groups, int $viewerId): Builder
+    {
+        $membership = fn (Builder $members) => $members->where('user_id', $viewerId)
+            ->where(fn (Builder $level) => $level->where('group_resources.access_level', 'everyone')
+                ->orWhere('role', GroupMembership::ROLE_ADMIN)
+                ->orWhere(fn (Builder $mods) => $mods->where('role', GroupMembership::ROLE_MODERATOR)
+                    ->where('group_resources.access_level', 'moderator')));
+
+        return $groups->whereDoesntHave('bans', fn (Builder $bans) => $bans->where('user_id', $viewerId))
+            ->where(fn (Builder $allowed) => $allowed->where('owner_id', $viewerId)->orWhereHas('memberships', $membership));
+    }
+
     public function library(?User $user, Group $group): bool
     {
         return $user && $group->featureEnabled('resource_hub_enabled') && $group->hasMember($user->id) && ! $group->isBanned($user->id);

@@ -14,6 +14,7 @@ use App\Services\AuditLogger;
 use App\Services\Groups\FeaturedGroupService;
 use App\Services\Groups\GeneratedGroupImageService;
 use App\Services\Groups\GroupExtraTagPolicy;
+use App\Services\Groups\GroupRecentActivityService;
 use App\Services\Groups\PopularGroupTags;
 use App\Services\Groups\YourGroupsService;
 use App\Services\ManagedImageStorage;
@@ -27,12 +28,12 @@ use App\Support\Input\RequestTextInputSanitizer;
 use App\Support\Quotas\QuotaKey;
 use App\Support\Seo\ServerMeta;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -54,6 +55,7 @@ class GroupController extends Controller
         private readonly ServerMeta $serverMeta,
         private readonly QuotaService $quotaService,
         private readonly RunAccessService $runAccess,
+        private readonly GroupRecentActivityService $recentActivity,
         private readonly YourGroupsService $yourGroups,
     ) {}
 
@@ -335,7 +337,7 @@ class GroupController extends Controller
                 'run_count' => (int) $group->run_count,
                 'completed_run_count' => (int) $group->completed_run_count,
                 'latest_member_join_at' => $group->memberships->max('joined_at'),
-                'last_activity_at' => $group->last_activity_at,
+                'last_activity_at' => $group->last_activity_at?->toIso8601String(),
             ],
         ];
     }
@@ -370,7 +372,7 @@ class GroupController extends Controller
 
         return array_merge($this->serializeGroupListItem($group, $currentUserId), [
             ...$this->serializeGroupInteractionState($group, $currentUserId, true),
-            'activity_summary' => $this->serializeGroupActivitySummary($discoverableRunsQuery, $recentRuns),
+            'activity_summary' => $this->serializeGroupActivitySummary($group, $currentUserId, $recentRuns),
             'recent_runs' => $recentRuns
                 ->map(fn (Activity $activity) => $this->serializeGroupRecentRun($activity))
                 ->values()
@@ -381,20 +383,8 @@ class GroupController extends Controller
         ]);
     }
 
-    private function serializeGroupActivitySummary(Builder|HasMany $publicRunsQuery, $recentRuns): array
+    private function serializeGroupActivitySummary(Group $group, int $viewerId, Collection $recentRuns): array
     {
-        $completedRuns = (clone $publicRunsQuery)
-            ->where('status', Activity::STATUS_COMPLETE)
-            ->count();
-        $totalRuns = (clone $publicRunsQuery)->count();
-        $recentWindowRuns = (clone $publicRunsQuery)
-            ->where('starts_at', '>=', now()->subDays(28))
-            ->whereNotIn('status', [
-                Activity::STATUS_DRAFT,
-                Activity::STATUS_CANCELLED,
-            ])
-            ->count();
-
         $averageTurnout = $recentRuns
             ->where('status', Activity::STATUS_COMPLETE)
             ->map(fn (Activity $activity) => $this->resolveRunTurnoutCount($activity))
@@ -402,9 +392,9 @@ class GroupController extends Controller
             ->avg();
 
         return [
-            'completed_runs' => $completedRuns,
-            'total_runs' => $totalRuns,
-            'runs_per_week' => round($recentWindowRuns / 4, 1),
+            'completed_runs' => (int) $group->completed_run_count,
+            'total_runs' => (int) $group->run_count,
+            'runs_per_week' => $this->recentActivity->runsPerWeek($group, $viewerId),
             'average_turnout' => $averageTurnout !== null ? round((float) $averageTurnout, 1) : 0,
         ];
     }
@@ -668,15 +658,8 @@ class GroupController extends Controller
     private function withDiscoveryData(Builder $groups, int $currentUserId): Builder
     {
         $visible = fn (Builder $runs) => $this->runAccess->scopeVisibleTo($runs, $currentUserId);
-        $lastActivity = $visible(Activity::query())
-            ->whereColumn('activities.group_id', 'groups.id')
-            ->whereColumn('activities.updated_at', '>', 'groups.updated_at')
-            ->selectRaw('COALESCE(MAX(activities.updated_at), groups.updated_at)');
 
-        return $groups
-            ->select('groups.*')
-            ->addSelect(['last_activity_at' => $lastActivity])
-            ->withCasts(['last_activity_at' => 'datetime'])
+        return $this->recentActivity->withLastActivity($groups->select('groups.*'), $currentUserId)
             ->with(['owner.primaryCharacter', 'memberships.user.primaryCharacter'])
             ->withCount([
                 'activities as run_count' => $visible,

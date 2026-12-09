@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TentativeJobIcon from './TentativeJobIcon.vue';
+import { translatePhantomJobName } from '@/utils/characterJobTranslations';
 import { useRosterWallTone } from '@/composables/useRosterWallComposition';
 import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences';
 import { runOverviewSlotTone } from '@/utils/runOverviewSlotTone';
@@ -268,7 +270,7 @@ const buildSlotContextMenuItems = (slot: ActivitySlot): ContextMenuItem[][] => {
 					: t('groups.activities.management.roster.mark_raid_leader_action'),
 				icon: 'i-lucide-crown',
 				color: 'warning',
-				disabled: slot.is_bench || slot.is_fill_in || props.isSwapPending,
+				disabled: slot.is_bench || props.isSwapPending,
 				onSelect: () => emit('markSlotRaidLeader', slot.id),
 			},
 			...specialistDesignationActions(slot, t, (slotId, designation) => emit('markSlotDesignation', slotId, designation), Boolean(props.isSwapPending)),
@@ -311,6 +313,7 @@ const buildSlotContextMenuItems = (slot: ActivitySlot): ContextMenuItem[][] => {
 	].filter((group) => group.length > 0);
 };
 
+const tentativeJobs = (slot: ActivitySlot) => slot.field_values.find(field => field.source === 'phantom_jobs')?.tentative_phantom_jobs ?? [];
 const rows = computed(() => [...props.slots]
 	.sort((left, right) => left.sort_order - right.sort_order)
 	.map((slot) => ({
@@ -329,14 +332,14 @@ const rows = computed(() => [...props.slots]
 			props.numberedSecondaryParties,
 			t("groups.activities.overview.board.party_label"),
 		),
-		statusLabel: slot.assigned_character_id
+		statusLabel: tentativeJobs(slot).length ? t('groups.activities.management.tentative_jobs.status') : slot.assigned_character_id
 			? (slot.attendance_status === 'checked_in'
 				? t('groups.activities.management.roster.checked_in')
 				: slot.attendance_status === 'late'
 					? t('groups.activities.management.roster.late')
 					: t('groups.activities.management.roster.assigned'))
 			: t('groups.activities.management.roster.open'),
-		statusColor: slot.assigned_character_id
+		statusColor: tentativeJobs(slot).length ? 'warning' : slot.assigned_character_id
 			? (slot.attendance_status === 'checked_in'
 				? getRunParticipationColor('checked_in')
 				: slot.attendance_status === 'late'
@@ -352,7 +355,7 @@ const rows = computed(() => [...props.slots]
 				: null,
 		].filter((badge): badge is { label: string, color: 'info' | 'warning' } => Boolean(badge)),
 		specialistBadges: specialistDesignationMarkers(slot).map(marker => ({ ...marker, label: t(marker.labelKey) })),
-		rowToneClass: slot.is_raid_leader && slot.is_host
+		rowToneClass: tentativeJobs(slot).length ? 'border-orange-500/60 bg-orange-500/10' : slot.is_raid_leader && slot.is_host
 			? 'border-amber-400/70 bg-amber-400/10 ring-2 ring-sky-400/50 hover:bg-amber-400/15'
 			: slot.is_raid_leader
 			? 'border-amber-400/70 bg-amber-400/10 hover:bg-amber-400/15'
@@ -418,6 +421,8 @@ const rows = computed(() => [...props.slots]
 							<USkeleton class="h-5 w-16 bg-muted/70" />
 						</div>
 						<div v-else class="flex flex-wrap gap-2">
+                            <TentativeJobIcon v-for="job in tentativeJobs(row.slot)" :key="job.id" class="size-7"
+                                :icon="job.icon_url" :label="translatePhantomJobName(t, job, job.name)" />
 							<UBadge
 								v-for="badge in row.designationBadges"
 								:key="badge.label"

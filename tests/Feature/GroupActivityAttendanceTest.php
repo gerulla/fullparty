@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Character;
 use App\Models\Group;
 use App\Models\User;
+use App\Services\Groups\ActivitySlotAttendanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -142,6 +143,38 @@ it('checks in a filled slot and records an attendance audit event', function () 
     expect($auditLog->actor_user_id)->toBe($owner->id)
         ->and($auditLog->metadata['character_name'])->toBe($character->name)
         ->and($auditLog->metadata['slot_label'])->toBe('Party A 1');
+});
+
+it('confirms only the remaining participating seats reviewed by the host before completing the run', function () {
+    extract(createAttendanceTestSetup(partySize: 5));
+    $activity->update(['status' => Activity::STATUS_ONGOING]);
+    [$present, $late, $absent, $assigned, $fillIn] = $mainSlots->all();
+    $fillIn->update(['slot_kind' => ActivitySlot::SLOT_KIND_FILL_IN]);
+    foreach ([...$mainSlots, $benchSlot] as $slot) {
+        $slot->update(['assigned_character_id' => Character::factory()->create()->id]);
+    }
+    $attendance = app(ActivitySlotAttendanceService::class);
+    $attendance->checkInSlot($present, $owner->id);
+    $attendance->markLateSlot($late, $owner->id);
+    $missing = $attendance->markMissing($absent, $owner->id);
+
+    $route = route('groups.dashboard.activities.complete.attendance', [$group, $activity]);
+    $complete = route('groups.dashboard.activities.complete', [$group, $activity]);
+    $tokens = [$assigned->id => activity_slot_state_token($assigned), $fillIn->id => activity_slot_state_token($fillIn)];
+    $this->actingAs($owner)->postJson($complete, ['attendance_reviewed' => true])->assertJsonValidationErrors('attendance');
+    $this->postJson($route, ['expected_slot_state_tokens' => [$assigned->id => $tokens[$assigned->id]]])->assertConflict();
+    expect($activity->slotAssignments()->where('attendance_status', ActivitySlotAssignment::STATUS_CHECKED_IN)->count())->toBe(1);
+
+    $this->postJson($route, ['expected_slot_state_tokens' => $tokens])->assertOk()->assertJsonPath('checked_in_count', 2);
+    $this->postJson($route, ['expected_slot_state_tokens' => $tokens])->assertOk()->assertJsonPath('checked_in_count', 0);
+    expect($activity->slotAssignments()->where('attendance_status', ActivitySlotAssignment::STATUS_CHECKED_IN)
+        ->pluck('activity_slot_id')->sort()->values()->all())->toBe(collect([$present->id, $assigned->id, $fillIn->id])->sort()->values()->all())
+        ->and($late->assignments()->sole()->attendance_status)->toBe(ActivitySlotAssignment::STATUS_LATE)
+        ->and($missing->fresh()->attendance_status)->toBe(ActivitySlotAssignment::STATUS_MISSING)
+        ->and($benchSlot->fresh()->assigned_character_id)->not->toBeNull()
+        ->and($activity->fresh()->status)->toBe(Activity::STATUS_ONGOING);
+    $this->postJson($complete, ['attendance_reviewed' => true])->assertOk();
+    $this->postJson($route, ['expected_slot_state_tokens' => $tokens])->assertForbidden();
 });
 
 it('undoes a check in and restores the assignment to assigned status', function () {

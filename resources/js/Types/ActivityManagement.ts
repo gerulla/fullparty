@@ -1,9 +1,9 @@
 import type { LocalizedText } from "@/Types/Common"
-import type { ActivityProgressPoint } from "@/Types/ActivityCore"
+import type { ActivityProgressPoint, ActivityStatus } from "@/Types/ActivityCore"
 import type { QueueFilterField } from "@/Types/ActivityQueue"
 import type { ActivityCompositionClassOption, ActivityMissingAssignment, ActivityRosterSummaryPreset, ActivitySlot, ActivitySlotCompositionHint } from "@/Types/ActivityRoster"
 
-export const rosterEditorTabs = ['roster', 'assignments', 'operations', 'tools'] as const
+export const rosterEditorTabs = ['roster', 'assignments', 'operations'] as const
 export type RosterEditorTab = typeof rosterEditorTabs[number]
 
 export type RosterEditorPage = {
@@ -34,6 +34,19 @@ export type ActivityProgressMilestone = {
 	best_progress_percent: number | null
 }
 
+export type CompletionProgressRow = {
+    key: string
+    label: string
+    bannerUrl?: string | null
+    isPoint: boolean
+    isCheckpoint: boolean
+}
+
+export type CompletionMilestoneInput = {
+    kills: string
+    best_progress_percent: string
+}
+
 export type ActivityManagementProgressMilestone = ActivityProgressMilestone & {
 	sort_order: number
 	source: string | null
@@ -45,6 +58,18 @@ export type ActivityPartyFinderInfo = {
 	world: string
 	password: string
 	published_at: string | null
+}
+
+export type PartyFinderCharacter = Pick<ActivityPartyFinderInfo, 'character_name' | 'world'> & {
+    avatar_url?: string | null
+}
+
+export type PartyFinderCharacterOption = {
+    id: number
+    name: string
+    world: string
+    avatar_url: string | null
+    group: 'own' | 'admins' | 'moderators' | 'members'
 }
 
 export type ActivityManagementWarning = {
@@ -72,6 +97,30 @@ export type ActivityCompletionPreviewMilestone = {
 	best_progress_percent: number | null
 }
 
+export type CompletionReportPreview = {
+	report_code: string | null
+	report_title: string | null
+	suggested_furthest_progress_key: string | null
+	milestones: ActivityCompletionPreviewMilestone[]
+}
+
+export type CompletionReportSource = { group: string; activity: number } | { sample: CompletionReportPreview }
+
+export type CompletionAttendanceSlot = Pick<ActivitySlot, 'id' | 'assigned_character_id' | 'attendance_status' | 'is_bench' | 'state_token'>
+
+export type RunCompletionPayload = {
+    attendance_reviewed: boolean
+    progress_entry_mode: 'manual' | 'fflogs' | null
+    progress_link_url: string | null
+    progress_notes: string | null
+    furthest_progress_key: string | null
+    milestones: Array<ActivityCompletionPreviewMilestone & { best_progress_percent: number }>
+}
+
+export type RunConfirmationContext = Pick<ActivityDetails,
+    'starts_at' | 'is_public' | 'allow_guest_applications' | 'needs_application' | 'pending_application_count'
+> & { slots: Pick<ActivitySlot, 'assigned_character_id'>[] }
+
 export type FflogsEncounterProgress = {
 	encounter_id: number
 	name: string
@@ -87,7 +136,38 @@ export type FflogsProgressResponse = {
 	total_kills: number
 } | null
 
+export type RecurringRunOptions = {
+    mode: 'count' | 'ongoing'
+    remaining: number | null
+    future_count: number
+    frequency: string
+    scheduled_ahead: number
+    auto_schedule: boolean
+    max_fixed: number
+    rolling_window: number
+    revision: string
+}
+
+export type RunInviteCharacter = {
+    id: number
+    name: string | null
+    world: string | null
+    avatar_url: string | null
+    party: { key: string; label: LocalizedText } | null
+    character_class: { name: string; icon_url: string | null } | null
+    phantom_job: { name: string; icon_url: string | null } | null
+}
+
+export type RunInviteCandidate = {
+    user_id: number
+    characters: RunInviteCharacter[]
+    can_invite: boolean
+    invitation: { status: string } | null
+}
+
 export type ActivityDetails = {
+    can_manage_series: boolean
+    can_invite_attendees: boolean
     uses_group_phantom_compositions: boolean
     can_stop_series: boolean
 	id: number
@@ -105,7 +185,7 @@ export type ActivityDetails = {
 	small_image_url: string | null
 	banner_image_url: string | null
 	notes: string | null
-	status: string
+	status: ActivityStatus
 	cancellation_reason: string | null
 	starts_at: string | null
 	duration_hours: number | null
@@ -119,6 +199,7 @@ export type ActivityDetails = {
 	furthest_progress_percent: number | null
 	is_public: boolean
 	needs_application: boolean
+	allow_guest_applications: boolean
 	secret_key: string | null
 	progress_entry_mode: string | null
 	progress_link_url: string | null

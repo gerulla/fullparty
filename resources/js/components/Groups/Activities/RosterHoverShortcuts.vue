@@ -22,6 +22,7 @@ function eligibleSlot() {
 }
 
 function supports(slot: ActivitySlot, field: RosterShortcutField) {
+    if (field === 'phantom') return slot.field_values.some(value => value.tentative_phantom_jobs?.length)
     return field === 'position' ? !!slot.shift_drop_positions : slot.field_values.some(value => value.source === 'character_classes')
 }
 
@@ -52,8 +53,8 @@ useEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return
     if (event.key === 'Shift') return showShift(true)
     const key = event.key.toUpperCase()
-    if (key !== 'C' && key !== 'R') return
-    const field = key === 'C' ? 'class' : 'position'
+    if (!['C', 'R', 'T'].includes(key) || (key === 'T' && event.shiftKey)) return
+    const field = key === 'T' ? 'phantom' : key === 'C' ? 'class' : 'position'
     const slot = eligibleSlot()
     if (!slot || !point || !supports(slot, field)) return
     event.preventDefault()
@@ -72,7 +73,7 @@ onScopeDispose(clear)
             :style="{ left: `clamp(3rem, ${hint.x}px, calc(100vw - 3rem))`, top: Math.max(28, hint.y - 12) + 'px' }">
             <img v-if="hint.shift" :src="'/keycaps/shift.svg'" alt="" class="size-5">
             <UIcon v-if="hint.shift && hint.key" name="i-lucide-plus" class="size-3" />
-            <img v-if="hint.key" :src="hint.key === 'C' ? '/keycaps/c.svg' : '/keycaps/r.svg'" alt="" class="size-5">
+            <img v-if="hint.key" :src="'/keycaps/' + hint.key.toLowerCase() + '.svg'" alt="" class="size-5">
         </div>
     </Teleport>
 </template>

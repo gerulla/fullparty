@@ -41,6 +41,7 @@ class UserProfileController extends Controller
 
             return Inertia::render('Profile/Public', [
                 'profileId' => $user->id,
+                'platforms' => $user->platforms ?? [],
                 'name' => $user->name,
                 'avatarUrl' => $user->avatar_url,
                 'backgroundImage' => $user->homeProfile?->background_image_url,
@@ -165,6 +166,7 @@ class UserProfileController extends Controller
             'avatar_url' => $user->avatar_url,
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'setup_celebrated' => $user->account_completion_celebrated_at !== null,
+            'platforms' => $user->platforms ?? [],
             'home_profile' => $this->serializeHomeProfile($user->homeProfile),
             'primary_character' => $user->primaryCharacter ? [
                 'id' => $user->primaryCharacter->id,

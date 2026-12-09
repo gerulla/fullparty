@@ -10,6 +10,7 @@ use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\GuestAccount;
 use App\Models\User;
+use App\Services\Groups\GroupRecentActivityService;
 use App\Services\Runs\RunAccessService;
 use App\Services\Runs\RunBookmarkState;
 use App\Services\Runs\RunCardPresenter;
@@ -25,6 +26,7 @@ final class V2HomeDataService
         private readonly RunAccessService $runAccess,
         private readonly RunParticipationService $participation,
         private readonly RunCardPresenter $cards,
+        private readonly GroupRecentActivityService $recentActivity,
     ) {}
 
     private const UPCOMING_STATUSES = [
@@ -214,36 +216,18 @@ final class V2HomeDataService
     /** @return array<int, array<string, mixed>> */
     public function groups(User $user): array
     {
-        $now = CarbonImmutable::now();
-
-        return Group::query()
+        return $this->recentActivity->withLastActivity(Group::query(), $user->id)
             ->where(fn (Builder $query) => $query
                 ->where('owner_id', $user->id)
                 ->orWhereHas('memberships', fn (Builder $membership) => $membership->where('user_id', $user->id)))
             ->where(fn (Builder $query) => $this->excludeBannedGroups($query, $user))
             ->with(['memberships' => fn ($query) => $query->where('user_id', $user->id)])
-            ->withMax(['activities as last_run_update_at' => fn (Builder $query) => $query
-                ->whereNotIn('status', Activity::MODERATOR_ONLY_STATUSES)
-                ->where('updated_at', '<=', $now)], 'updated_at')
-            ->withMax(['activities as last_run_completed_at' => fn (Builder $query) => $query
-                ->where('status', Activity::STATUS_COMPLETE)
-                ->where('completed_at', '<=', $now)], 'completed_at')
             ->get()
-            ->map(function (Group $group) use ($user, $now): array {
+            ->map(function (Group $group) use ($user): array {
                 $role = (int) $group->owner_id === (int) $user->id
                     ? GroupMembership::ROLE_OWNER
                     : $group->memberships->first()?->role;
                 $canManage = $group->hasModeratorAccess($user->id);
-                $lastActivity = collect([
-                    $group->updated_at,
-                    $group->created_at,
-                    $group->last_run_update_at,
-                    $group->last_run_completed_at,
-                ])->filter()
-                    ->map(fn ($timestamp) => CarbonImmutable::parse($timestamp))
-                    ->filter(fn (CarbonImmutable $timestamp) => $timestamp->lessThanOrEqualTo($now))
-                    ->sortByDesc(fn (CarbonImmutable $timestamp) => $timestamp->getTimestamp())
-                    ->first();
                 $routeParameters = ['locale' => app()->getLocale(), 'group' => $group->slug];
 
                 return [
@@ -258,7 +242,7 @@ final class V2HomeDataService
                     'group_type' => $group->group_type,
                     'banner_image_url' => $group->banner_image_url,
                     'can_manage' => $canManage,
-                    'last_activity_at' => $lastActivity?->toIso8601String(),
+                    'last_activity_at' => $group->last_activity_at?->toIso8601String(),
                     'href' => route('groups.dashboard', $routeParameters, false),
                     'runs_href' => route('groups.dashboard.activities.index', $routeParameters, false),
                     'settings_href' => $canManage ? route('groups.dashboard.settings', $routeParameters, false) : null,

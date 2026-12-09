@@ -107,7 +107,7 @@ class GroupActivitySlotApplicationReviewWarningController extends Controller
         });
 
         $slot->load(['assignedCharacter', 'fieldValues', 'assignments']);
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
         $pendingApplicationCount = $activity->applications()
             ->where('status', ActivityApplication::STATUS_PENDING)
             ->count();

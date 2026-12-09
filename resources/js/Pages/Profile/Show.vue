@@ -34,7 +34,7 @@ const celebration = useTemplateRef('celebration')
 <template>
     <Head :title="t('navigation.topbar.menu.profile')" />
     <ProfilePreviewControls :can-replay="!!homeAccountCompletion" @replay="celebration?.replay()" />
-    <ProfileHeader ref="header" :name="profile.name" :avatar-url="profile.avatar_url" :character="homeBanner.character"
+    <ProfileHeader ref="header" :name="profile.name" :platforms="profile.platforms" :avatar-url="profile.avatar_url" :character="homeBanner.character"
         :background-image="profile.home_profile.background_image_url" :description="profile.home_profile.description">
         <template #empty-bio>
             <button type="button" class="mt-2 rounded text-sm text-brand-700 underline-offset-4 hover:underline dark:text-brand-300" @click="editor?.open('bio')">{{ t('profile.add_bio') }}</button>

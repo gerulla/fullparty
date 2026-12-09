@@ -75,6 +75,40 @@ it('returns later notification pages through the feed endpoint', function () {
         ->assertJsonPath('pagination.total', 55);
 });
 
+it('searches localized history across personal and visible broadcast notifications before paginating', function () {
+    $user = User::factory()->create(['system_notice_notifications' => false]);
+    $other = User::factory()->create();
+    $read = createNotificationForUser($user, readAt: now());
+    $unread = createNotificationForUser($user);
+    $foreign = createNotificationForUser($other, readAt: now());
+    foreach ([$read, $unread, $foreign] as $entry) {
+        $entry->notificationEvent->forceFill([
+            'category' => 'runs_and_reminders',
+            'title_key' => 'notifications.runs.completed.title',
+            'body_key' => 'notifications.runs.completed.body',
+            'message_params' => ['activity' => 'Eorzea 50%'],
+        ])->save();
+    }
+
+    $this->actingAs($user);
+    $filters = ['locale' => 'de', 'q' => 'ABGESCHLOSSEN 50%', 'category' => 'runs_and_reminders', 'status' => 'read'];
+    $this->get(route('account.notifications.index', $filters))
+        ->assertInertia(fn (Assert $page) => $page->where('notificationsPage.pagination.total', 1)
+            ->where('notificationsPage.items.0.id', "user:{$read->id}")
+            ->where('unreadCount', 1));
+    $this->getJson(route('account.notifications.feed', [...$filters, 'status' => 'unread']))
+        ->assertJsonPath('pagination.total', 1)->assertJsonPath('items.0.id', "user:{$unread->id}");
+
+    $visible = createSystemBroadcast();
+    createSystemBroadcast(isMandatory: false);
+    $broadcastFilters = ['q' => 'Heads up', 'category' => 'system_notices', 'status' => 'unread'];
+    $this->getJson(route('account.notifications.feed', $broadcastFilters))
+        ->assertJsonPath('pagination.total', 1)->assertJsonPath('items.0.id', "broadcast:{$visible->id}");
+    $this->get(route('account.notifications.broadcasts.open', $visible));
+    $this->getJson(route('account.notifications.feed', $broadcastFilters))->assertJsonPath('pagination.total', 0);
+    $this->getJson(route('account.notifications.feed', ['q' => '_']))->assertJsonPath('pagination.total', 0);
+});
+
 it('returns the unread count and latest notifications for the bell summary endpoint', function () {
     $user = User::factory()->create();
 

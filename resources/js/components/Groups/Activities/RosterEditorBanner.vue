@@ -36,6 +36,7 @@ const [DefineBreadcrumb, Breadcrumb] = createReusableTemplate()
             <dl class="grid grid-cols-2 gap-x-5 gap-y-3 border-t border-white/20 pt-3 sm:flex sm:flex-wrap sm:gap-x-8 lg:col-span-2">
                 <slot name="facts" />
             </dl>
+            <slot name="notes" />
         </div>
     </div>
 </template>

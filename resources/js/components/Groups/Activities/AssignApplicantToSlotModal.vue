@@ -18,6 +18,7 @@ import { translateCharacterClassName, translatePhantomJobName, translateRaidPosi
 
 const props = defineProps<{
 	open: boolean
+	allowTentativeJobs?: boolean
 	slideover?: boolean
 	slot: ActivitySlot | null
 	application: QueueApplication | null
@@ -289,11 +290,12 @@ watch(() => props.open, open => {
 	if (!open) return;
 	ignoreApplicationChoices.value = Boolean(props.slideover && modalMode.value === 'edit' && props.slot?.assignment_source === 'application'
 		&& targetFieldDefinitions.value.some(field => {
-			if (!['character_classes', 'raid_positions'].includes(assignmentPickerSource(field) ?? '')) return false;
+			if (!['character_classes', 'raid_positions', 'phantom_jobs'].includes(assignmentPickerSource(field) ?? '')) return false;
 			const answer = props.application?.answers.find(entry => entry.question_key === field.application_key);
 			const choices = rosterChoiceKeys(answer?.raw_value);
 			const saved = props.slot?.field_values.find(entry => entry.field_key === field.key);
-			return rosterChoiceKeys(saved?.value).some(key => !applicationIncludesChoice(choices, key));
+			const keys = saved?.tentative_phantom_jobs?.map(job => String(job.id)) ?? rosterChoiceKeys(saved?.value);
+			return keys.some(key => !applicationIncludesChoice(choices, key));
 		}));
 }, { immediate: true });
 
@@ -335,7 +337,14 @@ watch(
 				continue;
 			}
 
-			const currentSlotValue = props.slot.field_values.find((fieldValue) => fieldValue.field_key === field.key)?.value;
+			const savedField = props.slot.field_values.find(fieldValue => fieldValue.field_key === field.key)
+            if (props.allowTentativeJobs && savedField?.tentative_phantom_jobs?.length
+                && modalMode.value === 'edit' && props.slot.assigned_character_id === props.application.selected_character?.id) {
+                const keys = savedField.tentative_phantom_jobs.map(job => String(job.id))
+                defaults[field.key] = keys.filter(key => compatibleOptions.some(option => option.value === key))
+                continue
+            }
+            const currentSlotValue = savedField?.value;
 			const normalizedCurrentValue = normalizeCurrentSlotValue(currentSlotValue, compatibleOptions);
 
 			if (field.type === 'multi_select') {
@@ -444,6 +453,7 @@ const submit = () => {
             :title="t('general.error')" :description="t('groups.activities.management.queue.incompatible_slot_answers')" />
         <div v-else-if="targetFieldDefinitions.length" :class="slideover ? 'divide-y divide-default border-y border-default' : 'space-y-4'">
             <RosterAssignmentField v-for="field in targetFieldDefinitions" :key="field.key" :slideover="slideover"
+                :allow-tentative="allowTentativeJobs && field.source === 'phantom_jobs' && field.type === 'single_select'"
                 :label="localizedText(field.label, field.key)" :source="assignmentPickerSource(field)"
                 :items="compatibleOptionsByField[field.key]" :model-value="selections[field.key]" :multiple="field.type === 'multi_select'" :disabled="isSubmitting"
                 @update:model-value="value => updateFieldSelection(field.key, value)">

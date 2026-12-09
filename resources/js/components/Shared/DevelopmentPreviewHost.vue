@@ -11,11 +11,12 @@ const { theme, previewTheme } = useUiTheme()
 const { open, controls } = useDevelopmentPreviewMenu()
 const WelcomeOnboardingModal = defineAsyncComponent(() => import('@/components/Home/WelcomeOnboardingModal.vue'))
 const MedasUpdateTour = defineAsyncComponent(() => import('@/components/Home/MedasUpdateTour.vue'))
-const tourPreview = ref<'onboarding' | 'medas' | null>(null)
+const RunConfirmationPreview = defineAsyncComponent(() => import('@/components/Groups/Activities/RunConfirmationPreview.vue'))
+const activePreview = ref<'onboarding' | 'medas' | 'run' | null>(null)
 
-function previewTour(tour: 'onboarding' | 'medas') {
+function showPreview(preview: 'onboarding' | 'medas' | 'run') {
     open.value = false
-    tourPreview.value = tour
+    activePreview.value = preview
 }
 </script>
 
@@ -47,12 +48,15 @@ function previewTour(tour: 'onboarding' | 'medas') {
                 </div>
                 <div id="v2-preview-content" class="flex flex-col gap-2" />
                 <UButton v-if="page.props.auth?.user" icon="i-lucide-sparkles" color="neutral" variant="soft"
-                    class="justify-start rounded-md" :label="t('dashboard.preview.onboarding')" @click="previewTour('onboarding')" />
+                    class="justify-start rounded-md" :label="t('dashboard.preview.onboarding')" @click="showPreview('onboarding')" />
                 <UButton icon="i-lucide-map" color="neutral" variant="soft" class="justify-start rounded-md"
-                    :label="t('medas_tour.preview')" @click="previewTour('medas')" />
+                    :label="t('medas_tour.preview')" @click="showPreview('medas')" />
+                <UButton icon="i-lucide-list-checks" color="neutral" variant="soft" class="justify-start rounded-md"
+                    :label="t('groups.activities.management.confirmation_preview.title')" @click="showPreview('run')" />
             </div>
         </template>
     </UPopover>
-    <WelcomeOnboardingModal v-if="tourPreview === 'onboarding'" preview @preview-closed="tourPreview = null" />
-    <MedasUpdateTour v-if="tourPreview === 'medas'" preview @finished="tourPreview = null" />
+    <WelcomeOnboardingModal v-if="activePreview === 'onboarding'" preview @preview-closed="activePreview = null" />
+    <MedasUpdateTour v-if="activePreview === 'medas'" preview @finished="activePreview = null" />
+    <RunConfirmationPreview v-if="activePreview === 'run'" @close="activePreview = null" />
 </template>

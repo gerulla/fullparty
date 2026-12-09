@@ -14,7 +14,9 @@ use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Services\Auth\GuestAccountSession;
 use App\Services\Characters\ParticipationVerification;
+use App\Services\Groups\ActivityGroupFollowUpService;
 use App\Services\Groups\ActivityIndexItemSerializer;
+use App\Services\Groups\ActivityRosterLock;
 use App\Services\Groups\ActivityRosterSummaryPresetBuilder;
 use App\Services\Groups\ActivitySlotFieldDefinitionBuilder;
 use App\Services\Groups\ActivitySlotSerializer;
@@ -64,6 +66,7 @@ class GroupActivityController extends Controller
         ActivityRosterSummaryPresetBuilder $rosterSummaryPresetBuilder,
         ActivitySlotFieldDefinitionBuilder $fieldDefinitionBuilder,
         RunOverviewParticipation $participation,
+        ActivityGroupFollowUpService $followUps,
         ParticipationVerification $verification,
         GuestSlotRegistration $guestSlots,
         GuestAccountSession $guestSessions,
@@ -107,11 +110,7 @@ class GroupActivityController extends Controller
         $isMember = $group->hasMember($userId);
         $groupSummary = $isMember ? $this->buildDashboardGroupPayload($group) : $this->serializePublicGroup($group);
         $groupSummary['profile_picture_url'] = $group->profile_picture_url;
-        $groupSummary['href'] = match (true) {
-            $isMember, $group->allowsPublicDashboardAccess() => route('groups.dashboard', $group, false),
-            (bool) $group->is_visible => route('groups.index', ['group' => $group->slug], false),
-            default => null,
-        };
+        $groupSummary['href'] = $group->profileUrlFor($userId);
 
         $props = [
             'group' => $groupSummary,
@@ -124,15 +123,23 @@ class GroupActivityController extends Controller
             'permissions' => $permissions,
         ];
 
+        if ($userId && ! $isMember && $activity->group_follow_up_prepared_at && $group->allowsOpenJoin()) {
+            $prompt = $followUps->forRun($group, $activity, $request->user());
+            if ($prompt && $prompt['should_prompt']) {
+                $props['activity']['join_suggestion'] = collect($prompt)->only(['join_url', 'presented_url', 'dismiss_url'])->all();
+            }
+        }
+
         $props['activity']['verification_status'] = $userId && $activity->status === Activity::STATUS_COMPLETE
             ? $verification->badges($userId, collect([$activity->id]))->get($activity->id) : null;
         $guest = $guestSessions->current($request);
         if ($activity->needs_application) {
-            $guestApplications = $userId === null ? $request->session()->get("activities.{$activity->id}.guest_applications", []) : [];
+            $key = $userId === null ? 'guest_applications' : 'guest_links_for_'.$userId;
+            $guestApplications = $request->session()->get("activities.{$activity->id}.{$key}", []);
             $requestedId = $request->query->has('application_id') ? $request->integer('application_id') : null;
-            $guestToken = $guestApplications[$requestedId ?? array_key_last($guestApplications)] ?? null;
+            $guestToken = $guestApplications[$requestedId ?? ($userId === null ? array_key_last($guestApplications) : null)] ?? null;
             $props['viewer_participation'] = $participation->forViewer(
-                $group, $activity, $userId, $guestToken, $guest, $requestedId,
+                $group, $activity, $guestToken && $requestedId ? null : $userId, $guestToken, $guest, $requestedId,
             );
         } else {
             $token = $request->session()->get("activities.{$activity->id}.guest_slot") ?? $guest?->applications()
@@ -431,18 +438,31 @@ class GroupActivityController extends Controller
     public function publishRoster(
         Group $group,
         Activity $activity,
+        ActivityRosterLock $rosterLock,
         AssignmentNotificationService $assignmentNotificationService,
     ): RedirectResponse {
         $group->loadMissing('memberships');
         $this->authorizeModeratorAccess($group);
         $this->ensureActivityBelongsToGroup($group, $activity);
-        $this->ensureActivityCanBeMarkedAssigned($activity);
+        $previousStatus = $rosterLock->run($activity->id, function () use ($activity) {
+            $activity->refresh();
+            $this->ensureActivityCanBeMarkedAssigned($activity);
+            $unresolved = $activity->slots()->whereNotNull('assigned_character_id')
+                ->whereHas('fieldValues', fn ($query) => $query->whereNotNull('tentative_phantom_jobs'))
+                ->orderBy('sort_order')->get(['slot_label', 'slot_key']);
+            if ($unresolved->isNotEmpty()) {
+                $labels = $unresolved->map(fn (ActivitySlot $slot) => $slot->slot_label[app()->getLocale()]
+                    ?? $slot->slot_label['en'] ?? $slot->slot_key);
+                throw ValidationException::withMessages([
+                    'roster' => __('errors.resolve_tentative_phantom_jobs', ['slots' => $labels->implode(', ')]),
+                ]);
+            }
 
-        $previousStatus = $activity->status;
+            $previous = $activity->status;
+            $activity->update(['status' => Activity::STATUS_ASSIGNED]);
 
-        $activity->update([
-            'status' => Activity::STATUS_ASSIGNED,
-        ]);
+            return $previous;
+        });
 
         $this->discordRunsChanged->notifyChanged($activity);
 

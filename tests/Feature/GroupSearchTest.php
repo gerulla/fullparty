@@ -264,16 +264,19 @@ it('shares no group switcher memberships with public dashboard visitors', functi
 });
 
 it('includes joined groups and sorts discovery by run activity visible to the viewer', function () {
+    $this->travelTo(now()->startOfSecond());
     $user = User::factory()->create();
 
     $joined = Group::factory()->open()->withMember($user)->create([
         'name' => 'Joined Group',
         'slug' => 'joingrp',
         'group_type' => Group::TYPE_STATIC,
+        'created_at' => now()->subMonth(),
         'updated_at' => now()->subWeek(),
     ]);
-    $other = Group::factory()->open()->create(['group_type' => Group::TYPE_STATIC, 'updated_at' => now()->subDays(3)]);
-    Activity::factory()->private()->for($joined)->create(['status' => Activity::STATUS_ASSIGNED, 'updated_at' => now()->subDay()]);
+    $joined->memberships()->update(['joined_at' => now()->subWeek()]);
+    $other = Group::factory()->open()->create(['group_type' => Group::TYPE_STATIC, 'created_at' => now()->subMonth(), 'updated_at' => now()->subDays(3)]);
+    Activity::factory()->private()->for($joined)->create(['status' => Activity::STATUS_ASSIGNED, 'created_at' => now()->subDays(2), 'updated_at' => now()->subDay()]);
     Activity::factory()->private()->for($other)->create(['status' => Activity::STATUS_SCHEDULED, 'updated_at' => now()]);
 
     $this->actingAs($user)
@@ -319,6 +322,15 @@ it('returns curated featured groups before active fallback groups', function () 
         'description' => 'Should not show in featured.',
         'banner_image_url' => null,
     ]);
+    $old = now()->subYear();
+    $dormant = Group::factory()->open()->create([
+        'description' => 'Dormant', 'banner_image_url' => '/groups/dormant.jpg',
+        'created_at' => $old, 'updated_at' => $old,
+    ]);
+    Activity::factory()->private()->for($dormant)->create(['updated_at' => now()]);
+    Activity::factory()->for($dormant)->create([
+        'is_public' => true, 'status' => Activity::STATUS_SCHEDULED, 'created_at' => $old, 'updated_at' => $old, 'starts_at' => now()->addMonth(),
+    ]);
 
     FeaturedGroup::factory()->create([
         'group_id' => $curated->id,
@@ -334,6 +346,7 @@ it('returns curated featured groups before active fallback groups', function () 
         ->assertOk()
         ->assertJsonPath('data.0.slug', 'curated1')
         ->assertJsonFragment(['slug' => 'fallback'])
+        ->assertJsonMissing(['slug' => $dormant->slug])
         ->assertJsonMissing(['slug' => 'hiddenfg'])
         ->assertJsonMissing(['slug' => 'nobanner']);
 

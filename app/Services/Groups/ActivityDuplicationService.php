@@ -125,6 +125,7 @@ class ActivityDuplicationService
                         'field_type' => $sourceFieldValue->field_type,
                         'source' => $sourceFieldValue->source,
                         'value' => $copyAssignment ? $sourceFieldValue->value : null,
+                        'tentative_phantom_jobs' => $copyAssignment ? $sourceFieldValue->tentative_phantom_jobs : null,
                     ]);
                 }
 

@@ -119,7 +119,7 @@ it('uses the covered party for fill ins and does not invent a party for bench or
         'slot_kind' => ActivitySlot::SLOT_KIND_FILL_IN, 'filled_group_key' => 'party-b',
     ]);
     $lead = ($this->makeContact)('Covered Party Lead');
-    ($this->assign)($lead, 'party-b', ['is_raid_leader' => true]);
+    ($this->assign)($lead, 'fill-ins', ['slot_kind' => ActivitySlot::SLOT_KIND_FILL_IN, 'filled_group_key' => 'party-b', 'is_raid_leader' => true]);
     ($this->assign)(($this->makeContact)('Other Party Lead'), 'party-a', ['is_host' => true]);
     $builder = app(RunReminderContactPayloadBuilder::class);
     $contacts = $builder->forRecipient($this->activity->fresh(), $member->user_id);

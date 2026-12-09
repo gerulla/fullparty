@@ -12,7 +12,7 @@ export type RosterClassProgressResponse = {
 	application_choices: Record<string, unknown> | null
 }
 export type RosterChoiceMismatch = 'class' | 'position' | 'both'
-export type RosterShortcutField = 'class' | 'position'
+export type RosterShortcutField = 'class' | 'position' | 'phantom'
 export type RosterDropSelection = {
 	mode: 'slot' | 'unrestricted'
 	position?: string
@@ -21,7 +21,10 @@ export type RosterDropSelection = {
 	targetToken: string
 }
 
+export type TentativePhantomJob = { id: number; name: string; icon_url: string | null }
+
 export type ActivitySlotFieldValue = {
+	tentative_phantom_jobs?: TentativePhantomJob[]
 	id: number
 	field_key: string
 	field_label: LocalizedText

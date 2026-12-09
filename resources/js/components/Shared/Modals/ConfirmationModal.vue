@@ -138,7 +138,7 @@ const handleConfirm = async () => {
 						variant="ghost"
 						:label="t('general.cancel')"
 						:disabled="confirmLoading"
-						@click="emit('close', false)"
+						@click="handleOpenChange(false)"
 					/>
 					<UButton
 						:color="confirmColor"

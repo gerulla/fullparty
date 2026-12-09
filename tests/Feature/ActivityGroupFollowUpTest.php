@@ -7,9 +7,11 @@ use App\Models\ActivityGroupFollowUp;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
 use App\Models\Character;
+use App\Models\CharacterClass;
 use App\Models\Group;
 use App\Models\GroupInvite;
 use App\Models\NotificationEvent;
+use App\Models\PhantomJob;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\Groups\ActivityCompletionService;
@@ -99,6 +101,8 @@ it('excludes members banned accounts and anonymous guests even when their charac
     $guest = followUpAttendee($this->activity, applicationStatus: 'assigned');
     $guest->application->update(['user_id' => null]);
     finishFollowUpRun($this->activity);
+    $this->actingAs($this->group->owner)->getJson(route('groups.activities.follow-up.show', [$this->group, $this->activity]))
+        ->assertOk()->assertJsonPath('data.non_member_count', 3)->assertJsonCount(0, 'data.candidates');
     expect(ActivityGroupFollowUp::count())->toBe(0);
 });
 
@@ -117,13 +121,42 @@ it('deduplicates accounts and uses the latest assignment for each character', fu
 it('snapshots the participating account so later character transfers cannot redirect invitations', function () {
     $assignment = followUpAttendee($this->activity);
     $original = $assignment->character->user;
+    $original->update(['avatar_url' => '/avatars/participant.png']);
+    $assignment->update(['field_values_snapshot' => ['character_class' => ['name' => 'Scholar'], 'phantom_job' => ['name' => 'Phantom Bard']]]);
     finishFollowUpRun($this->activity);
     $newOwner = User::factory()->create();
     $assignment->character->update(['user_id' => $newOwner->id]);
     $summary = $this->followUps->forRun($this->group, $this->activity->fresh(), $this->group->owner);
     expect(array_column($summary['candidates'], 'user_id'))->toBe([$original->id]);
+    $character = $summary['candidates'][0]['characters'][0];
+    expect($character['avatar_url'])->toBe('/avatars/participant.png')
+        ->and($character['world'])->toBe($assignment->character->world)
+        ->and($character['character_class']['name'])->toBe('Scholar')
+        ->and($character['party'])->toBeNull()->and($character['phantom_job'])->toBeNull();
     $this->followUps->send($this->group, $this->activity->fresh(), $this->group->owner, [$original->id]);
     expect(GroupInvite::whereNotNull('recipient_user_id')->sole()->recipient_user_id)->toBe($original->id);
+});
+
+it('shows the filled party and recorded jobs for a Forked Tower attendee with an older invitation snapshot', function () {
+    $this->activity->activityType->update(['slug' => 'forked-tower']);
+    $class = CharacterClass::create(['name' => 'Warrior', 'shorthand' => 'WAR', 'role' => 'tank', 'icon_url' => '/war.png']);
+    $phantom = PhantomJob::create(['name' => 'Phantom Bard', 'max_level' => 6, 'transparent_icon_url' => '/bard.png']);
+    $assignment = followUpAttendee($this->activity, kind: ActivitySlot::SLOT_KIND_FILL_IN);
+    $assignment->slot->update(['filled_group_key' => 'party-b', 'filled_group_label' => ['en' => 'Party B']]);
+    foreach (['party-a', 'party-b'] as $key) {
+        ActivitySlot::factory()->create(['activity_id' => $this->activity->id, 'group_key' => $key, 'slot_key' => $key.'-empty']);
+    }
+    $assignment->update(['field_values_snapshot' => ['character_class' => ['id' => $class->id], 'phantom_job' => [['id' => $phantom->id]]]]);
+    finishFollowUpRun($this->activity);
+    ActivityGroupFollowUp::where('kind', ActivityGroupFollowUp::INVITE_CANDIDATE)->sole()
+        ->update(['characters' => [$assignment->character->only('id', 'name')]]);
+
+    $this->actingAs($this->group->owner)->getJson(route('groups.activities.follow-up.show', [$this->group, $this->activity]))
+        ->assertOk()->assertJsonPath('data.candidates.0.characters.0.party.label.en', 'Party B')
+        ->assertJsonPath('data.candidates.0.characters.0.world', $assignment->character->world)
+        ->assertJsonPath('data.candidates.0.characters.0.character_class.icon_url', '/war.png')
+        ->assertJsonPath('data.candidates.0.characters.0.phantom_job.name', 'Phantom Bard')
+        ->assertJsonPath('data.candidates.0.characters.0.phantom_job.icon_url', '/bard.png');
 });
 
 it('offers optional open-group joining only to eligible attendees and consumes the automatic prompt once', function () {
@@ -255,6 +288,12 @@ it('removes host prompts after permission is lost and requires authentication fo
 it('integrates with the actual completion endpoint without sending membership invitations', function () {
     followUpAttendee($this->activity, applicationStatus: 'assigned');
     $this->actingAs($this->group->owner)->postJson(route('groups.dashboard.activities.complete', [$this->group, $this->activity]), [])->assertOk()->assertJsonPath('status', 'completed');
+    $summaryUrl = route('groups.activities.follow-up.show', [$this->group, $this->activity]);
+    $presentedUrl = $this->getJson($summaryUrl)->assertJsonPath('data.kind', ActivityGroupFollowUp::INVITE_PARTICIPANTS)
+        ->assertJsonPath('data.should_prompt', true)->json('data.presented_url');
+    $this->postJson($presentedUrl)->assertJsonPath('show_prompt', true);
+    $this->postJson($presentedUrl)->assertJsonPath('show_prompt', false);
+    $this->getJson($summaryUrl)->assertJsonPath('data.should_prompt', false)->assertJsonPath('data.candidates.0.can_invite', true);
     expect(ActivityGroupFollowUp::where('kind', ActivityGroupFollowUp::INVITE_CANDIDATE)->count())->toBe(1)
         ->and(GroupInvite::whereNotNull('recipient_user_id')->count())->toBe(0);
 });

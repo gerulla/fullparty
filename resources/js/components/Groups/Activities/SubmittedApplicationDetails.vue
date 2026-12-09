@@ -6,6 +6,7 @@ import { useI18n } from "vue-i18n";
 import { useToast } from "@nuxt/ui/composables";
 import type { SubmittedApplicationData } from "../../../Types/ActivityApplications";
 import SubmittedApplicationAnswers from "./SubmittedApplicationAnswers.vue";
+import PlayerPlatformIcons from "@/components/Shared/PlayerPlatformIcons.vue";
 import { getRunParticipationMeta } from "@/utils/runParticipationMeta";
 import { useDateTimeFormat } from "@/composables/useDateTimeFormat";
 
@@ -108,9 +109,14 @@ const withdrawApplication = () => {
 <template>
 	<div class="@container flex flex-col gap-5">
         <header class="grid min-w-0 gap-4 rounded-2xl bg-elevation-1 p-4 shadow-md ring-1 ring-elevation-3 @lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @lg:items-center @lg:px-5 dark:bg-elevation-4 dark:ring-elevation-6">
-            <UUser :name="character?.name || t('applications.unknown_character')" :description="location"
+            <UUser :name="character?.name || t('applications.unknown_character')"
                 :avatar="{ src: character?.avatar_url || undefined, icon: 'i-lucide-user-round' }"
-                class="min-w-0 gap-4" :ui="{ avatar: 'size-14 shrink-0 rounded-xl @lg:size-18', wrapper: 'min-w-0', name: 'text-lg leading-snug font-bold whitespace-normal wrap-anywhere', description: 'mt-1 text-sm text-toned' }" />
+                class="min-w-0 gap-4" :ui="{ avatar: 'size-14 shrink-0 rounded-xl @lg:size-18', wrapper: 'min-w-0', name: 'text-lg leading-snug font-bold whitespace-normal wrap-anywhere', description: 'mt-1 flex flex-col items-start gap-1.5 text-sm text-toned' }">
+                <template v-if="location || application.platforms?.length" #description>
+                    <span v-if="location">{{ location }}</span>
+                    <PlayerPlatformIcons :platforms="application.platforms" />
+                </template>
+            </UUser>
             <div class="flex min-w-0 flex-col items-start gap-2 border-t border-default pt-3 @lg:border-t-0 @lg:border-s @lg:ps-5 @lg:pt-0">
                 <UBadge :color="applicationStatusMeta?.color ?? 'neutral'" :icon="applicationStatusMeta?.icon"
                     :label="statusLabel" variant="soft" size="lg" class="rounded-lg" />

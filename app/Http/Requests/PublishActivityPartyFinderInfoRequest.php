@@ -29,7 +29,7 @@ class PublishActivityPartyFinderInfoRequest extends FormRequest
         return [
             'character_name' => ['required', 'string', 'max:64'],
             'world' => ['required', 'string', 'max:64'],
-            'password' => ['required', 'string', 'max:32'],
+            'password' => ['required', 'string', 'regex:/\A[0-9]{4}\z/'],
         ];
     }
 }

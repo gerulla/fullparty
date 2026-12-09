@@ -41,7 +41,10 @@ export type AttendeeOrganizerCharacter = {
 	avatar_url: string | null
 }
 
+export type PostRunJoinSuggestion = { join_url: string; presented_url: string; dismiss_url: string }
+
 export type AttendeeActivity = {
+    join_suggestion?: PostRunJoinSuggestion
     verification_status?: RunVerificationStatus | null
 	id: number
 	activity_type: AttendeeActivityType

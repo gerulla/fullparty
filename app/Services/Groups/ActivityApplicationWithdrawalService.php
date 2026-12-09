@@ -73,9 +73,7 @@ class ActivityApplicationWithdrawalService
                 ]);
 
                 foreach ($assignedSlot->fieldValues as $fieldValue) {
-                    $fieldValue->update([
-                        'value' => null,
-                    ]);
+                    $fieldValue->clearSelection();
                 }
             }
 

@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\NotificationHistoryRequest;
 use App\Models\SystemNotificationBroadcast;
 use App\Models\UserNotification;
 use App\Services\Notifications\NotificationActionUrlService;
 use App\Services\Notifications\NotificationInboxService;
 use App\Services\Notifications\NotificationRealtimeService;
 use App\Support\Integrations\MemberApi;
+use App\Support\Notifications\NotificationCategory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,26 +26,30 @@ class AccountNotificationController extends Controller
         private readonly NotificationActionUrlService $notificationActionUrlService,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(NotificationHistoryRequest $request): Response
     {
         $pageData = $this->notificationInboxService->paginate(
             $request->user(),
             page: (int) $request->integer('page', 1),
             perPage: self::PAGE_SIZE,
+            filters: $request->filters(),
         );
 
         return Inertia::render('Dashboard/Account/Notifications', [
             'notificationsPage' => $pageData,
+            'filters' => $request->filters(),
+            'categories' => NotificationCategory::VALUES,
             'unreadCount' => $this->notificationInboxService->unreadCount($request->user()),
         ]);
     }
 
-    public function feed(Request $request): JsonResponse
+    public function feed(NotificationHistoryRequest $request): JsonResponse
     {
         $pageData = $this->notificationInboxService->paginate(
             $request->user(),
             page: (int) $request->integer('page', 1),
             perPage: self::PAGE_SIZE,
+            filters: $request->filters(),
         );
 
         return response()->json($pageData);

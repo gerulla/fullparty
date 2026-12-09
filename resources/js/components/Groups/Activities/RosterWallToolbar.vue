@@ -9,12 +9,13 @@ const props = defineProps<{
     presets: { value: string; label: string }[]
     showComposition: boolean
     hideView?: boolean
+    canManageSeries: boolean
     canEdit: boolean
     canCopy: boolean
     canMarkRaidLeaders: boolean
     isMarkingRaidLeaders: boolean
 }>()
-const emit = defineEmits<{ markRaidLeaders: []; edit: []; copy: []; overview: []; duplicate: [] }>()
+const emit = defineEmits<{ markRaidLeaders: []; edit: []; copy: []; overview: []; duplicate: []; recurring: [] }>()
 const view = defineModel<View>('view', { required: true })
 const numbered = defineModel<boolean>('numbered', { required: true })
 const preset = defineModel<string | number>('preset', { required: true })
@@ -33,12 +34,12 @@ const actions = {
     copy: { label: 'groups.activities.application.confirmation.copy_link', icon: 'i-lucide-link', run: () => emit('copy') },
     overview: { label: management + 'view_overview', icon: 'i-lucide-eye', run: () => emit('overview') },
     duplicate: { label: management + 'duplicate_run', icon: 'i-lucide-copy-plus', run: () => emit('duplicate') },
-    recurring: { label: management + 'recurring_options', icon: 'i-lucide-repeat-2', run: undefined },
+    recurring: { label: management + 'recurring_options', icon: 'i-lucide-repeat-2', run: () => emit('recurring') },
 }
 type Control = 'composition' | 'numbered' | 'colors' | keyof typeof actions | 'view'
 const displayControls = computed<Control[]>(() => props.showComposition ? ['composition', 'numbered', 'colors'] : ['numbered', 'colors'])
 const runControls = computed<Control[]>(() => (Object.keys(actions) as (keyof typeof actions)[]).filter(key =>
-    (key !== 'edit' || props.canEdit) && (key !== 'copy' || props.canCopy)))
+    (key !== 'recurring' || props.canManageSeries) && (key !== 'edit' || props.canEdit) && (key !== 'copy' || props.canCopy)))
 const groups = computed(() => [
     { label: t(wall + 'roster_display'), controls: displayControls.value },
     { label: t(wall + 'run_actions'), controls: runControls.value },

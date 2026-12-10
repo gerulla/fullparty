@@ -3,6 +3,7 @@
 namespace App\Services\Notifications;
 
 use App\Http\Controllers\Concerns\InteractsWithActivitySlotFieldDisplay;
+use App\Jobs\DeliverAssignmentNotification;
 use App\Jobs\DispatchRosterPublishedAssignmentNotificationJob;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
@@ -208,8 +209,7 @@ class AssignmentNotificationService
             groupId: $activity->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     public function notifyMarkedMissing(Activity $activity, Character $character, ?ActivitySlot $slot, mixed $actor): void
@@ -306,8 +306,7 @@ class AssignmentNotificationService
             groupId: $activity->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     private function notifyApplicationPlacement(
@@ -342,8 +341,7 @@ class AssignmentNotificationService
             groupId: $application->activity?->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     private function notifyCharacterPlacement(
@@ -382,8 +380,7 @@ class AssignmentNotificationService
             groupId: $activity->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     private function notifySlotDesignations(
@@ -431,8 +428,7 @@ class AssignmentNotificationService
             groupId: $activity->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     /**

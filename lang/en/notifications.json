@@ -4,6 +4,7 @@
     "empty": "No notifications yet.",
     "view_all": "View all notifications",
     "mark_all_as_read": "Mark all as read",
+    "mark_as_read": "Mark as read",
     "new_badge": "New",
     "important_badge": "Important",
     "fallback_title": "Notification",
@@ -155,6 +156,16 @@
     }
   },
   "runs": {
+    "joining": {
+      "at_start": "Gather at run start",
+      "early": "Gather {count} min early",
+      "discord_required": "Discord required",
+      "discord_optional": "Discord optional",
+      "none": "Voice chat optional",
+      "listen": "Listen in voice chat",
+      "mic": "Microphone required",
+      "join_discord": "Join Discord"
+    },
     "cancelled": {
       "title": "Run cancelled",
       "body": "{activity} was cancelled.",

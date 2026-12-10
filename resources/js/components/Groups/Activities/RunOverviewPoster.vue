@@ -187,8 +187,13 @@ const facts = computed(() => {
 
 @media (min-width: 64rem) {
     .run-overview {
-        grid-template-columns: var(--gutter) minmax(0, 1fr) 2.5rem fit-content(32rem) var(--gutter);
+        --participation-max-width: 32rem;
+        grid-template-columns: var(--gutter) minmax(0, 1fr) 2.5rem fit-content(var(--participation-max-width)) var(--gutter);
         grid-template-rows: 1fr auto auto auto;
+    }
+
+    .run-overview:has(.run-participation > :deep(.participation--split)) {
+        --participation-max-width: min(62%, 60rem);
     }
 
     .run-participation {

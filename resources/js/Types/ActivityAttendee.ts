@@ -5,6 +5,7 @@ import type { ActivityProgressPoint } from "@/Types/ActivityCore"
 import type { ActivityProgressionMilestoneRecord } from "@/Types/ActivityProgression"
 import type { RunParticipationPermissions } from "@/Types/RunAccess"
 import type { RunApplicationStatus } from "@/Types/RunParticipation"
+import type { VisibleJoiningInstructions } from "@/Types/RunJoiningInstructions"
 
 export type PublicGroupSummary = {
 	id: number
@@ -44,6 +45,7 @@ export type AttendeeOrganizerCharacter = {
 export type PostRunJoinSuggestion = { join_url: string; presented_url: string; dismiss_url: string }
 
 export type AttendeeActivity = {
+    joining_instructions?: VisibleJoiningInstructions
     join_suggestion?: PostRunJoinSuggestion
     verification_status?: RunVerificationStatus | null
 	id: number

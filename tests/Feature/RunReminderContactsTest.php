@@ -1,5 +1,6 @@
 <?php
 
+use App\Mail\NotificationDeliveryMail;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
@@ -9,13 +10,16 @@ use App\Models\DiscordGuildIntegration;
 use App\Models\DiscordUserIntegration;
 use App\Models\Group;
 use App\Models\IntegrationClient;
-use App\Models\NotificationEvent;
+use App\Models\NotificationDelivery;
 use App\Models\User;
+use App\Services\Notifications\EmailNotificationDeliveryService;
+use App\Services\Notifications\NotificationInboxService;
 use App\Services\Notifications\RunNotificationService;
 use App\Services\Notifications\RunReminderContactPayloadBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\OpenApiContract;
 
@@ -65,9 +69,15 @@ beforeEach(function () {
     };
 });
 
-it('adds the recipients party leads and configured run host to both discord reminder paths', function (string $type, int $minutes) {
+it('delivers joining instructions and reminder contacts with the right visibility', function (string $type, int $minutes) {
+    Mail::fake();
     $member = ($this->makeContact)('Participant');
-    $member->user->update(['run_and_reminder_notifications' => true, 'discord_notifications' => true]);
+    $member->user->update(['run_and_reminder_notifications' => true, 'discord_notifications' => true, 'email_notifications' => true]);
+    $unplaced = ($this->makeContact)('Waiting for placement');
+    $unplaced->user->update(['run_and_reminder_notifications' => true, 'discord_notifications' => true, 'email_notifications' => true]);
+    ActivityApplication::factory()->approved($this->hostPrimary->user)->create([
+        'activity_id' => $this->activity->id, 'user_id' => $unplaced->user_id, 'selected_character_id' => $unplaced->id,
+    ]);
     ($this->assign)($member, 'party-a');
     $lead = ($this->makeContact)('Party Lead');
     ($this->assign)($lead, 'party-a', ['is_raid_leader' => true]);
@@ -76,15 +86,46 @@ it('adds the recipients party leads and configured run host to both discord remi
     ($this->assign)(($this->makeContact)('Ordinary Member'), 'party-a');
     ($this->assign)(($this->makeContact)('Other Party Lead'), 'party-b', ['is_raid_leader' => true]);
     ($this->assign)($this->hostCharacter, 'party-c', ['is_host' => true]);
-    $this->activity->update(['starts_at' => now()->addMinutes($minutes)]);
+    $instructions = [
+        'discord_required' => true, 'voice' => 'listen', 'gather_minutes' => $minutes > 0 ? 15 : 0,
+        'invite_url' => 'https://discord.gg/example', 'channel' => 'Tower Voice 1',
+        'extra_steps' => "Meet at the entrance.\nAsk the host for the <raid> role.",
+    ];
+    $requirements = array_intersect_key($instructions, array_flip(['discord_required', 'voice', 'gather_minutes']));
+    $this->activity->update(['starts_at' => now()->addMinutes($minutes), 'joining_instructions' => $instructions]);
 
     app(RunNotificationService::class)->dispatchDueReminders();
 
     $bodies = Http::recorded()->map(fn ($entry) => $entry[0]->data());
-    $personal = $bodies->firstWhere('event', IntegrationClient::EVENT_DISCORD_NOTIFICATION_DELIVERY);
+    $personalBodies = $bodies->where('event', IntegrationClient::EVENT_DISCORD_NOTIFICATION_DELIVERY)->keyBy('data.user.id');
+    $personal = $personalBodies->get($member->user_id);
     $guild = $bodies->firstWhere('event', IntegrationClient::EVENT_DISCORD_GUILD_RUN_REMINDER);
     expect($personal['data']['type'])->toBe('runs.'.$type)
-        ->and($guild['data']['reminder_type'])->toBe($type);
+        ->and($guild['data']['reminder_type'])->toBe($type)
+        ->and($guild['data']['run']['joining_instructions'])->toEqual($instructions)
+        ->and($personal['data']['notification']['payload']['joining_instructions'])->toEqual($instructions)
+        ->and($personalBodies[$unplaced->user_id]['data']['notification']['payload']['joining_instructions'])->toEqual($requirements);
+
+    foreach ([$member, $unplaced] as $character) {
+        $placed = $character->is($member);
+        $inboxPayload = app(NotificationInboxService::class)->latest($character->user)[0]['payload'];
+        expect($inboxPayload['joining_instructions'])->toEqual($placed ? $instructions : $requirements)
+            ->and($inboxPayload)->not->toHaveKey('party_leads');
+        $delivery = NotificationDelivery::where('user_id', $character->user_id)->where('channel', 'email')->sole();
+        app(EmailNotificationDeliveryService::class)->send($delivery->id);
+        Mail::assertSent(NotificationDeliveryMail::class, function ($mail) use ($character, $placed, $instructions) {
+            if (! $mail->hasTo($character->user->email)) {
+                return false;
+            }
+            $mail->assertSeeInHtml('Listen in voice chat');
+            $mail->assertSeeInHtml($instructions['gather_minutes'] === 0 ? 'Gather at run start' : 'Gather 15 min early');
+            foreach ([$instructions['invite_url'], $instructions['channel'], 'Ask the host for the <raid> role.'] as $detail) {
+                $placed ? $mail->assertSeeInHtml($detail) : $mail->assertDontSeeInHtml($detail);
+            }
+
+            return true;
+        });
+    }
 
     $contacts = $personal['data']['notification']['payload'];
     expect($contacts['party_leads'])->toBe([
@@ -103,8 +144,7 @@ it('adds the recipients party leads and configured run host to both discord remi
     ]);
     $participant = collect($guild['data']['participants'])->firstWhere('user_id', $member->user_id);
     expect($participant['party_leads'])->toBe($contacts['party_leads'])
-        ->and($participant['run_host'])->toBe($contacts['run_host'])
-        ->and(NotificationEvent::where('type', 'runs.'.$type)->sole()->payload)->not->toHaveKey('party_leads');
+        ->and($participant['run_host'])->toBe($contacts['run_host']);
 
     $document = json_decode(file_get_contents(resource_path('openapi/fullparty.json')), true, flags: JSON_THROW_ON_ERROR);
     foreach (Http::recorded() as [$request]) {

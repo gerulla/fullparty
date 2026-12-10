@@ -1,4 +1,29 @@
 {
+    "joining": {
+        "comms": "Discordとボイスチャット",
+        "visibility": "参加条件は応募前に確認できます。配置が決まったプレイヤーには、招待リンク、チャンネル、追加の手順も表示されます。",
+        "require_discord": "Discordへの参加を必須にする",
+        "invite": "Discord招待リンク",
+        "invite_help": "グループの招待リンクを使うか、この募集用のリンクを入力してください。",
+        "require_voice": "ボイスチャットを必須にする",
+        "channel": "ボイスチャンネル名",
+        "voice": "ボイスチャット",
+        "listen": "聞き専可",
+        "mic": "マイク必須",
+        "gather": "集合時間",
+        "unset": "指定なし",
+        "at_start": "開始時刻",
+        "early": "開始{count}分前",
+        "custom": "カスタム",
+        "minutes": "開始何分前に集合するか",
+        "extra": "追加の手順",
+        "extra_help": "配置されたプレイヤーが開始前に行う手順を入力してください。",
+        "save_defaults": "グループの初期設定として保存",
+        "defaults_help": "次回の募集から使用されます。作成済みの募集の手順は変わりません。",
+        "required": "必須",
+        "none": "任意",
+        "join_discord": "Discordに参加"
+    },
     "repeats": {
         "scheduled_runs": "予定 {count}回",
         "draft_runs": "下書き {count}回",
@@ -1182,6 +1207,9 @@
             },
             "access": {
                 "title": "公開範囲と参加方法"
+            },
+            "joining": {
+                "title": "参加方法"
             },
             "miscellaneous": {
                 "title": "その他"

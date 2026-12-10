@@ -1,4 +1,8 @@
 {
+  "push": {
+    "title": "Suivez vos sorties sur cet appareil",
+    "intro": "Choisissez de recevoir ou non les notifications ici. Vous pouvez continuer et modifier ce choix plus tard dans Paramètres → Notifications."
+  },
   "release": "Mise à jour Medas",
   "preview": "Prévisualiser la visite de Medas",
   "before": "Avant",

@@ -14,6 +14,7 @@ export function useNotificationHistory(initial: NotificationPageData, filters: N
     const appending = ref(false)
     const failed = ref(false)
     const filtered = computed(() => Boolean(search.value.trim()) || status.value !== 'all' || category.value !== 'all')
+    let firstPage = initial.pagination.current_page
     let active: AbortController | null = null
     let timer: ReturnType<typeof setTimeout>
 
@@ -37,15 +38,26 @@ export function useNotificationHistory(initial: NotificationPageData, filters: N
             category: category.value === 'all' ? undefined : category.value,
         }
         try {
-            const { data } = await axios.get<NotificationPageData>(route('account.notifications.feed'), {
-                params: { ...query, page: append ? pagination.value.next_page : 1 },
+            const getPage = (page: number) => axios.get<NotificationPageData>(route('account.notifications.feed'), {
+                params: { ...query, page },
                 signal: request.signal,
             })
+            const pageSize = pagination.value.per_page
+            const page = append ? firstPage + Math.floor(items.value.length / pageSize) : 1
+            let { data } = await getPage(page)
+            let incoming = data.items
+            // Removing unread rows shifts the next batch across a server page boundary.
+            if (append && items.value.length % pageSize && data.pagination.next_page) {
+                const next = await getPage(data.pagination.next_page)
+                data = next.data
+                incoming = incoming.concat(data.items)
+            }
             if (request.signal.aborted) return
             if (append) {
                 const seen = new Set(items.value.map(item => item.id))
-                items.value = [...items.value, ...data.items.filter(item => !seen.has(item.id))]
+                items.value = [...items.value, ...incoming.filter(item => !seen.has(item.id))]
             } else {
+                firstPage = page
                 items.value = data.items
                 router.replace({
                     url: route('account.notifications.index', { _query: query }, false),
@@ -81,6 +93,7 @@ export function useNotificationHistory(initial: NotificationPageData, filters: N
 
     function markedAllRead(updated: NotificationPageData, unreadCount: number) {
         if (status.value !== 'all' || unreadCount > 0) {
+            firstPage = updated.pagination.current_page
             items.value = updated.items
             pagination.value = updated.pagination
         } else {
@@ -89,6 +102,26 @@ export function useNotificationHistory(initial: NotificationPageData, filters: N
         }
     }
 
+    function markedRead(id: string, updated: NotificationPageData) {
+        if (status.value !== 'unread') {
+            items.value = items.value.map(item => item.id === id
+                ? { ...item, is_unread: false, read_at: item.read_at ?? new Date().toISOString() }
+                : item)
+            return
+        }
+        if (pagination.value.current_page === updated.pagination.current_page) {
+            items.value = updated.items
+            pagination.value = updated.pagination
+            return
+        }
+        items.value = items.value.filter(item => item.id !== id)
+        const total = updated.pagination.total
+        const loadedThrough = (firstPage - 1) * pagination.value.per_page + items.value.length
+        const hasMore = loadedThrough < total
+        pagination.value = { ...pagination.value, total, has_more_pages: hasMore,
+            next_page: hasMore ? Math.floor(loadedThrough / pagination.value.per_page) + 1 : null }
+    }
+
     onScopeDispose(cancel)
-    return { search, status, category, items, pagination, filtered, loading, appending, failed, fetchPage, reset, markedAllRead }
+    return { search, status, category, items, pagination, filtered, loading, appending, failed, fetchPage, reset, markedRead, markedAllRead }
 }

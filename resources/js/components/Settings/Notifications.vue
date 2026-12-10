@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { SettingsUser } from "@/Types/Settings";
+import DevicePushControl from "@/components/Settings/DevicePushControl.vue";
 import { useForm } from "@inertiajs/vue3";
 import { useToast } from "@nuxt/ui/composables";
 import axios from "axios";
@@ -9,6 +10,7 @@ import { useI18n } from "vue-i18n";
 
 const props = defineProps<{
 	user: SettingsUser
+	active: boolean
 }>();
 
 type ChannelKey = "in_app" | "email" | "discord";
@@ -481,6 +483,7 @@ onUnmounted(() => {
 			</div>
 		</template>
 
+		<DevicePushControl v-if="active" allow-test class="mb-4" />
 		<div class="notification-table">
 			<div class="notification-table-header">
 				<span />

@@ -1,4 +1,8 @@
 {
+  "push": {
+    "title": "Catch run updates on your device",
+    "intro": "Choose whether to receive notifications here. You can continue now and change this later in Settings → Notifications."
+  },
   "release": "Medas update",
   "preview": "Preview the Medas update tour",
   "before": "Previously",

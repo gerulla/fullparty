@@ -6,6 +6,7 @@ use App\Models\NotificationDelivery;
 use App\Models\SystemNotificationBroadcast;
 use App\Services\Notifications\NotificationDeliveryDispatcher;
 use App\Services\Notifications\NotificationService;
+use App\Services\Notifications\WebPushDispatcher;
 use App\Support\Notifications\NotificationChannel;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -23,6 +24,7 @@ class DispatchSystemNotificationBroadcastChunkJob implements ShouldQueue
     public function handle(
         NotificationService $notificationService,
         NotificationDeliveryDispatcher $deliveryDispatcher,
+        WebPushDispatcher $webPush,
     ): void {
         $broadcast = SystemNotificationBroadcast::query()
             ->with('notificationEvent')
@@ -33,6 +35,8 @@ class DispatchSystemNotificationBroadcastChunkJob implements ShouldQueue
         if (!$broadcast || !$event) {
             return;
         }
+
+        $webPush->broadcast($broadcast, $this->minUserId, $this->maxUserId);
 
         $recipients = $notificationService->normalizeRecipientsForBroadcast(
             $notificationService->eligibleBroadcastRecipients(

@@ -27,10 +27,14 @@ const applicationItems = computed(() => [
 </script>
 
 <template>
-    <DevelopmentPreviewMenu :active="run !== 'live' || application !== 'live'">
+    <DevelopmentPreviewMenu v-slot="{ close }" :active="run !== 'live' || application !== 'live'">
         <UFormField :label="t('runs.participation.preview.run_state')" class="px-2 py-1">
             <USelect v-model="run" :items="runItems" class="w-full rounded-md" />
         </UFormField>
+        <div class="px-2 py-1">
+            <UButton :label="t('runs.participation.preview.how_to_join')" icon="i-lucide-circle-alert"
+                color="info" variant="subtle" block class="rounded-md" @click="run = 'upcoming'; close()" />
+        </div>
         <UFormField v-if="showApplication" :label="t('runs.participation.preview.label')" :help="t('runs.participation.preview.help')" class="px-2 py-1">
             <USelect v-model="application" :items="applicationItems" class="w-full rounded-md" />
         </UFormField>

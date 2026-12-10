@@ -1,4 +1,26 @@
 {
+  "push": {
+    "test": "Send test notification",
+    "test_queued": "Test notification queued for this device.",
+    "test_limit": "Please wait a minute before sending another test.",
+    "test_failed": "Couldn’t queue the test notification. Please try again.",
+    "test_title": "FullParty test notification",
+    "test_body": "Push is working on this device. Tap to open notification settings.",
+    "title": "Push notifications on this device",
+    "on": "Enabled. This browser can receive your on-site notifications even when FullParty is closed.",
+    "off": "Get your on-site notifications on this device, even when FullParty is closed.",
+    "loading": "Checking this browser…",
+    "enable": "Enable push notifications",
+    "disable": "Turn off on this device",
+    "retry": "Try again",
+    "error": "Couldn’t check this device’s notification settings.",
+    "blocked": "Notifications are blocked. Allow them in this browser’s site settings to enable push.",
+    "install": "Add FullParty to your Home Screen, open it from there, then enable notifications in Settings.",
+    "unsupported": "This browser doesn’t support Web Push here. Use a supported browser over HTTPS.",
+    "unavailable": "Push notifications are currently unavailable.",
+    "dismissed": "Push notifications are still off.",
+    "failed": "Couldn’t finish updating this device. Please try again."
+  },
   "title": "Settings",
   "subtitle": "Manage your account preferences and notifications.",
   "navigation": {

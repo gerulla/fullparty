@@ -2,6 +2,7 @@
 
 use App\Events\ActivityManagementUpdated;
 use App\Events\UserNotificationsUpdated;
+use App\Jobs\DeliverAssignmentNotification;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivityGroupFollowUp;
@@ -32,7 +33,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
     Event::fake([ActivityManagementUpdated::class, UserNotificationsUpdated::class]);
     Http::preventStrayRequests();
     $this->mock(ActivityApplicationCharacterRefreshService::class)->shouldReceive('refreshSelectedCharacterIfDue')->andReturn([

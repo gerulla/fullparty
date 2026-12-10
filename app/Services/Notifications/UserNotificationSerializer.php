@@ -4,7 +4,6 @@ namespace App\Services\Notifications;
 
 use App\Models\UserNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
 
 class UserNotificationSerializer
 {
@@ -40,6 +39,7 @@ class UserNotificationSerializer
             'payload' => $notification->notificationEvent?->payload,
             'action_url' => $notification->notificationEvent?->action_url,
             'open_url' => route('account.notifications.open', $notification, false),
+            'read_url' => route('account.notifications.read', $notification, false),
             'created_at' => $notification->created_at?->toIso8601String(),
             'read_at' => $notification->read_at?->toIso8601String(),
             'is_unread' => $notification->read_at === null,

@@ -1,4 +1,8 @@
 {
+  "push": {
+    "title": "Run-Updates auf deinem Gerät",
+    "intro": "Entscheide, ob du hier Mitteilungen erhalten möchtest. Du kannst direkt fortfahren und dies später unter Einstellungen → Mitteilungen ändern."
+  },
   "release": "Medas-Update",
   "preview": "Rundgang zum Medas-Update ansehen",
   "before": "Bisher",

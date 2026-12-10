@@ -30,9 +30,13 @@ final class RunAccessService
             return $users;
         }
 
-        $group = $activity->group()->with(['memberships', 'bans'])->firstOrFail();
+        $recipientIds = $users->modelKeys();
+        $group = $activity->group()->with([
+            'memberships' => fn ($query) => $query->whereIn('user_id', $recipientIds),
+            'bans' => fn ($query) => $query->whereIn('user_id', $recipientIds),
+        ])->firstOrFail();
 
-        return User::query()->whereKey($users->modelKeys())->whereNull('banned_at')->get()
+        return User::query()->whereKey($recipientIds)->whereNull('banned_at')->get()
             ->filter(fn (User $user): bool => $this->canView($group, $activity, $user->id))->values();
     }
 

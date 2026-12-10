@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\Group;
 use App\Models\IntegrationClient;
 use App\Models\User;
+use App\Models\WebPushSubscription;
 use App\Policies\GroupActivityPolicy;
 use App\Services\Groups\Resources\ResourceHolsterContent;
 use App\Services\Moderation\GuestReportIdentity;
@@ -14,8 +15,12 @@ use App\Support\Localization\JsonGroupTranslationLoader;
 use App\Support\Passport\XivPluginAuthorizationServerFactory;
 use App\Support\SeedData\ActivityLocalizationCatalog;
 use DateInterval;
+use GuzzleHttp\Client;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
@@ -31,6 +36,7 @@ use Laravel\Passport\Contracts\DeniedDeviceAuthorizationResponse as DeniedDevice
 use Laravel\Passport\Http\Responses\ApprovedDeviceAuthorizationResponse;
 use Laravel\Passport\Http\Responses\DeniedDeviceAuthorizationResponse;
 use Laravel\Passport\Passport;
+use Minishlink\WebPush\WebPush;
 use League\OAuth2\Server\AuthorizationServer;
 use SocialiteProviders\Discord\Provider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
@@ -47,6 +53,13 @@ class AppServiceProvider extends ServiceProvider
             $loader, $app['files'], $app->langPath(),
         ));
         $this->app->scoped(ResourceHolsterContent::class);
+        $this->app->bind(WebPush::class, fn () => new WebPush([
+            'VAPID' => [
+                'subject' => config('services.web_push.subject'),
+                'publicKey' => config('services.web_push.public_key'),
+                'privateKey' => config('services.web_push.private_key'),
+            ],
+        ], ['TTL' => 3600, 'urgency' => 'normal'], new Client(['timeout' => 10, 'allow_redirects' => false])));
         $this->app->scoped(ActivityLocalizationCatalog::class);
         $this->app->when(XivPluginDeviceAuthorizationController::class)
             ->needs(StatefulGuard::class)
@@ -86,7 +99,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->environment('local') && config('app.lan_preview')) {
-            Vite::useHotFile(storage_path('framework/vite-lan.hot'));
+            $secure = str_starts_with(config('app.url'), 'https://');
+            Vite::useHotFile(storage_path($secure ? 'framework/vite-lan-secure.hot' : 'framework/vite-lan.hot'));
+            if ($secure) {
+                TrustProxies::at(['127.0.0.1']);
+                TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_PROTO);
+            }
         }
 
         Auth::viaRequest('integration-member', fn (Request $request) => $request->attributes->get('integration_member'));
@@ -260,6 +278,16 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('admin.write', fn (Request $request) => Limit::perMinute(30)
             ->by('user:'.$request->user()->id));
+
+        Event::listen([Login::class, Logout::class], function (Login|Logout $event) {
+            if ($event->guard === 'web' && $id = request()->cookie(WebPushSubscription::COOKIE)) {
+                $device = WebPushSubscription::whereKey($id);
+                if ($event instanceof Login) {
+                    $device->where('user_id', '!=', $event->user->getAuthIdentifier());
+                }
+                $device->delete();
+            }
+        });
 
         Event::listen(function (SocialiteWasCalled $event) {
             $event->extendSocialite('discord', Provider::class);

@@ -1,4 +1,29 @@
 {
+    "joining": {
+        "comms": "Discord and voice",
+        "visibility": "Players can see the requirements before applying. Placed players also see the invite, channel and extra steps.",
+        "require_discord": "Require Discord",
+        "invite": "Discord invite",
+        "invite_help": "Use the group’s invite or enter a different one for this run.",
+        "require_voice": "Require voice chat",
+        "channel": "Voice channel name",
+        "voice": "Voice chat",
+        "listen": "Listen only",
+        "mic": "Mic required",
+        "gather": "Gathering time",
+        "unset": "Not specified",
+        "at_start": "At run start",
+        "early": "{count} min early",
+        "custom": "Custom",
+        "minutes": "Minutes before start",
+        "extra": "Extra steps",
+        "extra_help": "Add anything placed players need to do before the run.",
+        "save_defaults": "Save these instructions as the group default",
+        "defaults_help": "Future runs will start with these settings. Existing runs keep their own instructions.",
+        "required": "Required",
+        "none": "Not required",
+        "join_discord": "Join Discord"
+    },
     "repeats": {
         "scheduled_runs": "{count} scheduled",
         "draft_runs": "{count} draft | {count} drafts",
@@ -1182,6 +1207,9 @@
             },
             "access": {
                 "title": "Visibility & Access"
+            },
+            "joining": {
+                "title": "How to Join"
             },
             "miscellaneous": {
                 "title": "Miscellaneous"

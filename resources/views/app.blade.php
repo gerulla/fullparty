@@ -99,6 +99,8 @@
         <meta name="twitter:card" content="{{ filled($imageUrl) ? 'summary_large_image' : 'summary' }}"@if($manageResourceHead) inertia="twitter:card"@endif>
         <meta name="twitter:title" content="{{ $fullTitle }}"@if($manageResourceHead) inertia="twitter:title"@endif>
         <link rel="icon" href="/favicon.ico">
+        <link rel="manifest" href="/site.webmanifest">
+        <link rel="apple-touch-icon" href="/icons/fullparty-192.png">
         @vite('resources/css/app.css')
         @vite('resources/js/app.js')
         @inertiaHead

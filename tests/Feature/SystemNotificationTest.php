@@ -127,6 +127,7 @@ it('sends mandatory maintenance notifications in app and off site regardless of 
     (new DispatchSystemNotificationBroadcastChunkJob($broadcast->id, 1, $recipient->id))->handle(
         app(NotificationService::class),
         app(NotificationDeliveryDispatcher::class),
+        app(\App\Services\Notifications\WebPushDispatcher::class),
     );
 
     expect($recipient->fresh()->inAppNotifications)->toHaveCount(0)
@@ -199,6 +200,7 @@ it('only sends optional update announcements to users who have system notices en
     (new DispatchSystemNotificationBroadcastChunkJob($broadcast->id, 1, $optedOutUser->id))->handle(
         app(NotificationService::class),
         app(NotificationDeliveryDispatcher::class),
+        app(\App\Services\Notifications\WebPushDispatcher::class),
     );
 
     expect($optedInUser->fresh()->inAppNotifications)->toHaveCount(0)

@@ -62,6 +62,12 @@ return [
         'guild_install_permissions' => env('DISCORD_GUILD_INSTALL_PERMISSIONS', env('PERMISSION_INTEGER')),
     ],
 
+    'web_push' => [
+        'public_key' => env('WEB_PUSH_PUBLIC_KEY'),
+        'private_key' => env('WEB_PUSH_PRIVATE_KEY'),
+        'subject' => env('WEB_PUSH_SUBJECT', env('APP_URL')),
+    ],
+
     'discord_notifications' => [
         'enabled' => env('DISCORD_NOTIFICATIONS_ENABLED', false),
     ],

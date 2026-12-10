@@ -1,4 +1,26 @@
 {
+  "push": {
+    "test": "Envoyer une notification de test",
+    "test_queued": "La notification de test est en file d’attente pour cet appareil.",
+    "test_limit": "Patientez une minute avant d’envoyer un autre test.",
+    "test_failed": "Impossible de mettre le test en file d’attente. Réessayez.",
+    "test_title": "Notification de test FullParty",
+    "test_body": "Les notifications push fonctionnent sur cet appareil. Touchez pour ouvrir les paramètres de notification.",
+    "title": "Notifications push sur cet appareil",
+    "on": "Activées. Ce navigateur reçoit vos notifications du site même lorsque FullParty est fermé.",
+    "off": "Recevez vos notifications du site sur cet appareil même lorsque FullParty est fermé.",
+    "loading": "Vérification du navigateur…",
+    "enable": "Activer les notifications push",
+    "disable": "Désactiver sur cet appareil",
+    "retry": "Réessayer",
+    "error": "Impossible de vérifier les paramètres de cet appareil.",
+    "blocked": "Les notifications sont bloquées. Autorisez-les dans les paramètres du site de votre navigateur.",
+    "install": "Ajoutez FullParty à votre écran d’accueil, ouvrez-le depuis son icône puis activez les notifications dans les paramètres.",
+    "unsupported": "Ce navigateur ne prend pas en charge les notifications push ici. Utilisez un navigateur compatible en HTTPS.",
+    "unavailable": "Les notifications push sont actuellement indisponibles.",
+    "dismissed": "Les notifications push restent désactivées.",
+    "failed": "La mise à jour a échoué. Veuillez réessayer."
+  },
     "title": "Paramètres",
     "subtitle": "Gérez les préférences de votre compte et vos notifications.",
     "navigation": {

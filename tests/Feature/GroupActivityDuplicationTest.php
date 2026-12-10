@@ -40,6 +40,10 @@ it('duplicates a run and rebuilds selected roster assignments without operationa
         'title' => 'Static Reclear',
         'description' => 'Legacy description',
         'notes' => 'Bring food and pots.',
+        'joining_instructions' => [
+            'discord_required' => false, 'voice' => 'none', 'invite_url' => null, 'channel' => null,
+            'gather_minutes' => 15, 'extra_steps' => 'Join the Party Finder listing.',
+        ],
         'starts_at' => $sourceStartsAt,
         'duration_hours' => 3.5,
         'datacenter' => 'Chaos',
@@ -170,6 +174,7 @@ it('duplicates a run and rebuilds selected roster assignments without operationa
         ->and($duplicate->starts_at?->format('Y-m-d H:i'))->toBe($targetStartsAt->format('Y-m-d H:i'))
         ->and($duplicate->title)->toBe('Static Reclear - Wednesday')
         ->and($duplicate->notes)->toBe($source->notes)
+        ->and($duplicate->joining_instructions)->toEqual($source->joining_instructions)
         ->and($duplicate->duration_hours)->toBe($source->duration_hours)
         ->and($duplicate->datacenter)->toBe($source->datacenter)
         ->and($duplicate->settings)->toBe([])

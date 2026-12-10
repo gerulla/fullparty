@@ -47,6 +47,7 @@ class Group extends Model
         'profile_picture_url',
         'banner_image_url',
         'discord_invite_url',
+        'default_joining_instructions',
         'discord_link_token_hash',
         'discord_link_token_expires_at',
         'datacenter',
@@ -66,7 +67,10 @@ class Group extends Model
         'active_end_time',
     ];
 
+    protected $hidden = ['default_joining_instructions'];
+
     protected $casts = [
+        'default_joining_instructions' => 'array',
         'is_visible' => 'boolean',
         'membership_application_schema' => 'array',
         'primary_focuses' => 'array',

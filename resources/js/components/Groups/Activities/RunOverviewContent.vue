@@ -35,7 +35,14 @@ const canPreview = computed(() => page.props.theme_preview_enabled === true)
 const runPreview = ref<ActivityStatus | 'live'>('live')
 const applicationPreview = ref<RunApplicationPreviewState>('live')
 const previewingRun = computed(() => canPreview.value && runPreview.value !== 'live')
-const displayedActivity = computed(() => previewingRun.value ? { ...props.activity, status: runPreview.value } : props.activity)
+const displayedActivity = computed(() => {
+    if (!previewingRun.value) return props.activity
+    const activity = { ...props.activity, status: runPreview.value }
+    if (activity.status === 'upcoming') {
+        activity.joining_instructions ??= { discord_required: true, voice: 'listen', gather_minutes: 15 }
+    }
+    return activity
+})
 const fallbackLocale = computed(() => String(page.props.locale?.fallback ?? 'en'))
 const title = computed(() => props.activity.title
     || localizedValue(props.activity.activity_type.draft_name, locale.value, fallbackLocale.value)

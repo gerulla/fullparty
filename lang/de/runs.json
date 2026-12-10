@@ -21,6 +21,7 @@
     "preview": {
       "run_state": "Run-Status",
       "actual_run": "Aktueller Run ({status})",
+      "how_to_join": "Teilnahmehinweise ansehen",
       "label": "Bewerbungsstatus",
       "live": "Tatsächliche Bewerbung",
       "not_applied": "Nicht beworben",

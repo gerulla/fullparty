@@ -16,6 +16,7 @@ class NotificationDeliveryMail extends Mailable
         public readonly string $subjectLine,
         public readonly ?string $bodyText,
         public readonly ?string $actionUrl,
+        public readonly ?array $joiningInstructions = null,
     ) {}
 
     public function envelope(): Envelope

@@ -7,6 +7,23 @@ use App\Services\Runs\RunSearchActivityRanking;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Env;
+use Minishlink\WebPush\VAPID;
+
+Artisan::command('webpush:keys', function () {
+    if (filled(config('services.web_push.public_key')) || filled(config('services.web_push.private_key'))) {
+        $this->error('Web Push keys are already configured.');
+
+        return 1;
+    }
+
+    $keys = VAPID::createVapidKeys();
+    Env::writeVariables([
+        'WEB_PUSH_PUBLIC_KEY' => $keys['publicKey'],
+        'WEB_PUSH_PRIVATE_KEY' => $keys['privateKey'],
+    ], app()->environmentFilePath());
+    $this->info('Web Push keys saved to the environment file.');
+})->purpose('Generate the deployment’s Web Push identity');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

@@ -4,6 +4,7 @@
         "empty": "まだ通知はありません。",
         "view_all": "すべての通知を見る",
         "mark_all_as_read": "すべて既読にする",
+        "mark_as_read": "既読にする",
         "new_badge": "新着",
         "important_badge": "重要",
         "fallback_title": "通知",
@@ -155,6 +156,16 @@
         }
     },
     "runs": {
+        "joining": {
+            "at_start": "開始時刻に集合",
+            "early": "開始{count}分前に集合",
+            "discord_required": "Discord参加必須",
+            "discord_optional": "Discord参加は任意",
+            "none": "ボイスチャットは任意",
+            "listen": "ボイスチャットで聞き専参加",
+            "mic": "マイク必須",
+            "join_discord": "Discordに参加"
+        },
         "cancelled": {
             "title": "ランがキャンセルされました",
             "body": "{activity} はキャンセルされました。",

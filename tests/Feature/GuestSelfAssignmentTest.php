@@ -57,6 +57,10 @@ function guestAssignmentUrl(Activity $run, ActivitySlot|string $target, string $
 }
 
 it('directly assigns a guest with a private token and no approval queue', function (bool $bench) {
+    $this->run->update(['joining_instructions' => [
+        'discord_required' => false, 'voice' => 'listen', 'channel' => 'Raid Lobby',
+        'gather_minutes' => 15, 'invite_url' => null, 'extra_steps' => null,
+    ]]);
     if ($bench) {
         $this->slot = ActivitySlot::factory()->create(['activity_id' => $this->run->id, 'group_key' => 'bench', 'slot_kind' => ActivitySlot::SLOT_KIND_BENCH]);
         $this->input['expected_slot_state_token'] = activity_slot_state_token($this->slot);
@@ -84,10 +88,12 @@ it('directly assigns a guest with a private token and no approval queue', functi
         ->where('guestUpcoming.items.0.display_status', $bench ? 'on_bench' : 'assigned')
         ->where('guestUpcoming.items.0.href', parse_url($overview, PHP_URL_PATH)));
     $this->flushSession();
-    $this->get($overview)->assertInertia(fn ($page) => $page->where('guestRegistration', null));
+    $this->get($overview)->assertInertia(fn ($page) => $page->where('guestRegistration', null)
+        ->missing('activity.joining_instructions.channel'));
     $this->get($response->json('manage_url'), ['Accept' => 'text/html'])->assertRedirect($overview);
     $this->get($overview)->assertInertia(fn ($page) => $page
         ->where('guestRegistration.slot.id', $this->slot->id)
+        ->where('activity.joining_instructions.channel', 'Raid Lobby')
         ->where('guestRegistration.manage_url', $response->json('manage_url'))
         ->where('guestAccount', null));
 })->with([false, true]);

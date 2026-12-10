@@ -4,6 +4,7 @@
         "empty": "Aucune notification pour le moment.",
         "view_all": "Voir toutes les notifications",
         "mark_all_as_read": "Tout marquer comme lu",
+        "mark_as_read": "Marquer comme lu",
         "new_badge": "Nouveau",
         "important_badge": "Important",
         "fallback_title": "Notification",
@@ -155,6 +156,16 @@
         }
     },
     "runs": {
+        "joining": {
+            "at_start": "Rendez-vous au début du run",
+            "early": "Rendez-vous {count} min avant le début",
+            "discord_required": "Discord requis",
+            "discord_optional": "Discord facultatif",
+            "none": "Vocal facultatif",
+            "listen": "Écoute en vocal requise",
+            "mic": "Micro requis",
+            "join_discord": "Rejoindre le Discord"
+        },
         "cancelled": {
             "title": "Run annulé",
             "body": "{activity} a été annulé.",

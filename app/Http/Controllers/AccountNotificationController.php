@@ -76,13 +76,7 @@ class AccountNotificationController extends Controller
 
     public function open(Request $request, UserNotification $notification): RedirectResponse|JsonResponse
     {
-        abort_unless($notification->user_id === $request->user()->id, 404);
-
-        if ($notification->read_at === null) {
-            $notification->markAsRead();
-
-            $this->notificationRealtimeService->broadcastUserInboxUpdated($request->user());
-        }
+        $this->markNotificationRead($request, $notification);
 
         $notification->loadMissing('notificationEvent');
 
@@ -98,8 +92,7 @@ class AccountNotificationController extends Controller
 
     public function openBroadcast(Request $request, SystemNotificationBroadcast $broadcast): RedirectResponse|JsonResponse
     {
-        $this->notificationInboxService->markBroadcastAsRead($request->user(), $broadcast);
-        $this->notificationRealtimeService->broadcastUserInboxUpdated($request->user());
+        $this->markBroadcastRead($request, $broadcast);
 
         if (MemberApi::active($request)) {
             return MemberApi::success(['action_url' => $this->notificationInboxService->broadcastActionUrl($broadcast)]);
@@ -111,5 +104,36 @@ class AccountNotificationController extends Controller
                 $this->notificationInboxService->broadcastActionUrl($broadcast),
             )
         );
+    }
+
+    public function read(Request $request, UserNotification $notification): RedirectResponse
+    {
+        $this->markNotificationRead($request, $notification);
+
+        return back();
+    }
+
+    public function readBroadcast(Request $request, SystemNotificationBroadcast $broadcast): RedirectResponse
+    {
+        $this->markBroadcastRead($request, $broadcast);
+
+        return back();
+    }
+
+    private function markNotificationRead(Request $request, UserNotification $notification): void
+    {
+        abort_unless($notification->user_id === $request->user()->id, 404);
+
+        if ($notification->read_at === null) {
+            $notification->markAsRead();
+            $this->notificationRealtimeService->broadcastUserInboxUpdated($request->user());
+        }
+    }
+
+    private function markBroadcastRead(Request $request, SystemNotificationBroadcast $broadcast): void
+    {
+        if ($this->notificationInboxService->markBroadcastAsRead($request->user(), $broadcast)) {
+            $this->notificationRealtimeService->broadcastUserInboxUpdated($request->user());
+        }
     }
 }

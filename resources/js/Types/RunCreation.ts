@@ -1,13 +1,17 @@
 import type { ActivityFormShape, ActivityMetadataOptions, ActivityTypeOption, OrganizerCharacterOption } from '@/Types/ActivityCore'
+import type { RunJoiningInstructions } from '@/Types/RunJoiningInstructions'
 
 type RunWizardContext = {
     group: { slug: string; name: string; datacenter: string | null }
     activityTypes: ActivityTypeOption[]
     organizerCharacters: OrganizerCharacterOption[]
     activityOptions: ActivityMetadataOptions
+    groupDiscordInvite: string | null
 }
 
 export type RunCreationPage = RunWizardContext & {
+    joiningDefaults: RunJoiningInstructions | null
+    canSaveJoiningDefaults: boolean
     recurrenceLookahead: number
     maxFixedOccurrences: number
     difficulties: string[]
@@ -25,12 +29,15 @@ export type RunEditPage = RunWizardContext & {
         needs_application: boolean
         allow_guest_applications: boolean
         is_recurring: boolean
+        joining_instructions: RunJoiningInstructions | null
     }
 }
 
 export type RunWizardPage = RunCreationPage | RunEditPage
 
 export type RunCreationData = ActivityFormShape & {
+    joining_instructions: RunJoiningInstructions | null
+    save_joining_defaults: boolean
     frequency: 'daily' | 'weekly' | 'fortnightly' | 'monthly' | null
     recurrence: 'count' | 'ongoing'
     occurrences: number | null

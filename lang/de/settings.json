@@ -1,4 +1,26 @@
 {
+  "push": {
+    "test": "Testbenachrichtigung senden",
+    "test_queued": "Die Testbenachrichtigung für dieses Gerät wurde eingereiht.",
+    "test_limit": "Warte bitte eine Minute, bevor du einen weiteren Test sendest.",
+    "test_failed": "Die Testbenachrichtigung konnte nicht eingereiht werden. Versuche es erneut.",
+    "test_title": "FullParty-Testbenachrichtigung",
+    "test_body": "Push funktioniert auf diesem Gerät. Tippe hier, um die Benachrichtigungseinstellungen zu öffnen.",
+    "title": "Push-Mitteilungen auf diesem Gerät",
+    "on": "Aktiviert. Dieser Browser empfängt deine Website-Mitteilungen auch dann, wenn FullParty geschlossen ist.",
+    "off": "Erhalte deine Website-Mitteilungen auf diesem Gerät, auch wenn FullParty geschlossen ist.",
+    "loading": "Browser wird geprüft…",
+    "enable": "Push-Mitteilungen aktivieren",
+    "disable": "Auf diesem Gerät deaktivieren",
+    "retry": "Erneut versuchen",
+    "error": "Die Mitteilungseinstellungen konnten nicht geladen werden.",
+    "blocked": "Mitteilungen sind blockiert. Erlaube sie in den Website-Einstellungen deines Browsers.",
+    "install": "Füge FullParty zum Home-Bildschirm hinzu. Öffne es von dort und aktiviere Mitteilungen in den Einstellungen.",
+    "unsupported": "Dieser Browser unterstützt hier kein Web Push. Verwende einen unterstützten Browser über HTTPS.",
+    "unavailable": "Push-Mitteilungen sind derzeit nicht verfügbar.",
+    "dismissed": "Push-Mitteilungen bleiben deaktiviert.",
+    "failed": "Dieses Gerät konnte nicht aktualisiert werden. Versuche es erneut."
+  },
     "title": "Einstellungen",
     "subtitle": "Verwalte deine Kontoeinstellungen und Benachrichtigungen.",
     "navigation": {

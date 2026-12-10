@@ -59,6 +59,23 @@ beforeEach(function () {
         ->statusesFor(Activity::whereKey($this->run->id)->get(), $this->viewer->id);
 });
 
+it('only returns private joining details for a current placement on the overview', function () {
+    $url = route('groups.activities.overview', [$this->group, $this->run]);
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->missing('activity.joining_instructions'));
+    $this->run->update(['joining_instructions' => [
+        'discord_required' => true, 'voice' => 'mic', 'gather_minutes' => 30,
+        'invite_url' => 'https://discord.gg/raid', 'channel' => 'Raid Lobby', 'extra_steps' => 'Ask for the raid role.',
+    ]]);
+    $public = fn (Assert $page) => $page->where('activity.joining_instructions.voice', 'mic')
+        ->missing('activity.joining_instructions.invite_url')->missing('activity.joining_instructions.channel')
+        ->missing('activity.joining_instructions.extra_steps');
+    $this->get($url)->assertInertia($public);
+    $this->actingAs($this->viewer)->get($url)->assertInertia($public);
+    ($this->assign)();
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('activity.joining_instructions.invite_url', 'https://discord.gg/raid')
+        ->where('activity.joining_instructions.channel', 'Raid Lobby')->where('activity.joining_instructions.extra_steps', 'Ask for the raid role.'));
+});
+
 it('uses the same placement badge on upcoming home runs, home group runs and the group dashboard', function (string $kind, string $expected) {
     $assignment = ($this->assign)($kind);
     $home = app(V2HomeDataService::class);

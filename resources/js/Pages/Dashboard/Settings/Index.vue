@@ -256,7 +256,7 @@ watch(
                     <PageTransitionPreference :user="user" />
                 </div>
                 <ConnectedAccounts v-show="navigation.activeSection === 'socials'" :user="user" />
-                <Notifications v-show="navigation.activeSection === 'notifications'" :user="user" />
+                <Notifications v-show="navigation.activeSection === 'notifications'" :user="user" :active="visibleSection === 'notifications'" />
                 <div v-show="navigation.activeSection === 'privacy'" class="space-y-6">
                     <PrivacySecurity :user="user" />
                     <PasswordSettings />

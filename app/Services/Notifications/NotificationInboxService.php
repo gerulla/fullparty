@@ -117,13 +117,13 @@ class NotificationInboxService
         return $updated;
     }
 
-    public function markBroadcastAsRead(User $user, SystemNotificationBroadcast $broadcast): void
+    public function markBroadcastAsRead(User $user, SystemNotificationBroadcast $broadcast): bool
     {
         if (! $this->broadcastIsVisibleToUser($user, $broadcast)) {
             abort(404);
         }
 
-        SystemNotificationBroadcastRead::query()->firstOrCreate(
+        return SystemNotificationBroadcastRead::query()->firstOrCreate(
             [
                 'system_notification_broadcast_id' => $broadcast->id,
                 'user_id' => $user->id,
@@ -131,7 +131,7 @@ class NotificationInboxService
             [
                 'read_at' => now(),
             ],
-        );
+        )->wasRecentlyCreated;
     }
 
     public function broadcastActionUrl(SystemNotificationBroadcast $broadcast): string
@@ -163,6 +163,9 @@ class NotificationInboxService
                     'message_params' => $messageParams,
                     'payload' => $payload,
                     'action_url' => $row->action_url,
+                    'read_url' => $sourceType === 'broadcast'
+                        ? route('account.notifications.broadcasts.read', $sourceId, false)
+                        : route('account.notifications.read', $sourceId, false),
                     'open_url' => $sourceType === 'broadcast'
                         ? route('account.notifications.broadcasts.open', $sourceId, false)
                         : route('account.notifications.open', $sourceId, false),

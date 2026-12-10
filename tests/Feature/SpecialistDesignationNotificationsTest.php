@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\DeliverAssignmentNotification;
 use App\Jobs\DispatchRosterPublishedAssignmentNotificationJob;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
@@ -31,7 +32,7 @@ dataset('specialist notification designations', [
 ]);
 
 beforeEach(function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
     Http::preventStrayRequests();
     Http::fake(['https://integration.fullparty.test/events' => Http::response(['ok' => true])]);
     IntegrationClient::factory()->create([

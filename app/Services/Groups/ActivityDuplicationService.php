@@ -73,6 +73,7 @@ class ActivityDuplicationService
                 'intensity' => $source->intensity,
                 'min_item_level' => $source->min_item_level,
                 'beginner_friendly' => $source->beginner_friendly,
+                'joining_instructions' => $source->joining_instructions,
                 'run_style' => $source->run_style,
                 'target_prog_point_key' => $source->target_prog_point_key,
                 'is_public' => $isPublic ?? $source->is_public,

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountApplicationController;
 use App\Http\Controllers\AccountFlagController;
 use App\Http\Controllers\AccountNotificationController;
+use App\Http\Controllers\WebPushSubscriptionController;
 use App\Http\Controllers\ActivityGroupFollowUpController;
 use App\Http\Controllers\ActivityTypeController;
 use App\Http\Controllers\AdminCharacterController;
@@ -804,6 +805,12 @@ Route::prefix('{locale?}')
             Route::post('/settings/password', [UserController::class, 'changePassword'])->name('settings.password');
             Route::post('/settings/notifications', [UserController::class, 'changeNotificationSettings'])->name('settings.notifications');
             Route::post('/settings/notifications/review', [SettingsController::class, 'reviewNotifications'])->name('settings.notifications.review');
+            Route::prefix('settings/notifications/push')->name('settings.push.')->middleware('throttle:30,1')->group(function () {
+                Route::get('/', [WebPushSubscriptionController::class, 'show'])->name('show');
+                Route::post('/', [WebPushSubscriptionController::class, 'store'])->name('store');
+                Route::post('/preview', [WebPushSubscriptionController::class, 'preview'])->middleware('throttle:3,1,push-preview')->name('preview');
+                Route::delete('/', [WebPushSubscriptionController::class, 'destroy'])->name('destroy');
+            });
             Route::patch('/settings/time-display', [UserController::class, 'changeTimeDisplayPreference'])->name('settings.time-display');
             Route::patch('/settings/page-transition', [UserController::class, 'changePageTransitionPreference'])->name('settings.page-transition');
             Route::post('/settings/discord-integration/link-token', [UserController::class, 'generateDiscordLinkToken'])->name('settings.discord-integration.link-token');
@@ -838,6 +845,8 @@ Route::prefix('{locale?}')
             Route::get('/account/notifications/feed', [AccountNotificationController::class, 'feed'])->name('account.notifications.feed');
             Route::get('/account/notifications/summary', [AccountNotificationController::class, 'summary'])->name('account.notifications.summary');
             Route::post('/account/notifications/read-all', [AccountNotificationController::class, 'readAll'])->name('account.notifications.read-all');
+            Route::post('/account/notifications/{notification}/read', [AccountNotificationController::class, 'read'])->name('account.notifications.read');
+            Route::post('/account/notification-broadcasts/{broadcast}/read', [AccountNotificationController::class, 'readBroadcast'])->name('account.notifications.broadcasts.read');
             Route::get('/account/notifications/{notification}/open', [AccountNotificationController::class, 'open'])->name('account.notifications.open');
             Route::get('/account/notification-broadcasts/{broadcast}/open', [AccountNotificationController::class, 'openBroadcast'])->name('account.notifications.broadcasts.open');
 

@@ -9813,6 +9813,19 @@
         ],
         "additionalProperties": false
       },
+      "RunReminderJoiningInstructions": {
+        "type": "object",
+        "description": "Snapshot of the run's joining instructions when this reminder was sent. Omitted on runs without instructions. The invite, channel and extra steps are for placed players only; personal reminders to recipients without a slot omit these three keys.",
+        "required": ["discord_required", "voice", "gather_minutes"],
+        "properties": {
+          "discord_required": { "type": "boolean" },
+          "voice": { "type": "string", "enum": ["none", "listen", "mic"], "description": "Voice chat optional, listening required, or microphone required." },
+          "gather_minutes": { "type": ["integer", "null"], "minimum": 0, "maximum": 1440, "description": "Minutes before the run starts. Zero means gather at start; null means unspecified." },
+          "invite_url": { "type": ["string", "null"], "format": "uri", "description": "Discord invite for this run." },
+          "channel": { "type": ["string", "null"], "description": "Voice channel name." },
+          "extra_steps": { "type": ["string", "null"], "description": "Plain-text instructions from the host, possibly multiline." }
+        }
+      },
       "RunReminderContact": {
         "type": "object",
         "description": "A party lead or run organiser to contact before a run. Discord IDs require an active, installed FullParty Discord connection; otherwise the ID is null and the in-game name remains available.",
@@ -10784,6 +10797,9 @@
                                   }
                                 }
                               },
+                              "joining_instructions": {
+                                "$ref": "#/components/schemas/RunReminderJoiningInstructions"
+                              },
                               "party_leads": {
                                 "type": "array",
                                 "items": {
@@ -10971,7 +10987,18 @@
                         ]
                       },
                       "run": {
-                        "$ref": "#/components/schemas/BotRun"
+                        "allOf": [
+                          { "$ref": "#/components/schemas/BotRun" },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "joining_instructions": {
+                                "$ref": "#/components/schemas/RunReminderJoiningInstructions",
+                                "description": "Includes the placed-player details for the bot. In shared guild messages show only the requirements. Deliver invite_url, channel and extra_steps only to placed players (participant source: slot)."
+                              }
+                            }
+                          }
+                        ]
                       },
                       "group": {
                         "$ref": "#/components/schemas/GroupSummary"

@@ -21,6 +21,7 @@
     "preview": {
       "run_state": "État de la sortie",
       "actual_run": "Sortie actuelle ({status})",
+      "how_to_join": "Aperçu des consignes pour rejoindre la sortie",
       "label": "État de la candidature",
       "live": "Candidature réelle",
       "not_applied": "Aucune candidature",

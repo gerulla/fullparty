@@ -9,6 +9,7 @@ import RunCreationDetails from '@/components/Groups/Activities/RunCreationDetail
 import RunCreationAccess from '@/components/Groups/Activities/RunCreationAccess.vue'
 import RunCreationRequirements from '@/components/Groups/Activities/RunCreationRequirements.vue'
 import RunCreationSchedule from '@/components/Groups/Activities/RunCreationSchedule.vue'
+import RunCreationJoining from '@/components/Groups/Activities/RunCreationJoining.vue'
 import RunCreationSummary from '@/components/Groups/Activities/RunCreationSummary.vue'
 import { useRunCreation } from '@/composables/useRunCreation'
 import type { RunWizardPage } from '@/Types/RunCreation'
@@ -49,7 +50,7 @@ watch(() => editor.step, async () => {
                             :class="index <= editor.step ? 'bg-primary text-inverted' : 'ring-1 ring-inset ring-default'">
                             <UIcon v-if="index < editor.step" name="i-lucide-check" class="size-3.5" /><template v-else>{{ index + 1 }}</template>
                         </span>
-                        <span :class="index !== editor.step && 'max-md:sr-only'">{{ stepLabel(key) }}</span>
+                        <span :class="index === editor.step ? 'max-sm:sr-only' : 'max-lg:sr-only'">{{ stepLabel(key) }}</span>
                     </button>
                     <span v-if="index < editor.steps.length - 1" aria-hidden="true" class="mx-1 h-px flex-1 bg-elevation-7 sm:mx-3" />
                 </li>
@@ -67,6 +68,8 @@ watch(() => editor.step, async () => {
                 <RunCreationDetails v-if="editor.activeStep === 'info'" :editor="editor" />
                 <RunCreationAccess v-if="editor.activeStep === 'access'" :editor="editor" />
                 <RunCreationSchedule v-if="editor.activeStep === 'schedule'" :editor="editor" />
+                <RunCreationJoining v-if="editor.activeStep === 'joining'" :editor="editor" :group-invite="page.groupDiscordInvite"
+                    :can-save-defaults="creation?.canSaveJoiningDefaults ?? false" />
                 <RunCreationRequirements v-if="editor.activeStep === 'miscellaneous'" :editor="editor" :options="activityOptions" />
                 <section v-if="editor.isLastStep" :aria-label="t('groups.activities.create.library.summary')" class="rounded-2xl bg-elevation-1 p-5 shadow-sm sm:p-8 dark:bg-elevation-3">
                     <RunCreationSummary :editor="editor" full />

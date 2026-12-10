@@ -157,6 +157,7 @@ class Activity extends Model
         'intensity',
         'min_item_level',
         'beginner_friendly',
+        'joining_instructions',
         'run_style',
         'target_prog_point_key',
         'is_public',
@@ -175,7 +176,10 @@ class Activity extends Model
         'progress_recorded_at',
     ];
 
+    protected $hidden = ['joining_instructions'];
+
     protected $casts = [
+        'joining_instructions' => 'array',
         'starts_at' => 'datetime',
         'duration_hours' => 'float',
         'min_item_level' => 'integer',

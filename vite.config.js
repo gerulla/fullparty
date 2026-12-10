@@ -8,6 +8,9 @@ import path from 'node:path'
 
 const scalarLicense = readFileSync(new URL('./public/licenses/scalar.txt', import.meta.url), 'utf8').trim();
 const lanHost = process.env.FULLPARTY_LAN_PREVIEW === 'true' ? process.env.FULLPARTY_LAN_HOST : undefined;
+const secureLan = !!lanHost && process.env.FULLPARTY_LAN_HTTPS === 'true';
+const lanPort = secureLan ? 8443 : 5174;
+const lanCertPath = `storage/app/private/lan-https/${lanHost}`;
 
 export default defineConfig({
     plugins: [
@@ -15,7 +18,7 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.js', 'resources/planner/app.js', 'resources/calculator/app.js', 'resources/api-docs/app.js'],
             refresh: true,
             detectTls: lanHost ? false : 'fullparty.test',
-            ...(lanHost ? { hotFile: 'storage/framework/vite-lan.hot' } : {}),
+            ...(lanHost ? { hotFile: secureLan ? 'storage/framework/vite-lan-secure.hot' : 'storage/framework/vite-lan.hot' } : {}),
         }),
         tailwindcss(),
         vue(),
@@ -97,21 +100,31 @@ export default defineConfig({
             },
         },
     },
-    ...(lanHost ? { cacheDir: 'node_modules/.vite-lan' } : {}),
+    ...(lanHost ? { cacheDir: secureLan ? 'node_modules/.vite-lan-secure' : 'node_modules/.vite-lan' } : {}),
     server: {
         ...(lanHost ? {
             host: lanHost,
-            port: 5174,
+            port: lanPort,
             strictPort: true,
-            https: false,
-            origin: `http://${lanHost}:5174`,
-            hmr: { host: lanHost, protocol: 'ws', clientPort: 5174 },
+            https: secureLan ? {
+                cert: readFileSync(`${lanCertPath}/server.pem`),
+                key: readFileSync(`${lanCertPath}/server-key.pem`),
+            } : false,
+            origin: `${secureLan ? 'https' : 'http'}://${lanHost}:${lanPort}`,
+            hmr: { host: lanHost, protocol: secureLan ? 'wss' : 'ws', clientPort: lanPort },
             proxy: {
                 '/app/': {
                     target: process.env.FULLPARTY_LAN_REVERB_TARGET,
                     ws: true,
                     headers: { Origin: process.env.FULLPARTY_LAN_ORIGINAL_ORIGIN },
                 },
+                ...(secureLan ? {
+                    // Fan the single HTTPS origin out to Vite assets, Reverb and Laravel.
+                    '^/(?!@|__vite|resources/|node_modules/|lang/|vendor/tightenco/ziggy/dist/)': {
+                        target: 'http://127.0.0.1:8001',
+                        headers: { Host: `${lanHost}:${lanPort}`, 'X-Forwarded-Proto': 'https' },
+                    },
+                } : {}),
             },
         } : {}),
         allowedHosts: [
@@ -120,7 +133,7 @@ export default defineConfig({
             'math.fullparty.test',
             'api.fullparty.test',
         ],
-        cors: lanHost ? { origin: `http://${lanHost}:8000` } : true,
+        cors: lanHost ? { origin: process.env.APP_URL } : true,
         watch: {
             ignored: [
                 '**/storage/framework/views/**',

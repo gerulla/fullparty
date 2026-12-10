@@ -890,6 +890,7 @@ it('dispatches starting soon and starting now reminders only once', function () 
 
     expect(NotificationEvent::query()->where('type', 'runs.starting_soon')->count())->toBe(1)
         ->and(NotificationEvent::query()->where('type', 'runs.starting_now')->count())->toBe(1)
+        ->and(NotificationEvent::where('type', 'runs.starting_soon')->sole()->payload)->not->toHaveKey('joining_instructions')
         ->and(filled($soonActivity->fresh()->settings['run_notification_starting_soon_sent_at'] ?? null))->toBeTrue()
         ->and(filled($nowActivity->fresh()->settings['run_notification_starting_now_sent_at'] ?? null))->toBeTrue()
         ->and(NotificationDelivery::query()->count())->toBe(4);
@@ -991,6 +992,7 @@ it('dispatches a guild discord run reminder event for linked group runs', functi
         expect($payload['event'])->toBe(IntegrationClient::EVENT_DISCORD_GUILD_RUN_REMINDER)
             ->and($payload['data']['type'])->toBe('runs.starting_soon')
             ->and($payload['data']['reminder_type'])->toBe('starting_soon')
+            ->and($payload['data']['run'])->not->toHaveKey('joining_instructions')
             ->and($payload['data']['run_id'])->toBe($activity->id)
             ->and($payload['data']['activity_id'])->toBe($activity->activity_type_id)
             ->and($payload['data']['activity_type_id'])->toBe($activity->activity_type_id)

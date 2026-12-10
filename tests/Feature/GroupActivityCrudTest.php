@@ -219,6 +219,36 @@ it('allows group admins to organize runs with their own character', function () 
     ]);
 });
 
+it('saves group joining defaults on successful creation and keeps run instructions independent', function () {
+    $moderator = User::factory()->create();
+    $group = Group::factory()->withMember($moderator, GroupMembership::ROLE_MODERATOR)->create();
+    $owner = $group->owner;
+    $url = route('groups.dashboard.activities.store', $group);
+    $instructions = ['discord_required' => true, 'invite_url' => 'https://discord.gg/example',
+        'voice' => 'listen', 'channel' => 'Raid Lobby', 'gather_minutes' => 15, 'extra_steps' => 'Ask for the raid role.'];
+    $data = ['activity_type_id' => createCrudActivityType($owner)->id, 'status' => 'draft',
+        'starts_at' => now()->addDay()->utc()->format('Y-m-d\TH:i'), 'joining_instructions' => $instructions, 'save_joining_defaults' => true];
+
+    $this->actingAs($moderator)->post($url, $data)->assertForbidden();
+    expect($group->activities()->count())->toBe(0);
+    $this->actingAs($owner)->post($url, [...$data, 'joining_instructions' => [...$instructions, 'invite_url' => 'https://example.com', 'channel' => '']])
+        ->assertSessionHasErrors(['joining_instructions.invite_url', 'joining_instructions.channel']);
+    expect($group->fresh()->default_joining_instructions)->toBeNull();
+    $this->post($url, [...$data, 'frequency' => 'weekly', 'recurrence' => 'count', 'occurrences' => 2, 'recurrence_timezone' => 'UTC'])->assertSessionHasNoErrors();
+    $runs = $group->activities()->orderBy('id')->get();
+    expect($runs)->toHaveCount(2)
+        ->and($runs->last()->joining_instructions)->toEqual($instructions)
+        ->and($group->fresh()->default_joining_instructions)->toEqual($instructions);
+    $this->get(route('groups.dashboard.activities.create', $group))->assertInertia(fn (Assert $page) => $page
+        ->where('joiningDefaults.channel', 'Raid Lobby')->where('canSaveJoiningDefaults', true));
+    $this->actingAs($moderator)->put(route('groups.dashboard.activities.update', [$group, $runs->first()]), [
+        'joining_instructions' => [...$instructions, 'gather_minutes' => 0, 'voice' => 'none'],
+    ])->assertSessionHasNoErrors();
+    expect($runs->first()->fresh()->joining_instructions['gather_minutes'])->toBe(0)
+        ->and($runs->first()->fresh()->joining_instructions['channel'])->toBeNull()
+        ->and($group->fresh()->default_joining_instructions)->toEqual($instructions);
+});
+
 it('creates counted recurring runs with independent empty rosters at the selected local time', function (string $frequency, array $expected) {
     $this->travelTo(CarbonImmutable::parse('2027-01-01', 'UTC'));
     $owner = User::factory()->create();

@@ -137,6 +137,10 @@ const confirmSelfAssign = async (payload: SelfAssignmentSelection) => {
 		patchSlot(response.data.slot);
 		if (guest) {
 			registration.value = response.data;
+		}
+		if (currentActivity.value.joining_instructions) {
+			router.reload({ only: ['activity', 'guestRegistration', 'guestAccount'] });
+		} else if (guest) {
 			router.reload({ only: ['guestAccount'] });
 		}
 		closeSelfAssignModal();
@@ -184,6 +188,8 @@ const removeSelfFromSlot = async (target: ActivitySlot | GuestSlotRegistration) 
 		if (response.data.slot) patchSlot(response.data.slot);
 		if (isGuestBooking) {
 			registration.value = null;
+		}
+		if (isGuestBooking || currentActivity.value.joining_instructions) {
 			router.reload({ only: ['activity', 'guestRegistration'] });
 		}
 

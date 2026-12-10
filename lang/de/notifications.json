@@ -4,6 +4,7 @@
         "empty": "Noch keine Benachrichtigungen.",
         "view_all": "Alle Benachrichtigungen anzeigen",
         "mark_all_as_read": "Alle als gelesen markieren",
+        "mark_as_read": "Als gelesen markieren",
         "new_badge": "Neu",
         "important_badge": "Wichtig",
         "fallback_title": "Benachrichtigung",
@@ -155,6 +156,16 @@
         }
     },
     "runs": {
+        "joining": {
+            "at_start": "Treffen zu Beginn des Runs",
+            "early": "Treffen {count} Min. vor Beginn",
+            "discord_required": "Discord erforderlich",
+            "discord_optional": "Discord optional",
+            "none": "Sprachchat optional",
+            "listen": "Im Sprachchat zuhören",
+            "mic": "Mikrofon erforderlich",
+            "join_discord": "Discord beitreten"
+        },
         "cancelled": {
             "title": "Run abgesagt",
             "body": "{activity} wurde abgesagt.",

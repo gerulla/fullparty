@@ -32,17 +32,20 @@ final class RecurringRunSchedule
     public function __construct(
         private readonly ActivityCreationService $runs,
         private readonly ScheduleActivity $scheduling,
+        private readonly RunJoiningInstructions $joining,
     ) {}
 
-    public function create(Group $group, ActivityTypeVersion $version, User $creator, array $settings, ?string $frequency, ?int $count, string $timezone, ?int $scheduledAhead = null, bool $autoSchedule = false): void
+    public function create(Group $group, ActivityTypeVersion $version, User $creator, array $settings, ?string $frequency, ?int $count, string $timezone, ?int $scheduledAhead = null, bool $autoSchedule = false, bool $saveJoiningDefaults = false): void
     {
-        if ($frequency === null) {
-            $this->runs->create($group, $version, $settings, $creator);
+        DB::transaction(function () use ($group, $version, $creator, $settings, $frequency, $count, $timezone, $scheduledAhead, $autoSchedule, $saveJoiningDefaults) {
+            if ($saveJoiningDefaults) {
+                $this->joining->saveDefaults($group, $creator, $settings['joining_instructions']);
+            }
+            if ($frequency === null) {
+                $this->runs->create($group, $version, $settings, $creator);
 
-            return;
-        }
-
-        DB::transaction(function () use ($group, $version, $creator, $settings, $frequency, $count, $timezone, $scheduledAhead, $autoSchedule) {
+                return;
+            }
             $first = $settings['starts_at'];
             $series = ActivitySeries::create([
                 'group_id' => $group->id,

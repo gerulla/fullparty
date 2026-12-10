@@ -21,6 +21,7 @@
     "preview": {
       "run_state": "ランの状態",
       "actual_run": "実際のラン（{status}）",
+      "how_to_join": "参加方法をプレビュー",
       "label": "応募状態",
       "live": "実際の応募状態",
       "not_applied": "未応募",

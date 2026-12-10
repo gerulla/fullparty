@@ -25,6 +25,7 @@ use App\Services\Groups\GuestSlotRegistration;
 use App\Services\Groups\RecurringRunSchedule;
 use App\Services\Groups\RemoveScheduledRuns;
 use App\Services\Groups\RunCreationCatalog;
+use App\Services\Groups\RunJoiningInstructions;
 use App\Services\Groups\ScheduleActivity;
 use App\Services\Groups\UpdateActivityDetails;
 use App\Services\Integrations\DiscordGuildRunsChangedService;
@@ -158,6 +159,14 @@ class GroupActivityController extends Controller
                 : [];
         }
 
+        if ($activity->joining_instructions !== null) {
+            $hasPlacement = $activity->needs_application
+                ? isset($props['viewer_participation']['placement'])
+                : ($userId === null ? isset($props['guestRegistration']['slot'])
+                    : $activity->slots->contains(fn (ActivitySlot $slot) => $slot->assignedCharacter?->user_id === $userId));
+            $props['activity']['joining_instructions'] = RunJoiningInstructions::forOverview($activity->joining_instructions, $hasPlacement);
+        }
+
         return Inertia::render(
             $activity->needs_application
                 ? 'Groups/Activities/Overview'
@@ -177,6 +186,9 @@ class GroupActivityController extends Controller
             'group' => $this->buildDashboardGroupPayload($group),
             'activityTypes' => $page === 'Create' ? $this->availableActivityTypesForForm()
                 : $catalog->suggested($group)->map(fn (ActivityType $type) => $this->serializeActivityTypeForForm($type, $type->currentPublishedVersion)),
+            'groupDiscordInvite' => $group->discord_invite_url,
+            'joiningDefaults' => $group->default_joining_instructions,
+            'canSaveJoiningDefaults' => $group->hasAdminAccess($request->user()->id),
             'difficulties' => ActivityType::DIFFICULTIES,
             'recurrenceLookahead' => RecurringRunSchedule::OCCURRENCES_AHEAD,
             'maxFixedOccurrences' => RecurringRunSchedule::MAX_FIXED_OCCURRENCES,
@@ -218,12 +230,14 @@ class GroupActivityController extends Controller
 
         return Inertia::render('Dashboard/Groups/Activities/Edit', [
             'group' => $this->buildDashboardGroupPayload($group),
+            'groupDiscordInvite' => $group->discord_invite_url,
             'activity' => [
                 'id' => $activity->id,
                 'activity_type_id' => $activity->activity_type_id,
                 'title' => $activity->title,
                 'status' => $activity->status,
                 'is_recurring' => $activity->activity_series_id !== null,
+                'joining_instructions' => $activity->joining_instructions,
                 'organizer_name' => $activity->organizer?->name,
                 'notes' => $activity->notes,
                 'starts_at' => $activity->starts_at?->setTimezone('UTC')->format('Y-m-d\TH:i'),
@@ -334,13 +348,15 @@ class GroupActivityController extends Controller
                 ? $validated['min_item_level']
                 : $activityTypeVersion->default_min_item_level,
             'beginner_friendly' => $validated['beginner_friendly'] ?? false,
+            'joining_instructions' => array_key_exists('joining_instructions', $validated)
+                ? RunJoiningInstructions::normalize($validated['joining_instructions']) : $group->default_joining_instructions,
             'run_style' => $validated['run_style'] ?? Activity::RUN_STYLE_PROGRESSION,
             'target_prog_point_key' => $validated['target_prog_point_key'] ?? null,
             'is_public' => $isPublic,
             'needs_application' => $validated['needs_application'] ?? true,
             'allow_guest_applications' => $isPublic && ($validated['allow_guest_applications'] ?? false),
         ], $validated['frequency'] ?? null, $validated['occurrences'] ?? null, $validated['recurrence_timezone'] ?? 'UTC',
-            $validated['scheduled_ahead'] ?? null, $validated['auto_schedule'] ?? false);
+            $validated['scheduled_ahead'] ?? null, $validated['auto_schedule'] ?? false, $request->boolean('save_joining_defaults'));
 
         return redirect()
             ->route('groups.dashboard.activities.index', $group)
@@ -371,6 +387,9 @@ class GroupActivityController extends Controller
         $this->sanitizeActivityInput($request);
 
         $validated = $request->validate($this->rules(false, true));
+        if (array_key_exists('joining_instructions', $validated)) {
+            $validated['joining_instructions'] = RunJoiningInstructions::normalize($validated['joining_instructions']);
+        }
         $validated = $this->normalizeAndValidateOrganizerCharacter($validated, $group, $activity);
         $validated = $this->normalizeAndValidateStartsAt($validated);
 
@@ -492,6 +511,8 @@ class GroupActivityController extends Controller
     private function rules(bool $requireActivityType = true, bool $isUpdate = false): array
     {
         $rules = [
+            ...RunJoiningInstructions::rules(),
+            'save_joining_defaults' => $isUpdate ? ['prohibited'] : ['sometimes', 'boolean'],
             'organized_by_user_id' => [
                 'sometimes',
                 'nullable',
@@ -664,8 +685,8 @@ class GroupActivityController extends Controller
     {
         $this->requestTextInputSanitizer->sanitize(
             $request,
-            ['title'],
-            ['description', 'notes'],
+            ['title', 'joining_instructions.channel'],
+            ['description', 'notes', 'joining_instructions.extra_steps'],
         );
     }
 

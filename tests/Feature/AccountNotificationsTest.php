@@ -222,6 +222,29 @@ it('marks all of the users notifications as read', function () {
     });
 });
 
+it('marks a single inbox item as read in place for the current viewer', function () {
+    Event::fake([UserNotificationsUpdated::class]);
+    $user = User::factory()->create(['system_notice_notifications' => false]);
+    $other = User::factory()->create();
+    $personal = createNotificationForUser($user);
+    $foreign = createNotificationForUser($other);
+    $broadcast = createSystemBroadcast();
+    $hidden = createSystemBroadcast(isMandatory: false);
+    $history = route('account.notifications.index', ['status' => 'unread']);
+
+    $this->actingAs($user)->from($history);
+    $items = collect($this->getJson(route('account.notifications.feed'))->json('items'))->keyBy('id');
+    $this->post($items["user:{$personal->id}"]['read_url'])->assertRedirect($history);
+    $this->getJson(route('account.notifications.summary'))->assertJsonPath('unread_count', 1);
+    $this->post($items["broadcast:{$broadcast->id}"]['read_url'])->assertRedirect($history);
+    $this->getJson(route('account.notifications.feed', ['status' => 'unread']))->assertJsonCount(0, 'items');
+    $this->post(route('account.notifications.read', $foreign))->assertNotFound();
+    $this->post(route('account.notifications.broadcasts.read', $hidden))->assertNotFound();
+    expect($foreign->fresh()->read_at)->toBeNull();
+    expect($broadcast->reads()->where('user_id', $other->id)->exists())->toBeFalse();
+    Event::assertDispatchedTimes(UserNotificationsUpdated::class, 2);
+});
+
 it('marks visible broadcast notifications as read when marking all notifications as read', function () {
     Event::fake([UserNotificationsUpdated::class]);
 

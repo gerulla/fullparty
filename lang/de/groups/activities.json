@@ -1,4 +1,29 @@
 {
+    "joining": {
+        "comms": "Discord und Sprachchat",
+        "visibility": "Die Voraussetzungen sind vor der Bewerbung sichtbar. Spieler mit einem Platz sehen auch die Einladung, den Kanal und weitere Schritte.",
+        "require_discord": "Discord voraussetzen",
+        "invite": "Discord-Einladung",
+        "invite_help": "Verwende die Einladung der Gruppe oder gib für diesen Run eine andere ein.",
+        "require_voice": "Sprachchat voraussetzen",
+        "channel": "Name des Sprachkanals",
+        "voice": "Sprachchat",
+        "listen": "Zuhören genügt",
+        "mic": "Mikrofon erforderlich",
+        "gather": "Treffzeit",
+        "unset": "Keine Angabe",
+        "at_start": "Bei Run-Beginn",
+        "early": "{count} Min. vorher",
+        "custom": "Eigene Zeit",
+        "minutes": "Minuten vor Beginn",
+        "extra": "Weitere Schritte",
+        "extra_help": "Was müssen Spieler mit einem Platz vor dem Run noch erledigen?",
+        "save_defaults": "Diese Hinweise als Gruppenstandard speichern",
+        "defaults_help": "Künftige Runs übernehmen diese Vorgaben. Bestehende Runs behalten ihre Hinweise.",
+        "required": "Erforderlich",
+        "none": "Nicht erforderlich",
+        "join_discord": "Discord beitreten"
+    },
     "repeats": {
         "scheduled_runs": "{count} geplant",
         "draft_runs": "{count} Entwurf | {count} Entwürfe",
@@ -1182,6 +1207,9 @@
             },
             "access": {
                 "title": "Sichtbarkeit & Zugang"
+            },
+            "joining": {
+                "title": "Teilnahmehinweise"
             },
             "miscellaneous": {
                 "title": "Sonstiges"

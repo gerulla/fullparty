@@ -10,6 +10,7 @@ use App\Models\Group;
 use App\Models\IntegrationClient;
 use App\Models\NotificationEvent;
 use App\Models\User;
+use App\Services\Groups\RunJoiningInstructions;
 use App\Services\Integrations\IntegrationWebhookDispatcher;
 use App\Services\Runs\RunAccessService;
 use App\Support\Activities\ActivityDisplayName;
@@ -144,7 +145,7 @@ class RunNotificationService
                     return;
                 }
 
-                $this->notifyStartingSoon($activity);
+                $this->sendStartingReminder($activity, 'starting_soon');
                 $startingSoonCount++;
             });
 
@@ -166,7 +167,7 @@ class RunNotificationService
                     return;
                 }
 
-                $this->notifyStartingNow($activity);
+                $this->sendStartingReminder($activity, 'starting_now');
                 $startingNowCount++;
             });
 
@@ -176,34 +177,27 @@ class RunNotificationService
         ];
     }
 
-    private function notifyStartingSoon(Activity $activity): void
+    private function sendStartingReminder(Activity $activity, string $stage): void
     {
+        $type = 'runs.'.$stage;
+        $instructions = $activity->joining_instructions;
         $recipients = $this->placedRunRecipients($activity);
+        // An older approved application can receive reminders without having an occupied slot.
+        // Keep private joining details out of its shared inbox/email/Discord event.
+        $placedIds = $activity->slots->pluck('assignedCharacter.user_id')->filter()->flip();
+        $audiences = $recipients->groupBy(fn (User $user) => $instructions !== null && $placedIds->has($user->id));
+        foreach ($audiences as $placed => $users) {
+            $this->sendRunNotification(
+                activity: $activity,
+                recipients: $users,
+                type: $type,
+                titleKey: 'notifications.'.$type.'.title',
+                bodyKey: 'notifications.'.$type.'.body',
+                payload: $instructions === null ? [] : ['joining_instructions' => RunJoiningInstructions::forOverview($instructions, (bool) $placed)],
+            );
+        }
 
-        $this->sendRunNotification(
-            activity: $activity,
-            recipients: $recipients,
-            type: 'runs.starting_soon',
-            titleKey: 'notifications.runs.starting_soon.title',
-            bodyKey: 'notifications.runs.starting_soon.body',
-        );
-
-        $this->sendDiscordGuildRunReminder($activity, 'runs.starting_soon');
-    }
-
-    private function notifyStartingNow(Activity $activity): void
-    {
-        $recipients = $this->placedRunRecipients($activity);
-
-        $this->sendRunNotification(
-            activity: $activity,
-            recipients: $recipients,
-            type: 'runs.starting_now',
-            titleKey: 'notifications.runs.starting_now.title',
-            bodyKey: 'notifications.runs.starting_now.body',
-        );
-
-        $this->sendDiscordGuildRunReminder($activity, 'runs.starting_now');
+        $this->sendDiscordGuildRunReminder($activity, $type);
     }
 
     private function createEvent(
@@ -344,6 +338,7 @@ class RunNotificationService
                 'run' => [
                     'id' => $activity->id,
                     'display_name' => $this->activityTitle($activity),
+                    ...($activity->joining_instructions !== null ? ['joining_instructions' => $activity->joining_instructions] : []),
                     'status' => $activity->status,
                     'starts_at' => $activity->starts_at?->toIso8601String(),
                     'url' => $this->activityOverviewUrl($activity),

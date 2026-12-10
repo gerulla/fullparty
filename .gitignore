@@ -21,6 +21,7 @@
 /storage/*.key
 /storage/pail
 /storage/framework/vite-lan.hot
+/storage/framework/vite-lan-secure.hot
 /vendor
 Homestead.json
 Homestead.yaml

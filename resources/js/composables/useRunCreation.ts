@@ -7,8 +7,9 @@ import { useRunStartTime } from '@/composables/useRunStartTime'
 import type { ActivityTypeOption } from '@/Types/ActivityCore'
 import type { RunCreationData, RunWizardPage } from '@/Types/RunCreation'
 import { localizedValue } from '@/utils/localizedValue'
+import { emptyJoiningInstructions, validJoiningInstructions } from '@/utils/runJoiningInstructions'
 
-const runCreationSteps = ['activity', 'info', 'access', 'schedule', 'miscellaneous', 'review'] as const
+const runCreationSteps = ['activity', 'info', 'access', 'schedule', 'joining', 'miscellaneous', 'review'] as const
 const editableFields = [
     'title', 'notes', 'organized_by_user_id', 'organized_by_character_id', 'target_prog_point_key',
     'datacenter', 'starts_at', 'duration_hours', 'run_style', 'intensity', 'min_item_level', 'beginner_friendly',
@@ -21,6 +22,7 @@ const fieldSteps = {
     is_public: 'access', needs_application: 'access', allow_guest_applications: 'access', status: 'access',
     starts_at: 'schedule', duration_hours: 'schedule', frequency: 'schedule', recurrence: 'schedule', occurrences: 'schedule', recurrence_timezone: 'schedule',
     scheduled_ahead: 'schedule', auto_schedule: 'schedule',
+    joining_instructions: 'joining', save_joining_defaults: 'joining',
     intensity: 'miscellaneous', run_style: 'miscellaneous', beginner_friendly: 'miscellaneous', min_item_level: 'miscellaneous',
 } satisfies Record<keyof RunCreationData | 'recurrence_timezone', typeof runCreationSteps[number]>
 
@@ -33,6 +35,8 @@ export function useRunCreation(props: RunWizardPage) {
     const creation = 'prefilledStartsAt' in props ? props : null
     const steps = run ? runCreationSteps.filter(key => key !== 'activity' && (key !== 'access' || run.status === 'draft')) : runCreationSteps
     const form = useForm<RunCreationData>({
+        joining_instructions: run ? run.joining_instructions : { ...(creation?.joiningDefaults ?? emptyJoiningInstructions()) },
+        save_joining_defaults: false,
         activity_type_id: run ? run.activity_type_id : initial?.id ?? null,
         organized_by_user_id: run ? run.organized_by_user_id : host?.user_id ?? null,
         organized_by_character_id: run ? run.organized_by_character_id : host?.id ?? null,
@@ -113,6 +117,7 @@ export function useRunCreation(props: RunWizardPage) {
         activity: !!selected.value,
         info: (!!form.organized_by_character_id || (run && !run.organized_by_character_id)) && (!!form.datacenter || (run && !run.datacenter)),
         access: !!form.status,
+        joining: validJoiningInstructions(form.joining_instructions),
         schedule: !invalidLocalTime.value && (!!startInstant.value || (run && !run.starts_at)) && form.duration_hours >= 1 && form.duration_hours <= 24 && Number.isInteger(form.duration_hours * 2)
             && (!form.frequency || form.recurrence === 'ongoing' || (Number.isInteger(form.occurrences) && Number(form.occurrences) >= 2 && Number(form.occurrences) <= maxFixedOccurrences)),
         miscellaneous: !!form.run_style && !!form.intensity &&
@@ -131,13 +136,16 @@ export function useRunCreation(props: RunWizardPage) {
         const invalid = steps.findIndex(key => !stepValid.value[key])
         if (invalid >= 0) return goTo(invalid)
         const onError = (errors: Record<string, string>) => {
-            const affectedSteps = Object.keys(errors).map(key => fieldSteps[key as keyof typeof fieldSteps])
+            const affectedSteps = Object.keys(errors).map(key => fieldSteps[key.split('.')[0] as keyof typeof fieldSteps])
             const first = steps.findIndex(key => affectedSteps.includes(key))
             if (first >= 0) step.value = first
         }
         if (run) {
             form.transform(data => {
-                const changes = Object.fromEntries(editableFields.filter(key => data[key] !== original[key]).map(key => [key, data[key]]))
+                const changes: Partial<RunCreationData> = Object.fromEntries(editableFields.filter(key => data[key] !== original[key]).map(key => [key, data[key]]))
+                if (JSON.stringify(data.joining_instructions) !== JSON.stringify(original.joining_instructions)) {
+                    changes.joining_instructions = data.joining_instructions
+                }
                 if ('organized_by_character_id' in changes || 'organized_by_user_id' in changes) {
                     changes.organized_by_user_id = data.organized_by_user_id
                     changes.organized_by_character_id = data.organized_by_character_id

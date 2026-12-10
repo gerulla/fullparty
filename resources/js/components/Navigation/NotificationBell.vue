@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { NotificationRecord } from '@/Types/Notifications'
+import ReminderJoiningDetails from '@/components/Notifications/ReminderJoiningDetails.vue'
 import axios from 'axios'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
@@ -215,6 +216,7 @@ onBeforeUnmount(() => {
 								>
 									{{ resolveNotificationDescription(notification, t) }}
 								</p>
+								<ReminderJoiningDetails v-if="notification.payload?.joining_instructions" :instructions="notification.payload.joining_instructions" compact />
 
 								<p class="mt-1 text-xs text-default dark:text-muted">
 									{{ formatNotificationTime(notification.created_at, locale, t) }}

@@ -1,0 +1,12 @@
+{
+    "id": "/",
+    "name": "FullParty.GG",
+    "short_name": "FullParty",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "icons": [
+        { "src": "/icons/fullparty-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "/icons/fullparty-512.png", "sizes": "512x512", "type": "image/png" }
+    ]
+}

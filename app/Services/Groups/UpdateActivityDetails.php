@@ -30,7 +30,7 @@ final class UpdateActivityDetails
             abort_if($run->isArchived(), 403);
 
             $fields = [
-                ...Arr::only($validated, ['organized_by_user_id', 'organized_by_character_id', 'title', 'description', 'notes', 'min_item_level', 'target_prog_point_key']),
+                ...Arr::only($validated, ['organized_by_user_id', 'organized_by_character_id', 'title', 'description', 'notes', 'min_item_level', 'target_prog_point_key', 'joining_instructions']),
                 ...Arr::whereNotNull(Arr::only($validated, ['starts_at', 'duration_hours', 'datacenter', 'intensity', 'beginner_friendly', 'run_style'])),
                 ...$this->access->accessUpdates($run, $validated),
             ];
@@ -54,7 +54,12 @@ final class UpdateActivityDetails
                     $new = $new?->toIso8601String();
                 }
                 if ($old !== $new) {
-                    $changes[$field] = ['old' => $old, 'new' => $new];
+                    $changes[$field] = $field === 'joining_instructions'
+                        ? [
+                            'old' => $old === null ? null : RunJoiningInstructions::forOverview($old, false),
+                            'new' => $new === null ? null : RunJoiningInstructions::forOverview($new, false),
+                        ]
+                        : ['old' => $old, 'new' => $new];
                 }
             }
             if ($changes !== []) {

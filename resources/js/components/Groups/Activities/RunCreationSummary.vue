@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDateTimeFormat } from '@/composables/useDateTimeFormat'
 import type { RunCreationEditor } from '@/composables/useRunCreation'
+import RunJoiningSummary from './RunJoiningSummary.vue'
 
 const props = defineProps<{ editor: RunCreationEditor; full?: boolean }>()
 const { t } = useI18n()
@@ -17,8 +18,8 @@ const rows = computed(() => {
         result.push(
             { label: label('starts_at'), value: props.editor.startInstant ? formatDateTime(props.editor.startInstant, { dateStyle: 'medium' }) + ' · ' + formatTimeWithMode(props.editor.startInstant) : label('no_date'), icon: 'i-lucide-calendar-days' },
             { label: label('duration'), value: labelDuration.value, icon: 'i-lucide-clock' },
-            { label: label('datacenter'), value: form.datacenter ?? '—', icon: 'i-lucide-database' },
         )
+        if (!props.full || !form.joining_instructions) result.push({ label: label('datacenter'), value: form.datacenter ?? '—', icon: 'i-lucide-database' })
     }
     if (form.frequency) result.push({
         label: t('groups.activities.repeats.title'), icon: 'i-lucide-repeat-2',
@@ -75,6 +76,10 @@ const labelDuration = computed(() => form.duration_hours ? t('groups.activities.
                 </dd>
             </div>
         </dl>
+        <section v-if="full && form.joining_instructions" class="space-y-3 border-t border-default pt-4">
+            <h3 class="font-semibold text-highlighted">{{ t('groups.activities.create.steps.joining.title') }}</h3>
+            <RunJoiningSummary :instructions="form.joining_instructions" :datacenter="form.datacenter" />
+        </section>
         <div v-if="full && form.notes.trim()" class="border-t border-default pt-4">
             <p class="text-xs text-muted">{{ label('notes') }}</p>
             <p class="mt-1 whitespace-pre-line text-sm [overflow-wrap:anywhere]">{{ form.notes }}</p>

@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import { route } from 'ziggy-js'
 import welcomeArt from '@/assets/onboarding/welcome-party.webp'
+import DevicePushControl from '@/components/Settings/DevicePushControl.vue'
 
 const props = defineProps<{ preview?: boolean }>()
 const emit = defineEmits<{ finished: [] }>()
@@ -16,6 +17,7 @@ const steps = [
     { key: 'applications', icon: 'i-lucide-ticket', rows: ['i-lucide-file-pen-line', 'i-lucide-tickets'], moved: true },
     { key: 'groups', icon: 'i-lucide-users-round', rows: ['i-lucide-calendar-days', 'i-lucide-contact-round'], moved: true },
     { key: 'profile', icon: 'i-lucide-contact-round', rows: ['i-lucide-image', 'i-lucide-eye'], moved: false },
+    { key: 'push', icon: 'i-lucide-bell-ring', rows: [], moved: false },
     { key: 'feedback', icon: 'ic:baseline-discord', rows: [], moved: false },
 ] as const
 const index = ref(0)
@@ -100,6 +102,7 @@ async function finish() {
                         </li>
                     </ul>
                     <p v-if="index === 0" class="mt-4 text-sm/5 text-muted">{{ t(prefix + 'home') }}</p>
+                    <DevicePushControl v-if="step.key === 'push'" :preview="preview" class="mt-5" />
                     <div v-if="last" class="mt-5 space-y-3 rounded-2xl bg-elevation-2 p-4 dark:bg-elevation-4">
                         <p class="text-sm/5">{{ t(prefix + 'tip') }}</p>
                         <UButton v-if="page.props.site_links?.discord" :href="page.props.site_links.discord" target="_blank" rel="noopener noreferrer"

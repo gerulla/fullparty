@@ -5,7 +5,8 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "dev:lan": "node scripts/dev-lan.mjs"
+        "dev:lan": "node scripts/dev-lan.mjs",
+        "dev:lan:https": "node scripts/dev-lan.mjs --https"
     },
     "devDependencies": {
         "@laravel/echo-vue": "^2.3.4",

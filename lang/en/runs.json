@@ -21,6 +21,7 @@
     "preview": {
       "run_state": "Run state",
       "actual_run": "Actual run ({status})",
+      "how_to_join": "Preview How to Join",
       "label": "Application state",
       "live": "Actual application",
       "not_applied": "Not applied",

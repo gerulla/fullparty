@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\DeliverAssignmentNotification;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivityPartyFinderInfo;
@@ -27,7 +28,7 @@ use Tests\Support\OpenApiContract;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
     Http::preventStrayRequests();
     Http::fake(['https://integration.fullparty.test/events' => Http::response(['ok' => true])]);
     IntegrationClient::factory()->create();

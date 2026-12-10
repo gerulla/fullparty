@@ -156,6 +156,11 @@
     }
   },
   "runs": {
+    "external_roster": {
+      "published": "Roster published",
+      "updated": "Roster updated",
+      "body": "View the published roster for {activity} in {group}."
+    },
     "joining": {
       "at_start": "Gather at run start",
       "early": "Gather {count} min early",

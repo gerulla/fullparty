@@ -8,6 +8,8 @@
             "integrations": "Integrationen"
         },
         "categories": {
+            "api": "Gruppen-API",
+            "sharing": "Meine Datenfreigaben",
             "general": "Gruppendetails",
             "invites": "Einladungen",
             "features": "Funktionen",
@@ -19,6 +21,8 @@
             "discord": "Discord"
         },
         "descriptions": {
+            "api": "Integrationen und API-Schlüssel der Gruppe verwalten.",
+            "sharing": "Lege fest, welche Gruppentools deine Discord-Daten lesen dürfen.",
             "general": "Gruppenprofil und Zugang bearbeiten.",
             "invites": "Einladungslinks und Limits verwalten.",
             "features": "Verfügbare Gruppenfunktionen wählen.",

@@ -18,6 +18,7 @@ const props = defineProps<{
 	stackedParties?: boolean
 	numberedSecondaryParties: boolean
 	draggedSlotId?: number | null
+    previewPartyKeys?: string[]
 	dropTargetSlotId?: number | null
 	isSwapPending?: boolean
 	pendingSwapSlotIds?: number[]
@@ -94,6 +95,7 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 		<section
 			v-for="group in slotGroups"
 			:key="group.key"
+            :data-party-preview="previewPartyKeys && group.key !== 'bench' ? (previewPartyKeys.includes(group.key) ? 'available' : 'dimmed') : undefined"
 			:id="stackedParties ? 'assignment-party-' + group.slots[0].id : undefined"
 			:tabindex="stackedParties ? -1 : undefined"
 			:class="stackedParties ? 'min-w-0 scroll-mt-[calc(var(--ui-header-height,4rem)+1rem)] rounded-2xl bg-elevation-1 p-4 shadow-sm ring-1 ring-default focus-visible:outline-primary dark:bg-elevation-2' : allianceWall ? 'min-w-0' : 'border border-default bg-muted shadow-sm transition-all duration-300 ease-in-out dark:bg-elevated/50'"
@@ -154,7 +156,7 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 				</div>
 			</header>
 
-			<div :class="stackedParties ? 'grid auto-rows-fr grid-cols-4 gap-2' : allianceWall ? 'wall-stack grid content-start gap-1.5' : 'grid grid-cols-1 gap-3 px-5 py-5 transition-all duration-300 ease-in-out md:grid-cols-2 xl:grid-cols-4'">
+			<div class="party-slots" :class="stackedParties ? 'grid auto-rows-fr grid-cols-4 gap-2' : allianceWall ? 'wall-stack grid content-start gap-1.5' : 'grid grid-cols-1 gap-3 px-5 py-5 transition-all duration-300 ease-in-out md:grid-cols-2 xl:grid-cols-4'">
 				<ActivityRosterSlotCard
 					v-for="slot in group.slots"
 					:key="slot.id"
@@ -311,7 +313,10 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
     display: grid;
     grid-template-rows: subgrid;
 }
-.alliance-wall:not(.single-party) .wall-stack { display: contents; }
+.alliance-wall:not(.single-party) .wall-stack {
+    grid-row: 2 / -1;
+    grid-template-rows: subgrid;
+}
 @media (width >= 40rem) {
     .alliance-wall { --visible-parties: 2; }
 }

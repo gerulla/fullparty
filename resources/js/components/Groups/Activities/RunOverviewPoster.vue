@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppearance } from '@/composables/useAppearance'
 import ReportButton from '@/components/Shared/Reports/ReportButton.vue'
 import RunVerificationBadge from '@/components/Characters/RunVerificationBadge.vue'
+import ExternalRunNotice from './ExternalRunNotice.vue'
 import type { AttendeeActivity, RunOverviewGroup } from '@/Types/ActivityAttendee'
 import { getActivityStatusMeta } from '@/utils/activityStatusMeta'
 import { localizedValue } from '@/utils/localizedValue'
@@ -97,6 +98,11 @@ const facts = computed(() => {
                             class="rounded-md dark:bg-elevation-3/95"
                             :class="{ 'text-neutral-950': !isDark && statusMeta.color === 'warning' }"
                         />
+                        <div v-if="activity.external_signup_url" class="inline-flex max-w-full items-center gap-1">
+                            <UBadge color="info" :variant="isDark ? 'outline' : 'solid'" size="md" icon="i-lucide-external-link"
+                                :label="t('external_runs.badge')" class="rounded-md dark:bg-elevation-3/95" />
+                            <ExternalRunNotice />
+                        </div>
                         <RunVerificationBadge v-if="activity.verification_status" :status="activity.verification_status" />
                     </div>
                     <div class="mt-2 flex items-center gap-3 sm:mt-3 sm:gap-4">

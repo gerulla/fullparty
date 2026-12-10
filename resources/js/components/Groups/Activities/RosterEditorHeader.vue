@@ -31,9 +31,9 @@ const facts = computed(() => [
         : t('groups.activities.cards.no_time') },
     { key: 'duration', icon: 'i-lucide-clock-3', label: t('groups.activities.create.summary.duration'), value: props.run.duration_hours
         ? t('groups.activities.create.summary.duration_value', { count: props.run.duration_hours }) : t('groups.activities.management.overview.no_duration') },
-    ...(props.run.needs_application ? [{ key: 'applicants', icon: 'i-lucide-inbox', label: t('groups.activities.management.overview.applicants'),
+    ...(props.run.needs_application && !props.run.external_signup_url ? [{ key: 'applicants', icon: 'i-lucide-inbox', label: t('groups.activities.management.overview.applicants'),
         value: t('groups.activities.management.overview.pending_applicants', { count: props.run.pending_application_count }) }] : []),
-    { key: 'roster', icon: 'i-lucide-users', label: t('groups.activities.overview.meta.roster'), value: t('groups.activities.management.overview.assigned', { assigned: props.assigned, total: props.run.slot_count }) },
+    ...(!props.run.external_signup_url ? [{ key: 'roster', icon: 'i-lucide-users', label: t('groups.activities.overview.meta.roster'), value: t('groups.activities.management.overview.assigned', { assigned: props.assigned, total: props.run.slot_count }) }] : []),
 ])
 const tabs = computed(() => [
     { value: 'roster', label: t('groups.activities.management.editor_tabs.roster'), icon: 'i-lucide-layout-grid' },
@@ -48,6 +48,7 @@ const tabs = computed(() => [
             <template #heading>
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <h1 class="text-2xl leading-tight font-bold tracking-tight text-balance wrap-anywhere sm:text-3xl">{{ title }}</h1>
+                    <UBadge v-if="run.external_signup_url" color="info" variant="subtle" icon="i-lucide-external-link" :label="t('external_runs.badge')" />
                     <UBadge :color="status.color" variant="subtle" class="shrink-0 rounded-md bg-elevation-1"
                         :icon="status.icon" :label="stage === 'ongoing' ? t('groups.activities.management.stages.live') : t(`groups.activities.statuses.${stage}`)" />
                 </div>
@@ -55,7 +56,7 @@ const tabs = computed(() => [
             <template #actions>
                 <RosterRunNextAction :status="run.status" @schedule="emit('schedule')" @publish="emit('publish')"
                     @complete="emit('complete')" @overview="emit('overview')" />
-                <UButton v-if="!isArchivedActivityStatus(run.status)" icon="i-lucide-radio" color="neutral" variant="soft"
+                <UButton v-if="!run.external_signup_url && !isArchivedActivityStatus(run.status)" icon="i-lucide-radio" color="neutral" variant="soft"
                     class="rounded-lg bg-zinc-900/90 text-white ring ring-white/25 hover:bg-zinc-800"
                     :label="t('party_finder.publish.button')" @click="emit('partyFinder')" />
             </template>
@@ -77,7 +78,7 @@ const tabs = computed(() => [
                 </div>
             </template>
         </RosterEditorBanner>
-        <UTabs v-model="section" :items="tabs" :content="false" variant="link" class="mt-2"
+        <UTabs v-if="!run.external_signup_url" v-model="section" :items="tabs" :content="false" variant="link" class="mt-2"
             :aria-label="t('groups.activities.management.editor_tabs.navigation')"
             :ui="{
                 list: 'w-full items-stretch justify-start gap-0 border-b border-default p-0',

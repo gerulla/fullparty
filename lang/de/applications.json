@@ -1,4 +1,18 @@
 {
+  "willingness": {
+    "character_classes": {
+      "label": "Spielbare Klassen",
+      "hint": "Wähle alle Klassen, die du bei Bedarf spielen würdest."
+    },
+    "phantom_jobs": {
+      "label": "Spielbare Phantom-Jobs",
+      "hint": "Wähle alle Phantom-Jobs, die du bei Bedarf spielen würdest."
+    },
+    "raid_positions": {
+      "label": "Mögliche Raid-Positionen",
+      "hint": "Wähle alle Raid-Positionen, die du bei Bedarf übernehmen würdest."
+    }
+  },
   "title": "Meine Bewerbungen",
   "search": "Bewerbungen suchen",
   "load_more": "Mehr laden",

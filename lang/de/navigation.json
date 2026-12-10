@@ -8,6 +8,7 @@
     "community": "Community"
   },
     "sidebar": {
+    "approved_application_sites": "Freigegebene Bewerbungsseiten",
     "character_transfer": "Charaktertransfer",
         "dashboard": "Start",
         "runs": "Runs",

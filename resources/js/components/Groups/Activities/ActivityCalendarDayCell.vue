@@ -80,7 +80,7 @@ const activityBorderColor = (activity: ActivityIndexItem, color: string) => {
 
 const activityGroupSlug = (activity: ActivityIndexItem) => activity.group?.slug ?? props.groupSlug ?? '';
 const canManageActivity = (activity: ActivityIndexItem) => activity.group?.can_manage_activities ?? Boolean(props.canManageActivities);
-const activityHref = (activity: ActivityIndexItem) => canManageActivity(activity)
+const activityHref = (activity: ActivityIndexItem) => canManageActivity(activity) && !activity.is_external
 	? route('groups.dashboard.activities.show', { group: activityGroupSlug(activity), activity: activity.id })
 	: activity.links.view;
 
@@ -197,6 +197,9 @@ const dayContextMenuItems = computed<ContextMenuItem[][]>(() => (
 							}"
 						>
 							<template #name>
+                                <span v-if="activity.is_external" :title="t('external_runs.badge')" class="me-1 inline-flex align-middle text-info">
+                                    <UIcon name="i-lucide-external-link" class="size-3.5" /><span class="sr-only">{{ t('external_runs.badge') }}</span>
+                                </span>
                                 <span v-if="groupSlug && canManageActivity(activity) && activity.is_recurring" :title="t('groups.activities.repeats.title')" class="me-1 inline-flex align-middle">
                                     <UIcon name="i-lucide-repeat-2" class="size-3.5 text-muted" /><span class="sr-only">{{ t('groups.activities.repeats.title') }}</span>
                                 </span>
@@ -215,7 +218,7 @@ const dayContextMenuItems = computed<ContextMenuItem[][]>(() => (
 								size="xs"
 								class="rounded-md"
 							/>
-							<span class="text-xs leading-5 text-muted xl:hidden">{{ activityMemberCount(activity) }}</span>
+							<span v-if="!activity.is_external" class="text-xs leading-5 text-muted xl:hidden">{{ activityMemberCount(activity) }}</span>
 						</div>
                         <RunVerificationBadge v-if="activity.verification_status" :status="activity.verification_status" class="col-span-full" />
 					</Link>

@@ -60,6 +60,13 @@
         ]
       },
       {
+        "title": "Tools operated by your groups",
+        "paragraphs": [
+          "Group owners can give tools they operate read access to group information, runs and schedules, member names, ranks and join dates, linked character names, worlds, Lodestone IDs and verification status. Tools with application access can read application answers and placements, including those of non-members who applied to a group run. Applicant notes, moderator notes and private account details are excluded. We rely on legitimate interests in coordinating group runs for this sharing (Article 6(1)(f) GDPR). You may object or contact {contact} to exercise your rights.",
+          "Sharing your Discord ID, username and optional display name with a named group tool for account matching requires your separate consent (Article 6(1)(a) GDPR). Group settings lets you decline or withdraw without leaving the group. Withdrawal stops future disclosures. The tool’s operator may hold earlier exports. We record your decision, when you made it and the wording version."
+        ]
+      },
+      {
         "title": "Service providers and external content",
         "bullets": [
           "Hetzner hosts the official website, database, stored files, Discord bot and supporting services.",

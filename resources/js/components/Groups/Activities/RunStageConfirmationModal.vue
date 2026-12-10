@@ -28,7 +28,7 @@ const items = computed(() => {
     }
     if (scheduling.value) return [
         { icon: 'i-lucide-eye', title: t(stages + 'labels.visibility'), description: t(stages + 'visibility.' + visibility) },
-        { icon: 'i-lucide-user-round-plus', title: t(stages + 'labels.joining'), description: t(stages + 'joining.' + joining, { who }) },
+        { icon: 'i-lucide-user-round-plus', title: t(stages + 'labels.joining'), description: run.external_signup_url ? t('external_runs.method_help') : t(stages + 'joining.' + joining, { who }) },
         { icon: 'i-lucide-bell', title: t(stages + 'labels.notifications'), description: t(stages + 'scheduled.notice') },
     ]
     const hasPlacements = run.slots.some(slot => slot.assigned_character_id != null)

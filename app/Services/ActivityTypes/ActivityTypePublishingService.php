@@ -30,6 +30,20 @@ final class ActivityTypePublishingService
         return $this->publishVersions($publisher)->count();
     }
 
+    /** Publish a catalog upgrade from the live snapshot. The caller holds the activity type row lock. */
+    public function publishApplicationSchema(ActivityType $type, array $schema): ActivityTypeVersion
+    {
+        $version = $type->currentPublishedVersion->replicate();
+        $version->fill([
+            'version' => ((int) $type->versions()->max('version')) + 1,
+            'application_schema' => $schema,
+            'published_by_user_id' => null,
+            'published_at' => now(),
+        ])->save();
+
+        return $this->recordPublication($type, $version, null);
+    }
+
     /** @return Collection<int, ActivityTypeVersion> */
     private function publishVersions(User $publisher, ?int $activityTypeId = null): Collection
     {
@@ -84,8 +98,12 @@ final class ActivityTypePublishingService
             'published_at' => now(),
         ]);
 
-        $type->update(['current_published_version_id' => $version->id]);
+        return $this->recordPublication($type, $version, $publisher);
+    }
 
+    private function recordPublication(ActivityType $type, ActivityTypeVersion $version, ?User $publisher): ActivityTypeVersion
+    {
+        $type->update(['current_published_version_id' => $version->id]);
         $this->auditLogger->log(
             action: 'admin.activity_type.published',
             severity: AuditSeverity::CRITICAL,
@@ -98,8 +116,8 @@ final class ActivityTypePublishingService
                 'activity_type_version_id' => $version->id,
                 'published_version' => $version->version,
                 'slug' => $type->slug,
-                'draft_name' => $type->draft_name,
-                'activity_type_name' => trim($type->draft_name['en']),
+                ...($publisher ? ['draft_name' => $type->draft_name] : []),
+                'activity_type_name' => trim($version->name['en'] ?? $type->slug),
             ],
         );
 

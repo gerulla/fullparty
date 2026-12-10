@@ -1,4 +1,17 @@
 {
+    "non_members": {
+        "action": "Nichtmitglieder anzeigen",
+        "title": "Nichtmitglieder im Kader",
+        "description": "Sieh, wer im Kader steht, ohne deiner FullParty-Gruppe anzugehören, und wer Discord verknüpft hat.",
+        "all_count": "Alle ({count})",
+        "without_count": "Ohne Discord ({count})",
+        "linked": "Discord verknüpft",
+        "unlinked": "Discord nicht verknüpft",
+        "empty": "In diesem Kader sind keine Nichtmitglieder.",
+        "all_linked": "Alle auf dieser Liste haben Discord verknüpft.",
+        "fill_in": "Ersatz",
+        "bench": "Bank"
+    },
     "use_legacy_editor": "Alten Editor verwenden",
     "preview_post_run": "Aktionen nach dem Run testen",
     "preview_recurring": "Serienoptionen testen",

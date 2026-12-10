@@ -10,6 +10,8 @@ import GroupDiscoverySettings from '@/components/Groups/GroupDiscoverySettings.v
 import GroupShortcutSettings from '@/components/Groups/Settings/GroupShortcutSettings.vue'
 import AuditLogPanel from '@/components/Audit/AuditLogPanel.vue'
 import GroupDiscordSettingsPanel from '@/components/Groups/Settings/GroupDiscordSettingsPanel.vue'
+import GroupApiSettingsPanel from '@/components/Groups/Integrations/GroupApiSettingsPanel.vue'
+import MemberIntegrationChoices from '@/components/Groups/Integrations/MemberIntegrationChoices.vue'
 import GroupDiscordPreviewControls from '@/components/Groups/Discord/GroupDiscordPreviewControls.vue'
 import GroupOwnershipSettings from '@/components/Groups/GroupOwnershipSettings.vue'
 import GroupDangerZoneSettings from '@/components/Groups/GroupDangerZoneSettings.vue'
@@ -25,13 +27,15 @@ const categories = computed(() => ([
     { key: 'shortcuts', group: 'management', icon: 'i-lucide-mouse-pointer-click', component: GroupShortcutSettings },
     { key: 'audit_log', group: 'management', icon: 'i-lucide-scroll-text', component: AuditLogPanel },
     { key: 'discord', group: 'integrations', icon: 'ic:baseline-discord', component: GroupDiscordSettingsPanel },
+    { key: 'api', group: 'integrations', icon: 'i-lucide-braces', component: GroupApiSettingsPanel },
+    { key: 'sharing', group: 'integrations', icon: 'i-lucide-shield-check', component: MemberIntegrationChoices },
     { key: 'ownership', group: 'danger_zone', icon: 'i-lucide-arrow-right-left', component: GroupOwnershipSettings },
     { key: 'danger_zone', group: 'danger_zone', icon: 'i-lucide-trash-2', component: GroupDangerZoneSettings },
 ] as const).filter(category => {
     if (category.key === 'invites') return props.group.permissions.can_manage_invites
     if (category.key === 'discovery') return props.group.permissions.can_manage_discovery
     if (category.key === 'shortcuts') return props.group.permissions.can_update_group_settings
-    if (category.key === 'discord') return props.group.permissions.can_manage_group
+    if (category.key === 'discord' || category.key === 'api') return props.group.permissions.can_manage_group
     return true
 }))
 const categoryGroups = computed(() => (['general', 'management', 'integrations', 'danger_zone'] as const).map(key => ({
@@ -98,7 +102,7 @@ watch(() => navigation.activeSection === 'discord' && (navigation.sectionOpen ||
             <!-- Keep forms mounted for unsaved edits. Discord mounts on first open; audit only while visible. -->
             <div v-for="category in categories" v-show="navigation.activeSection === category.key" :key="category.key">
                 <component :is="category.component"
-                    v-if="category.key === 'audit_log' ? auditLogOpen : category.key === 'discord' ? discordOpened : true" :group="group" />
+                    v-if="category.key === 'audit_log' ? auditLogOpen : category.key === 'discord' ? discordOpened : ['api', 'sharing'].includes(category.key) ? navigation.activeSection === category.key : true" :group="group" />
             </div>
         </section>
     </div>

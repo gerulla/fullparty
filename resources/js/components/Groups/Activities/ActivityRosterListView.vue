@@ -2,6 +2,8 @@
 import TentativeJobIcon from './TentativeJobIcon.vue';
 import { translatePhantomJobName } from '@/utils/characterJobTranslations';
 import { useRosterWallTone } from '@/composables/useRosterWallComposition';
+import { useRosterSquads } from '@/composables/useRosterSquads';
+import ActivitySlotApplicationMatches from './ActivitySlotApplicationMatches.vue';
 import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences';
 import { runOverviewSlotTone } from '@/utils/runOverviewSlotTone';
 import { getRunParticipationColor } from "@/utils/runParticipationMeta"
@@ -20,6 +22,7 @@ import type { ActivitySlot } from "@/Types/ActivityRoster";
 import { useRosterDiscordCopyMenu } from "@/composables/useRosterDiscordCopy";
 import { useRosterDiscordSyncMenu } from "@/composables/useRosterDiscordSync";
 
+const squads = useRosterSquads();
 const props = defineProps<{
 	slots: ActivitySlot[]
 	numberedSecondaryParties: boolean
@@ -392,6 +395,7 @@ const rows = computed(() => [...props.slots]
 					:class="[
 						wallPreferences ? runOverviewSlotTone({ slot: row.slot, roleHighlights: !wallPreferences.plainDpsEnabled.value, compositionTone: wallTone?.(row.id) }) : row.rowToneClass,
 						row.slot.assigned_character_id ? 'cursor-grab' : '',
+                        squads?.dimmed(row.id) && 'roster-squad-muted',
 						row.slot.id === cutSlotId && row.slot.assigned_character_id ? 'ring-2 ring-primary/70 ring-offset-2 ring-offset-background' : '',
 						draggedSlotId === row.id ? 'bg-primary/10 opacity-70' : '',
 						dropTargetSlotId === row.id && draggedSlotId !== row.id ? 'bg-white/8 shadow-[inset_0_0_0_2px_rgba(255,255,255,0.95)]' : '',
@@ -412,7 +416,9 @@ const rows = computed(() => [...props.slots]
 					</div>
 					<div class="text-sm text-toned">
 						<USkeleton v-if="pendingSwapSlotIds?.includes(row.id)" class="h-5 w-28 bg-muted/70" />
-						<template v-else>{{ row.slotLabel }}</template>
+						<template v-else>{{ row.slotLabel }}
+                            <ActivitySlotApplicationMatches v-if="squads?.status(row.id)" :matches="[]" :squad-status="squads.status(row.id)" />
+                        </template>
 					</div>
 					<div>
 						<div v-if="pendingSwapSlotIds?.includes(row.id)" class="flex flex-wrap gap-2">

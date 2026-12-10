@@ -116,6 +116,7 @@ class ActivityApplicationWithdrawalService
         $patch = [
             'pending_application_count' => $pendingApplicationCount,
             'queue_change_reason' => 'application_withdrawn',
+            'squad_member_change' => ['application_id' => $application->id, 'squad_id' => null],
             'queue_application_sync_ids' => [],
             'queue_application_remove_ids' => $previousStatus === ActivityApplication::STATUS_PENDING
                 ? [(int) $application->id]

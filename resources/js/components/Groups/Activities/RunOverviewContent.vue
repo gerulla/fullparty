@@ -7,6 +7,7 @@ import ActivityCompletionSummaryPanel from '@/components/Groups/Activities/Activ
 import RunOverviewParticipationCard from '@/components/Groups/Activities/RunOverviewParticipationCard.vue'
 import RunOverviewPreviewControls from '@/components/Groups/Activities/RunOverviewPreviewControls.vue'
 import PostRunJoinPrompt from './PostRunJoinPrompt.vue'
+import ExternalRunLink from './ExternalRunLink.vue'
 import RunOverviewPoster from '@/components/Groups/Activities/RunOverviewPoster.vue'
 import SeoHead from '@/components/Shared/SeoHead.vue'
 import type { ActivityOverviewPermissions, AttendeeActivity, RunOverviewGroup, RunOverviewViewerParticipation } from '@/Types/ActivityAttendee'
@@ -133,7 +134,15 @@ function showRoster() {
         <PostRunJoinPrompt v-if="activity.join_suggestion && displayedActivity.status === 'complete'"
             :suggestion="activity.join_suggestion" :group-name="group.name" />
         <ActivityCompletionSummaryPanel v-if="completedProgression" :completed-progression="completedProgression" />
-        <div id="run-overview-roster" ref="roster" tabindex="-1" aria-labelledby="run-overview-roster-title" class="min-w-0 scroll-mt-[var(--ui-header-height)] rounded-xl">
+        <section v-if="activity.external_signup_url && activity.external_roster" class="space-y-3 rounded-2xl bg-elevated p-5 ring ring-default">
+            <header class="flex items-center justify-between gap-3">
+                <h2 class="min-w-0 text-lg font-semibold wrap-anywhere text-highlighted">{{ t('external_runs.roster') }}</h2>
+                <ExternalRunLink v-if="activity.external_roster.url" purpose="roster" :url="activity.external_roster.url" :rules="activity.approved_roster_rules" />
+            </header>
+            <p v-if="activity.external_roster.message" class="whitespace-pre-wrap wrap-anywhere">{{ activity.external_roster.message }}</p>
+            <img v-if="activity.external_roster.image_url" :src="activity.external_roster.image_url" :alt="t('external_runs.roster')" class="max-h-[70vh] max-w-full rounded-xl object-contain" />
+        </section>
+        <div v-else-if="!activity.external_signup_url" id="run-overview-roster" ref="roster" tabindex="-1" aria-labelledby="run-overview-roster-title" class="min-w-0 scroll-mt-[var(--ui-header-height)] rounded-xl">
             <slot name="roster" :activity="displayedActivity" :previewingRun="previewingRun" />
         </div>
     </div>

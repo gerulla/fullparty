@@ -1,0 +1,19 @@
+{
+    "description": "Lege fest, auf welchen Seiten Spieler ihre Bewerbung oder die Aufstellung direkt öffnen können. Bei anderen Zielen erscheint der Hinweis auf externe Links.",
+    "add": "Seite hinzufügen",
+    "edit": "Seite bearbeiten",
+    "label": "Name der Seite",
+    "urls": "Erlaubte URLs",
+    "urls_help": "Gib pro Zeile einen HTTPS-Host an. Mit einem Pfad gibst du nur einen Bereich der Website frei.",
+    "group": "Auf Gruppe beschränken (optional)",
+    "group_help": "Gib für eine Partnerseite den URL-Kurznamen der Gruppe ein. Lass das Feld für alle Gruppen leer.",
+    "all_groups": "Alle Gruppen",
+    "empty": "Bisher sind keine Bewerbungsseiten freigegeben.",
+    "saved": "Bewerbungsseite gespeichert",
+    "removed": "Bewerbungsseite entfernt",
+    "remove_title": "{site} entfernen?",
+    "remove_help": "Für Links, die nur dieser Eintrag abdeckt, erscheint wieder der Hinweis auf externe Links.",
+    "invalid_url": "Gib für „:url“ einen HTTPS-Host mit optionalem Pfad an. Platzhalter, Abfrageparameter und Fragmente sind nicht zulässig.",
+    "audit_saved": "Freigegebene Bewerbungsseite aktualisiert: :label",
+    "audit_removed": "Freigegebene Bewerbungsseite entfernt: :label"
+}

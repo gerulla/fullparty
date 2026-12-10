@@ -80,6 +80,7 @@ const props = defineProps<{
 		selected_character_id: number | null
 		status: string
 		is_rostered: boolean
+		squad: string | null
 		notes: string | null
 		submitted_at: string | null
 		applicant_character?: {
@@ -92,6 +93,7 @@ const props = defineProps<{
 		answers: Record<string, unknown>
 	} | null
 	rememberedApplicationDefaults: RememberedApplicationDefaults | null
+	squadOptions: string[] | null
 	secretKey?: string
 	guestAccessToken?: string
 	guestCharacterSearch: {
@@ -363,6 +365,7 @@ const withdrawApplication = () => {
 				:guest-access-token="guestAccessToken"
 				:characters="characters"
 				:questions="applicationSchema"
+				:squad-options="squadOptions"
 				:application="application"
 				:remembered-application-defaults="rememberedApplicationDefaults"
 				:accepts-applications="acceptsApplications"

@@ -14,6 +14,7 @@ export type RunCardData = {
     is_public: boolean
     beginner_friendly: boolean
     is_recurring: boolean
+    is_external?: boolean
     guest_access?: 'allowed' | 'sign_in_required' | null
     is_saved: boolean
     is_bookmark_only?: boolean

@@ -1,4 +1,18 @@
 {
+  "willingness": {
+    "character_classes": {
+      "label": "Available classes",
+      "hint": "Select every class you’re willing to play if needed."
+    },
+    "phantom_jobs": {
+      "label": "Available Phantom Jobs",
+      "hint": "Select every Phantom Job you’re willing to play if needed."
+    },
+    "raid_positions": {
+      "label": "Available raid positions",
+      "hint": "Select every raid position you’re willing to fill if needed."
+    }
+  },
   "title": "My Applications",
   "search": "Search applications",
   "load_more": "Load more",

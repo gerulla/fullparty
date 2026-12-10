@@ -52,6 +52,7 @@ class ActivityApplication extends Model
 
     protected $fillable = [
         'activity_id',
+        'squad_id',
         'user_id',
         'selected_character_id',
         'applicant_lodestone_id',
@@ -96,6 +97,11 @@ class ActivityApplication extends Model
     public function activity(): BelongsTo
     {
         return $this->belongsTo(Activity::class);
+    }
+
+    public function squad(): BelongsTo
+    {
+        return $this->belongsTo(ActivitySquad::class, 'squad_id');
     }
 
     public function user(): BelongsTo

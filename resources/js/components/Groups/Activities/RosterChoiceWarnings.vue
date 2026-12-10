@@ -34,11 +34,12 @@ defineExpose({ show })
     <UPopover v-for="[slotId, notice] in notices" :key="slotId" open :dismissible="false"
         :content="{ reference: notice.reference, side: 'bottom', align: 'start', sideOffset: 8, hideWhenDetached: true,
             onOpenAutoFocus: keepFocus, onCloseAutoFocus: keepFocus }"
-        :ui="{ content: 'z-50 flex w-(--reka-popover-trigger-width) max-w-[calc(100vw-1rem)] items-start gap-2 rounded-lg bg-elevated p-3 shadow-lg ring-1 ring-warning/40' }">
+        :ui="{ content: 'z-50 flex w-(--reka-popover-trigger-width) max-w-[calc(100vw-1rem)] items-start gap-2 rounded-lg bg-amber-100 p-3 shadow-lg ring-1 ring-amber-500/65 dark:bg-elevated dark:ring-warning/40' }">
         <template #content>
-            <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0 text-warning" />
-            <p role="status" class="flex-1 text-sm leading-5 text-highlighted">{{ t('groups.activities.management.messages.choice_warning_' + notice.mismatch) }}</p>
+            <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0 text-amber-800 dark:text-warning" />
+            <p role="status" class="flex-1 text-sm leading-5 text-amber-950 dark:text-highlighted">{{ t('groups.activities.management.messages.choice_warning_' + notice.mismatch) }}</p>
             <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost"
+                class="not-dark:text-amber-800 not-dark:hover:bg-amber-200"
                 :aria-label="t('groups.activities.management.management_warnings.dismiss')" @click="dismiss(slotId)" />
         </template>
     </UPopover>

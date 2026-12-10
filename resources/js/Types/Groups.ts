@@ -370,6 +370,7 @@ export type GroupDashboardActivity = {
 	id: number
 	beginner_friendly: boolean
 	is_recurring: boolean
+	is_external?: boolean
 	image_urls: string[]
 	activity_type: {
 		id: number | null

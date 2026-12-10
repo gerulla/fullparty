@@ -60,6 +60,10 @@
       {
         "title": "Retrouver les joueurs dans Communauté",
         "body": "Cette rubrique regroupe les membres, les anciens participants et les disponibilités. Les options visibles dépendent de vos droits dans le groupe."
+      },
+      {
+        "title": "Vérifiez les données accessibles aux outils",
+        "body": "Les propriétaires peuvent connecter des outils aux données du groupe, des sorties, des membres et des candidatures. Vous décidez séparément pour chaque outil du partage de vos informations Discord dans les paramètres du groupe."
       }
     ]
   },

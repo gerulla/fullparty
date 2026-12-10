@@ -60,6 +60,13 @@
         ]
       },
       {
+        "title": "Tools deiner Gruppen",
+        "paragraphs": [
+          "Gruppeninhaber können ihren Tools Lesezugriff auf Gruppeninformationen, Runs und Termine, Mitgliedsnamen, Ränge und Beitrittsdaten sowie Namen, Welten, Lodestone-IDs und Verifizierungsstatus aller verknüpften Charaktere geben. Mit Bewerbungszugriff können Tools Antworten und Zuweisungen lesen, auch von Nichtmitgliedern, die sich für einen Run der Gruppe beworben haben. Bewerbungsnotizen, Moderationsnotizen und private Kontodaten sind ausgenommen. Grundlage ist unser berechtigtes Interesse an der Koordination von Gruppenruns (Art. 6 Abs. 1 lit. f DSGVO). Du kannst widersprechen oder dich zur Ausübung deiner Rechte an {contact} wenden.",
+          "Die Weitergabe deiner Discord-ID, deines Benutzernamens und optionalen Anzeigenamens an ein benanntes Gruppentool zum Kontenabgleich erfordert deine gesonderte Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). In den Gruppeneinstellungen kannst du ablehnen oder widerrufen, ohne die Gruppe zu verlassen. Ein Widerruf beendet die künftige Weitergabe. Frühere Exporte können beim Betreiber verbleiben. Wir dokumentieren deine Entscheidung, den Zeitpunkt und die Textversion."
+        ]
+      },
+      {
         "title": "Dienstleister und externe Inhalte",
         "bullets": [
           "Hetzner hostet die offizielle Website, Datenbank, gespeicherte Dateien, den Discord-Bot und unterstützende Dienste.",

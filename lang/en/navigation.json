@@ -8,6 +8,7 @@
     "community": "Community"
   },
   "sidebar": {
+    "approved_application_sites": "Approved application sites",
     "character_transfer": "Character transfer",
     "dashboard": "Home",
     "runs": "Runs",

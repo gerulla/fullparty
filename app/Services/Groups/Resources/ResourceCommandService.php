@@ -7,6 +7,7 @@ use App\Models\Group;
 use App\Models\GroupResourceCommand;
 use App\Models\GroupResourceImage;
 use App\Models\IntegrationClient;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -88,6 +89,13 @@ class ResourceCommandService
 
     public function payload(GroupResourceCommand $command, string $guildId): array
     {
+        return $this->render($command, fn (string $id) => route('api.integrations.resource-commands.images.show', [
+            'discordGuildId' => $guildId, 'commandName' => $command->name, 'image' => $id,
+        ]));
+    }
+
+    public function render(GroupResourceCommand $command, Closure $assetUrl): array
+    {
         $embed = $command->embed;
         $snapshot = $this->holsterContent->inherit($command->resource, $command->resource->publishedRevision->snapshot);
         $savedCommand = collect($snapshot['commands'] ?? [])->firstWhere('name', $command->name);
@@ -106,7 +114,7 @@ class ResourceCommandService
                 continue;
             }
             $filename = $id.'.'.pathinfo($image->path, PATHINFO_EXTENSION);
-            $assets[$id] = ['id' => $id, 'filename' => $filename, 'mime_type' => $image->mime_type, 'url' => route('api.integrations.resource-commands.images.show', ['discordGuildId' => $guildId, 'commandName' => $command->name, 'image' => $id])];
+            $assets[$id] = ['id' => $id, 'filename' => $filename, 'mime_type' => $image->mime_type, 'url' => $assetUrl($id)];
             $embed[$key] = ['url' => 'attachment://'.$filename];
         }
         $embed['footer'] = ['text' => 'FullParty'];

@@ -572,7 +572,7 @@ Check that the deploy script includes:
 php artisan queue:restart
 ```
 
-## 15. Integration API Documentation Subdomain
+## 15. Group API and Documentation Subdomain
 
 Add `api.fullparty.gg` (or your own `api.` subdomain) to DNS and the site's Nginx
 server names, pointing at the same release and `public` directory as the website.
@@ -580,16 +580,22 @@ Include the hostname in the TLS certificate. Keep `APP_URL` set to the main
 website URL; optionally set `API_DOCS_HOST` if the docs hostname differs from
 `api.<APP_URL host>`.
 
-Deploy with the normal dependency installation and `npm run build`, then rebuild
-the configuration/route caches and restart queue workers. This API addition has
-no database migration or backfill. `/` serves the docs, `/openapi.json` serves the
-OpenAPI 3.1 specification, and `/api/integrations/v1/*` serves authenticated requests.
+Use the normal release process, including migrations and the production asset
+build. The public home page at `/` serves the group developer guide and interactive
+reference. `/openapi.json` downloads the group-only OpenAPI 3.1 contract.
+Group clients send authenticated reads to `/api/group/v1/*` on this host. Confirm
+that a development key can read a test run from the owner's sandbox.
 
-Update the bot's API base path from `/api/integrations` to
-`/api/integrations/v1/bot`; all endpoint suffixes, request bodies, and response
-formats stay the same. Unversioned endpoints are removed without redirects or
-compatibility aliases, so coordinate this change with the website deployment.
-Website-to-bot webhook event names and payloads are unchanged.
+Enable the PHP PDO SQLite extension for the development sandbox. Its default
+file is `storage/app/private/group-api/sandbox.sqlite`. Keep that directory
+writable by PHP and persistent across releases. To use another private
+persistent directory, set `GROUP_API_SANDBOX_PATH` to the absolute file path.
+
+### Official bot and trusted integrations
+
+The official bot uses `/api/integrations/v1/bot`. Keep the internal contract at
+`resources/openapi/fullparty.json` outside the public directory. The group docs
+and download use `resources/openapi/group.json`.
 
 Existing bot scopes and tokens remain valid. In Admin Panel → Integrations, enable
 **Read member data** and/or **Manage member actions** for approved trusted clients.

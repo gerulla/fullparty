@@ -53,12 +53,33 @@ const queueFilters = ref<QueueFilters>({
 	boolean_questions: [],
 });
 const searchTerm = ref('');
+const selectedSquad = ref<{ label: string; value: number } | null>(null);
 const sortMode = ref<'oldest' | 'newest' | 'most_group_runs' | 'least_group_runs'>('oldest');
 const areFiltersOpen = ref(false);
 const filterPanelId = useId();
 const compact = useBreakpoints(breakpointsTailwind).smaller('xl');
 const useFilterSheet = computed(() => Boolean(props.inEditor && compact.value));
 const queueBody = ref<HTMLElement | null>(null);
+
+const pendingApplications = computed(() => applications.value.filter(application => application.status === 'pending'));
+const squadOptions = computed(() => {
+    const names = new Map<number, string>();
+    for (const application of pendingApplications.value) {
+        if (application.squad_id != null && application.squad) names.set(application.squad_id, application.squad);
+    }
+    return Array.from(names, ([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label, locale.value));
+});
+
+function filterToSquad(squadId: number): boolean {
+    const option = squadOptions.value.find(squad => squad.value === squadId);
+    if (!option) return false;
+    selectedSquad.value = option;
+    if (queueBody.value) queueBody.value.scrollTop = 0;
+    return true;
+}
+
+defineExpose({ filterToSquad });
 
 function toggleFilters() {
 	areFiltersOpen.value = !areFiltersOpen.value;
@@ -221,7 +242,7 @@ const activeFilterCount = computed(() => {
 
 	return slotFieldCount + scalarCount + (milestoneFilter.value.length > 0 ? 1 : 0)
 		+ (hasClassFilter.value && roleFilter.value.length > 0 ? 1 : 0)
-		+ activeBooleanQuestionKeys.value.length;
+		+ activeBooleanQuestionKeys.value.length + (selectedSquad.value ? 1 : 0);
 });
 
 const normalizeAnswerValues = (rawValue: unknown): string[] => {
@@ -281,6 +302,7 @@ const updateSlotFieldFilter = (fieldKey: string, value: string[] | undefined) =>
 };
 
 const clearFilters = () => {
+    selectedSquad.value = null;
 	slotFieldFilters.value = {};
 	roleFilter.value = [];
 	booleanFilters.value = {};
@@ -641,8 +663,7 @@ onBeforeUnmount(() => {
 });
 
 const visibleApplications = computed(() => {
-	const filteredByStatus = applications.value.filter((application) => application.status === 'pending');
-	const filteredByKnowledge = filteredByStatus.filter((application) => {
+	const filteredByKnowledge = pendingApplications.value.filter((application) => {
 		if (normalizedMinimumKnowledgeLevel.value === null) {
 			return true;
 		}
@@ -669,6 +690,7 @@ const visibleApplications = computed(() => {
 	});
 
 	const filteredApplications = searchedApplications.filter((application) => {
+        if (selectedSquad.value && application.squad_id !== selectedSquad.value.value) return false;
 		if (!matchesQueueRoleFilter(application.answers, queueFilters.value.slot_fields, roleFilter.value)
 			|| !matchesQueueBooleanFilters(application.answers, activeBooleanQuestionKeys.value)) {
 			return false;
@@ -846,11 +868,22 @@ const visibleApplications = computed(() => {
 						@click="toggleFilters"
 					/>
 				</div>
+                <UButton v-if="selectedSquad" size="xs" color="primary" variant="subtle"
+                    class="max-w-full self-start rounded-full" :ui="{ label: 'truncate' }"
+                    icon="i-lucide-users" trailing-icon="i-lucide-x" :label="selectedSquad.label"
+                    :aria-label="t('groups.activities.application.form.squad_clear') + ' · ' + selectedSquad.label"
+                    @click="selectedSquad = null" />
 			</div>
 		</div>
 
 		<div ref="queueBody" :class="inEditor ? 'min-h-0 flex-auto overflow-y-auto' : 'contents'">
 			<ApplicantQueueFilterPanel v-model:open="areFiltersOpen" :panel-id="filterPanelId" :bottom-sheet="useFilterSheet" :in-editor="inEditor">
+                <UFormField v-if="inEditor && (squadOptions.length || selectedSquad)" :label="t('groups.activities.management.queue.modal.inspector.squad')">
+                    <USelectMenu v-model.nullable="selectedSquad" by="value" :items="squadOptions" clear
+                        size="lg" class="w-full" :ui="selectUi"
+                        :aria-label="t('groups.activities.management.queue.modal.inspector.squad')"
+                        :placeholder="t('groups.activities.management.queue.filter_any')" />
+                </UFormField>
 				<UFormField
 					v-if="hasClassFilter"
 					:label="t('groups.activities.management.queue.role_filter')"

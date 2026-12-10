@@ -1,6 +1,7 @@
-import { onBeforeUnmount } from 'vue'
+import { onBeforeUnmount, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { isQueueApplicationDrag, isRosterSlotDrag, rosterReassignmentMode } from '@/components/Groups/Activities/rosterDragData'
+import { getRosterSlotDragData, isQueueApplicationDrag, isRosterSlotDrag, rosterReassignmentMode } from '@/components/Groups/Activities/rosterDragData'
+import { availablePartyKeys } from '@/utils/rosterApplicationChoices'
 import { rosterDesktopMedia } from '@/composables/useRosterPointerGestures'
 
 function collapseApplicantCard(holder: HTMLElement, card: HTMLElement, offsetX: number, offsetY: number) {
@@ -37,13 +38,16 @@ function collapseApplicantCard(holder: HTMLElement, card: HTMLElement, offsetX: 
     ], motion)
 }
 
-export function useRosterDragPreview() {
+export function useRosterDragPreview(previewParties: Readonly<Ref<boolean>>, previewSquad: Readonly<Ref<boolean>>) {
     const { t } = useI18n()
     let finish: (() => void) | undefined
 
-    function attachModifierHint(holder: HTMLElement) {
+    function attachShortcutHints(holder: HTMLElement, canPreviewParties: boolean) {
+        const canReassign = matchMedia(rosterDesktopMedia).matches
+        const stack = document.createElement('div')
+        stack.className = 'absolute bottom-full left-1/2 mb-2 grid w-max -translate-x-1/2 justify-items-center gap-1'
         const hint = document.createElement('div')
-        hint.className = 'absolute bottom-full left-1/2 mb-2 flex w-max -translate-x-1/2 items-center gap-2 rounded-lg bg-black px-2.5 py-1.5 text-xs font-semibold leading-none text-white shadow-lg'
+        hint.className = 'flex items-center gap-2 rounded-lg bg-black px-2.5 py-1.5 text-xs font-semibold leading-none text-white shadow-lg'
         const keycap = document.createElement('kbd')
         keycap.className = 'rounded border border-white/35 px-1 py-0.5 font-sans text-[11px] leading-none'
         keycap.textContent = t('groups.activities.management.messages.ctrl_key')
@@ -54,11 +58,26 @@ export function useRosterDragPreview() {
         const label = document.createElement('span')
         hint.append(keycap, shiftIcon, label)
         hint.hidden = true
-        holder.append(hint)
+        function previewHint(key: string, text: string) {
+            const badge = document.createElement('div')
+            badge.className = hint.className
+            const icon = document.createElement('img')
+            icon.src = '/keycaps/' + key + '.svg'
+            icon.alt = ''
+            icon.className = 'size-5'
+            badge.append(icon, text)
+            return badge
+        }
+        const partyHint = previewHint('p', t('groups.activities.management.messages.valid_parties_only'))
+        const squadHint = previewHint('s', t('groups.activities.management.messages.squad_info'))
+        stack.append(hint, partyHint, squadHint)
+        holder.append(stack)
 
         let currentMode: ReturnType<typeof rosterReassignmentMode> = null
         return (event: MouseEvent) => {
-            const mode = rosterReassignmentMode(event)
+            partyHint.hidden = !(canPreviewParties && previewParties.value)
+            squadHint.hidden = !previewSquad.value
+            const mode = canReassign ? rosterReassignmentMode(event) : null
             if (mode === currentMode) return
             currentMode = mode
             holder.toggleAttribute('data-reassignment', !!mode)
@@ -105,7 +124,9 @@ export function useRosterDragPreview() {
         holder.append(card)
         document.body.append(holder)
 
-        const updateModifier = isRosterSlotDrag(event) && matchMedia(rosterDesktopMedia).matches ? attachModifierHint(holder) : undefined
+        const updateHints = isRosterSlotDrag(event)
+            ? attachShortcutHints(holder, !!availablePartyKeys(getRosterSlotDragData(event)))
+            : undefined
 
         // A painted, empty canvas also suppresses the native drag image in Firefox.
         const blank = document.createElement('canvas')
@@ -123,7 +144,7 @@ export function useRosterDragPreview() {
             const layer = partyDialog?.open ? partyDialog : document.body
             if (holder.parentElement !== layer) layer.append(holder)
             holder.hidden = false
-            updateModifier?.(point)
+            updateHints?.(point)
             holder.style.transform = `translate3d(${point.clientX - offsetX}px, ${point.clientY - offsetY}px, 0) rotate(1deg)`
         }
         function leave(event: DragEvent) {

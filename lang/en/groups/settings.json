@@ -8,6 +8,8 @@
             "integrations": "Integrations"
         },
         "categories": {
+            "api": "Group API",
+            "sharing": "My data sharing",
             "general": "Group Details",
             "invites": "Invites",
             "features": "Features",
@@ -19,6 +21,8 @@
             "discord": "Discord"
         },
         "descriptions": {
+            "api": "Manage your group’s integrations and API keys.",
+            "sharing": "Choose which group tools may read your Discord details.",
             "general": "Update your group's profile and access.",
             "invites": "Create invite links and set their limits.",
             "features": "Choose which group tools are available.",

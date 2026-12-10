@@ -156,6 +156,11 @@
         }
     },
     "runs": {
+        "external_roster": {
+            "published": "編成が公開されました",
+            "updated": "編成が更新されました",
+            "body": "{group} の {activity} の公開編成を確認してください。"
+        },
         "joining": {
             "at_start": "開始時刻に集合",
             "early": "開始{count}分前に集合",

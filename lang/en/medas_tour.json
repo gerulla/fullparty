@@ -60,6 +60,10 @@
       {
         "title": "Find people in Community",
         "body": "Members, Past Participants, and Availability live here. The options you see depend on your group permissions."
+      },
+      {
+        "title": "See what group tools can read",
+        "body": "Group owners can connect tools to group, run, membership and application data. You decide separately whether each tool may read your Discord details. Review your choices in group settings."
       }
     ]
   },

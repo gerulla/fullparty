@@ -1,0 +1,16 @@
+{
+  "audit": "Updated Discord sharing for a group integration",
+  "prompt": "Share your Discord details with {name}?",
+  "purpose": "{group} uses this tool to match members to its Discord server.",
+  "fields": "Allow it to read your Discord user ID, username and display name? Your email stays private.",
+  "control": "Either choice keeps you in the group. You can change this later in group settings. Withdrawing stops future access. The tool may keep earlier exports.",
+  "privacy": "Read the privacy policy",
+  "decline": "Decline",
+  "share": "Share Discord details",
+  "withdraw": "Withdraw permission",
+  "retry": "Your choice could not be saved or loaded. Please try again.",
+  "settings_help": "Choose which tools operated by {group} may read your Discord user ID, username and display name to match your account on Discord.",
+  "none": "No tools are requesting Discord details for this group.",
+  "allowed": "Permission granted",
+  "private": "Not shared"
+}

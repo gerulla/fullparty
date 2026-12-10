@@ -6,6 +6,10 @@ import type { ActivityCompositionClassOption, ActivityMissingAssignment, Activit
 export const rosterEditorTabs = ['roster', 'assignments', 'operations'] as const
 export type RosterEditorTab = typeof rosterEditorTabs[number]
 
+export type RosterSquadMember = { application_id: number; squad_id: number; name: string | null }
+export type RosterSquadChange = RosterSquadMember | { application_id: number; squad_id: null }
+export type RosterSquadStatus = 'waiting' | 'partial' | 'together' | 'split'
+
 export type RosterEditorPage = {
     group: {
         id: number
@@ -14,7 +18,7 @@ export type RosterEditorPage = {
         current_user_role: string | null
         permissions: { can_manage_activities: boolean }
     }
-    activity: { id: number }
+    activity: { id: number; externally_managed?: boolean }
 }
 
 export type DuplicateActivityPayload = {
@@ -118,7 +122,7 @@ export type RunCompletionPayload = {
 }
 
 export type RunConfirmationContext = Pick<ActivityDetails,
-    'starts_at' | 'is_public' | 'allow_guest_applications' | 'needs_application' | 'pending_application_count'
+    'starts_at' | 'is_public' | 'allow_guest_applications' | 'needs_application' | 'pending_application_count' | 'external_signup_url'
 > & { slots: Pick<ActivitySlot, 'assigned_character_id'>[] }
 
 export type FflogsEncounterProgress = {
@@ -166,6 +170,8 @@ export type RunInviteCandidate = {
 }
 
 export type ActivityDetails = {
+    external_signup_url?: string | null
+    external_roster?: import('./ActivityAttendee').ExternalRoster | null
     can_manage_series: boolean
     can_invite_attendees: boolean
     uses_group_phantom_compositions: boolean
@@ -221,6 +227,7 @@ export type ActivityDetails = {
 	bench_slot_count: number
 	fill_in_slot_count: number
 	application_count: number
+	squad_members: RosterSquadMember[]
 	pending_application_count: number
 	management_warnings: ActivityManagementWarning[]
 	progress_milestone_count: number
@@ -235,6 +242,7 @@ export type ActivityDetails = {
 }
 
 export type ActivityManagementPatch = {
+	squad_member_change?: RosterSquadChange
 	type?: "reload"
 	reason?: string
 	updated_slots?: ActivitySlot[]

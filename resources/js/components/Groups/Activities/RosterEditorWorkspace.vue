@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useRosterDragPreview } from '@/composables/useRosterDragPreview';
+import { provideRosterSquads } from '@/composables/useRosterSquads';
+import { updateSquadMembers } from '@/utils/rosterSquads';
 import { useRosterPointerGestures } from '@/composables/useRosterPointerGestures';
 import { useRosterDropReselection } from '@/composables/useRosterDropReselection';
 import RadialMenu from '@/components/Shared/RadialMenu.vue';
@@ -11,7 +13,7 @@ import RecurringRunOptionsModal from './RecurringRunOptionsModal.vue';
 import RosterWallToolbar from './RosterWallToolbar.vue';
 import RosterEditorSkeleton from './RosterEditorSkeleton.vue';
 import { provideRosterWallComposition } from '@/composables/useRosterWallComposition';
-import { breakpointsTailwind, useBreakpoints } from '@vueuse/core';
+import { breakpointsTailwind, useBreakpoints, useEventListener } from '@vueuse/core';
 import axios from "axios";
 import type { ActivityDetails, ActivityManagementPatch, ActivityManagementWarning, DuplicateActivityPayload, SlotDesignation } from "@/Types/ActivityManagement";
 import type { ManualAssignmentCharacter, QueueApplication } from "@/Types/ActivityQueue";
@@ -28,6 +30,7 @@ import { buildActivityCompletionSummary } from "@/utils/buildActivityCompletionS
 import { route } from "ziggy-js";
 import { useToast } from "@nuxt/ui/composables";
 import RosterOperationsPanel from "./RosterOperationsPanel.vue";
+import ExternalRosterModal from "./ExternalRosterModal.vue";
 import PostRunInvitationsModal from "./PostRunInvitationsModal.vue";
 import ActivityCompletionSummaryPanel from "./ActivityCompletionSummaryPanel.vue";
 import ActivityManagementWarningsPanel from "@/components/Groups/Activities/ActivityManagementWarningsPanel.vue";
@@ -53,7 +56,21 @@ const emit = defineEmits<{ reviewRoster: [] }>();
 const { t, locale } = useI18n();
 const page = usePage();
 const toast = useToast();
-const startDragPreview = useRosterDragPreview();
+const partyKeyHeld = ref(false);
+const squadKeyHeld = ref(false);
+const hoveredPreviewSlotId = ref<number | null>(null);
+const draggedSlotId = ref<number | null>(null);
+useEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing
+        || (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]'))) return;
+    if (event.key.toLowerCase() === 'p') partyKeyHeld.value = true;
+    if (event.key.toLowerCase() === 's') squadKeyHeld.value = !event.shiftKey;
+});
+useEventListener('keyup', event => {
+    if (event.key.toLowerCase() === 'p') partyKeyHeld.value = false;
+    if (event.key.toLowerCase() === 's') squadKeyHeld.value = false;
+});
+useEventListener('blur', () => { partyKeyHeld.value = false; squadKeyHeld.value = false; });
 const workspace = ref<HTMLElement | null>(null);
 const choiceWarnings = ref<InstanceType<typeof RosterChoiceWarnings> | null>(null);
 const resetRosterGestures = useRosterPointerGestures(workspace);
@@ -73,6 +90,8 @@ const rosterView = computed({
 	},
 });
 const desktop = useBreakpoints(breakpointsTailwind).greaterOrEqual('xl');
+const previewSquad = computed(() => squadKeyHeld.value && props.section !== 'operations');
+const previewParties = computed(() => partyKeyHeld.value && !previewSquad.value && (props.section === 'assignments' || (props.section === 'roster' && rosterView.value === 'party')));
 const selectedParty = ref<number | null>(null);
 async function jumpToParty(firstSlotId: number) {
 	selectedParty.value = firstSlotId;
@@ -96,6 +115,7 @@ const isCompleteModalOpen = ref(false);
 const isCompletingActivity = ref(false);
 const stageAction = ref<'schedule' | 'publish'>('schedule');
 const isStageConfirmOpen = ref(false);
+const externalRosterOpen = ref(false);
 const isSchedulingActivity = ref(false);
 const isPublishingRoster = ref(false);
 const isDeleteConfirmOpen = ref(false);
@@ -137,6 +157,8 @@ const duplicateForm = useForm<DuplicateActivityPayload>({
 });
 
 const currentActivity = computed(() => activityData.value);
+const squads = provideRosterSquads(() => currentActivity.value, () => previewSquad.value ? draggedSlotId.value ?? hoveredPreviewSlotId.value : null);
+const startDragPreview = useRosterDragPreview(previewParties, computed(() => previewSquad.value && draggedSlotId.value !== null && squads.index.value.bySlot.has(draggedSlotId.value)));
 const allowTentativeJobs = computed(() => Boolean(currentActivity.value?.uses_group_phantom_compositions
     && ['draft', 'scheduled'].includes(currentActivity.value.status)));
 const clock = useMinuteTicker();
@@ -166,6 +188,7 @@ const canOpenApplicationPage = computed(() => Boolean(
 	&& !isActivityArchived.value
 ));
 const hasApplicantQueue = computed(() => Boolean(currentActivity.value?.needs_application));
+const applicantQueue = ref<InstanceType<typeof ApplicantQueue> | null>(null);
 const slotPickerRoster = computed(() => {
     const run = currentActivity.value;
     if (desktop.value || !run?.needs_application || isActivityArchived.value) return null;
@@ -496,6 +519,10 @@ const publishRoster = () => {
 		return;
 	}
 
+    if (currentActivity.value.external_signup_url) {
+        externalRosterOpen.value = true;
+        return;
+    }
 	stageAction.value = 'publish';
 	isStageConfirmOpen.value = true;
 };
@@ -746,6 +773,7 @@ const applyManagementPatch = (patch: ActivityManagementPatch) => {
 	activityData.value = {
 		...currentActivity.value,
 		pending_application_count: patch.pending_application_count ?? currentActivity.value.pending_application_count,
+		squad_members: updateSquadMembers(currentActivity.value.squad_members ?? [], patch.squad_member_change),
 		management_warnings: Array.from(managementWarningsById.values())
 			.sort((left, right) => (right.occurred_at ?? '').localeCompare(left.occurred_at ?? '')),
 		slots: nextSlots,
@@ -1245,6 +1273,7 @@ const handleSlotReturnedToQueue = (event: Event) => {
 
 const handleApplicationDeclined = (event: Event) => {
 	const customEvent = event as CustomEvent<{
+		applicationId: number
 		pendingApplicationCount?: number
 	}>;
 	const pendingApplicationCount = customEvent.detail?.pendingApplicationCount;
@@ -1256,6 +1285,7 @@ const handleApplicationDeclined = (event: Event) => {
 	activityData.value = {
 		...currentActivity.value,
 		pending_application_count: pendingApplicationCount,
+		squad_members: updateSquadMembers(currentActivity.value.squad_members ?? [], { application_id: customEvent.detail.applicationId, squad_id: null }),
 	};
 };
 
@@ -2001,7 +2031,9 @@ onBeforeUnmount(() => {
 <template>
 	<div ref="workspace" class="roster-editor w-full dark:[--ui-primary:var(--color-brand-400)]" @dragstart="startDragPreview">
 		<RadialMenu :menu="positionMenu" @choose="selectDropOption" @back="previousDropStep" @cancel="skipDropStep" @dismiss="closePositionMenu" />
-		<RosterHoverShortcuts :board="workspace" :slots="currentActivity?.slots" :enabled="!positionMenu && !isActivityArchived && !isSlotSwapPending && !isSlotAssignmentPending" @open="editFromHover" />
+		<RosterHoverShortcuts v-model:preview-slot-id="hoveredPreviewSlotId" :board="workspace" :slots="currentActivity?.slots" :preview-parties="previewParties" :preview-squad="previewSquad"
+            :filter-queue-to-squad="showQueue ? applicantQueue?.filterToSquad : undefined"
+            :enabled="!positionMenu && !isActivityArchived && !isSlotSwapPending && !isSlotAssignmentPending" @open="editFromHover" />
 		<RosterChoiceWarnings ref="choiceWarnings" :key="section + rosterView" :board="workspace" :slots="currentActivity?.slots" />
 		<RosterEditorSkeleton v-if="isLoading && !currentActivity" :group="group" :section="section" />
 		<slot v-if="currentActivity" name="header"
@@ -2091,6 +2123,9 @@ onBeforeUnmount(() => {
 					v-if="currentActivity"
 					v-show="section === 'roster' || section === 'assignments'"
 					alliance-wall :stacked-parties="section === 'assignments'" :desktop="desktop"
+                    :preview-parties="previewParties"
+                    :hovered-party-slot-id="hoveredPreviewSlotId"
+                    v-model:dragged-slot-id="draggedSlotId"
 					:forked-tower="currentActivity.uses_group_phantom_compositions" :selected-party="selectedParty" @jump="jumpToParty"
 					:view="rosterView"
 					:numbered-secondary-parties="numberedSecondaryParties"
@@ -2156,6 +2191,7 @@ onBeforeUnmount(() => {
 			>
 				<div class="w-full min-w-0">
 					<ApplicantQueue
+                        ref="applicantQueue"
 						in-editor
 						:slot-picker-roster="slotPickerRoster"
 						@assign="openAssignmentModal"
@@ -2214,6 +2250,9 @@ onBeforeUnmount(() => {
         <RecurringRunOptionsModal v-if="seriesOptionsOpen && currentActivity" v-model:open="seriesOptionsOpen"
             :group-slug="group.slug" :activity-id="currentActivity.id" @saved="fetchManagementData()" />
 
+        <ExternalRosterModal v-if="externalRosterOpen && currentActivity" :group-slug="group.slug" :activity="currentActivity"
+            @close="externalRosterOpen = false" @saved="externalRosterOpen = false; fetchManagementData()" />
+
 		<CompleteActivityModal
 			:activity-name="activityTypeName"
 			v-if="currentActivity"
@@ -2222,6 +2261,7 @@ onBeforeUnmount(() => {
 			:reload-roster="fetchManagementData"
 			@review-roster="emit('reviewRoster')"
 			:report-source="{ group: group.slug, activity: activity.id }"
+            :external="!!currentActivity?.external_signup_url"
 			:is-submitting="isCompletingActivity"
 			:can-use-fflogs-completion="currentActivity?.can_use_fflogs_completion ?? false"
 			:prog-points="currentActivity?.prog_points ?? []"
@@ -2254,6 +2294,7 @@ onBeforeUnmount(() => {
 			v-if="currentActivity"
 			v-model:open="isDuplicateModalOpen"
 			:source-title="activityTitle"
+            :external="!!currentActivity.external_signup_url"
 			:source-starts-at="currentActivity.starts_at"
 			:main-assignment-count="assignedCount"
 			:bench-assignment-count="assignedBenchCount"
@@ -2318,7 +2359,35 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.roster-editor {
+    --party-preview-outline: var(--ui-success);
+    --party-preview-overlay: rgb(0 0 0 / 65%);
+    --squad-preview-filter: brightness(.5);
+}
+:where(.light) .roster-editor {
+    --party-preview-outline: var(--color-emerald-700);
+    --party-preview-overlay: color-mix(in srgb, var(--ui-bg-elevation-2) 64%, transparent);
+    --squad-preview-filter: saturate(.18) opacity(.46);
+}
+.roster-editor :deep(.roster-squad-muted) { filter: var(--squad-preview-filter); }
 .roster-editor :deep(:is([data-roster-cell], [data-summary-seat])) { touch-action: manipulation; }
+.roster-editor :deep([data-party-preview="available"] > .party-slots),
+.roster-editor :deep([data-party-preview="dimmed"]) { position: relative; isolation: isolate; }
+.roster-editor :deep([data-party-preview="available"] > .party-slots::after),
+.roster-editor :deep([data-party-preview="dimmed"]::after) {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    border-radius: inherit;
+    pointer-events: none;
+}
+.roster-editor :deep([data-party-preview="available"] > .party-slots::after) {
+    inset: -2px;
+    border: 2px solid var(--party-preview-outline);
+    border-radius: .625rem;
+}
+.roster-editor :deep([data-party-preview="dimmed"]::after) { background: var(--party-preview-overlay); }
 .roster-editor :deep([data-roster-holding]) { position: relative; }
 .roster-editor :deep([data-roster-holding])::before,
 .roster-editor :deep([data-roster-holding])::after {

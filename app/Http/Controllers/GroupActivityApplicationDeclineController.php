@@ -114,6 +114,7 @@ class GroupActivityApplicationDeclineController extends Controller
         $patch = [
             'pending_application_count' => $pendingApplicationCount,
             'queue_application_sync_ids' => [],
+            'squad_member_change' => ['application_id' => $application->id, 'squad_id' => null],
             'queue_application_remove_ids' => $wasPending ? [(int) $application->id] : [],
         ];
 

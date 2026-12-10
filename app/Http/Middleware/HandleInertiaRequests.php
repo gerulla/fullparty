@@ -11,6 +11,7 @@ use App\Services\AccountFlagService;
 use App\Services\Auth\GuestAccountSession;
 use App\Services\Changelog\ChangelogReader;
 use App\Services\DeploymentVersion;
+use App\Services\GroupApi\MemberIntegrationSharing;
 use App\Services\Groups\GroupDashboardHeaderPresenter;
 use App\Services\Notifications\NotificationInboxService;
 use App\Services\Notifications\NotificationPreferenceSettingsService;
@@ -33,6 +34,7 @@ class HandleInertiaRequests extends Middleware
         private readonly AccountFlagService $accountFlagService,
         private readonly GroupDashboardHeaderPresenter $groupDashboardHeader,
         private readonly GuestAccountSession $guestSessions,
+        private readonly MemberIntegrationSharing $integrationSharing,
     ) {}
 
     /**
@@ -149,6 +151,7 @@ class HandleInertiaRequests extends Middleware
 
         return array_merge(parent::share($request), [
             'theme_preview_enabled' => app()->environment(['local', 'development']),
+            'integrationConsent' => Inertia::always(fn () => $request->user() ? $this->integrationSharing->next($request->user()) : null),
             'guestAccount' => Inertia::always(fn () => $this->guestSessions->current($request)?->name),
             'group_dashboard' => fn () => $request->routeIs('groups.dashboard', 'groups.dashboard.*')
                 && $request->route('group') instanceof Group

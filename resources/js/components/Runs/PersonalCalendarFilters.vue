@@ -4,10 +4,9 @@ import { useI18n } from 'vue-i18n'
 import type { ActivityIndexItem } from '@/Types/ActivityCore'
 import type { CalendarFilterOption, CalendarFilterStatus, PersonalCalendarFilters } from '@/Types/PersonalCalendar'
 import { availableActivityTypes } from '@/utils/activityTypes'
-import { BOOKMARKED_RUN_META } from '@/utils/activityStatusMeta'
+import { BOOKMARKED_RUN_META, FOLLOWING_RUN_META, participationBadge } from '@/utils/activityStatusMeta'
 import { localizedValue } from '@/utils/localizedValue'
 import { emptyCalendarFilters } from '@/utils/personalCalendarFilters'
-import { RUN_PARTICIPATION_META } from '@/utils/runParticipationMeta'
 
 const props = defineProps<{ runs: ActivityIndexItem[]; filters: PersonalCalendarFilters; activeCount: number }>()
 const emit = defineEmits<{ change: [filters: PersonalCalendarFilters] }>()
@@ -17,15 +16,14 @@ function change<K extends keyof PersonalCalendarFilters>(key: K, value: Personal
     emit('change', { ...props.filters, [key]: value })
 }
 
-const primaryStatuses: CalendarFilterStatus[] = ['assigned', 'pending', 'on_bench', 'bookmarked']
+const primaryStatuses: CalendarFilterStatus[] = ['assigned', 'pending', 'on_bench', 'following', 'bookmarked']
 const otherStatuses = ['filled_in', 'checked_in', 'late', 'missing', 'declined', 'withdrawn', 'cancelled'] as const
 const statusOptions = computed(() => {
     const present = new Set(props.runs.map(run => run.participation_status))
     const statuses = [...primaryStatuses, ...otherStatuses.filter(status => props.filters.statuses.includes(status) || present.has(status))]
     return statuses.map(value => {
-        const meta = value === 'bookmarked' ? BOOKMARKED_RUN_META : RUN_PARTICIPATION_META[value]
-        const label = value === 'bookmarked' ? t(BOOKMARKED_RUN_META.labelKey) : t(`runs.participation.statuses.${value}`)
-        return { value, label, statusIcon: meta.icon, tone: meta.color }
+        const meta = value === 'bookmarked' ? BOOKMARKED_RUN_META : value === 'following' ? FOLLOWING_RUN_META : participationBadge(value)
+        return { value, label: t(meta.labelKey), statusIcon: meta.icon, tone: meta.color }
     })
 })
 

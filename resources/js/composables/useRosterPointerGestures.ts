@@ -150,14 +150,14 @@ export function useRosterPointerGestures(workspace: Ref<HTMLElement | null>) {
     // available for composition hints on empty cells and use the hold for dragging players.
     useEventListener(workspace, 'pointerdown', event => {
         const smallMouse = event.pointerType === 'mouse' && matchMedia('(width < 48rem)').matches
-        const cell = cellAt(event.target, smallMouse)
+        const cell = cellAt(event.target, event.pointerType === 'mouse')
         const occupant = cell?.dataset.rosterOccupant ?? cell?.dataset.queueApplicant
         if (!cell || !occupant) return
         if (event.pointerType === 'touch') event.preventDefault()
         // Native drag can swallow keyboard events. Track the pointer from pickup even if the
         // modifier is first pressed halfway through the drag. Preserve focus on ordinary clicks.
-        const partyDrag = smallMouse && cell.matches('[data-summary-seat], [data-queue-applicant]')
-        if (event.pointerType !== 'mouse' || event.button !== 0 || !cell.draggable || !(partyDrag || matchMedia(rosterDesktopMedia).matches)) return
+        if (event.pointerType !== 'mouse' || event.button !== 0 || !cell.draggable) return
+        if (cell.matches('[data-queue-applicant]') && !smallMouse) return
         if (event.shiftKey || event.ctrlKey) event.preventDefault()
         reset()
         const point = pointOf(event)

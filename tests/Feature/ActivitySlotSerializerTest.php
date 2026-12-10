@@ -210,6 +210,9 @@ it('serializes dynamic application matches for assigned roster slots', function 
 
     $matches = app(ActivitySlotSerializer::class)->serialize($slot)['application_matches'];
 
+    expect($matches[0])->not->toHaveKey('available_party_keys');
+    $editorMatches = app(ActivitySlotSerializer::class)->serialize($slot, forEditor: true)['application_matches'];
+    expect($editorMatches[0]['available_party_keys'])->toBe(['party-a']);
     expect(collect($matches)->pluck('abbreviation')->all())->toBe(['P', 'C', 'PJ'])
         ->and(collect($matches)->pluck('matches')->all())->toBe([true, true, false]);
 });

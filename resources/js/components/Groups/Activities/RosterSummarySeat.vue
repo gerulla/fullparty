@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ActivitySlot, ActivitySlotFieldValue } from '@/Types/ActivityRoster'
 import { useRosterWallTone } from '@/composables/useRosterWallComposition'
+import { useRosterSquads } from '@/composables/useRosterSquads'
 import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences'
 import { emptyCompositionSlotToneClass } from '@/utils/activityCompositionHints'
 import { localizedValue } from '@/utils/localizedValue'
@@ -22,6 +23,7 @@ const props = defineProps<{
 }>()
 const { t, locale } = useI18n()
 const compositionTone = useRosterWallTone()
+const squads = useRosterSquads()
 const { plainDpsEnabled } = useRunOverviewPreferences()
 const occupied = computed(() => props.slot.assigned_character_id != null)
 const name = computed(() => occupied.value
@@ -51,7 +53,9 @@ const tone = computed(() => tentativeJobs.value.length ? 'border-orange-500 bg-o
         class="flex w-full min-w-0 items-center justify-center rounded-md"
         :class="[tone, occupied ? 'border-b-2' : 'border border-dashed', {
             'h-10': !expanded, 'h-16 px-1': expanded,
-            'enabled:hover:brightness-110 focus-visible:outline-2 focus-visible:outline-primary': !preview,
+            'roster-squad-muted': squads?.dimmed(slot.id),
+            'enabled:hover:brightness-110': !preview && !squads?.dimmed(slot.id),
+            'focus-visible:outline-2 focus-visible:outline-primary': !preview,
             'ring-2 ring-primary': targeted,
         }]">
         <span v-if="occupied" class="flex min-w-0 max-w-full items-center justify-center" :class="tentativeJobs.length && icons !== 'class' ? 'grid! grid-cols-2 gap-0.5' : expanded ? 'gap-1' : 'gap-0.5'">

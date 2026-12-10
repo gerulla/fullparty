@@ -24,6 +24,7 @@ const previewInvitationsOpen = ref(false)
 const previewSeriesOpen = ref(false)
 const section = computed<RosterEditorTab>({
     get() {
+        if (props.activity.externally_managed) return 'operations'
         const tab = new URL(page.url, window.location.origin).searchParams.get('tab')
         if (tab === 'tools') return 'operations'
         return rosterEditorTabs.find(value => value === tab) ?? 'roster'

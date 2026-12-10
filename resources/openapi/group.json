@@ -1,0 +1,2134 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "info": {
+    "title": "FullParty Group API",
+    "version": "1.0.0",
+    "description": "Read your group’s schedule, build a roster tool or sync application answers to a spreadsheet. Each integration belongs to one group. Its key determines which group and permissions are available on every request.\n\n## Read your first mock run\n\n1. As the group owner, open **Group settings → Integrations → Group API**. Choose **New integration**, give your tool a name and enable **Runs and schedules** (`runs:read`).\n2. Copy the **Development key** when it appears and save it in your client’s server-side secrets as `FULLPARTY_KEY`. The full key is shown once.\n3. In **Development sandbox**, search for an activity such as **The Forked Tower: Blood**, leave the starting state at **Scheduled**, then choose **Add mock run**.\n4. From your server or terminal, request the first page of runs. Set `FULLPARTY_API` to the origin of this documentation site.\n\n```sh\nexport FULLPARTY_API=https://api.fullparty.gg\ncurl --get \"$FULLPARTY_API/api/group/v1/runs\" \\\n  --header \"Authorization: Bearer $FULLPARTY_KEY\" \\\n  --header 'Accept: application/json' \\\n  --data-urlencode 'per_page=20'\n```\n\nFind your run’s `id` in `data`. Send `GET /api/group/v1/runs/{run}` with that ID and the same key to read its details. To test placements, add a second mock run in the **Roster published** state and grant **Applications** before requesting its applications. New mock runs use the selected activity’s published parties, bench capacity, slot fields and application questions. The first application has a value for every question. Other applicants show both filled and empty optional answers. Scheduled examples have open seats and pending applicants. Published examples include party placements, a fill-in and bench placements when configured. Completed examples fill the main roster. Cancelled examples have no active placements. Read applications to find occupied slots; empty seats have no placement record. Development uses fictional members and loadouts. IDs and answers stay stable across reads, and previously generated runs keep their original fixtures.\n\n## Move to production\n\nChoose **Switch to production** when your client is ready. Save the separate **Production key** in your deployed client. The URL and response formats are identical in both environments. Development keys always read this integration’s sandbox. A production key reads the issuing group’s live data only while production is enabled.\n\nKeep credentials on a trusted server. Send the bearer header only to your FullParty API host. The owner can rotate a key in group settings, replace the secret in the client and retry the request. Revoking a key prevents subsequent requests with it. Integrations have independent grants and credentials, so a group can manage different tools separately.\n\n## Choose permissions\n\n| Permission | Scope | Available reads |\n| --- | --- | --- |\n| Group info | `group:read` | Group identity, description, data center and join mode |\n| Runs and schedules | `runs:read` | Non-draft runs, start times and signup methods |\n| Members | `members:read` | Member directory, rank, linked characters and verification status |\n| Applications | `applications:read` | Individual applications, answers and current placements for a group run |\n| Published resources | `resources:read` | All published resources including staff-only content, enabled commands, and their referenced images |\n| Request Discord identity | `discord:read` with `members:read` | Identity fields for members who have agreed to share with this named integration |\n\nScopes are independent. For a tool that discovers runs and then reads their applications, enable both `runs:read` and `applications:read`. Clients only read data. Staff manage runs and applicants on FullParty.\n\n## Discord identity and consent\n\nEnabling Discord identity in production prompts eligible members with a linked Discord account. Group membership and a linked Discord account alone do not grant access. A consenting member can share their Discord ID, username and display name. IDs are strings. The directory returns `discord: null` in development, if the integration lacks the extra permission, if the member has declined or has yet to decide, or if their Discord link or consent is no longer active. Members can change their choice for each integration in group settings. Clients must handle null on every read.\n\n## Using resources in your own bot\n\nEnable **Published resources** in group integration settings. Try `GET /api/group/v1/resource-commands/meet` with a development key to see a fictional command with an image. Download managed attachments from the returned `assets[].url` with the same bearer key and send the files with their supplied filenames alongside the embed and components. Never forward a bearer key to an external URL in an embed or button.\n\nBrowse resources or commands, then fetch the individual record for its content. Each record includes `access_level`: `everyone`, `moderator`, or `admin`. This is the intended audience **within the group**. The API key can read all three, even in a private library. Your tool must decide who may see the content before posting it. A non-null `public_url` identifies an article that also has a public reader link. Production requires the group’s resource hub to be enabled. Development always includes fictional examples for all three access levels.\n\n## Syncing a schedule or roster\n\nUse `from` and `until` on `/runs` to select an inclusive start-time window. Send timestamps with an explicit UTC offset, for example `2026-12-10T00:00:00Z`. List endpoints accept `page` (starting at 1) and `per_page` (1–100, default 20). Iterate through `meta.last_page`. Individual reads return the resource in `data`.\n\nRuns with `join_method: external` have an external signup URL. Opening that URL or following a run creates no FullParty application, placement or attendance. Applications returned here come from FullParty-managed runs. Use `placement` to determine a player’s current slot. Run and application statuses describe different stages. Staff notes, application notes, guest credentials and email addresses are excluded.\n\n## Handling unsuccessful requests\n\n| Status | What to do |\n| --- | --- |\n| 401 | Check the bearer key, its environment and whether it is still active. |\n| 403 | Ask the group owner to enable the operation’s read permission. |\n| 404 | Check that the ID belongs to this group and environment. Draft runs are excluded. Application IDs must belong to the requested run. |\n| 422 | Inspect `errors` and correct the query parameters. |\n| 429 | Wait for the interval in the `Retry-After` header before retrying. Requests are limited to 120 per minute per IP. |"
+  },
+  "servers": [
+    {
+      "url": "https://api.fullparty.gg",
+      "description": "FullParty Group API"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Group",
+      "description": "Read the identity of the group that created the integration."
+    },
+    {
+      "name": "Runs",
+      "description": "Sync runs and schedules."
+    },
+    {
+      "name": "Members",
+      "description": "Look up members and linked characters."
+    },
+    {
+      "name": "Applications",
+      "description": "Read applications and current placements for a run."
+    },
+    {
+      "name": "Resources",
+      "description": "Read the published library and use its enabled Discord commands."
+    }
+  ],
+  "security": [
+    {
+      "GroupKey": []
+    }
+  ],
+  "paths": {
+    "/api/group/v1/group": {
+      "get": {
+        "operationId": "getGroup",
+        "tags": [
+          "Group"
+        ],
+        "summary": "Read the group",
+        "description": "Requires `group:read`. Read the group identified by the bearer key. No group ID is needed.",
+        "x-required-scope": "group:read",
+        "responses": {
+          "200": {
+            "description": "Read the group.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The requested resource.",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Group"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": {
+                    "id": 42,
+                    "name": "Moonlit Expedition",
+                    "slug": "moonlit-expedition",
+                    "description": "Evening exploration runs.",
+                    "datacenter": "Light",
+                    "join_mode": "open"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/runs": {
+      "get": {
+        "operationId": "listRuns",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Read the run schedule",
+        "description": "Requires `runs:read`. Lists this group’s non-draft calendar occurrences ordered by start time and run ID. Use the date filters to sync a window of the calendar.",
+        "x-required-scope": "runs:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/from"
+          },
+          {
+            "$ref": "#/components/parameters/until"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the run schedule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A page of matching resources.",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Run"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 101,
+                      "title": "Friday tower progression",
+                      "activity_type": "the-forked-tower-blood",
+                      "status": "assigned",
+                      "starts_at": "2026-12-11T19:00:00Z",
+                      "duration_hours": 2.5,
+                      "datacenter": "Light",
+                      "is_public": true,
+                      "join_method": "application",
+                      "external_signup_url": null,
+                      "is_recurring": false,
+                      "overview_url": null
+                    }
+                  ],
+                  "meta": {
+                    "page": 1,
+                    "per_page": 20,
+                    "total": 1,
+                    "last_page": 1
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/runs/{run}": {
+      "get": {
+        "operationId": "getRun",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Read one run",
+        "description": "Requires `runs:read`. Read one scheduled, published, Starting Soon, live, completed or cancelled run belonging to this group.",
+        "x-required-scope": "runs:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/run"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The requested resource.",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Run"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": {
+                    "id": 101,
+                    "title": "Friday tower progression",
+                    "activity_type": "the-forked-tower-blood",
+                    "status": "assigned",
+                    "starts_at": "2026-12-11T19:00:00Z",
+                    "duration_hours": 2.5,
+                    "datacenter": "Light",
+                    "is_public": true,
+                    "join_method": "application",
+                    "external_signup_url": null,
+                    "is_recurring": false,
+                    "overview_url": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/members": {
+      "get": {
+        "operationId": "listMembers",
+        "tags": [
+          "Members"
+        ],
+        "summary": "List group members",
+        "description": "Requires `members:read`. Read this group’s current members, ranks and linked characters. The example shows a member whose Discord identity is unavailable.",
+        "x-required-scope": "members:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List group members.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A page of matching resources.",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Member"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 7,
+                      "display_name": "Ari",
+                      "role": "member",
+                      "joined_at": "2026-11-23T12:00:00Z",
+                      "characters": [
+                        {
+                          "name": "Ari Vale",
+                          "world": "Lich",
+                          "lodestone_id": "10000007",
+                          "is_primary": true,
+                          "verified": true
+                        }
+                      ],
+                      "discord": null
+                    }
+                  ],
+                  "meta": {
+                    "page": 1,
+                    "per_page": 20,
+                    "total": 1,
+                    "last_page": 1
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/members/{member}": {
+      "get": {
+        "operationId": "getMember",
+        "tags": [
+          "Members"
+        ],
+        "summary": "Read one member",
+        "description": "Requires `members:read`. Look up one current member by the membership ID from the directory. A missing Discord identity is a normal result.",
+        "x-required-scope": "members:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/member"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The requested resource.",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Member"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": {
+                    "id": 7,
+                    "display_name": "Ari",
+                    "role": "member",
+                    "joined_at": "2026-11-23T12:00:00Z",
+                    "characters": [
+                      {
+                        "name": "Ari Vale",
+                        "world": "Lich",
+                        "lodestone_id": "10000007",
+                        "is_primary": true,
+                        "verified": true
+                      }
+                    ],
+                    "discord": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/runs/{run}/applications": {
+      "get": {
+        "operationId": "listApplications",
+        "tags": [
+          "Applications"
+        ],
+        "summary": "List a run’s applications",
+        "description": "Requires `applications:read`. Use the run ID to read its FullParty application answers and current placements. External signups do not create applications.",
+        "x-required-scope": "applications:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/run"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List a run’s applications.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A page of matching resources.",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Application"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 21,
+                      "run_id": 101,
+                      "character": {
+                        "name": "Ari Vale",
+                        "world": "Lich",
+                        "lodestone_id": "10000007"
+                      },
+                      "submitted_at": "2026-12-06T14:00:00Z",
+                      "edited_at": null,
+                      "status": "approved",
+                      "placement": {
+                        "slot_id": 12,
+                        "kind": "roster",
+                        "party": "party-a",
+                        "position": 2,
+                        "fields": [
+                          {
+                            "key": "raid_position",
+                            "type": "single_select",
+                            "source": "raid_positions",
+                            "value": {
+                              "key": "ot",
+                              "label": {
+                                "en": "Off Tank"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "answers": [
+                        {
+                          "key": "preferred_positions",
+                          "label": {
+                            "en": "Preferred raid positions"
+                          },
+                          "type": "multi_select",
+                          "source": "raid_positions",
+                          "value": [
+                            "ot"
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "meta": {
+                    "page": 1,
+                    "per_page": 20,
+                    "total": 1,
+                    "last_page": 1
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/runs/{run}/applications/{application}": {
+      "get": {
+        "operationId": "getApplication",
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Read one application",
+        "description": "Requires `applications:read`. Read the submitted character, answers and current placement of an application belonging to this run.",
+        "x-required-scope": "applications:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/run"
+          },
+          {
+            "$ref": "#/components/parameters/application"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The requested resource.",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Application"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": {
+                    "id": 21,
+                    "run_id": 101,
+                    "character": {
+                      "name": "Ari Vale",
+                      "world": "Lich",
+                      "lodestone_id": "10000007"
+                    },
+                    "submitted_at": "2026-12-06T14:00:00Z",
+                    "edited_at": null,
+                    "status": "approved",
+                    "placement": {
+                      "slot_id": 12,
+                      "kind": "roster",
+                      "party": "party-a",
+                      "position": 2,
+                      "fields": [
+                        {
+                          "key": "raid_position",
+                          "type": "single_select",
+                          "source": "raid_positions",
+                          "value": {
+                            "key": "ot",
+                            "label": {
+                              "en": "Off Tank"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "answers": [
+                      {
+                        "key": "preferred_positions",
+                        "label": {
+                          "en": "Preferred raid positions"
+                        },
+                        "type": "multi_select",
+                        "source": "raid_positions",
+                        "value": [
+                          "ot"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/resources": {
+      "get": {
+        "operationId": "listResources",
+        "tags": [
+          "Resources"
+        ],
+        "summary": "List published resources",
+        "description": "Requires `resources:read`. Page through this group’s published library in ID order, including moderator and admin resources. Fetch a resource by ID for its body and images.",
+        "x-required-scope": "resources:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List published resources.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ResourceSummary"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": 1,
+                      "uuid": "98b32e91-e640-416e-ade9-d5941c391e4d",
+                      "title": "Tower meeting point",
+                      "description": "Meet at the south entrance fifteen minutes before the run.",
+                      "access_level": "everyone",
+                      "published_at": "2025-01-01T10:00:00+00:00"
+                    }
+                  ],
+                  "meta": {
+                    "page": 1,
+                    "per_page": 20,
+                    "total": 1,
+                    "last_page": 1
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/resources/{resource}": {
+      "get": {
+        "operationId": "getResource",
+        "tags": [
+          "Resources"
+        ],
+        "summary": "Read a published resource",
+        "description": "Requires `resources:read`. Read the current publication, text, enabled command names and images. Drafts, archived items and moderation-hidden content are unavailable.",
+        "x-required-scope": "resources:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/resource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a published resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ResourceDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": {
+                    "id": 1,
+                    "uuid": "98b32e91-e640-416e-ade9-d5941c391e4d",
+                    "title": "Tower meeting point",
+                    "description": "Meet at the south entrance fifteen minutes before the run.",
+                    "access_level": "everyone",
+                    "published_at": "2025-01-01T10:00:00+00:00",
+                    "body": {
+                      "type": "doc",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Meet at the south entrance fifteen minutes before the run."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "image",
+                          "attrs": {
+                            "src": "/resource-assets/8e3cc198-2d13-4025-9aef-3a2f42d41624",
+                            "alt": "Meeting point map"
+                          }
+                        }
+                      ]
+                    },
+                    "body_text": "Meet at the south entrance fifteen minutes before the run.",
+                    "tags": [
+                      "preparation"
+                    ],
+                    "public_url": null,
+                    "commands": [
+                      "meet"
+                    ],
+                    "assets": [
+                      {
+                        "id": "8e3cc198-2d13-4025-9aef-3a2f42d41624",
+                        "filename": "8e3cc198-2d13-4025-9aef-3a2f42d41624.jpg",
+                        "mime_type": "image/jpeg",
+                        "url": "https://api.fullparty.gg/api/group/v1/resources/1/assets/8e3cc198-2d13-4025-9aef-3a2f42d41624"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/resource-commands": {
+      "get": {
+        "operationId": "listResourceCommands",
+        "tags": [
+          "Resources"
+        ],
+        "summary": "List enabled resource commands",
+        "description": "Requires `resources:read`. Discover commands alphabetically and check the audience of the parent resource before exposing a command.",
+        "x-required-scope": "resources:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List enabled resource commands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CommandSummary"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": [
+                    {
+                      "command_name": "meet",
+                      "resource_id": 1,
+                      "access_level": "everyone",
+                      "title": "Tower meeting point"
+                    }
+                  ],
+                  "meta": {
+                    "page": 1,
+                    "per_page": 20,
+                    "total": 1,
+                    "last_page": 1
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/resource-commands/{command}": {
+      "get": {
+        "operationId": "getResourceCommand",
+        "tags": [
+          "Resources"
+        ],
+        "summary": "Read a Discord-ready command",
+        "description": "Requires `resources:read`. Get the published embed, link-button rows and attachments along with the resource ID and intended audience. An unknown or disabled command returns 404.",
+        "x-required-scope": "resources:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/command"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a Discord-ready command.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CommandDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "data": {
+                    "command_name": "meet",
+                    "resource_id": 1,
+                    "access_level": "everyone",
+                    "embed": {
+                      "title": "Tower meeting point",
+                      "description": "Meet at the south entrance fifteen minutes before the run.",
+                      "author": {
+                        "name": "Tower meeting point"
+                      },
+                      "footer": {
+                        "text": "FullParty"
+                      },
+                      "timestamp": "2025-01-01T10:00:00+00:00",
+                      "image": {
+                        "url": "attachment://8e3cc198-2d13-4025-9aef-3a2f42d41624.jpg"
+                      }
+                    },
+                    "assets": [
+                      {
+                        "id": "8e3cc198-2d13-4025-9aef-3a2f42d41624",
+                        "filename": "8e3cc198-2d13-4025-9aef-3a2f42d41624.jpg",
+                        "mime_type": "image/jpeg",
+                        "url": "https://api.fullparty.gg/api/group/v1/resources/1/assets/8e3cc198-2d13-4025-9aef-3a2f42d41624"
+                      }
+                    ],
+                    "components": []
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/group/v1/resources/{resource}/assets/{image}": {
+      "get": {
+        "operationId": "getResourceAsset",
+        "tags": [
+          "Resources"
+        ],
+        "summary": "Download a published resource image",
+        "description": "Requires `resources:read`. Downloads a managed image referenced by this publication or an enabled command. Use the access level of the parent resource when redistributing it.",
+        "x-required-scope": "resources:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/resource"
+          },
+          {
+            "$ref": "#/components/parameters/image"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image bytes.",
+            "headers": {
+              "X-FullParty-Access-Level": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceAccessLevel"
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "GroupKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A development or production key issued by the group owner. Grant the listed permissions in the integration settings."
+      }
+    },
+    "parameters": {
+      "run": {
+        "name": "run",
+        "in": "path",
+        "required": true,
+        "description": "Run ID from this group and environment.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 101
+      },
+      "member": {
+        "name": "member",
+        "in": "path",
+        "required": true,
+        "description": "Membership ID from the directory.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 7
+      },
+      "application": {
+        "name": "application",
+        "in": "path",
+        "required": true,
+        "description": "Application ID belonging to the requested run.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 21
+      },
+      "page": {
+        "name": "page",
+        "in": "query",
+        "description": "Page number.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "default": 1
+        },
+        "example": 1
+      },
+      "per_page": {
+        "name": "per_page",
+        "in": "query",
+        "description": "Results per page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        },
+        "example": 20
+      },
+      "from": {
+        "name": "from",
+        "in": "query",
+        "description": "Include runs starting at or after this timestamp.",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "example": "2026-12-01T00:00:00Z"
+      },
+      "until": {
+        "name": "until",
+        "in": "query",
+        "description": "Include runs starting at or before this timestamp.",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "example": "2026-12-31T23:59:59Z"
+      },
+      "resource": {
+        "name": "resource",
+        "in": "path",
+        "required": true,
+        "description": "Numeric ID from the resource list.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 1
+      },
+      "command": {
+        "name": "command",
+        "in": "path",
+        "required": true,
+        "description": "Enabled command name. Lookup is case-insensitive.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]{1,64}$"
+        },
+        "example": "meet"
+      },
+      "image": {
+        "name": "image",
+        "in": "path",
+        "required": true,
+        "description": "Image ID from this resource or one of its enabled commands.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "8e3cc198-2d13-4025-9aef-3a2f42d41624"
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "A valid, active integration key is required.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Invalid integration key."
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The key lacks this operation’s scope.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Missing integration permission."
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "This resource is unavailable to the integration.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Not found."
+            }
+          }
+        }
+      },
+      "InvalidQuery": {
+        "description": "One or more query parameters are invalid.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "example": {
+              "message": "The per page field must not be greater than 100.",
+              "errors": {
+                "per_page": [
+                  "The per page field must not be greater than 100."
+                ]
+              }
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Too many requests from this IP.",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before retrying.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Too Many Attempts."
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Group": {
+        "type": "object",
+        "description": "The group that issued the credential.",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "description",
+          "datacenter",
+          "join_mode"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Group ID.",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "description": "Group display name."
+          },
+          "slug": {
+            "type": "string",
+            "description": "Group URL slug."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Group description."
+          },
+          "datacenter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Group’s home data center."
+          },
+          "join_mode": {
+            "type": "string",
+            "description": "How the group admits new members.",
+            "examples": [
+              "open",
+              "invite_only"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Run": {
+        "type": "object",
+        "description": "A single non-draft calendar occurrence. Recurring occurrences each have their own run ID.",
+        "required": [
+          "id",
+          "title",
+          "activity_type",
+          "status",
+          "starts_at",
+          "duration_hours",
+          "datacenter",
+          "is_public",
+          "join_method",
+          "external_signup_url",
+          "is_recurring",
+          "overview_url"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Run ID.",
+            "minimum": 1
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Host’s custom title, if set."
+          },
+          "activity_type": {
+            "type": "string",
+            "description": "Activity type slug."
+          },
+          "status": {
+            "type": "string",
+            "description": "Current lifecycle stage. The published-roster stage is assigned, Starting Soon is upcoming, and Live is ongoing.",
+            "enum": [
+              "scheduled",
+              "assigned",
+              "upcoming",
+              "ongoing",
+              "complete",
+              "cancelled"
+            ]
+          },
+          "starts_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Scheduled start as an ISO 8601 timestamp.",
+            "format": "date-time"
+          },
+          "duration_hours": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Scheduled duration in hours."
+          },
+          "datacenter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Run data center."
+          },
+          "is_public": {
+            "type": "boolean",
+            "description": "True for a public run, false for a members-only run."
+          },
+          "join_method": {
+            "type": "string",
+            "description": "How a player signs up for this run.",
+            "enum": [
+              "application",
+              "self_assign",
+              "external"
+            ]
+          },
+          "external_signup_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Host’s signup URL for externally managed runs.",
+            "format": "uri"
+          },
+          "is_recurring": {
+            "type": "boolean",
+            "description": "Whether this occurrence belongs to a recurring series."
+          },
+          "overview_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "FullParty overview link. Null for sandbox runs.",
+            "format": "uri"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Member": {
+        "type": "object",
+        "description": "One current group membership.",
+        "required": [
+          "id",
+          "display_name",
+          "role",
+          "joined_at",
+          "characters",
+          "discord"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Membership ID used for the individual member endpoint.",
+            "minimum": 1
+          },
+          "display_name": {
+            "type": "string",
+            "description": "Member’s FullParty display name."
+          },
+          "role": {
+            "type": "string",
+            "description": "Group rank.",
+            "enum": [
+              "owner",
+              "admin",
+              "moderator",
+              "member"
+            ]
+          },
+          "joined_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the member joined the group.",
+            "format": "date-time"
+          },
+          "characters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberCharacter"
+            },
+            "description": "All characters linked to this member."
+          },
+          "discord": {
+            "description": "Null unless the production integration has the Discord permission and this member has a linked account and an active grant.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscordIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "MemberCharacter": {
+        "type": "object",
+        "description": "A character linked to the FullParty member.",
+        "required": [
+          "name",
+          "world",
+          "lodestone_id",
+          "is_primary",
+          "verified"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Character name."
+          },
+          "world": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Home world."
+          },
+          "lodestone_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lodestone character ID encoded as a string."
+          },
+          "is_primary": {
+            "type": "boolean",
+            "description": "The member’s primary FullParty character."
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "Whether FullParty has verified the character."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DiscordIdentity": {
+        "type": "object",
+        "description": "Public identity fields shared by a consenting member.",
+        "required": [
+          "id",
+          "username",
+          "display_name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Discord user ID encoded as a string."
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Discord username if available."
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional Discord display name."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Application": {
+        "type": "object",
+        "description": "An application submitted through FullParty.",
+        "required": [
+          "id",
+          "run_id",
+          "character",
+          "submitted_at",
+          "edited_at",
+          "status",
+          "placement",
+          "answers"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Application ID within FullParty.",
+            "minimum": 1
+          },
+          "run_id": {
+            "type": "integer",
+            "description": "Run receiving the application.",
+            "minimum": 1
+          },
+          "character": {
+            "$ref": "#/components/schemas/ApplicantCharacter"
+          },
+          "submitted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Original submission timestamp.",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last edit timestamp, if recorded.",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "FullParty application review state. Read placement for the player’s current slot.",
+            "enum": [
+              "pending",
+              "approved",
+              "on_bench",
+              "declined",
+              "cancelled",
+              "withdrawn"
+            ]
+          },
+          "placement": {
+            "description": "Current placement, or null when the player has no active slot.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Placement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationAnswer"
+            },
+            "description": "Standard and custom application answers."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ApplicantCharacter": {
+        "type": "object",
+        "description": "Identity of the character on an application.",
+        "required": [
+          "name",
+          "world",
+          "lodestone_id"
+        ],
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Submitted character name."
+          },
+          "world": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Home world."
+          },
+          "lodestone_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lodestone ID as a string, when available."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Placement": {
+        "type": "object",
+        "description": "Active slot associated with the application.",
+        "required": [
+          "slot_id",
+          "kind",
+          "party",
+          "position",
+          "fields"
+        ],
+        "properties": {
+          "slot_id": {
+            "type": "integer",
+            "description": "FullParty slot ID.",
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "description": "Which part of the roster contains the slot.",
+            "enum": [
+              "roster",
+              "bench",
+              "fill_in"
+            ]
+          },
+          "party": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Party identifier or label when recorded."
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Slot position within the party, if recorded."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacementField"
+            },
+            "description": "Configured fields for the current placement."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlacementField": {
+        "type": "object",
+        "description": "A field on an assigned slot.",
+        "required": [
+          "key",
+          "type",
+          "source",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Field key from the slot schema."
+          },
+          "type": {
+            "type": "string",
+            "description": "Slot field type."
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Option source, if configured."
+          },
+          "value": {
+            "description": "Stored assignment value. Its JSON type depends on the slot field."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ApplicationAnswer": {
+        "type": "object",
+        "description": "An answer using the application’s schema at submission.",
+        "required": [
+          "key",
+          "label",
+          "type",
+          "source",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Field key from the application schema."
+          },
+          "label": {
+            "type": "object",
+            "description": "Field label by locale.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string",
+            "description": "Application field type."
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Option source, if configured."
+          },
+          "value": {
+            "description": "Submitted JSON value, such as a choice, list, number, boolean or text."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Pagination": {
+        "type": "object",
+        "description": "Page numbers and result counts.",
+        "required": [
+          "page",
+          "per_page",
+          "total",
+          "last_page"
+        ],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "description": "Requested page."
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "Maximum records returned per page."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total matching records."
+          },
+          "last_page": {
+            "type": "integer",
+            "description": "Final page number."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Human-readable error description."
+          }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "required": [
+          "message",
+          "errors"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Validation summary."
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Messages keyed by invalid query parameter."
+          }
+        }
+      },
+      "ResourceAccessLevel": {
+        "type": "string",
+        "enum": [
+          "everyone",
+          "moderator",
+          "admin"
+        ],
+        "description": "Published audience within the group. Consumers control downstream access."
+      },
+      "ResourceAsset": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Authenticated download URL on the group API host."
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "mime_type",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "ResourceSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "access_level": {
+            "$ref": "#/components/schemas/ResourceAccessLevel"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "uuid",
+          "title",
+          "description",
+          "access_level",
+          "published_at"
+        ],
+        "additionalProperties": false
+      },
+      "ResourceDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "access_level": {
+            "$ref": "#/components/schemas/ResourceAccessLevel"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "body": {
+            "type": "object",
+            "description": "Published rich-text document. Match managed /resource-assets/{uuid} image nodes to assets[].id."
+          },
+          "body_text": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "public_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceAsset"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "uuid",
+          "title",
+          "description",
+          "access_level",
+          "published_at",
+          "body",
+          "body_text",
+          "tags",
+          "public_url",
+          "commands",
+          "assets"
+        ],
+        "additionalProperties": false
+      },
+      "CommandSummary": {
+        "type": "object",
+        "properties": {
+          "command_name": {
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "access_level": {
+            "$ref": "#/components/schemas/ResourceAccessLevel"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "command_name",
+          "resource_id",
+          "access_level",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "DiscordActionRow": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": 1,
+            "type": "integer"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": 2,
+                  "type": "integer"
+                },
+                "style": {
+                  "const": 5,
+                  "type": "integer"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "CommandDetail": {
+        "type": "object",
+        "properties": {
+          "command_name": {
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "access_level": {
+            "$ref": "#/components/schemas/ResourceAccessLevel"
+          },
+          "embed": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "color": {
+                "type": "integer"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    },
+                    "inline": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "image": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              },
+              "thumbnail": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              },
+              "footer": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "timestamp": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "author": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "icon_url": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              }
+            },
+            "description": "Discord embed object; image URLs may use attachment:// filenames."
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceAsset"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscordActionRow"
+            }
+          }
+        },
+        "required": [
+          "command_name",
+          "resource_id",
+          "access_level",
+          "embed",
+          "assets",
+          "components"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

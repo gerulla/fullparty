@@ -336,6 +336,7 @@
             "cancel": "Annuler le run et prévenir les participants."
         },
         "action_groups": {
+            "sharing": "Partage et liens",
             "run_settings": "Paramètres du run",
             "players_and_roster": "Joueurs et roster"
         },
@@ -431,6 +432,9 @@
             "shift_key": "Maj",
             "reassignment": "Réaffectation",
             "filtered_reassignment": "Réaffectation filtrée",
+            "valid_parties_only": "Équipes compatibles uniquement",
+            "squad_info": "Infos escouade",
+            "filter_by_squad": "Filtrer par escouade",
             "no_reselection_options": "Aucune option compatible avec cet emplacement.",
             "on_application": "Ce choix figure dans la candidature",
             "outside_application": "Ce choix ne figure pas dans la candidature",
@@ -688,7 +692,11 @@
             "application_match": {
                 "title": "Préférences de candidature",
                 "matched": "Correspond",
-                "not_matched": "Ne correspond pas"
+                "not_matched": "Ne correspond pas",
+                "squad_waiting": "En attente de l’affectation d’un autre membre de l’escouade.",
+                "squad_partial": "Membres de l’escouade encore en file d’attente",
+                "squad_together": "Toute l’escouade est dans la même équipe.",
+                "squad_split": "Les membres de l’escouade sont répartis entre plusieurs équipes."
             },
             "marker_tooltips": {
                 "party_lead": "Chef de groupe",
@@ -854,6 +862,8 @@
                     "details": "Détails",
                     "application": "Candidature",
                     "record": "Historique",
+                    "squad": "Escouade",
+                    "squad_members": "Membres de l’escouade",
                     "application_note": "Note de candidature",
                     "retry": "Réessayer",
                     "kills": "{count} victoires",
@@ -940,6 +950,7 @@
         "board": {
             "view_options": "Options d’affichage",
             "view_hints": {
+                "half_party": "Indiquer à quelle équipe correspondent les places 5 à 8 des trois premières équipes.",
                 "progress": "Colorer les places selon la progression de chaque joueur.",
                 "dps": "Simplifier les couleurs des DPS de mêlée et à distance.",
                 "parties": "Numéroter les équipes D, E et F de 1 à 3.",
@@ -959,6 +970,8 @@
             "party_label": "Party",
             "plain_dps": "DPS simplifiés",
             "party_label_mode": "ABC/123",
+            "half_party": "Demi-équipe",
+            "acting_party": "En rôle de {party}",
             "progression": {
                 "toggle": "Progression de l’alliance",
                 "cleared": "Entièrement terminé",
@@ -1102,6 +1115,13 @@
             "answers_description": "Le formulaire affichera ici {count} champs de questions propres au type d'activité.",
             "notes_title": "Notes supplémentaires",
             "notes_description": "Un espace de notes libre sera disponible ici pour tout contexte supplémentaire que le candidat souhaite partager.",
+            "squad_label": "Escouade (facultatif)",
+            "squad_description": "Vous vous inscrivez entre amis ? Choisissez la même escouade pour indiquer à l’organisateur que vous aimeriez jouer ensemble.",
+            "squad_placeholder": "Choisir ou créer une escouade",
+            "squad_search": "Rechercher ou saisir un nom d’escouade",
+            "squad_create": "Créer « {name} »",
+            "squad_empty": "Saisissez un nom pour créer une escouade pour cette sortie.",
+            "squad_clear": "Effacer la sélection",
             "notes_field": "Notes",
             "notes_placeholder": "Autre chose que les modérateurs devraient savoir ?",
             "remember_defaults_label": "Mémoriser mes choix pour ce type d'activité",

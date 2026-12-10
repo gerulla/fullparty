@@ -28,6 +28,7 @@ export type RunEditPage = RunWizardContext & {
         is_public: boolean
         needs_application: boolean
         allow_guest_applications: boolean
+        external_signup_url: string | null
         is_recurring: boolean
         joining_instructions: RunJoiningInstructions | null
     }
@@ -38,6 +39,8 @@ export type RunWizardPage = RunCreationPage | RunEditPage
 export type RunCreationData = ActivityFormShape & {
     joining_instructions: RunJoiningInstructions | null
     save_joining_defaults: boolean
+    externally_managed: boolean
+    external_signup_url: string
     frequency: 'daily' | 'weekly' | 'fortnightly' | 'monthly' | null
     recurrence: 'count' | 'ongoing'
     occurrences: number | null

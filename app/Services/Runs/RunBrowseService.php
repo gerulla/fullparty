@@ -101,8 +101,10 @@ final class RunBrowseService
             return $runs->limit(self::ROW_LIMIT)->get();
         }
 
-        $guestRuns = (clone $runs)->where('allow_guest_applications', true)->limit(self::ROW_LIMIT)->get();
-        $signInRuns = $runs->where('allow_guest_applications', false)
+        $guestRuns = (clone $runs)->where(fn (Builder $query) => $query
+            ->where('allow_guest_applications', true)->orWhereNotNull('external_signup_url'))
+            ->limit(self::ROW_LIMIT)->get();
+        $signInRuns = $runs->whereNull('external_signup_url')->where('allow_guest_applications', false)
             ->limit(max(self::SIGN_IN_PREVIEW_COUNT, self::ROW_LIMIT - $guestRuns->count()))->get();
 
         return $guestRuns->take(self::ROW_LIMIT - $signInRuns->count())->concat($signInRuns);
@@ -113,10 +115,11 @@ final class RunBrowseService
     {
         return $this->access->scopeVisibleTo(Activity::query(), $user?->id, includeDrafts: false)
             ->when($user === null, fn (Builder $query) => $query->where(fn (Builder $runs) => $runs
-                ->where('needs_application', false)->orWhereIn('status', Activity::APPLICATION_OPEN_STATUSES)))
+                ->whereNotNull('external_signup_url')->orWhere('needs_application', false)->orWhereIn('status', Activity::APPLICATION_OPEN_STATUSES)))
             ->where('starts_at', '>', now())
             ->whereNotIn('status', Activity::ARCHIVED_STATUSES)
-            ->whereHas('slots', fn (Builder $slots) => ActivitySlotKind::mainRosterQuery($slots)->whereNull('assigned_character_id'));
+            ->where(fn (Builder $runs) => $runs->whereNotNull('external_signup_url')
+                ->orWhereHas('slots', fn (Builder $slots) => ActivitySlotKind::mainRosterQuery($slots)->whereNull('assigned_character_id')));
     }
 
     /** @return Collection<int, ActivityType> */

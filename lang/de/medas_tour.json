@@ -60,6 +60,10 @@
       {
         "title": "Personen unter Community finden",
         "body": "Hier findest du Mitglieder, frühere Teilnehmende und Verfügbarkeit. Deine Gruppenrechte bestimmen, welche Einträge du siehst."
+      },
+      {
+        "title": "Datenfreigaben für Gruppentools",
+        "body": "Gruppeninhaber können Tools mit Gruppen-, Run-, Mitglieds- und Bewerbungsdaten verbinden. Du entscheidest für jedes Tool separat über deine Discord-Daten. Deine Auswahl findest du in den Gruppeneinstellungen."
       }
     ]
   },

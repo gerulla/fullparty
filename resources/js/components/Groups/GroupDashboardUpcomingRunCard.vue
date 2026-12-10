@@ -142,6 +142,7 @@ const goToApply = () => {
 				</div>
 
 				<div class="flex flex-wrap gap-2">
+					<UBadge v-if="activity.is_external" :label="t('external_runs.badge')" icon="i-lucide-external-link" color="info" variant="soft" />
 					<UBadge
 						v-if="activity.can_apply"
 						:label="t('groups.dashboard.upcoming_runs.accepting_applications')"

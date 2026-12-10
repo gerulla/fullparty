@@ -81,6 +81,7 @@ onUnmounted(() => request?.abort())
             <ActivityApplicationForm v-if="fields?.application" embedded :group-slug="groupSlug" :activity-id="activityId"
                 :secret-key="secretKey || undefined" :guest-access-token="guestAccessToken || undefined"
                 :questions="fields.applicationSchema" :characters="fields.characters" :application="fields.application"
+                :squad-options="fields.squadOptions"
                 :remembered-application-defaults="null" :guest-worlds="fields.guestCharacterSearch.worlds"
                 :accepts-applications="fields.acceptsApplications" :requires-login="fields.permissions.requires_login"
                 :can-apply="fields.permissions.can_apply" :can-apply-as-guest="fields.permissions.can_apply_as_guest"

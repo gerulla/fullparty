@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { AttendeeActivity } from '@/Types/ActivityAttendee'
+import type { AttendeeActivity, RunOverviewParty } from '@/Types/ActivityAttendee'
 import type { ActivitySlot, RosterCompositionTone } from '@/Types/ActivityRoster'
 import { useAllianceProgress } from '@/composables/useAllianceProgress'
 import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences'
@@ -9,25 +9,28 @@ import { useRosterSummary } from '@/composables/useRosterSummary'
 import { compositionSlotTones } from '@/utils/rosterComposition'
 import { getRunStatusIcon } from '@/utils/runStatusIcons'
 import ActivityAttendeeRosterSlot from './ActivityAttendeeRosterSlot.vue'
+import RunOverviewPartyGrid from './RunOverviewPartyGrid.vue'
 import AllianceProgressLegend from './AllianceProgressLegend.vue'
 import RosterDesignationLegend from './RosterDesignationLegend.vue'
 
 const props = defineProps<{
     activity: AttendeeActivity
     groupSlug: string
-    partyCount: number
+    focusedSlotId: number | null
+    spacious?: boolean
     showSelf: boolean
 }>()
 
 const { t } = useI18n()
-const { plainDpsEnabled, numberedSecondaryPartiesEnabled, allianceProgressEnabled } = useRunOverviewPreferences()
+const { plainDpsEnabled, numberedSecondaryPartiesEnabled, allianceProgressEnabled, halfPartyEnabled } = useRunOverviewPreferences()
 const viewOptionsOpen = ref(false)
 const boardKey = 'groups.activities.overview.board'
-const displayOptions = [
+const displayOptions = computed(() => [
     { label: 'progression.toggle', hint: 'progress', enabled: allianceProgressEnabled },
     { label: 'plain_dps', hint: 'dps', enabled: plainDpsEnabled },
     { label: 'party_label_mode', hint: 'parties', enabled: numberedSecondaryPartiesEnabled },
-]
+    ...(supportsHalfParty.value ? [{ label: 'half_party', hint: 'half_party', enabled: halfPartyEnabled }] : []),
+])
 const switchUi = {
     root: 'max-xl:min-h-14 max-xl:flex-row-reverse max-xl:items-center max-xl:justify-between max-xl:gap-3 max-xl:px-4 max-xl:py-3',
     wrapper: 'max-xl:ms-0 max-xl:min-w-0',
@@ -49,6 +52,19 @@ function compositionTone(slot: ActivitySlot): RosterCompositionTone | undefined 
     return selectedPreset.value ? slotTones.value.get(slot.id) ?? 'neutral' : undefined
 }
 const mainSlots = computed(() => props.activity.slots.filter(slot => !slot.is_bench && !slot.is_fill_in))
+const parties = computed(() => {
+    const groups = new Map<string, RunOverviewParty>()
+    for (const slot of [...mainSlots.value].sort((a, b) => a.sort_order - b.sort_order)) {
+        let group = groups.get(slot.group_key)
+        if (!group) {
+            group = { key: slot.group_key, label: localizedText(slot.group_label, slot.group_key), slots: [] }
+            groups.set(group.key, group)
+        }
+        group.slots.push(slot)
+    }
+    return [...groups.values()]
+})
+const supportsHalfParty = computed(() => parties.value.length === 6 && parties.value.every(party => party.slots.length === 8))
 const filled = computed(() => mainSlots.value.filter(slot => slot.assigned_character_id !== null).length)
 const cardClass = 'min-w-0 rounded-xl border border-elevation-3 bg-elevation-1 text-default shadow-sm dark:border-elevation-6 dark:bg-elevation-3 dark:shadow-none dark:[--ui-primary:var(--color-brand-400)]'
 const reserveCards = computed(() => [
@@ -86,7 +102,7 @@ function progressStatus(slot: ActivitySlot) {
                     </h2>
                     <UBadge color="neutral" variant="soft" class="rounded-full tabular-nums"
                         :label="t('groups.activities.overview.roster_capacity', { assigned: filled, total: mainSlots.length })" />
-                    <span class="text-sm text-muted">{{ t('groups.activities.overview.board.party_count', { count: partyCount }) }}</span>
+                    <span class="text-sm text-muted">{{ t('groups.activities.overview.board.party_count', { count: parties.length }) }}</span>
                     <span class="text-sm text-muted">{{ t('groups.activities.overview.board.open_count', { count: mainSlots.length - filled }) }}</span>
                 </div>
                 <UButton icon="i-lucide-sliders-horizontal" color="neutral" :variant="viewOptionsOpen ? 'soft' : 'ghost'"
@@ -100,7 +116,8 @@ function progressStatus(slot: ActivitySlot) {
                 <div id="run-overview-roster-options"
                     class="col-span-full min-w-0 max-xl:rounded-xl max-xl:bg-elevation-1 max-xl:shadow-sm max-xl:ring-1 max-xl:ring-elevation-3 dark:max-xl:bg-elevation-4 dark:max-xl:ring-elevation-6 xl:flex xl:flex-wrap xl:items-center xl:gap-x-5 xl:gap-y-3"
                     :class="viewOptionsOpen ? 'block' : 'hidden'">
-                    <div class="grid divide-y divide-elevation-3 dark:divide-elevation-6 md:grid-cols-3 md:divide-x md:divide-y-0 xl:contents xl:divide-x-0">
+                    <div class="grid divide-y divide-elevation-3 dark:divide-elevation-6 md:divide-x md:divide-y-0 xl:contents xl:divide-x-0"
+                        :class="supportsHalfParty ? 'md:grid-cols-4' : 'md:grid-cols-3'">
                         <USwitch v-for="option in displayOptions" :key="option.label" v-model="option.enabled.value" size="sm"
                             :ui="switchUi" :label="t(boardKey + '.' + option.label)"
                             :aria-describedby="'roster-view-hint-' + option.hint">
@@ -125,8 +142,15 @@ function progressStatus(slot: ActivitySlot) {
                 :fflogs-unavailable="progression.fflogsUnavailable.value" @retry="progression.reload()" />
         </header>
 
-        <slot :plainDpsEnabled="plainDpsEnabled" :numberedSecondaryPartiesEnabled="numberedSecondaryPartiesEnabled"
-            :progressStatus="progressStatus" :compositionTone="compositionTone" />
+        <RunOverviewPartyGrid v-if="parties.length" :parties="parties" :focused-slot-id="focusedSlotId" :spacious="spacious"
+            :half-party="supportsHalfParty && halfPartyEnabled" :numbered-parties="numberedSecondaryPartiesEnabled">
+            <template #default="{ slot }">
+                <slot :slot="slot" :roleHighlights="!plainDpsEnabled" :progressStatus="progressStatus(slot)" :compositionTone="compositionTone(slot)">
+                    <ActivityAttendeeRosterSlot :slot="slot" :role-highlights="!plainDpsEnabled" :progress-status="progressStatus(slot)" :composition-tone="compositionTone(slot)" />
+                </slot>
+            </template>
+        </RunOverviewPartyGrid>
+        <p v-else class="px-4 py-6 text-sm text-muted">{{ t('groups.activities.management.roster.empty') }}</p>
         <section v-if="selectedPreset && missingGroups.length" aria-labelledby="roster-composition-missing"
             class="m-3 space-y-3 rounded-xl border border-error/25 bg-error/5 p-3 sm:m-4 sm:p-4">
             <h3 id="roster-composition-missing" class="flex items-center gap-2 text-sm font-semibold text-highlighted">
@@ -159,7 +183,7 @@ function progressStatus(slot: ActivitySlot) {
         </header>
         <div v-if="card.slots.length" class="grid auto-rows-fr gap-2.5 p-2.5 md:grid-cols-2 xl:grid-cols-4">
             <template v-for="reserveSlot in card.slots" :key="reserveSlot.id">
-                <slot v-if="card.kind === 'bench' && $slots.bench" name="bench" :slot="reserveSlot"
+                <slot v-if="card.kind === 'bench' && $slots.default" :slot="reserveSlot"
                     :progressStatus="progressStatus(reserveSlot)" :roleHighlights="!plainDpsEnabled" :compositionTone="compositionTone(reserveSlot)" />
                 <ActivityAttendeeRosterSlot v-else :slot="reserveSlot" :progress-status="progressStatus(reserveSlot)"
                     :role-highlights="!plainDpsEnabled" :composition-tone="compositionTone(reserveSlot)" />

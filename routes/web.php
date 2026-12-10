@@ -6,6 +6,7 @@ use App\Http\Controllers\AccountNotificationController;
 use App\Http\Controllers\WebPushSubscriptionController;
 use App\Http\Controllers\ActivityGroupFollowUpController;
 use App\Http\Controllers\ActivityTypeController;
+use App\Http\Controllers\AdminApprovedApplicationSiteController;
 use App\Http\Controllers\AdminCharacterController;
 use App\Http\Controllers\AdminCharacterTransferController;
 use App\Http\Controllers\AdminController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\GroupActivityApplicationRecordController;
 use App\Http\Controllers\GroupActivityCalendarController;
 use App\Http\Controllers\GroupActivityCompletionController;
 use App\Http\Controllers\GroupActivityController;
+use App\Http\Controllers\ExternalRunController;
 use App\Http\Controllers\GroupActivityDiscordParticipantController;
 use App\Http\Controllers\GroupActivityDuplicationController;
 use App\Http\Controllers\GroupActivitySeriesController;
@@ -67,6 +69,8 @@ use App\Http\Controllers\GroupContentController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GroupDashboardController;
 use App\Http\Controllers\GroupDiscordIntegrationController;
+use App\Http\Controllers\GroupIntegrationConsentController;
+use App\Http\Controllers\GroupIntegrationSettingsController;
 use App\Http\Controllers\GroupInviteController;
 use App\Http\Controllers\GroupLeaderboardController;
 use App\Http\Controllers\GroupLegacyLeaderboardController;
@@ -359,6 +363,13 @@ Route::prefix('{locale?}')
 
         Route::get('/groups/{group:slug}/activities/{activity}/holster-loadouts/{field}', GroupActivityHolsterLoadoutController::class)
             ->whereNumber('field')->name('groups.activities.holster-loadout');
+
+        Route::get('/groups/{group:slug}/activities/{activity}/external-roster/image', [ExternalRunController::class, 'image'])
+            ->name('groups.activities.external-roster.image');
+        Route::match(['put', 'delete'], '/groups/{group:slug}/activities/{activity}/follow', [ExternalRunController::class, 'follow'])
+            ->middleware('auth')->name('groups.activities.follow');
+        Route::get('/groups/{group:slug}/activities/{activity}/follow/sign-in', [ExternalRunController::class, 'signIn'])
+            ->name('groups.activities.follow.sign-in');
 
         // Public activity overview, with optional secret key for private activities.
         Route::get('/groups/{group:slug}/activities/{activity}/{secretKey?}', [GroupActivityController::class, 'overview'])
@@ -669,6 +680,22 @@ Route::prefix('{locale?}')
                 Route::put('/settings/discovery', [GroupSettingsController::class, 'updateDiscovery'])->name('groups.dashboard.discovery-settings.update');
                 Route::put('/settings/shortcuts', [GroupShortcutController::class, 'update'])->name('groups.dashboard.shortcuts.update');
                 Route::get('/settings/discord', [GroupDiscordIntegrationController::class, 'show'])->name('groups.dashboard.discord-integration.data');
+                Route::get('/settings/sharing', [GroupIntegrationConsentController::class, 'index'])->name('groups.dashboard.sharing');
+                Route::put('/settings/sharing/{integration}', [GroupIntegrationConsentController::class, 'update'])
+                    ->whereNumber('integration')->middleware('throttle:membership.write')->name('groups.dashboard.sharing.update');
+                Route::prefix('settings/integrations')->name('groups.dashboard.integrations.')->group(function () {
+                    Route::get('/', [GroupIntegrationSettingsController::class, 'index'])->name('index');
+                    Route::middleware('throttle:group.content.write')->group(function () {
+                        Route::post('/', [GroupIntegrationSettingsController::class, 'store'])->name('store');
+                        Route::put('/{integration}', [GroupIntegrationSettingsController::class, 'update'])->whereNumber('integration')->name('update');
+                        Route::delete('/{integration}', [GroupIntegrationSettingsController::class, 'destroy'])->whereNumber('integration')->name('destroy');
+                        Route::match(['post', 'delete'], '/{integration}/keys/{environment}', [GroupIntegrationSettingsController::class, 'key'])
+                            ->whereNumber('integration')->whereIn('environment', ['development', 'production'])->name('key');
+                        Route::post('/{integration}/mock-runs', [GroupIntegrationSettingsController::class, 'addMock'])->whereNumber('integration')->name('mock.store');
+                        Route::delete('/{integration}/mock-runs/{mock}', [GroupIntegrationSettingsController::class, 'removeMock'])
+                            ->whereNumber(['integration', 'mock'])->name('mock.destroy');
+                    });
+                });
                 Route::post('/settings/discord/link-token', [GroupDiscordIntegrationController::class, 'generateToken'])->name('groups.dashboard.discord-integration.link-token');
                 Route::put('/settings/discord', [GroupDiscordIntegrationController::class, 'updateSettings'])->name('groups.dashboard.discord-integration.settings.update');
                 Route::delete('/settings/discord', [GroupDiscordIntegrationController::class, 'destroy'])->name('groups.dashboard.discord-integration.destroy');
@@ -690,8 +717,8 @@ Route::prefix('{locale?}')
                     ->name('groups.dashboard.activities.store');
                 Route::get('/activities/{activity}', [GroupActivityController::class, 'show'])->name('groups.dashboard.activities.show');
                 Route::get('/activities/{activity}/edit', [GroupActivityController::class, 'edit'])->name('groups.dashboard.activities.edit');
-                Route::put('/activities/{activity}', [GroupActivityController::class, 'update'])->middleware('roster.write')->name('groups.dashboard.activities.update');
-                Route::delete('/activities/{activity}', [GroupActivityController::class, 'destroy'])->middleware('roster.write')->name('groups.dashboard.activities.destroy');
+                Route::put('/activities/{activity}', [GroupActivityController::class, 'update'])->middleware('roster.write:lifecycle')->name('groups.dashboard.activities.update');
+                Route::delete('/activities/{activity}', [GroupActivityController::class, 'destroy'])->middleware('roster.write:lifecycle')->name('groups.dashboard.activities.destroy');
 
                 /*
                 |--------------------------------------------------------------------------
@@ -701,6 +728,7 @@ Route::prefix('{locale?}')
 
                 // Full dashboard payloads, exports, and read-only queue details.
                 Route::get('/activities/{activity}/management-data', [GroupActivityManagementDataController::class, 'show'])->name('groups.dashboard.activities.management-data');
+                Route::get('/activities/{activity}/non-members', [GroupActivityManagementDataController::class, 'nonMembers'])->name('groups.dashboard.activities.non-members');
                 Route::get('/activities/{activity}/roster-discord-ids', [GroupActivityRosterDiscordController::class, 'show'])->name('groups.dashboard.activities.roster-discord-ids');
                 Route::delete('/activities/{activity}/management-warnings/{managementWarning}', [GroupActivityManagementWarningController::class, 'destroy'])->name('groups.dashboard.activities.management-warnings.destroy');
                 Route::get('/activities/{activity}/party-finder-info/characters', [GroupActivityPartyFinderInfoController::class, 'characters'])->name('groups.dashboard.activities.party-finder-info.characters');
@@ -780,6 +808,7 @@ Route::prefix('{locale?}')
                 |--------------------------------------------------------------------------
                 */
 
+                Route::post('/activities/{activity}/external-roster', [ExternalRunController::class, 'roster'])->name('groups.dashboard.activities.external-roster');
                 Route::post('/activities/{activity}/schedule', [GroupActivityController::class, 'schedule'])->name('groups.dashboard.activities.schedule');
                 Route::get('/activities/{activity}/series', [GroupActivitySeriesController::class, 'show'])->name('groups.dashboard.activities.series.show');
                 Route::patch('/activities/{activity}/series', [GroupActivitySeriesController::class, 'update'])
@@ -788,9 +817,9 @@ Route::prefix('{locale?}')
                     ->middleware('throttle:run.create')
                     ->name('groups.dashboard.activities.duplicate');
                 Route::post('/activities/{activity}/publish-roster', [GroupActivityController::class, 'publishRoster'])->middleware('roster.write')->name('groups.dashboard.activities.publish-roster');
-                Route::post('/activities/{activity}/complete', [GroupActivityCompletionController::class, 'store'])->middleware('roster.write')->name('groups.dashboard.activities.complete');
+                Route::post('/activities/{activity}/complete', [GroupActivityCompletionController::class, 'store'])->middleware('roster.write:lifecycle')->name('groups.dashboard.activities.complete');
                 Route::post('/activities/{activity}/complete/attendance', [GroupActivityCompletionController::class, 'confirmAttendance'])->middleware('roster.write')->name('groups.dashboard.activities.complete.attendance');
-                Route::post('/activities/{activity}/cancel', [GroupActivityController::class, 'cancel'])->middleware('roster.write')->name('groups.dashboard.activities.cancel');
+                Route::post('/activities/{activity}/cancel', [GroupActivityController::class, 'cancel'])->middleware('roster.write:lifecycle')->name('groups.dashboard.activities.cancel');
             });
 
             /*
@@ -918,6 +947,13 @@ Route::prefix('{locale?}')
                     Route::post('/{changelogEntry}/unpublish', [\App\Http\Controllers\AdminChangelogController::class, 'unpublish'])->middleware('throttle:admin.write')->whereNumber('changelogEntry')->name('unpublish');
                 });
                 Route::get('/', [AdminController::class, 'index'])->middleware('admin')->name('admin.index');
+
+                Route::prefix('approved-application-sites')->middleware(['admin', 'cache.headers:private;no_store'])->name('admin.application-sites.')->controller(AdminApprovedApplicationSiteController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('/', 'save')->middleware('throttle:admin.write')->name('store');
+                    Route::put('/{site}', 'save')->whereNumber('site')->middleware('throttle:admin.write')->name('update');
+                    Route::delete('/{site}', 'destroy')->whereNumber('site')->middleware('throttle:admin.write')->name('destroy');
+                });
                 // Admin dashboards and audit surfaces.
                 Route::prefix('character-transfer')->name('admin.character-transfer.')->middleware(['admin', 'cache.headers:private;no_store'])->group(function () {
                     Route::get('/', [AdminCharacterTransferController::class, 'index'])->name('index');

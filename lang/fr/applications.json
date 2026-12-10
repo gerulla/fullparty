@@ -1,4 +1,18 @@
 {
+  "willingness": {
+    "character_classes": {
+      "label": "Classes disponibles",
+      "hint": "Sélectionnez toutes les classes que vous accepteriez de jouer si nécessaire."
+    },
+    "phantom_jobs": {
+      "label": "Jobs fantômes disponibles",
+      "hint": "Sélectionnez tous les jobs fantômes que vous accepteriez de jouer si nécessaire."
+    },
+    "raid_positions": {
+      "label": "Positions de raid possibles",
+      "hint": "Sélectionnez toutes les positions que vous accepteriez d’occuper si nécessaire."
+    }
+  },
   "title": "Mes candidatures",
   "search": "Rechercher une candidature",
   "load_more": "Charger plus",

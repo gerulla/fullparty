@@ -6,10 +6,17 @@ import type { QueueApplication } from '@/Types/ActivityQueue';
 import type { LocalizedText } from '@/Types/Common';
 import { localizedValue } from '@/utils/localizedValue';
 import ApplicationJobAnswer from './ApplicationJobAnswer.vue';
+import { useRosterSquads } from '@/composables/useRosterSquads';
 import { translateCharacterClassName, translatePhantomJobName, translateRaidPositionName } from '@/utils/characterJobTranslations';
 
 const props = defineProps<{ application: QueueApplication }>();
 const { t, locale } = useI18n();
+const squads = useRosterSquads();
+const squadMemberNames = computed(() => {
+    const members = squads?.index.value.bySquad.get(props.application.squad_id ?? -1)?.members ?? [];
+    const names = members.map(member => member.name || t('groups.activities.management.queue.unknown_applicant'));
+    return new Intl.ListFormat(locale.value, { type: 'unit', style: 'long' }).format(names.sort((a, b) => a.localeCompare(b, locale.value)));
+});
 const page = usePage();
 const localizedText = (value: LocalizedText, fallback: string) =>
     localizedValue(value, locale.value, String(page.props.locale?.fallback ?? 'en')) || fallback;
@@ -94,6 +101,16 @@ const positionAnswer = computed(() => props.application?.answers.find((answer) =
         <ApplicationJobAnswer v-if="phantomAnswer" source="phantom_jobs"
             :label="localizedText(phantomAnswer.question_label, phantomAnswer.question_key)" :items="phantomAnswer.display_items"
             :fallback-values="phantomAnswer.display_values" />
+        <dl v-if="application.squad" class="flex flex-wrap gap-x-8 gap-y-3">
+            <div class="min-w-0">
+                <dt class="mb-1.5 text-xs text-muted">{{ t('groups.activities.management.queue.modal.inspector.squad') }}</dt>
+                <dd class="wrap-anywhere">{{ application.squad }}</dd>
+            </div>
+            <div v-if="squadMemberNames" class="min-w-36 flex-1">
+                <dt class="mb-1.5 text-xs text-muted">{{ t('groups.activities.management.queue.modal.inspector.squad_members') }}</dt>
+                <dd class="wrap-anywhere">{{ squadMemberNames }}</dd>
+            </div>
+        </dl>
         <dl class="grid grid-cols-2 gap-x-6 gap-y-5">
             <div v-if="positionAnswer" class="min-w-0">
                 <dt class="mb-1.5 text-xs text-muted">{{ localizedText(positionAnswer.question_label, positionAnswer.question_key) }}</dt>
@@ -106,7 +123,7 @@ const positionAnswer = computed(() => props.application?.answers.find((answer) =
                 </dd>
             </div>
         </dl>
-        <p v-if="!detailedAnswers.length && !positionAnswer" class="text-muted">{{ t('groups.activities.management.queue.modal.no_answers') }}</p>
+        <p v-if="!application.squad && !detailedAnswers.length && !positionAnswer && !classAnswer && !phantomAnswer" class="text-muted">{{ t('groups.activities.management.queue.modal.no_answers') }}</p>
         <section class="space-y-2 border-t border-default pt-4">
             <h3 class="text-xs font-medium text-muted">{{ t('groups.activities.management.queue.modal.inspector.application_note') }}</h3>
             <p class="whitespace-pre-line leading-relaxed text-toned [overflow-wrap:anywhere]">{{ application.notes || t('groups.activities.management.queue.modal.no_notes') }}</p>

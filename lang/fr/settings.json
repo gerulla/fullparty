@@ -285,7 +285,7 @@
         "manage_login": "Gérer les comptes de connexion",
         "app_title": "Connecter l’application Discord",
         "app_description": "Cette liaison associe votre compte au bot FullParty pour les notifications et fonctions prises en charge. Elle fonctionne aussi si vous vous connectez par e-mail, Google ou XIVAuth.",
-        "personal_connection": "Il s’agit de votre connexion personnelle. Les serveurs Discord des groupes sont liés séparément par leurs organisateurs.",
+        "personal_connection": "Il s’agit de votre connexion personnelle. Les serveurs Discord des groupes sont liés séparément par leurs organisateurs. Un outil de groupe ne peut lire votre identifiant et vos noms Discord que si vous acceptez séparément de les partager avec lui.",
         "how_title": "Comment établir la connexion",
         "steps": {
             "connect": "Choisissez « Connecter l’application Discord » pour ouvrir l’écran d’autorisation de Discord.",

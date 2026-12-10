@@ -8,6 +8,7 @@
     "community": "コミュニティ"
   },
     "sidebar": {
+    "approved_application_sites": "承認済みの応募サイト",
     "character_transfer": "キャラクターの移管",
         "dashboard": "ホーム",
         "runs": "ラン",

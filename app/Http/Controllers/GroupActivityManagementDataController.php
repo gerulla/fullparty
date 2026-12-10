@@ -18,10 +18,21 @@ use App\Services\Groups\ActivitySlotBench;
 use App\Services\Groups\ActivitySlotFieldDefinitionBuilder;
 use App\Services\Groups\ActivitySlotKind;
 use App\Services\Groups\ActivitySlotSerializer;
+use App\Services\Groups\ApplicationSquads;
+use App\Services\Groups\RunNonMembers;
 use Illuminate\Http\JsonResponse;
 
 class GroupActivityManagementDataController extends Controller
 {
+    public function nonMembers(Group $group, Activity $activity, RunNonMembers $nonMembers): JsonResponse
+    {
+        $this->authorize('manageDashboard', [$activity, $group]);
+        abort_if($activity->isArchived() || $activity->isExternal(), 404);
+
+        return response()->json(['players' => $nonMembers->forRun($group, $activity)])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function show(
         Group $group,
         Activity $activity,
@@ -34,6 +45,7 @@ class GroupActivityManagementDataController extends Controller
         ActivitySlotBench $slotBench,
         ActivitySlotKind $slotKind,
         ActivityDiscordParticipantSyncService $discordParticipantSync,
+        ApplicationSquads $squads,
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
@@ -100,6 +112,8 @@ class GroupActivityManagementDataController extends Controller
                 'furthest_progress_percent' => $activity->furthest_progress_percent,
                 'is_public' => $activity->is_public,
                 'needs_application' => $activity->needs_application,
+                'external_signup_url' => $activity->external_signup_url,
+                'external_roster' => \App\Services\Groups\ExternalRunRoster::present($activity),
                 'allow_guest_applications' => $activity->allow_guest_applications,
                 'secret_key' => null,
                 'progress_entry_mode' => $activity->progress_entry_mode,
@@ -126,6 +140,7 @@ class GroupActivityManagementDataController extends Controller
                 'application_count' => $activity->applications
                     ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)
                     ->count(),
+                'squad_members' => $squads->rosterMembers($activity),
                 'pending_application_count' => $activity->applications
                     ->where('status', ActivityApplication::STATUS_PENDING)
                     ->count(),

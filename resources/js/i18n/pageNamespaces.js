@@ -1,4 +1,4 @@
-const common = ['general', 'meta', 'reports']
+const common = ['general', 'meta', 'reports', 'group_api_consent']
 const dashboard = [...common, 'applications', 'auth', 'characters', 'changelog', 'dashboard', 'forms', 'groups/common', 'groups/dashboard', 'groups/index', 'navigation', 'notifications', 'runs/search', 'settings']
 
 // Include modal and shared-component dictionaries, not just the page's visible labels.
@@ -6,6 +6,7 @@ const features = {
     'Reports/Create': [],
     'Reports/Index': [],
     'Admin/Index': [],
+    'Admin/ApprovedApplicationSites': ['approved_sites', 'groups/activities', 'runs', 'my_runs'],
     'Admin/Changelog/Index': [],
     'Admin/Changelog/Edit': ['rich_text'],
     'Admin/Forms/Index': [],
@@ -52,7 +53,8 @@ const features = {
     'Dashboard/Groups/MembershipRequests/Index': ['groups/membership_applications'],
     'Dashboard/Groups/Resources/Index': ['groups/resources'],
     'Dashboard/Groups/Resources/Manage': ['groups/resources', 'rich_text'],
-    'Dashboard/Groups/Settings/Index': ['audit_log', 'groups/access', 'groups/common', 'groups/discord', 'groups/settings', 'groups/shortcuts'],
+    'Dashboard/Groups/Settings/Index': ['audit_log', 'group_api_settings', 'groups/access', 'groups/common', 'groups/discord', 'groups/settings', 'groups/shortcuts'],
+    'Dashboard/Groups/Settings/Sharing': ['groups/settings'],
     'Dashboard/Groups/StaticDashboard': ['groups/common', 'groups/notifications'],
     'Dashboard/Groups/Statistics': ['groups/statistics'],
     'Dashboard/Runs/Index': ['groups/activities', 'runs'],
@@ -97,6 +99,7 @@ export function pageNamespaces(name, application = 'main') {
             if (namespaces.includes('dashboard')) namespaces.push('medas_tour')
             if (name.startsWith('Dashboard/Groups/') && !namespaces.includes('groups/notifications')) namespaces.push('groups/notifications')
             if (namespaces.includes('groups/activities') || namespaces.includes('groups/resources')) namespaces.push('holsters')
+            if (namespaces.includes('groups/activities')) namespaces.push('external_runs')
             if (namespaces.includes('groups/resources')) namespaces.push('xivgear')
             return namespaces
         }

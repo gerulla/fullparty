@@ -336,6 +336,7 @@
             "cancel": "活動を中止し、参加者に通知します。"
         },
         "action_groups": {
+            "sharing": "共有とリンク",
             "run_settings": "開催設定",
             "players_and_roster": "参加者と編成"
         },
@@ -431,6 +432,9 @@
             "shift_key": "Shift",
             "reassignment": "再割り当て",
             "filtered_reassignment": "候補を絞って再割り当て",
+            "valid_parties_only": "参加可能なパーティのみ",
+            "squad_info": "スクワッド情報",
+            "filter_by_squad": "スクワッドで絞り込み",
             "no_reselection_options": "このスロットに合う選択肢がありません。",
             "on_application": "応募時に選んだ項目",
             "outside_application": "応募時に選んでいない項目",
@@ -688,7 +692,11 @@
             "application_match": {
                 "title": "応募時の希望",
                 "matched": "一致",
-                "not_matched": "不一致"
+                "not_matched": "不一致",
+                "squad_waiting": "他のスクワッドメンバーの配置を待っています。",
+                "squad_partial": "スクワッドメンバーが割り当て待ち",
+                "squad_together": "スクワッド全員が同じパーティにいます。",
+                "squad_split": "スクワッドメンバーが複数のパーティに分かれています。"
             },
             "marker_tooltips": {
                 "party_lead": "パーティリード",
@@ -854,6 +862,8 @@
                     "details": "詳細",
                     "application": "応募",
                     "record": "記録",
+                    "squad": "スクワッド",
+                    "squad_members": "スクワッドメンバー",
                     "application_note": "応募メモ",
                     "retry": "再試行",
                     "kills": "討伐数：{count}",
@@ -940,6 +950,7 @@
         "board": {
             "view_options": "表示オプション",
             "view_hints": {
+                "half_party": "最初の3パーティの5〜8枠目に、担当するパーティ名を表示します。",
                 "progress": "各プレイヤーの進行度で枠を色分けします。",
                 "dps": "近接・遠隔DPSの色分けを簡略化します。",
                 "parties": "パーティD・E・Fを1・2・3と表示します。",
@@ -959,6 +970,8 @@
             "party_label": "パーティ",
             "plain_dps": "DPS配色を簡略化",
             "party_label_mode": "ABC/123",
+            "half_party": "ハーフパーティ",
+            "acting_party": "{party}担当",
             "progression": {
                 "toggle": "アライアンスの進行度",
                 "cleared": "完全クリア",
@@ -1102,6 +1115,13 @@
             "answers_description": "ここにアクティビティ種別の質問フィールド {count} 件が表示されます。",
             "notes_title": "追加メモ",
             "notes_description": "応募者が補足を共有するための自由入力メモ欄がここに表示されます。",
+            "squad_label": "スクワッド（任意）",
+            "squad_description": "フレンドと一緒に参加したいときは、同じスクワッドを選んで主催者に希望を伝えましょう。",
+            "squad_placeholder": "スクワッドを選択または作成",
+            "squad_search": "スクワッド名を検索または入力",
+            "squad_create": "「{name}」を作成",
+            "squad_empty": "名前を入力して、この募集用のスクワッドを作成できます。",
+            "squad_clear": "スクワッドの選択を解除",
             "notes_field": "メモ",
             "notes_placeholder": "モデレーターに伝えておきたいことはありますか？",
             "remember_defaults_label": "このアクティビティ種別の入力内容を記憶する",

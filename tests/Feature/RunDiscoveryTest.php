@@ -1435,6 +1435,35 @@ it('prioritizes guest-friendly public runs and keeps private runs and personal a
         ->getJson(route('dashboard.runs.discover'))->assertForbidden();
 });
 
+it('discovers slotless external runs according to their audience and links visitors to their overview', function () {
+    $type = createRunDiscoveryActivityType();
+    $group = Group::factory()->inviteOnly()->create();
+    $external = Activity::factory()->state([
+        'group_id' => $group->id,
+        'activity_type_version_id' => $type->current_published_version_id,
+        'external_signup_url' => 'https://example.com/signup',
+        'status' => Activity::STATUS_SCHEDULED,
+        'starts_at' => now()->addDay(),
+        'allow_guest_applications' => false,
+    ]);
+    $public = $external->create(['is_public' => true]);
+    $membersOnly = $external->create(['is_public' => false, 'starts_at' => now()->addDays(2)]);
+    $external->create(['is_public' => true, 'status' => Activity::STATUS_DRAFT]);
+    expect($public->slots()->exists())->toBeFalse();
+
+    $url = route('dashboard.runs.discover', ['timezone' => 'UTC']);
+    $this->getJson($url)->assertOk()
+        ->assertJsonPath('ids', [$public->id])->assertJsonPath('cards.0.is_external', true)
+        ->assertJsonPath('cards.0.guest_access', null)->assertJsonPath('items.0.can_apply', false)
+        ->assertJsonPath('cards.0.href', route('groups.activities.overview', ['locale' => 'en', 'group' => $group, 'activity' => $public], false));
+    expect(collect(app(RunBrowseService::class)->sections(null)[0]['runs'])->pluck('id')->all())->toBe([$public->id]);
+
+    $member = User::factory()->create();
+    $group->memberships()->create(['user_id' => $member->id, 'role' => 'member', 'joined_at' => now()]);
+    $this->actingAs($member)->getJson($url)->assertOk()
+        ->assertJsonPath('ids', [$public->id, $membersOnly->id]);
+});
+
 it('searches flexible days and months and expands date ranges in the selected timezone', function () {
     $viewer = User::factory()->create();
     $type = createRunDiscoveryActivityType(['slug' => 'flexible-content']);

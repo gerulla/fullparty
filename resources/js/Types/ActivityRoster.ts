@@ -4,6 +4,17 @@ export type SlotDesignation = "host" | "raid_leader" | "duelist" | "trapper" | "
 
 export type RosterDiscordIds = Record<string, string>
 
+export type RunNonMember = {
+    slot_id: number
+    name: string
+    world: string | null
+    avatar_url: string | null
+    kind: ActivitySlot['slot_kind']
+    party: LocalizedText
+    guest: boolean
+    discord_linked: boolean
+}
+
 export type RosterMove = { sourceSlotId: number; targetSlotId: number }
 export type RosterClassProgress = Record<string, { level: number | null; is_preferred: boolean }>
 export type RosterClassProgressResponse = {
@@ -64,6 +75,7 @@ export type ActivityApplicationFieldGroup = {
 }
 
 export type ActivitySlotApplicationMatch = {
+	available_party_keys?: string[]
 	key: string
 	label: LocalizedText
 	abbreviation: string

@@ -1,4 +1,17 @@
 {
+    "non_members": {
+        "action": "Voir les non-membres",
+        "title": "Non-membres de l’effectif",
+        "description": "Repérez les joueurs de l’effectif qui ne sont pas membres de votre groupe FullParty et vérifiez qui a lié son compte Discord.",
+        "all_count": "Tous ({count})",
+        "without_count": "Sans Discord ({count})",
+        "linked": "Discord lié",
+        "unlinked": "Discord non lié",
+        "empty": "Aucun non-membre dans cet effectif.",
+        "all_linked": "Tous les joueurs de cette liste ont lié leur compte Discord.",
+        "fill_in": "Renfort",
+        "bench": "Réserve"
+    },
     "use_legacy_editor": "Ouvrir l’ancien éditeur",
     "preview_post_run": "Aperçu des actions après la sortie",
     "preview_recurring": "Aperçu des options de récurrence",

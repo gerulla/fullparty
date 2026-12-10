@@ -336,6 +336,7 @@
             "cancel": "Den Run absagen und die Teilnehmer benachrichtigen."
         },
         "action_groups": {
+            "sharing": "Teilen und Links",
             "run_settings": "Run-Einstellungen",
             "players_and_roster": "Spieler und Aufstellung"
         },
@@ -431,6 +432,9 @@
             "shift_key": "Umschalt",
             "reassignment": "Neu zuweisen",
             "filtered_reassignment": "Gefiltert neu zuweisen",
+            "valid_parties_only": "Nur passende Gruppen",
+            "squad_info": "Squad-Info",
+            "filter_by_squad": "Nach Squad filtern",
             "no_reselection_options": "Für diesen Slot sind keine passenden Optionen verfügbar.",
             "on_application": "In der Bewerbung angegeben",
             "outside_application": "In der Bewerbung nicht angegeben",
@@ -688,7 +692,11 @@
             "application_match": {
                 "title": "Bewerbungspräferenzen",
                 "matched": "Passend",
-                "not_matched": "Nicht passend"
+                "not_matched": "Nicht passend",
+                "squad_waiting": "Ein weiteres Squad-Mitglied muss noch eingeteilt werden.",
+                "squad_partial": "Squad-Mitglieder noch in der Warteschlange",
+                "squad_together": "Der gesamte Squad ist in derselben Gruppe.",
+                "squad_split": "Die Squad-Mitglieder sind auf mehrere Gruppen verteilt."
             },
             "marker_tooltips": {
                 "party_lead": "Party-Leitung",
@@ -854,6 +862,8 @@
                     "details": "Details",
                     "application": "Bewerbung",
                     "record": "Verlauf",
+                    "squad": "Squad",
+                    "squad_members": "Squad-Mitglieder",
                     "application_note": "Bewerbungsnotiz",
                     "retry": "Erneut versuchen",
                     "kills": "{count} Siege",
@@ -940,6 +950,7 @@
         "board": {
             "view_options": "Ansichtsoptionen",
             "view_hints": {
+                "half_party": "Zeige für die Plätze 5–8 der ersten drei Gruppen an, für welche Gruppe sie einspringen.",
                 "progress": "Plätze nach dem Fortschritt der Spieler einfärben.",
                 "dps": "Einfachere Farben für Nah- und Fernkampf-DPS verwenden.",
                 "parties": "Gruppen D, E und F als 1, 2 und 3 anzeigen.",
@@ -959,6 +970,8 @@
             "party_label": "Party",
             "plain_dps": "Einfache DPS-Farben",
             "party_label_mode": "ABC/123",
+            "half_party": "Halbgruppen",
+            "acting_party": "Einsatz als {party}",
             "progression": {
                 "toggle": "Allianzfortschritt",
                 "cleared": "Vollständig abgeschlossen",
@@ -1102,6 +1115,13 @@
             "answers_description": "Das Formular zeigt hier {count} Fragefelder aus dem Aktivitätstyp an.",
             "notes_title": "Zusaetzliche Notizen",
             "notes_description": "Hier wird ein freies Notizfeld für zusätzlichen Kontext angezeigt, den Bewerber teilen möchten.",
+            "squad_label": "Squad (optional)",
+            "squad_description": "Ihr meldet euch zusammen an? Wählt denselben Squad, damit die Run-Leitung weiß, dass ihr zusammenspielen möchtet.",
+            "squad_placeholder": "Squad auswählen oder erstellen",
+            "squad_search": "Squad suchen oder Namen eingeben",
+            "squad_create": "„{name}“ erstellen",
+            "squad_empty": "Gib einen Namen ein, um einen Squad für diesen Run zu erstellen.",
+            "squad_clear": "Squad-Auswahl aufheben",
             "notes_field": "Notizen",
             "notes_placeholder": "Gibt es sonst noch etwas, das die Moderatoren wissen sollten?",
             "remember_defaults_label": "Meine Auswahl für diesen Aktivitätstyp merken",

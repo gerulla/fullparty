@@ -44,6 +44,7 @@ export function useAdminNavigation() {
             label: t('navigation.sidebar.integrations'), icon: 'i-lucide-plug-zap',
             links: [
                 link('navigation.sidebar.integrations', 'admin.integrations.index', 'i-lucide-plug-zap', ['admin.integrations.*']),
+                link('navigation.sidebar.approved_application_sites', 'admin.application-sites.index', 'i-lucide-link', ['admin.application-sites.*']),
                 link('navigation.sidebar.discord_guild_links', 'admin.discord-guild-links.index', 'i-lucide-server-cog', ['admin.discord-guild-links.*']),
                 link('navigation.sidebar.fflogs_playground', 'admin.fflogs-playground.index', 'i-lucide-square-terminal', ['admin.fflogs-playground.*']),
             ],

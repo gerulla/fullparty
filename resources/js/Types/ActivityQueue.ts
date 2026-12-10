@@ -93,6 +93,8 @@ export type QueueApplication = {
 		}>
 	} | null
 	status: string
+	squad: string | null
+	squad_id: number | null
 	notes: string | null
 	submitted_at: string | null
 	edited_at: string | null

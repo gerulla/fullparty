@@ -178,7 +178,9 @@ final class RunDiscoveryService
     {
         $sorted = $this->sortActivities($this->matchingActivitiesForUser($user, $filters)->collect(), $filters['sort'] ?? null);
 
-        return $user === null ? $sorted->sortByDesc('allow_guest_applications')->values() : $sorted;
+        return $user === null
+            ? $sorted->sortByDesc(fn (Activity $activity): bool => $activity->isExternal() || $activity->allow_guest_applications)->values()
+            : $sorted;
     }
 
     /**
@@ -204,7 +206,8 @@ final class RunDiscoveryService
             ->with(Arr::only($this->discoveryRelationsForUser($user?->id), $relations))
             ->tap(fn (Builder $query) => $this->access->scopeVisibleTo($query, $user?->id))
             ->when($user === null, fn (Builder $query) => $query->where('starts_at', '>', now())
-                ->whereHas('slots', fn (Builder $slots) => ActivitySlotKind::mainRosterQuery($slots)->whereNull('assigned_character_id')))
+                ->where(fn (Builder $runs) => $runs->whereNotNull('external_signup_url')
+                    ->orWhereHas('slots', fn (Builder $slots) => ActivitySlotKind::mainRosterQuery($slots)->whereNull('assigned_character_id'))))
             ->whereNotNull('starts_at')
             ->whereNotIn('status', Activity::ARCHIVED_STATUSES);
         if (filled($filters['activity_type'] ?? null)) {

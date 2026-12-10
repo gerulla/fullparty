@@ -158,6 +158,7 @@ onUnmounted(() => request?.abort())
             </SubmittedApplicationDetails>
             <ActivityApplicationForm v-else-if="fields" embedded :group-slug="groupSlug" :activity-id="activityId"
                 :secret-key="secretKey || undefined" :characters="fields.characters" :questions="fields.applicationSchema"
+                :squad-options="fields.squadOptions"
                 :application="null" :remembered-application-defaults="fields.rememberedApplicationDefaults"
                 :accepts-applications="fields.acceptsApplications" :can-apply="fields.permissions.can_apply"
                 :can-apply-as-guest="fields.permissions.can_apply_as_guest" :can-edit-application="false"

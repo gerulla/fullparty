@@ -285,7 +285,7 @@
     "manage_login": "Manage sign-in accounts",
     "app_title": "Connect the Discord app",
     "app_description": "This links your account to the FullParty bot for supported notifications and bot features. You can use it even if you sign in with email, Google or XIVAuth.",
-    "personal_connection": "This is your personal connection. Group Discord servers are linked separately by group organisers.",
+    "personal_connection": "This is your personal connection. Group Discord servers are linked separately by group organisers. A group tool can read your Discord ID and names only if you separately agree to share them with that tool.",
     "how_title": "How to connect",
     "steps": {
       "connect": "Choose Connect Discord App to open Discord’s authorisation screen.",

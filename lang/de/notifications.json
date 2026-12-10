@@ -156,6 +156,11 @@
         }
     },
     "runs": {
+        "external_roster": {
+            "published": "Aufstellung veröffentlicht",
+            "updated": "Aufstellung aktualisiert",
+            "body": "Sieh dir die veröffentlichte Aufstellung für {activity} in {group} an."
+        },
         "joining": {
             "at_start": "Treffen zu Beginn des Runs",
             "early": "Treffen {count} Min. vor Beginn",

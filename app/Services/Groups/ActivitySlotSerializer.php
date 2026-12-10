@@ -97,7 +97,7 @@ class ActivitySlotSerializer
                 'datacenter' => $slot->assignedCharacter->datacenter,
             ] : null,
             'application_field_groups' => $this->serializeApplicationFieldGroups($slot, $attendanceAssignment),
-            'application_matches' => $this->applicationMatchService->build($slot, $attendanceAssignment),
+            'application_matches' => $this->applicationMatchService->build($slot, $attendanceAssignment, $forEditor),
             'field_values' => $this->orderedFieldValues($slot)->map(fn ($fieldValue) => [
                 'id' => $fieldValue->id,
                 'field_key' => $fieldValue->field_key,

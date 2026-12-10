@@ -336,6 +336,7 @@
             "cancel": "Cancel the run and notify participants."
         },
         "action_groups": {
+            "sharing": "Sharing and links",
             "run_settings": "Run settings",
             "players_and_roster": "Players and roster"
         },
@@ -431,6 +432,9 @@
             "shift_key": "Shift",
             "reassignment": "Reassignment",
             "filtered_reassignment": "Filtered Reassignment",
+            "valid_parties_only": "Valid Parties Only",
+            "squad_info": "Squad Info",
+            "filter_by_squad": "Filter by squad",
             "no_reselection_options": "No matching options are available for this slot.",
             "on_application": "Included in the player’s application",
             "outside_application": "Outside the player’s application",
@@ -688,7 +692,11 @@
             "application_match": {
                 "title": "Application Preferences",
                 "matched": "Matched",
-                "not_matched": "Not matched"
+                "not_matched": "Not matched",
+                "squad_waiting": "Waiting for another squad member to be placed.",
+                "squad_partial": "Squad members still in queue",
+                "squad_together": "The whole squad is in one party.",
+                "squad_split": "Squad members are in different parties."
             },
             "marker_tooltips": {
                 "party_lead": "Party Lead",
@@ -854,6 +862,8 @@
                         "details": "Details",
                         "application": "Application",
                         "record": "Record",
+                        "squad": "Squad",
+                        "squad_members": "Squad members",
                         "application_note": "Application note",
                         "retry": "Try again",
                         "kills": "{count} kills",
@@ -940,6 +950,7 @@
         "board": {
             "view_options": "View options",
             "view_hints": {
+                "half_party": "Label seats 5–8 of the first three parties with their acting party.",
                 "progress": "Color slots by each player’s progress.",
                 "dps": "Simplify melee and ranged DPS colors.",
                 "parties": "Label parties D, E and F as 1, 2 and 3.",
@@ -959,6 +970,8 @@
             "party_label": "Party",
             "plain_dps": "Plain DPS",
             "party_label_mode": "ABC/123",
+            "half_party": "Half Party",
+            "acting_party": "Acting {party}",
             "progression": {
                 "toggle": "Alliance progression",
                 "cleared": "Fully cleared",
@@ -1102,6 +1115,13 @@
             "answers_description": "The form will render {count} activity-type question fields here.",
             "notes_title": "Extra Notes",
             "notes_description": "A freeform notes area will live here for any extra context the applicant wants to share.",
+            "squad_label": "Squad (optional)",
+            "squad_description": "Applying with friends? Pick the same squad so the host knows you’d like to play together.",
+            "squad_placeholder": "Choose or create a squad",
+            "squad_search": "Search or type a squad name",
+            "squad_create": "Create “{name}”",
+            "squad_empty": "Type a name to start a squad for this run.",
+            "squad_clear": "Clear squad selection",
             "notes_field": "Notes",
             "notes_placeholder": "Anything else the moderators should know?",
             "remember_defaults_label": "Remember my choices for this activity type",

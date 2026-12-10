@@ -23,6 +23,7 @@ use App\Services\Groups\ActivityApplicationCharacterRefreshService;
 use App\Services\Groups\ActivityApplicationReviewSlotStateService;
 use App\Services\Groups\ActivityApplicationWithdrawalService;
 use App\Services\Groups\ActivityManagementRealtimeService;
+use App\Services\Groups\ApplicationSquads;
 use App\Services\Groups\BozjaHolsterPairService;
 use App\Services\Groups\GroupActivityAuditService;
 use App\Services\Groups\GuestActivityCharacterService;
@@ -64,6 +65,7 @@ class GroupActivityApplicationController extends Controller
         private readonly ActivityApplicationCharacterRefreshService $applicationCharacterRefreshService,
         private readonly ActivityApplicationReviewSlotStateService $applicationReviewSlotStateService,
         private readonly ActivityManagementRealtimeService $activityManagementRealtimeService,
+        private readonly ApplicationSquads $applicationSquads,
         private readonly BozjaHolsterPairService $bozjaHolsterPairService,
         private readonly QuotaService $quotaService,
         private readonly RunAccessService $runAccess,
@@ -345,6 +347,7 @@ class GroupActivityApplicationController extends Controller
                 : $this->resolveGuestApplicantCharacter($validated['applicant'])->id;
 
             $application = $activity->applications()->create([
+                ...$this->applicationSquads->selection($activity, $validated),
                 'user_id' => $user?->id,
                 'guest_account_id' => $guest?->id,
                 'selected_character_id' => $selectedCharacterId,
@@ -489,6 +492,7 @@ class GroupActivityApplicationController extends Controller
             $updatedSlotIds = $this->applicationReviewSlotStateService->markAssignedSlotsForReview($activity, $application);
 
             $application->update([
+                ...$this->applicationSquads->selection($activity, $validated),
                 'selected_character_id' => $validated['selected_character_id'] ?? null,
                 'applicant_lodestone_id' => $validated['applicant']['lodestone_id'],
                 'applicant_character_name' => $validated['applicant']['name'],
@@ -563,6 +567,12 @@ class GroupActivityApplicationController extends Controller
             'queue_updated_application_names' => $updatedApplicationNames,
         ];
 
+        if ($application) {
+            $patch['squad_member_change'] = $application->squad_id
+                ? $this->applicationSquads->rosterMember($application)
+                : ['application_id' => $application->id, 'squad_id' => null];
+        }
+
         if ($updatedSlots !== []) {
             $patch['updated_slots'] = $updatedSlots;
         }
@@ -629,6 +639,7 @@ class GroupActivityApplicationController extends Controller
             $selectedCharacter = $this->resolveGuestApplicantCharacter($validated['applicant']);
 
             $application->update([
+                ...$this->applicationSquads->selection($activity, $validated),
                 'selected_character_id' => $selectedCharacter->id,
                 'applicant_lodestone_id' => $validated['applicant']['lodestone_id'],
                 'applicant_character_name' => $validated['applicant']['name'],
@@ -693,7 +704,7 @@ class GroupActivityApplicationController extends Controller
             abort(404);
         }
 
-        if (! $activity->needs_application) {
+        if (! $activity->needs_application || $activity->isExternal()) {
             abort(404);
         }
 
@@ -728,6 +739,9 @@ class GroupActivityApplicationController extends Controller
         }
 
         $payload = [
+            'squadOptions' => $participationPermissions['can_apply'] || $participationPermissions['can_apply_as_guest']
+                ? $this->applicationSquads->options($activity)
+                : null,
             'applicationSchema' => $this->serializeApplicationSchema($activity->activityTypeVersion, $group->id),
             'rememberedApplicationDefaults' => $this->serializeRememberedApplicationDefaults(
                 userId: $request->user()?->id,
@@ -933,6 +947,7 @@ class GroupActivityApplicationController extends Controller
             'status' => $application->status,
             'is_rostered' => $this->applicationWithdrawalService->applicationIsRostered($application),
             'notes' => $application->notes,
+            'squad' => $application->squad?->name,
             'submitted_at' => $application->submitted_at?->toIso8601String(),
             'review_reason' => $application->localizedReviewReason(),
             'applicant_character' => $application->applicant_lodestone_id ? [
@@ -1082,13 +1097,14 @@ class GroupActivityApplicationController extends Controller
     {
         $this->requestTextInputSanitizer->sanitize(
             $request,
-            ['guest_applicant.name', 'guest_applicant.world', 'guest_applicant.datacenter'],
+            ['guest_applicant.name', 'guest_applicant.world', 'guest_applicant.datacenter', 'squad'],
             ['notes'],
         );
 
         $validated = $request->validate([
             'selected_character_id' => [$userId ? 'sometimes' : 'prohibited', 'nullable', 'integer', 'exists:characters,id'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:'.ActivityApplication::NOTES_MAX_LENGTH],
+            'squad' => [$this->applicationSquads->supported($activity) ? 'sometimes' : 'prohibited', 'nullable', 'string', 'max:64'],
             'answers' => ['sometimes', 'array'],
             'remember_application_defaults' => [$userId ? 'sometimes' : 'prohibited', 'boolean'],
             'guest_applicant' => [$userId ? 'prohibited' : 'required', 'array'],

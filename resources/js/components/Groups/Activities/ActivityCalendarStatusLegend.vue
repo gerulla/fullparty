@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { ActivityStatus, CalendarRunBadge } from '@/Types/ActivityCore';
-import { BOOKMARKED_RUN_META, calendarStatusColor, getActivityStatusMeta, participationBadge } from '@/utils/activityStatusMeta';
+import { BOOKMARKED_RUN_META, FOLLOWING_RUN_META, calendarStatusColor, getActivityStatusMeta, participationBadge } from '@/utils/activityStatusMeta';
 
 const { t } = useI18n();
 const props = defineProps<{ dots?: boolean; personalBadges?: CalendarRunBadge[] }>();
@@ -10,7 +10,7 @@ const activityStatuses: ActivityStatus[] = ['draft', 'scheduled', 'upcoming', 'a
 const primaryBadges = (['pending', 'assigned', 'on_bench'] as const).map(participationBadge);
 const items = computed(() => {
     if (props.personalBadges) {
-        const badges = [...primaryBadges, BOOKMARKED_RUN_META, ...props.personalBadges];
+        const badges = [...primaryBadges, FOLLOWING_RUN_META, BOOKMARKED_RUN_META, ...props.personalBadges];
         return [...new Map(badges.map(badge => [badge.labelKey, badge])).values()];
     }
     return [...activityStatuses.map(status => ({

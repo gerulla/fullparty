@@ -5,6 +5,7 @@ import { translatePhantomJobName } from '@/utils/characterJobTranslations';
 import RosterWallSlotContent from './RosterWallSlotContent.vue';
 import RosterSummarySeat from './RosterSummarySeat.vue';
 import { useRosterWallTone } from '@/composables/useRosterWallComposition';
+import { useRosterSquads } from '@/composables/useRosterSquads';
 import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences';
 import { primaryCompositionHintRole } from '@/utils/activityCompositionHints';
 import type { ContextMenuItem } from "@nuxt/ui";
@@ -78,6 +79,8 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+const squads = useRosterSquads();
+const squadStatus = computed(() => squads?.status(props.slot.id));
 const page = usePage();
 const discordCopyMenuItems = useRosterDiscordCopyMenu();
 const discordSyncMenuItems = useRosterDiscordSyncMenu();
@@ -603,6 +606,7 @@ const seatEvents = {
             :data-target="isDropTarget || undefined"
 			:class="[
 				roleToneClass,
+                squads?.dimmed(slot.id) && 'roster-squad-muted',
                 wallTone ? 'wall-slot rounded-lg p-2.5' : 'min-h-24 px-4 py-4 transition duration-200 ease-out hover:shadow-lg',
 				canDrag ? (wallTone ? 'cursor-grab' : 'cursor-grab hover:scale-[1.02]') : 'cursor-pointer',
 				isCutSource ? 'ring-2 ring-primary/70 ring-offset-2 ring-offset-background' : '',
@@ -662,7 +666,7 @@ const seatEvents = {
 			</div>
 
 			<RosterWallSlotContent v-if="wallTone" :slot="slot" :label="slotLabel" :short-label="compactSlotLabel" :draggable="canDrag"
-                :status="statusBadge" :fields="visibleFieldEntries" :jobs="jobs" :markers="designationMarkers"
+                :status="statusBadge" :squad-status="squadStatus" :fields="visibleFieldEntries" :jobs="jobs" :markers="designationMarkers"
                 :name-class="assignedCharacterNameClass" />
             <div v-else class="flex h-full flex-col gap-3">
 				<div class="flex items-start justify-between gap-3">
@@ -670,7 +674,7 @@ const seatEvents = {
 						<p class="text-xs uppercase tracking-wide text-primary">
 							<span class="roster-slot-card-label-full">{{ slotLabel }}</span>
 							<span class="roster-slot-card-label-compact hidden">{{ compactSlotLabel }}</span>
-							<ActivitySlotApplicationMatches :matches="slot.application_matches" />
+							<ActivitySlotApplicationMatches :matches="slot.application_matches" :squad-status="squadStatus" />
 						</p>
 						<p v-if="!assignedCharacter" class="font-medium text-toned">
 							{{ t('groups.activities.management.roster.empty_slot') }}
@@ -824,4 +828,23 @@ const seatEvents = {
 .wall-slot[data-tentative] { --seat-accent: var(--color-orange-500); background-image: none; }
 .wall-slot:hover { border-color: var(--seat-accent); }
 .wall-slot[data-target] { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
+
+:where(.light) .wall-slot {
+    --seat-ink: color-mix(in srgb, var(--seat-accent) 85%, var(--color-slate-800));
+    --ui-success: var(--color-emerald-800);
+    --ui-error: var(--color-rose-700);
+    --ui-info: var(--color-blue-700);
+    --ui-warning: var(--color-amber-800);
+    --ui-brand: var(--color-brand-700);
+    --ui-border-accented: var(--color-slate-400);
+    background-color: color-mix(in srgb, var(--seat-accent) 8%, white);
+    border-color: color-mix(in srgb, var(--seat-ink) 44%, var(--color-slate-200));
+}
+:where(.light) .wall-slot[data-roster-occupant] {
+    background-color: color-mix(in srgb, var(--seat-accent) 18%, white);
+    border-color: color-mix(in srgb, var(--seat-ink) 54%, var(--color-slate-200));
+}
+:where(.light) .wall-slot:hover {
+    border-color: var(--seat-ink);
+}
 </style>

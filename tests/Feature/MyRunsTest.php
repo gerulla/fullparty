@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('shows hosted, applied, placed and bookmarked runs once in the requested calendar grid', function () {
+it('shows hosted, applied, placed, followed and bookmarked runs once in the requested calendar grid', function () {
     $user = User::factory()->create();
     $character = Character::factory()->for($user)->create();
     $run = fn (array $attributes = []) => Activity::factory()->create([
@@ -26,6 +26,8 @@ it('shows hosted, applied, placed and bookmarked runs once in the requested cale
         'slot_key' => 'calendar-bench', 'slot_kind' => ActivitySlot::SLOT_KIND_BENCH,
     ]);
     $bookmarked = $run(['starts_at' => '2026-10-31 23:30:00']);
+    $followed = $run(['external_signup_url' => 'https://example.com/signup']);
+    $followed->followers()->attach($user);
     $lastSunday = $run(['starts_at' => '2027-01-17 18:00:00']);
     $later = $run(['starts_at' => '2027-01-19 00:00:00']);
     $user->savedActivities()->attach([$bookmarked->id, $applied->id, $hosted->id, $bench->id, $lastSunday->id, $later->id]);
@@ -37,11 +39,15 @@ it('shows hosted, applied, placed and bookmarked runs once in the requested cale
 
     $rows = $this->actingAs($user)->getJson(route('account.runs.index', ['start' => '2026-11-01']))
         ->assertOk()->assertJsonPath('range_start', '2026-10-26')->json('activities');
-    expect(collect($rows)->pluck('id')->all())->toBe([$bookmarked->id, $hosted->id, $applied->id, $bench->id]);
+    expect(collect($rows)->pluck('id')->all())->toBe([$bookmarked->id, $hosted->id, $applied->id, $bench->id, $followed->id]);
     $byRun = collect($rows)->keyBy('id');
     expect($byRun[$bookmarked->id]['is_saved'])->toBeTrue()
         ->and(collect($rows)->where('is_bookmark_only', true)->pluck('id')->all())->toBe([$bookmarked->id])
         ->and($byRun[$applied->id]['participation_status'])->toBe('pending')
+        ->and($byRun[$followed->id]['is_following'])->toBeTrue()
+        ->and($byRun[$followed->id]['is_external'])->toBeTrue()
+        ->and($byRun[$followed->id]['is_saved'])->toBeFalse()
+        ->and($byRun[$followed->id]['participation_status'])->toBeNull()
         ->and($byRun[$bench->id]['participation_status'])->toBe('on_bench');
 
     $this->getJson(route('account.runs.index', ['start' => '2026-12-21']))->assertOk()

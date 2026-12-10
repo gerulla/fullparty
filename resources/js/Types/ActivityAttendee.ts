@@ -6,6 +6,7 @@ import type { ActivityProgressionMilestoneRecord } from "@/Types/ActivityProgres
 import type { RunParticipationPermissions } from "@/Types/RunAccess"
 import type { RunApplicationStatus } from "@/Types/RunParticipation"
 import type { VisibleJoiningInstructions } from "@/Types/RunJoiningInstructions"
+import type { ApprovedSignupRule } from "@/Types/ApprovedApplicationSites"
 
 export type PublicGroupSummary = {
 	id: number
@@ -44,7 +45,17 @@ export type AttendeeOrganizerCharacter = {
 
 export type PostRunJoinSuggestion = { join_url: string; presented_url: string; dismiss_url: string }
 
+export type ExternalRoster = { image_url: string | null; url: string | null; message: string | null }
+
+export type RunOverviewParty = { key: string; label: string; slots: ActivitySlot[] }
+
 export type AttendeeActivity = {
+    external_signup_url?: string | null
+    approved_signup_rules?: ApprovedSignupRule[]
+    approved_roster_rules?: ApprovedSignupRule[]
+    external_roster?: ExternalRoster | null
+    is_following?: boolean
+    can_follow?: boolean
     joining_instructions?: VisibleJoiningInstructions
     join_suggestion?: PostRunJoinSuggestion
     verification_status?: RunVerificationStatus | null

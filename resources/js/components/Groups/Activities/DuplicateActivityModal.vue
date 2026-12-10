@@ -11,6 +11,7 @@ import type { DuplicateActivityPayload } from "@/Types/ActivityManagement";
 const props = defineProps<{
 	open: boolean
 	sourceTitle: string
+    external?: boolean
 	sourceStartsAt: string | null
 	mainAssignmentCount: number
 	benchAssignmentCount: number
@@ -208,7 +209,7 @@ const submit = () => {
 					</div>
 
 					<div
-						v-for="option in assignmentOptions"
+						v-for="option in external ? [] : assignmentOptions"
 						:key="option.key"
 						class="py-4"
 					>
@@ -227,7 +228,7 @@ const submit = () => {
 					variant="subtle"
 					icon="i-lucide-copy-check"
 					:title="selectedAssignments ? t('groups.activities.management.duplicate.roster_summary', { count: selectedAssignments }) : t('groups.activities.management.duplicate.empty_roster')"
-					:description="t('groups.activities.management.duplicate.reset_notice')"
+					:description="t(external ? 'external_runs.duplicate' : 'groups.activities.management.duplicate.reset_notice')"
 				/>
 			</form>
 		</template>

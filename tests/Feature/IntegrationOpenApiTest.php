@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateGroupIntegration;
 use Illuminate\Support\Facades\Route;
 
 it('documents every integration endpoint with its real scope and parameters', function () {
@@ -58,7 +59,24 @@ it('documents every integration endpoint with its real scope and parameters', fu
 
 it('serves the public specification on the API subdomain and prevents website fallthrough', function () {
     $host = config('integration_api.docs_host');
-    $this->getJson('http://'.$host.'/openapi.json')->assertOk()->assertJsonPath('openapi', '3.1.0')->assertJsonPath('servers.0.url', 'http://'.$host);
-    $this->get('http://'.$host.'/')->assertOk()->assertSee('api-reference')->assertSee('FullParty');
+    $document = $this->getJson('http://'.$host.'/openapi.json')->assertOk()
+        ->assertJsonPath('openapi', '3.1.0')->assertJsonPath('servers.0.url', 'http://'.$host)
+        ->assertJsonPath('info.title', 'FullParty Group API')->assertJsonMissingPath('webhooks')->json();
+    $actual = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn ($route) => str_starts_with($route->uri(), 'api/group/v1/'))
+        ->flatMap(function ($route) {
+            $prefix = AuthenticateGroupIntegration::class.':';
+            $middleware = collect($route->middleware())->first(fn ($value) => str_starts_with($value, $prefix));
+            expect($middleware)->not->toBeNull();
+
+            return collect(array_diff($route->methods(), ['HEAD']))->mapWithKeys(fn ($method) => [
+                strtolower($method).' /'.$route->uri() => substr($middleware, strlen($prefix)),
+            ]);
+        })->sortKeys()->all();
+    $documented = collect($document['paths'])->flatMap(fn ($methods, $path) => collect($methods)
+        ->mapWithKeys(fn ($operation, $method) => [$method.' '.$path => $operation['x-required-scope']]))->sortKeys()->all();
+    expect($documented)->not->toBeEmpty()->toBe($actual);
+    expect(array_keys($document['components']['securitySchemes']))->toBe(['GroupKey']);
+    $this->get('http://'.$host.'/')->assertOk()->assertSee('api-reference')->assertSee('/openapi.json');
     $this->get('http://'.$host.'/en/settings')->assertNotFound();
 });

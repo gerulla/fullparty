@@ -59,7 +59,7 @@ class RunNotificationService
 
         $this->sendRunNotification(
             activity: $activity,
-            recipients: $recipients,
+            recipients: $activity->isExternal() ? $activity->followers()->get() : $recipients,
             type: 'runs.cancelled',
             titleKey: 'notifications.runs.cancelled.title',
             bodyKey: filled($reason)
@@ -73,11 +73,23 @@ class RunNotificationService
         $this->sendDiscordGuildRunCancelled($activity, $placedApplications, $reason);
     }
 
+    public function notifyExternalRoster(Activity $activity, User $actor, bool $published): void
+    {
+        $this->sendRunNotification(
+            activity: $activity,
+            recipients: $activity->followers()->get(),
+            type: 'runs.external_roster',
+            titleKey: $published ? 'notifications.runs.external_roster.published' : 'notifications.runs.external_roster.updated',
+            bodyKey: 'notifications.runs.external_roster.body',
+            actor: $actor,
+        );
+    }
+
     public function notifyCompleted(Activity $activity, mixed $actor): void
     {
         $this->sendRunNotification(
             activity: $activity,
-            recipients: $this->placedRunRecipients($activity),
+            recipients: $activity->isExternal() ? $activity->followers()->get() : $this->placedRunRecipients($activity),
             type: 'runs.completed',
             titleKey: 'notifications.runs.completed.title',
             bodyKey: 'notifications.runs.completed.body',
@@ -181,7 +193,7 @@ class RunNotificationService
     {
         $type = 'runs.'.$stage;
         $instructions = $activity->joining_instructions;
-        $recipients = $this->placedRunRecipients($activity);
+        $recipients = $activity->isExternal() ? $activity->followers()->get() : $this->placedRunRecipients($activity);
         // An older approved application can receive reminders without having an occupied slot.
         // Keep private joining details out of its shared inbox/email/Discord event.
         $placedIds = $activity->slots->pluck('assignedCharacter.user_id')->filter()->flip();
@@ -210,10 +222,11 @@ class RunNotificationService
         array $payload = [],
     ): NotificationEvent {
         $activity->loadMissing('group');
+        $topic = NotificationTopic::forType($type, NotificationCategory::RUNS_AND_REMINDERS);
 
         return $this->notificationService->createEvent(
             type: $type,
-            category: NotificationCategory::RUNS_AND_REMINDERS,
+            category: NotificationTopic::categoryForTopic($topic),
             titleKey: $titleKey,
             bodyKey: $bodyKey,
             messageParams: array_merge([
@@ -232,7 +245,7 @@ class RunNotificationService
                 'status' => $activity->status,
                 'starts_at' => $activity->starts_at?->toIso8601String(),
             ], $payload),
-            topic: NotificationTopic::forType($type, NotificationCategory::RUNS_AND_REMINDERS),
+            topic: $topic,
             groupId: $activity->group?->id,
         )->setRelation('subject', $activity);
     }

@@ -162,6 +162,10 @@ class Activity extends Model
         'target_prog_point_key',
         'is_public',
         'needs_application',
+        'external_signup_url',
+        'external_roster_url',
+        'external_roster_message',
+        'external_roster_image_path',
         'allow_guest_applications',
         'secret_key',
         'settings',
@@ -176,7 +180,7 @@ class Activity extends Model
         'progress_recorded_at',
     ];
 
-    protected $hidden = ['joining_instructions'];
+    protected $hidden = ['joining_instructions', 'external_roster_image_path'];
 
     protected $casts = [
         'joining_instructions' => 'array',
@@ -272,6 +276,11 @@ class Activity extends Model
         return $this->hasMany(ActivityApplication::class);
     }
 
+    public function squads(): HasMany
+    {
+        return $this->hasMany(ActivitySquad::class);
+    }
+
     /** Prefer the current application over earlier withdrawals, even after the run closes. */
     public function latestApplicationForUser(int $userId): ?ActivityApplication
     {
@@ -302,6 +311,16 @@ class Activity extends Model
         return $this->hasMany(ActivitySlotAssignment::class)->latest('assigned_at');
     }
 
+    public function isExternal(): bool
+    {
+        return $this->external_signup_url !== null;
+    }
+
+    public function followers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'activity_followers');
+    }
+
     public function savedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'activity_saves')
@@ -325,7 +344,7 @@ class Activity extends Model
 
     public function acceptsApplications(): bool
     {
-        if (! self::isAcceptingApplicationsStatus($this->status)) {
+        if ($this->isExternal() || ! self::isAcceptingApplicationsStatus($this->status)) {
             return false;
         }
 

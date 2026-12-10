@@ -9,6 +9,7 @@ use App\Models\ActivitySlotAssignment;
 use App\Models\ActivitySlotFieldValue;
 use App\Models\Character;
 use App\Services\Notifications\AssignmentNotificationService;
+use App\Support\Activities\SlotOptionValue;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -749,7 +750,7 @@ class ActivitySlotAssignmentService
                 $option = $options->get($key);
                 $meta = $option['meta'] ?? [];
 
-                return $this->resolveSingleStoredValue($definition, $option, $key) + [
+                return SlotOptionValue::from($definition['source'] ?? null, $option) + [
                     'icon_url' => ($meta['transparent_icon_url'] ?? null) ?: ($meta['icon_url'] ?? $meta['sprite_url'] ?? null),
                 ];
             }, $keys);
@@ -999,54 +1000,13 @@ class ActivitySlotAssignmentService
 
         if (is_array($selection)) {
             return collect($selection)
-                ->map(fn (string $value) => $this->resolveSingleStoredValue($definition, $optionMap->get($value), $value))
+                ->map(fn (string $value) => SlotOptionValue::from($definition['source'] ?? null, $optionMap->get($value)))
                 ->filter()
                 ->values()
                 ->all();
         }
 
-        return $this->resolveSingleStoredValue($definition, $optionMap->get($selection), $selection);
-    }
-
-    /**
-     * @param  array<string, mixed>  $definition
-     * @param  array<string, mixed>|null  $option
-     * @return array<string, mixed>|null
-     */
-    private function resolveSingleStoredValue(array $definition, ?array $option, string $selection): ?array
-    {
-        if (! $option) {
-            return null;
-        }
-
-        $source = $definition['source'] ?? null;
-        $label = $option['label'] ?? null;
-        $meta = is_array($option['meta'] ?? null) ? $option['meta'] : [];
-
-        return match ($source) {
-            'character_classes' => [
-                'id' => (int) $selection,
-                'name' => is_array($label) ? ($label['en'] ?? reset($label) ?: '') : (string) $label,
-                'role' => $meta['role'] ?? null,
-                'shorthand' => $meta['shorthand'] ?? null,
-            ],
-            'phantom_jobs' => [
-                'id' => (int) $selection,
-                'name' => is_array($label) ? ($label['en'] ?? reset($label) ?: '') : (string) $label,
-            ],
-            'raid_positions' => [
-                'key' => $selection,
-                'label' => $label,
-            ],
-            'static_options' => [
-                'key' => $selection,
-                'label' => $label,
-            ],
-            default => [
-                'key' => $selection,
-                'label' => $label,
-            ],
-        };
+        return SlotOptionValue::from($definition['source'] ?? null, $optionMap->get($selection));
     }
 
     /**

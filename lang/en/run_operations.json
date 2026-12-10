@@ -1,4 +1,17 @@
 {
+    "non_members": {
+        "action": "View non-members",
+        "title": "Non-members on the roster",
+        "description": "See which rostered players are outside your FullParty group and who has linked Discord.",
+        "all_count": "All ({count})",
+        "without_count": "Without Discord ({count})",
+        "linked": "Discord linked",
+        "unlinked": "Discord unlinked",
+        "empty": "There are no non-members on this roster.",
+        "all_linked": "Everyone on this list has linked Discord.",
+        "fill_in": "Fill-in",
+        "bench": "Bench"
+    },
     "use_legacy_editor": "Use legacy editor",
     "preview_post_run": "Preview post-run actions",
     "preview_recurring": "Preview recurring options",

@@ -20,8 +20,8 @@ final class ApiDocumentationController extends Controller
 
     public function specification(Request $request): JsonResponse
     {
-        $document = json_decode(file_get_contents(resource_path('openapi/fullparty.json')), true, flags: JSON_THROW_ON_ERROR);
-        $document['servers'] = [['url' => $request->getSchemeAndHttpHost(), 'description' => 'FullParty']];
+        $document = json_decode(file_get_contents(resource_path('openapi/group.json')), true, flags: JSON_THROW_ON_ERROR);
+        $document['servers'] = [['url' => $request->getSchemeAndHttpHost(), 'description' => 'FullParty Group API']];
 
         return response()->json($document, 200, ['Cache-Control' => 'public, max-age=300'], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
     }

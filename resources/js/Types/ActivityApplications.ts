@@ -71,6 +71,7 @@ export type ActivityApplicationRecord = {
 	selected_character_id: number | null
 	status: string
 	is_rostered: boolean
+	squad: string | null
 	notes: string | null
 	submitted_at: string | null
 	review_reason?: string | null
@@ -85,6 +86,7 @@ export type RememberedApplicationDefaults = {
 }
 
 export type RunApplicationFormData = {
+	squadOptions: string[] | null
 	application: ActivityApplicationRecord | null
 	applicationSchema: ApplicationQuestion[]
 	rememberedApplicationDefaults: RememberedApplicationDefaults | null

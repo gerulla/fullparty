@@ -137,7 +137,7 @@ final class LandingPageDataService
             return null;
         }
 
-        if (! $activity->allow_guest_applications && ! $user) {
+        if (! $user && ! $activity->allow_guest_applications && ! $activity->isExternal()) {
             return route('login', [
                 'locale' => app()->getLocale(),
             ]);

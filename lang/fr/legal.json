@@ -60,6 +60,13 @@
         ]
       },
       {
+        "title": "Outils exploités par vos groupes",
+        "paragraphs": [
+          "Le propriétaire d’un groupe peut autoriser ses outils à lire les informations du groupe, les sorties et les horaires, les noms, rangs et dates d’adhésion des membres, ainsi que les noms, mondes, identifiants Lodestone et statuts de vérification des personnages liés. Les outils autorisés à lire les candidatures peuvent consulter les réponses et affectations, y compris celles de personnes extérieures ayant postulé à une sortie du groupe. Les notes des candidats, les notes de modération et les données privées du compte sont exclues. Ce partage repose sur notre intérêt légitime à coordonner les sorties (article 6, paragraphe 1, point f du RGPD). Vous pouvez vous y opposer ou exercer vos droits en écrivant à {contact}.",
+          "Le partage de votre identifiant, de votre nom d’utilisateur et de votre éventuel nom d’affichage Discord avec un outil identifié à des fins de rapprochement de comptes requiert votre consentement distinct (article 6, paragraphe 1, point a du RGPD). Vous pouvez refuser ou retirer votre accord dans les paramètres du groupe sans quitter celui-ci. Le retrait met fin aux transmissions futures. L’exploitant peut conserver des exportations antérieures. Nous enregistrons votre choix, sa date et la version du texte présenté."
+        ]
+      },
+      {
         "title": "Prestataires et contenus externes",
         "bullets": [
           "Hetzner héberge le site officiel, la base de données, les fichiers stockés, le bot Discord et les services associés.",

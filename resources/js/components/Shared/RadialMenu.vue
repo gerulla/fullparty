@@ -141,7 +141,7 @@ onBeforeUnmount(restoreFocus)
             <div v-if="menu?.items.length" :key="opening" ref="layer" role="menu" :aria-label="menu.label" tabindex="-1"
                 :aria-busy="menu.loading || undefined"
                 :aria-activedescendant="highlighted ? id + '-' + active : undefined"
-                class="fixed inset-0 z-[100] select-none outline-none"
+                class="radial-menu fixed inset-0 z-[100] select-none outline-none"
                 @mousemove.self="active = sector($event)" @click.self="pick(sector($event))" @contextmenu.prevent="cancelIfOpen" @keydown="keydown">
                 <div class="radial-center" :style="{ left: cx + 'px', top: cy + 'px' }">
                     <span v-if="!highlighted" aria-hidden="true" class="radial-caption radial-stage">{{ menu.label }}</span>
@@ -190,12 +190,25 @@ onBeforeUnmount(restoreFocus)
 </template>
 
 <style scoped>
+.radial-menu {
+    --radial-surface: var(--ui-bg-elevated);
+    --radial-shadow: 0 1px 5px #0008, 0 5px 12px #0006, 0 10px 24px #0005;
+    --radial-active-shadow: 0 2px 8px #0009, 0 8px 18px #0007, 0 12px 30px #0006;
+    --radial-detail-shadow: 0 2px 4px #0007, 0 4px 10px #0005;
+}
+:where(.light) .radial-menu {
+    --radial-surface: white;
+    --radial-role-weight: 64%;
+    --radial-shadow: 0 2px 5px #1e293b30, 0 6px 16px #1e293b25;
+    --radial-active-shadow: 0 3px 7px #1e293b38, 0 8px 20px #1e293b30;
+    --radial-detail-shadow: 0 1px 3px #1e293b30, 0 3px 9px #1e293b20;
+}
 .radial-spoke, .radial-center {
     position: absolute;
     translate: -50% -50%;
 }
 .radial-spoke {
-    --accent: color-mix(in oklab, var(--item-color, var(--ui-border-accented)) 83%, var(--ui-text-highlighted));
+    --accent: color-mix(in oklab, var(--item-color, var(--ui-border-accented)) var(--radial-role-weight, 83%), var(--ui-text-highlighted));
     width: max-content;
     min-width: 3rem;
     max-width: 7rem;
@@ -210,8 +223,8 @@ onBeforeUnmount(restoreFocus)
     padding: .3rem .5rem;
     border: 2px solid var(--accent);
     border-radius: .75rem;
-    background: color-mix(in oklab, var(--accent) 11%, var(--ui-bg-elevated));
-    box-shadow: 0 1px 5px #0008, 0 5px 12px #0006, 0 10px 24px #0005;
+    background: color-mix(in oklab, var(--accent) 11%, var(--radial-surface));
+    box-shadow: var(--radial-shadow);
     color: var(--ui-text-highlighted);
     font-size: 1.1rem;
     font-weight: 750;
@@ -223,8 +236,8 @@ onBeforeUnmount(restoreFocus)
     scale: 1.08;
     outline: 2px solid var(--accent);
     outline-offset: 3px;
-    box-shadow: 0 2px 8px #0009, 0 8px 18px #0007, 0 12px 30px #0006;
-    background: color-mix(in oklab, var(--accent) 24%, var(--ui-bg-elevated));
+    box-shadow: var(--radial-active-shadow);
+    background: color-mix(in oklab, var(--accent) 24%, var(--radial-surface));
 }
 .radial-button:active { scale: .94; }
 .radial-button.is-icon { width: 3rem; padding: 0; }
@@ -244,9 +257,9 @@ onBeforeUnmount(restoreFocus)
     font-variant-numeric: tabular-nums;
     padding: .125rem .375rem;
     color: var(--ui-text-highlighted);
-    background: var(--ui-bg-elevated);
+    background: var(--radial-surface);
     border-radius: .375rem;
-    box-shadow: 0 2px 4px #0007, 0 4px 10px #0005;
+    box-shadow: var(--radial-detail-shadow);
 }
 .radial-match {
     position: absolute;
@@ -263,6 +276,7 @@ onBeforeUnmount(restoreFocus)
     pointer-events: none;
 }
 .radial-heart { width: .875rem; height: .875rem; color: var(--color-red-500); filter: drop-shadow(0 1px 2px #0007); }
+:where(.light) .radial-heart { color: var(--color-rose-700); filter: none; }
 .radial-check {
     position: absolute;
     top: -5px;
@@ -284,7 +298,7 @@ onBeforeUnmount(restoreFocus)
     height: 1.75rem;
     place-items: center;
     border-radius: 50%;
-    background: var(--ui-bg-elevated);
+    background: var(--radial-surface);
     color: var(--ui-text-muted);
     box-shadow: 0 2px 8px #0003;
     cursor: pointer;
@@ -302,7 +316,7 @@ onBeforeUnmount(restoreFocus)
     max-width: 7rem;
     padding: .35rem .65rem;
     border-radius: .65rem;
-    background: var(--ui-bg-elevated);
+    background: var(--radial-surface);
     box-shadow: 0 2px 10px #0003;
     color: var(--ui-text-highlighted);
     font-size: .75rem;
@@ -314,6 +328,12 @@ onBeforeUnmount(restoreFocus)
 .radial-caption strong { display: block; margin-bottom: .15rem; font-size: 1.15rem; }
 .radial-stage { top: -.35rem; translate: -50% -100%; }
 .radial-pages { top: calc(100% + 1.25rem); display: flex; gap: .3rem; }
+:where(.light) .radial-pages :deep(button) {
+    background-color: var(--radial-surface);
+    color: var(--ui-text-toned);
+    box-shadow: var(--radial-detail-shadow);
+}
+:where(.light) .radial-pages :deep(button:hover) { background-color: var(--color-brand-100); }
 
 .radial-enter-active .radial-spoke { transition: transform 190ms cubic-bezier(.16, 1, .3, 1), opacity 135ms ease-out; }
 .radial-leave-active .radial-spoke { transition: transform 165ms cubic-bezier(.42, 0, .7, .35), opacity 165ms ease-in; }

@@ -50,7 +50,7 @@ class ActivityDisplayName
         return __('ui.activity_number', ['number' => $activity->id]);
     }
 
-    private static function localizedLabel(mixed $label): ?string
+    public static function localizedLabel(mixed $label): ?string
     {
         if (is_string($label) && filled($label)) {
             return $label;

@@ -56,7 +56,7 @@ final class RunAccessService
 
     public function canParticipate(Group $group, Activity $activity, ?int $userId): bool
     {
-        return $this->canView($group, $activity, $userId)
+        return ! $activity->isExternal() && $this->canView($group, $activity, $userId)
             && ($userId !== null || $activity->allow_guest_applications);
     }
 
@@ -75,6 +75,9 @@ final class RunAccessService
     /** Whether a signed-in viewer of this run has an application or can still join. */
     public static function hasDiscoveryAction(Activity $activity, bool $hasApplication, bool $hasOpenMainSlot, bool $hasOwnMainSlot): bool
     {
+        if ($activity->isExternal()) {
+            return ! $activity->isArchived();
+        }
         if ($hasApplication || ! $hasOpenMainSlot) {
             return $hasApplication;
         }
@@ -117,7 +120,7 @@ final class RunAccessService
 
             return [
                 'is_public' => $public,
-                'allow_guest_applications' => $public && ($fields['allow_guest_applications'] ?? $activity->allow_guest_applications),
+                'allow_guest_applications' => ! $activity->isExternal() && $public && ($fields['allow_guest_applications'] ?? $activity->allow_guest_applications),
             ];
         }
 

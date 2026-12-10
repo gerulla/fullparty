@@ -11,6 +11,7 @@ use App\Models\GroupMembership;
 use App\Models\GroupMembershipApplication;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Groups\ExternalRunRoster;
 use App\Services\Groups\FeaturedGroupService;
 use App\Services\Groups\GeneratedGroupImageService;
 use App\Services\Groups\GroupExtraTagPolicy;
@@ -271,7 +272,7 @@ class GroupController extends Controller
         return redirect()->route('groups.dashboard', $group)->with('success', 'group_created');
     }
 
-    public function destroy(Group $group): RedirectResponse
+    public function destroy(Group $group, ExternalRunRoster $externalRosters): RedirectResponse
     {
         if (! $group->isOwnedBy(auth()->id())) {
             abort(403);
@@ -285,7 +286,9 @@ class GroupController extends Controller
 
         $this->managedImageStorage->deleteManagedImage($group->profile_picture_url, self::IMAGE_DIRECTORY);
         $this->managedImageStorage->deleteManagedImage($group->banner_image_url, self::IMAGE_DIRECTORY);
+        $rosterImages = $group->activities()->whereNotNull('external_roster_image_path')->pluck('external_roster_image_path')->all();
         $group->delete();
+        $externalRosters->removeImages($rosterImages);
 
         $this->auditLogger->log(
             action: 'group.deleted',

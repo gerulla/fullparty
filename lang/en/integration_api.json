@@ -1,7 +1,7 @@
 {
     "docs": {
-        "title": "API Reference",
-        "description": "FullParty integration API reference, member actions and Discord webhooks.",
+        "title": "Group API",
+        "description": "Build an integration for your FullParty group. Try a mock run, configure read permissions and explore the group, run, member and application endpoints.",
         "navigation": "Documentation navigation",
         "download": "OpenAPI specification",
         "website": "Back to FullParty",

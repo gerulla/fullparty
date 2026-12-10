@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
+import ExternalRunActions from './ExternalRunActions.vue'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
 import type { ActivityOverviewPermissions, AttendeeActivity, PublicGroupSummary, RunOverviewViewerParticipation } from '@/Types/ActivityAttendee'
@@ -150,7 +151,7 @@ const badge = computed(() => {
             </div>
 
             <div class="mt-3 space-y-3">
-                <p v-if="showApplicationCount" class="flex items-center gap-3 text-sm font-semibold text-highlighted">
+                <p v-if="showApplicationCount && !activity.external_signup_url" class="flex items-center gap-3 text-sm font-semibold text-highlighted">
                     <UIcon name="i-lucide-users-round" class="size-5 shrink-0 text-muted" />
                     {{ t('groups.activities.overview.participation.pending_count', activity.pending_application_count) }}
                 </p>
@@ -175,7 +176,8 @@ const badge = computed(() => {
         </div>
 
         <div class="min-w-0">
-            <div v-if="hasParticipation" class="participation-details mt-4 space-y-3 border-t border-default/50 pt-4">
+            <ExternalRunActions v-if="activity.external_signup_url" :activity="activity" :group-slug="group.slug" />
+            <div v-else-if="hasParticipation" class="participation-details mt-4 space-y-3 border-t border-default/50 pt-4">
                 <h2 class="font-semibold text-highlighted">
                     {{ t(placement ? 'groups.activities.overview.participation.your_slot' : 'groups.activities.overview.participation.your_application') }}
                 </h2>
@@ -204,7 +206,7 @@ const badge = computed(() => {
                 :title="t('groups.activities.overview.self_signup.alerts.no_characters_title')"
                 :description="t('groups.activities.overview.self_signup.alerts.no_characters_description')" />
 
-            <div v-if="showViewApplication || canApply || loginRequired || chooseSlot" class="mt-4 grid gap-2">
+            <div v-if="!activity.external_signup_url && (showViewApplication || canApply || loginRequired || chooseSlot)" class="mt-4 grid gap-2">
                 <RunApplicationSlideover v-if="showApplicationForm || showViewApplication" :group-slug="group.slug" :activity-id="activity.id"
                     :secret-key="secretKey" :view-url="showApplicationForm ? null : application?.view_url"
                     :guest-access-token="application?.guest_access_token"
@@ -215,7 +217,8 @@ const badge = computed(() => {
                     @click="emit('show-roster')" />
             </div>
         </div>
-        <footer class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 empty:hidden [&_:is(a,button)]:rounded-lg">
+        <footer class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 empty:hidden [&_:is(a,button)]:rounded-lg"
+            :class="{ 'border-t border-default/60 pt-3': activity.external_signup_url }">
             <AddToCalendarMenu :title="title" :group-name="group.name" :starts-at="activity.starts_at" :duration-hours="activity.duration_hours"
                 :status="activity.status" :overview-url="links.overview" :ics-url="links.calendar" :enabled="group.features.calendar_sync_enabled"
                 :progress-point="progressPoint" :notes="activity.notes" size="sm" variant="ghost" />

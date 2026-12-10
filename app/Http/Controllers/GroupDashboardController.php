@@ -415,7 +415,7 @@ class GroupDashboardController extends Controller
     {
         $canViewOverview = $this->runAccess->canView($group, $activity, auth()->id());
         $hasExistingApplication = auth()->check() && (bool) $activity->has_existing_application;
-        $viewLink = $canManageActivities
+        $viewLink = $canManageActivities && ! $activity->isExternal()
             ? route('groups.dashboard.activities.show', [
                 'group' => $group,
                 'activity' => $activity,
@@ -447,6 +447,7 @@ class GroupDashboardController extends Controller
             'is_public' => $activity->is_public,
             'beginner_friendly' => (bool) $activity->beginner_friendly,
             'is_recurring' => $activity->activity_series_id !== null,
+            'is_external' => $activity->isExternal(),
             'secret_key' => null,
             'can_view_overview' => $canViewOverview,
             'has_existing_application' => $hasExistingApplication,

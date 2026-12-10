@@ -156,6 +156,11 @@
         }
     },
     "runs": {
+        "external_roster": {
+            "published": "Composition publiée",
+            "updated": "Composition mise à jour",
+            "body": "Consultez la composition publiée pour {activity} dans {group}."
+        },
         "joining": {
             "at_start": "Rendez-vous au début du run",
             "early": "Rendez-vous {count} min avant le début",

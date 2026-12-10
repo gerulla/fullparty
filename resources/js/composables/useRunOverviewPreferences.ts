@@ -30,6 +30,7 @@ function useBooleanPreferenceCookie(name: string) {
 export const useRunOverviewPreferences = createSharedComposable(() => {
     return {
         plainDpsEnabled: useBooleanPreferenceCookie('fullparty_overview_plain_dps'),
+        halfPartyEnabled: useBooleanPreferenceCookie('fullparty_overview_half_party'),
         numberedSecondaryPartiesEnabled: useBooleanPreferenceCookie('fullparty_overview_numbered_parties'),
         allianceProgressEnabled: useBooleanPreferenceCookie('fullparty_overview_alliance_progress'),
     };

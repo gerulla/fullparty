@@ -16,6 +16,7 @@ export function groupRunCard(
         is_public: activity.is_public,
         beginner_friendly: activity.beginner_friendly,
         is_recurring: activity.is_recurring,
+        is_external: activity.is_external,
         is_saved: activity.is_saved,
         can_bookmark: activity.can_bookmark,
         participation_status: activity.participation_status ?? null,

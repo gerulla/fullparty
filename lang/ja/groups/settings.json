@@ -8,6 +8,8 @@
             "integrations": "外部サービス連携"
         },
         "categories": {
+            "api": "グループAPI",
+            "sharing": "データ共有設定",
             "general": "グループ情報",
             "invites": "招待",
             "features": "機能",
@@ -19,6 +21,8 @@
             "discord": "Discord"
         },
         "descriptions": {
+            "api": "グループの連携とAPIキーを管理します。",
+            "sharing": "Discord情報を共有するツールを選択します。",
             "general": "グループ情報と参加条件を変更します。",
             "invites": "招待リンクの作成と制限の設定。",
             "features": "グループで使える機能を選択します。",

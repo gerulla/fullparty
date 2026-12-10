@@ -2,6 +2,7 @@
 import type { SlotDesignation } from "@/Types/ActivityRoster";
 import axios from "axios";
 import { computed, ref } from "vue";
+import { availablePartyKeys } from '@/utils/rosterApplicationChoices';
 import { route } from "ziggy-js";
 import { useToast } from "@nuxt/ui/composables";
 import { useI18n } from "vue-i18n";
@@ -20,6 +21,8 @@ import type { ActivityCompositionClassOption, ActivitySlot, ActivitySlotComposit
 const props = defineProps<{
 	view: 'party' | 'role' | 'list'
 	allianceWall?: boolean
+    previewParties?: boolean
+    hoveredPartySlotId?: number | null
 	stackedParties?: boolean
 	desktop?: boolean
 	forkedTower?: boolean
@@ -67,7 +70,13 @@ const { t } = useI18n();
 const toast = useToast();
 provideRosterDiscordCopy(() => props.groupSlug, () => props.activityId, () => props.slots);
 provideRosterDiscordSync(() => props.groupSlug, () => props.activityId, () => props.discordSyncAvailableFrom, () => Boolean(props.isSwapPending || props.isFillInPending));
-const draggedSlotId = ref<number | null>(null);
+const draggedSlotId = defineModel<number | null>('draggedSlotId', { default: null });
+const previewPartyKeys = computed(() => {
+    if (!props.previewParties) return;
+    const slotId = draggedSlotId.value ?? props.hoveredPartySlotId;
+    if (slotId == null) return;
+    return availablePartyKeys(props.slots.find(slot => slot.id === slotId));
+});
 const dropTargetSlotId = ref<number | null>(null);
 const isCompositionHintPending = ref(false);
 const compositionHintModalOpen = ref(false);
@@ -112,6 +121,7 @@ const currentViewProps = computed(() => (
 		? {
 			allianceWall: props.allianceWall,
 			stackedParties: props.stackedParties,
+			previewPartyKeys: previewPartyKeys.value,
 			groupSlug: props.groupSlug,
 			activityId: props.activityId,
 		}
@@ -266,6 +276,8 @@ const seatEvents = {
 		</h2>
 
 		<RosterJobSummary v-if="stackedParties" :slots="slots" :numbered="numberedSecondaryParties" :desktop="!!desktop"
+            :preview-party-keys="previewPartyKeys"
+            @drag-start="handleDragStart" @drag-end="handleDragEnd"
 			:forked-tower="!!forkedTower" :selected-party="selectedParty ?? null" :locked="!canReturnToQueue || !!seatState.isSwapPending"
 			@edit="seatEvents.clickSlot" @assign="seatEvents.dropApplication" @swap="(move, event) => emit('swapSlots', move, event)" @jump="emit('jump', $event)">
 			<template #desktop-seat="{ slot, party }">

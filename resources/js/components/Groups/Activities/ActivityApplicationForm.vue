@@ -7,6 +7,7 @@ import { route } from "ziggy-js";
 import { useI18n } from "vue-i18n";
 import { useToast } from "@nuxt/ui/composables";
 import GuestCharacterSearch from "./GuestCharacterSearch.vue";
+import ApplicationSquadPicker from "./ApplicationSquadPicker.vue";
 import CharacterPickerRow from "@/components/Characters/CharacterPickerRow.vue";
 import ApplicationQuestionField from "@/components/Groups/Activities/ApplicationQuestionField.vue";
 import { activityTextLimits } from "@/utils/activityTextLimits";
@@ -19,6 +20,7 @@ const props = defineProps<{
 	guestAccessToken?: string
 	characters: ActivityApplicationCharacterOption[]
 	questions: ApplicationQuestion[]
+	squadOptions: string[] | null
 	application: ActivityApplicationRecord | null
 	rememberedApplicationDefaults: RememberedApplicationDefaults | null
 	acceptsApplications: boolean
@@ -52,6 +54,7 @@ const form = useForm({
 		?? props.characters[0]?.id
 		?? null,
 	notes: props.application?.notes ?? rememberedDefaults.value?.notes ?? '',
+	squad: props.application?.squad ?? null,
 	answers: Object.fromEntries(props.questions.map((question) => [
 		question.key,
 		props.application?.answers?.[question.key]
@@ -150,6 +153,7 @@ const submit = async () => {
 	const data = form.data();
 	const payload = {
 		...data,
+		squad: props.squadOptions == null ? undefined : data.squad,
 		selected_character_id: props.canApply ? data.selected_character_id : null,
 		remember_application_defaults: showRememberChoicesOption.value
 			? Boolean(data.remember_application_defaults)
@@ -364,6 +368,13 @@ const submit = async () => {
 			</template>
 
 			<section class="space-y-5">
+				<ApplicationSquadPicker
+					v-if="squadOptions != null"
+					v-model="form.squad"
+					:options="squadOptions"
+					:disabled="applicationLocked || !canSubmit"
+					:error="form.errors.squad"
+				/>
 				<UFormField
 					:label="t('groups.activities.application.form.notes_field')"
 					:description="t('groups.activities.application.form.notes_description')"

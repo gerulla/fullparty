@@ -3,12 +3,14 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { BadgeProps } from '@nuxt/ui'
 import type { ActivitySlot } from '@/Types/ActivityRoster'
+import type { RosterSquadStatus } from '@/Types/ActivityManagement'
 import TentativeJobIcon from './TentativeJobIcon.vue'
 import ActivitySlotApplicationMatches from './ActivitySlotApplicationMatches.vue'
 import ActivitySlotCompositionHintBadge from './ActivitySlotCompositionHintBadge.vue'
 
 const props = defineProps<{
     slot: ActivitySlot
+    squadStatus?: RosterSquadStatus
     label: string
     shortLabel: string
     draggable: boolean
@@ -37,8 +39,8 @@ function shortFieldLabel(source: string | null, label: string) {
                 <span class="full-label">{{ label }}</span>
                 <span class="short-label" aria-hidden="true">{{ shortLabel }}</span>
             </div>
-            <div v-if="slot.application_matches?.length" class="slot-matches flex">
-                <ActivitySlotApplicationMatches :matches="slot.application_matches" compact />
+            <div v-if="slot.application_matches?.length || squadStatus" class="slot-matches flex">
+                <ActivitySlotApplicationMatches :matches="slot.application_matches" :squad-status="squadStatus" compact />
             </div>
             <UBadge v-if="slot.assigned_character" :color="status.color" variant="subtle" size="xs"
                 class="slot-status ms-auto rounded px-1.5 text-[10px]" :title="status.label">

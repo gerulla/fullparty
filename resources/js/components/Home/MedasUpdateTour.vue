@@ -15,7 +15,7 @@ const steps = [
     { key: 'welcome', icon: 'i-lucide-sparkles', rows: [], moved: false },
     { key: 'runs', icon: 'i-lucide-calendar-days', rows: ['i-lucide-search', 'i-lucide-bookmark'], moved: true },
     { key: 'applications', icon: 'i-lucide-ticket', rows: ['i-lucide-file-pen-line', 'i-lucide-tickets'], moved: true },
-    { key: 'groups', icon: 'i-lucide-users-round', rows: ['i-lucide-calendar-days', 'i-lucide-contact-round'], moved: true },
+    { key: 'groups', icon: 'i-lucide-users-round', rows: ['i-lucide-calendar-days', 'i-lucide-contact-round', 'i-lucide-shield-check'], moved: true },
     { key: 'profile', icon: 'i-lucide-contact-round', rows: ['i-lucide-image', 'i-lucide-eye'], moved: false },
     { key: 'push', icon: 'i-lucide-bell-ring', rows: [], moved: false },
     { key: 'feedback', icon: 'ic:baseline-discord', rows: [], moved: false },
@@ -102,6 +102,8 @@ async function finish() {
                         </li>
                     </ul>
                     <p v-if="index === 0" class="mt-4 text-sm/5 text-muted">{{ t(prefix + 'home') }}</p>
+                    <UButton v-if="step.key === 'groups'" :href="route('legal.privacy')" target="_blank" rel="noopener noreferrer"
+                        color="neutral" variant="link" trailing-icon="i-lucide-arrow-up-right" class="mt-2" :label="t('group_api_consent.privacy')" />
                     <DevicePushControl v-if="step.key === 'push'" :preview="preview" class="mt-5" />
                     <div v-if="last" class="mt-5 space-y-3 rounded-2xl bg-elevation-2 p-4 dark:bg-elevation-4">
                         <p class="text-sm/5">{{ t(prefix + 'tip') }}</p>

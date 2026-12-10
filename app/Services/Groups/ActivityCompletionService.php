@@ -54,7 +54,7 @@ class ActivityCompletionService
                 return;
             }
             abort_unless($current->canBeCompleted(), 403);
-            if (($payload['attendance_reviewed'] ?? false) && $this->attendance->unconfirmedRoster($current)->isNotEmpty()) {
+            if (! $current->isExternal() && ($payload['attendance_reviewed'] ?? false) && $this->attendance->unconfirmedRoster($current)->isNotEmpty()) {
                 throw ValidationException::withMessages([
                     'attendance' => __('groups.activities.management.complete_activity_modal.attendance.changed'),
                 ]);
@@ -96,8 +96,7 @@ class ActivityCompletionService
                     'progress_recorded_at' => now(),
                 ]);
 
-                $this->verification->complete($activity);
-                $this->groupFollowUps->prepare($activity, $recordedByUserId);
+                $this->finalizeParticipation($activity, $recordedByUserId);
                 $this->discordRunsChanged->notifyChanged($activity);
 
                 return [
@@ -186,8 +185,7 @@ class ActivityCompletionService
                 'progress_recorded_at' => now(),
             ]);
 
-            $this->verification->complete($activity);
-            $this->groupFollowUps->prepare($activity, $recordedByUserId);
+            $this->finalizeParticipation($activity, $recordedByUserId);
             $this->discordRunsChanged->notifyChanged($activity);
 
             return [
@@ -214,6 +212,14 @@ class ActivityCompletionService
                 'progress_milestones' => $normalizedMilestones->values()->all(),
             ];
         });
+    }
+
+    private function finalizeParticipation(Activity $activity, int $actorId): void
+    {
+        if (! $activity->isExternal()) {
+            $this->verification->complete($activity);
+            $this->groupFollowUps->prepare($activity, $actorId);
+        }
     }
 
     /** @return Collection<int, ActivityProgressMilestone> */

@@ -51,6 +51,11 @@ class ActivityTypeVersion extends Model
         return $this->belongsTo(ActivityType::class);
     }
 
+    public function rosterCapacity(): int
+    {
+        return (int) collect($this->layout_schema['groups'] ?? [])->sum('size');
+    }
+
     public function publisher(): BelongsTo
     {
         return $this->belongsTo(User::class, 'published_by_user_id');

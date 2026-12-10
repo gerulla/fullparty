@@ -134,7 +134,11 @@ class GroupActivityController extends Controller
         $props['activity']['verification_status'] = $userId && $activity->status === Activity::STATUS_COMPLETE
             ? $verification->badges($userId, collect([$activity->id]))->get($activity->id) : null;
         $guest = $guestSessions->current($request);
-        if ($activity->needs_application) {
+        if ($activity->isExternal()) {
+            $props['activity']['is_following'] = $userId !== null && $activity->followers()->whereKey($userId)->exists();
+            $props['activity']['can_follow'] = $userId !== null || $guest === null;
+            $props['viewer_participation'] = null;
+        } elseif ($activity->needs_application) {
             $key = $userId === null ? 'guest_applications' : 'guest_links_for_'.$userId;
             $guestApplications = $request->session()->get("activities.{$activity->id}.{$key}", []);
             $requestedId = $request->query->has('application_id') ? $request->integer('application_id') : null;
@@ -250,6 +254,7 @@ class GroupActivityController extends Controller
                 'target_prog_point_key' => $activity->target_prog_point_key,
                 'is_public' => $activity->is_public,
                 'needs_application' => $activity->needs_application,
+                'external_signup_url' => $activity->external_signup_url,
                 'allow_guest_applications' => $activity->allow_guest_applications,
                 'organized_by_user_id' => $activity->organized_by_user_id,
                 'organized_by_character_id' => $activity->organized_by_character_id,
@@ -353,8 +358,9 @@ class GroupActivityController extends Controller
             'run_style' => $validated['run_style'] ?? Activity::RUN_STYLE_PROGRESSION,
             'target_prog_point_key' => $validated['target_prog_point_key'] ?? null,
             'is_public' => $isPublic,
-            'needs_application' => $validated['needs_application'] ?? true,
-            'allow_guest_applications' => $isPublic && ($validated['allow_guest_applications'] ?? false),
+            'external_signup_url' => $validated['external_signup_url'] ?? null,
+            'needs_application' => isset($validated['external_signup_url']) || ($validated['needs_application'] ?? true),
+            'allow_guest_applications' => ! isset($validated['external_signup_url']) && $isPublic && ($validated['allow_guest_applications'] ?? false),
         ], $validated['frequency'] ?? null, $validated['occurrences'] ?? null, $validated['recurrence_timezone'] ?? 'UTC',
             $validated['scheduled_ahead'] ?? null, $validated['auto_schedule'] ?? false, $request->boolean('save_joining_defaults'));
 
@@ -368,12 +374,13 @@ class GroupActivityController extends Controller
         $this->authorize('manageDashboard', [$activity, $group]);
         $group->loadMissing('memberships');
 
-        $page = $request->boolean('legacy') ? 'Show' : 'RosterEditor';
+        $page = ! $activity->isExternal() && $request->boolean('legacy') ? 'Show' : 'RosterEditor';
 
         return Inertia::render("Dashboard/Groups/Activities/{$page}", [
             'group' => $this->buildDashboardGroupPayload($group),
             'activity' => [
                 'id' => $activity->id,
+                'externally_managed' => $activity->isExternal(),
             ],
         ]);
     }
@@ -465,6 +472,7 @@ class GroupActivityController extends Controller
         $this->ensureActivityBelongsToGroup($group, $activity);
         $previousStatus = $rosterLock->run($activity->id, function () use ($activity) {
             $activity->refresh();
+            abort_if($activity->isExternal(), 404);
             $this->ensureActivityCanBeMarkedAssigned($activity);
             $unresolved = $activity->slots()->whereNotNull('assigned_character_id')
                 ->whereHas('fieldValues', fn ($query) => $query->whereNotNull('tentative_phantom_jobs'))
@@ -549,6 +557,10 @@ class GroupActivityController extends Controller
             'run_style' => ['sometimes', 'string', Rule::in(Activity::RUN_STYLES)],
             'target_prog_point_key' => ['sometimes', 'nullable', 'string', 'max:255'],
             'is_public' => ['sometimes', 'boolean'],
+            'externally_managed' => $isUpdate ? ['prohibited'] : ['sometimes', 'boolean'],
+            'external_signup_url' => $isUpdate
+                ? ['sometimes', 'required', 'url:http,https', 'max:2048']
+                : ['exclude_unless:externally_managed,true', 'required', 'url:http,https', 'max:2048'],
             'needs_application' => $isUpdate ? ['prohibited'] : ['sometimes', 'boolean'],
             'allow_guest_applications' => ['sometimes', 'boolean'],
         ];
@@ -852,8 +864,7 @@ class GroupActivityController extends Controller
             'banner_image_url' => $version?->banner_image_url,
             'difficulty' => $version?->difficulty,
             'default_min_item_level' => $version?->default_min_item_level,
-            'slot_count' => collect($version?->layout_schema['groups'] ?? [])
-                ->sum(fn (array $groupDefinition) => (int) ($groupDefinition['size'] ?? 0)),
+            'slot_count' => $version?->rosterCapacity() ?? 0,
             'prog_points' => $includeProgPoints
                 ? ($version?->prog_points ?? [])
                 : [],

@@ -39,7 +39,9 @@ final class ActivityCreationService
                 'activity_type_version_id' => $version->id,
             ]);
             $activity->setRelation('group', $group);
-            $this->materializeSlots($activity, $version);
+            if (! $activity->isExternal()) {
+                $this->materializeSlots($activity, $version);
+            }
             $this->materializeProgressMilestones($activity, $version);
             $this->audit->logActivityCreated($activity, $actor);
             DB::afterCommit(function () use ($activity, $actor) {

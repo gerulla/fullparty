@@ -13,7 +13,7 @@ const runCreationSteps = ['activity', 'info', 'access', 'schedule', 'joining', '
 const editableFields = [
     'title', 'notes', 'organized_by_user_id', 'organized_by_character_id', 'target_prog_point_key',
     'datacenter', 'starts_at', 'duration_hours', 'run_style', 'intensity', 'min_item_level', 'beginner_friendly',
-    'is_public', 'allow_guest_applications',
+    'is_public', 'allow_guest_applications', 'external_signup_url',
 ] as const satisfies readonly (keyof RunCreationData)[]
 
 const fieldSteps = {
@@ -22,6 +22,7 @@ const fieldSteps = {
     is_public: 'access', needs_application: 'access', allow_guest_applications: 'access', status: 'access',
     starts_at: 'schedule', duration_hours: 'schedule', frequency: 'schedule', recurrence: 'schedule', occurrences: 'schedule', recurrence_timezone: 'schedule',
     scheduled_ahead: 'schedule', auto_schedule: 'schedule',
+    externally_managed: 'access', external_signup_url: 'access',
     joining_instructions: 'joining', save_joining_defaults: 'joining',
     intensity: 'miscellaneous', run_style: 'miscellaneous', beginner_friendly: 'miscellaneous', min_item_level: 'miscellaneous',
 } satisfies Record<keyof RunCreationData | 'recurrence_timezone', typeof runCreationSteps[number]>
@@ -33,10 +34,11 @@ export function useRunCreation(props: RunWizardPage) {
     const host = props.organizerCharacters[0]
     const run = 'activity' in props ? props.activity : null
     const creation = 'prefilledStartsAt' in props ? props : null
-    const steps = run ? runCreationSteps.filter(key => key !== 'activity' && (key !== 'access' || run.status === 'draft')) : runCreationSteps
+    const steps = run ? runCreationSteps.filter(key => key !== 'activity' && (key !== 'access' || run.status === 'draft' || !!run.external_signup_url)) : runCreationSteps
     const form = useForm<RunCreationData>({
         joining_instructions: run ? run.joining_instructions : { ...(creation?.joiningDefaults ?? emptyJoiningInstructions()) },
         save_joining_defaults: false,
+        externally_managed: !!run?.external_signup_url, external_signup_url: run?.external_signup_url ?? '',
         activity_type_id: run ? run.activity_type_id : initial?.id ?? null,
         organized_by_user_id: run ? run.organized_by_user_id : host?.user_id ?? null,
         organized_by_character_id: run ? run.organized_by_character_id : host?.id ?? null,
@@ -113,10 +115,17 @@ export function useRunCreation(props: RunWizardPage) {
     const visited = ref(run ? steps.length - 1 : 0)
     const activeStep = computed(() => steps[step.value])
     const isLastStep = computed(() => step.value === steps.length - 1)
+    const validExternalUrl = computed(() => {
+        try {
+            return ['https:', 'http:'].includes(new URL(form.external_signup_url.trim()).protocol)
+        } catch {
+            return false
+        }
+    })
     const stepValid = computed(() => ({
         activity: !!selected.value,
         info: (!!form.organized_by_character_id || (run && !run.organized_by_character_id)) && (!!form.datacenter || (run && !run.datacenter)),
-        access: !!form.status,
+        access: !!form.status && (!form.externally_managed || validExternalUrl.value),
         joining: validJoiningInstructions(form.joining_instructions),
         schedule: !invalidLocalTime.value && (!!startInstant.value || (run && !run.starts_at)) && form.duration_hours >= 1 && form.duration_hours <= 24 && Number.isInteger(form.duration_hours * 2)
             && (!form.frequency || form.recurrence === 'ongoing' || (Number.isInteger(form.occurrences) && Number(form.occurrences) >= 2 && Number(form.occurrences) <= maxFixedOccurrences)),

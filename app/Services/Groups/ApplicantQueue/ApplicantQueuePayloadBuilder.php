@@ -176,6 +176,8 @@ class ApplicantQueuePayloadBuilder
                     ->all(),
             ] : null,
             'status' => $application->status,
+            'squad' => $application->squad?->name,
+            'squad_id' => $application->squad_id,
             'notes' => $application->notes,
             'submitted_at' => $application->created_at?->toIso8601String(),
             'edited_at' => $application->edited_at?->toIso8601String(),

@@ -4,9 +4,7 @@ namespace App\Console\Commands;
 
 use App\Http\Middleware\ApplyLocale;
 use App\Models\ActivityType;
-use App\Services\AuditLogger;
-use App\Support\Audit\AuditScope;
-use App\Support\Audit\AuditSeverity;
+use App\Services\ActivityTypes\ActivityTypePublishingService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use UnexpectedValueException;
@@ -17,10 +15,10 @@ class AddDrsApplicationSuns extends Command
 
     protected $description = 'Add optional Resistance honors to the DRS application draft and publish a new version for future runs.';
 
-    public function handle(AuditLogger $audit): int
+    public function handle(ActivityTypePublishingService $publishing): int
     {
         try {
-            $message = DB::transaction(function () use ($audit): string {
+            $message = DB::transaction(function () use ($publishing): string {
                 $type = ActivityType::where('slug', 'delubrum-reginae-savage')->where('is_active', true)->lockForUpdate()->first();
                 $published = $type?->currentPublishedVersion;
                 if (! $published) {
@@ -35,8 +33,9 @@ class AddDrsApplicationSuns extends Command
                     return "DRS v{$published->version} and its draft already have the three Suns questions.";
                 }
 
-                $nextVersion = (int) $type->versions()->max('version') + 1;
                 if ($this->option('dry-run')) {
+                    $nextVersion = (int) $type->versions()->max('version') + 1;
+
                     return $updatedPublished === $publishedSchema
                         ? 'Would add the missing Suns questions to the DRS draft only.'
                         : "Would publish DRS v{$nextVersion} with the three Suns questions. Existing runs keep their versions.";
@@ -49,33 +48,9 @@ class AddDrsApplicationSuns extends Command
                     return 'Added the missing Suns questions to the DRS draft.';
                 }
 
-                // Snapshot the live definition so unrelated draft changes stay unpublished.
-                $version = $published->replicate();
-                $version->fill([
-                    'version' => $nextVersion,
-                    'application_schema' => $updatedPublished,
-                    'published_by_user_id' => null,
-                    'published_at' => now(),
-                ])->save();
-                $type->current_published_version_id = $version->id;
-                $type->save();
+                $version = $publishing->publishApplicationSchema($type, $updatedPublished);
 
-                $audit->log(
-                    action: 'admin.activity_type.published',
-                    severity: AuditSeverity::CRITICAL,
-                    scopeType: AuditScope::ADMIN,
-                    scopeId: null,
-                    message: 'audit_log.events.admin.activity_type.published',
-                    subject: $type,
-                    metadata: [
-                        'activity_type_version_id' => $version->id,
-                        'published_version' => $nextVersion,
-                        'slug' => $type->slug,
-                        'activity_type_name' => $version->name['en'],
-                    ],
-                );
-
-                return "Published DRS v{$nextVersion} with the three Suns questions. Existing runs keep their versions.";
+                return "Published DRS v{$version->version} with the three Suns questions. Existing runs keep their versions.";
             });
         } catch (UnexpectedValueException $error) {
             $this->error($error->getMessage());

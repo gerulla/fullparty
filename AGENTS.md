@@ -509,6 +509,16 @@ Rules:
 - Keep operational screens dense, predictable, and easy to repeat-use.
 - Do not introduce a marketing landing-page pattern into dashboard workflows.
 
+### User-facing copy
+
+- Write for the person using the screen. Never phrase interface copy as an
+  assistant's reply to the person who requested the feature.
+- Use the words a player or host would use for their task. Explain technical
+  details where they help someone make a decision or complete an action.
+- Read each line in context. It should make sense to someone who has never
+  seen the development conversation. Cut text that only restates the request,
+  describes implementation work, or repeats a visible label.
+
 ### Localization
 
 User-visible strings should be localized.

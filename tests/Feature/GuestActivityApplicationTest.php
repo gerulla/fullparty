@@ -136,6 +136,64 @@ it('allows guests to submit applications when enabled', function () {
     );
 });
 
+it('offers a shared optional squad within a large run and preserves it when older clients edit', function () {
+    Event::fake([ActivityManagementUpdated::class]);
+    $activity = createGuestApplicationActivity();
+    $routes = [$activity->group, $activity];
+    $guest = [
+        'guest_applicant' => ['lodestone_id' => '47431834', 'name' => 'Warrior Light', 'world' => 'Lich', 'datacenter' => 'Light'],
+        'answers' => ['experience' => 'Ready'],
+    ];
+
+    $activity->activityTypeVersion->update(['bench_size' => 8]);
+    $this->getJson(route('groups.activities.application', $routes))->assertOk()->assertJsonPath('squadOptions', null);
+    $this->postJson(route('groups.activities.application.store', $routes), $guest + ['squad' => 'Splendors'])
+        ->assertUnprocessable()->assertJsonValidationErrors('squad');
+
+    $activity->activityTypeVersion->update(['layout_schema' => ['groups' => [
+        ['key' => 'party-a', 'size' => 8], ['key' => 'party-b', 'size' => 8], ['key' => 'party-c', 'size' => 8],
+    ]]]);
+    $this->getJson(route('groups.activities.application', $routes))->assertOk()->assertJsonPath('squadOptions', []);
+    $this->postJson(route('groups.activities.application.store', $routes), $guest + ['squad' => 'Splendors'])->assertOk();
+    $application = $activity->applications()->sole();
+    $guestRoutes = [...$routes, $application->guest_access_token];
+    Event::assertDispatched(ActivityManagementUpdated::class, fn ($event) =>
+        ($event->patch['squad_member_change'] ?? null) === [
+            'application_id' => $application->id, 'squad_id' => $application->squad_id, 'name' => 'Warrior Light',
+        ]);
+    $this->putJson(route('groups.activities.application.update-guest', $guestRoutes), $guest)->assertOk();
+    $this->getJson(route('groups.activities.application.edit-guest', $guestRoutes))->assertOk()
+        ->assertJsonPath('application.squad', 'Splendors');
+    $this->getJson(route('groups.activities.application.status', $guestRoutes))->assertOk()
+        ->assertJsonPath('application.squad', 'Splendors');
+
+    $user = User::factory()->create();
+    $member = ['selected_character_id' => Character::factory()->for($user)->create()->id, 'answers' => ['experience' => 'Ready']];
+    $this->actingAs($user)->getJson(route('groups.activities.application', $routes))->assertOk()
+        ->assertJsonPath('squadOptions', ['Splendors']);
+    $this->postJson(route('groups.activities.application.store', $routes), $member + ['squad' => '  splendors  '])->assertOk();
+    expect($activity->squads()->sole()->applications()->count())->toBe(2);
+    $this->putJson(route('groups.activities.application.update', $routes), $member + ['squad' => null])->assertOk();
+    $memberApplication = $activity->applications()->where('user_id', $user->id)->sole();
+    expect($memberApplication->squad_id)->toBeNull();
+    Event::assertDispatched(ActivityManagementUpdated::class, fn ($event) =>
+        ($event->patch['squad_member_change'] ?? null) === ['application_id' => $memberApplication->id, 'squad_id' => null]);
+
+    $other = createGuestApplicationActivity(['activity_type_id' => $activity->activity_type_id, 'activity_type_version_id' => $activity->activity_type_version_id]);
+    $this->getJson(route('groups.activities.application', [$other->group, $other]))->assertOk()->assertJsonPath('squadOptions', []);
+    $this->postJson(route('groups.activities.application.store', [$other->group, $other]), $member + ['squad' => 'Splendors'])->assertOk();
+    expect($other->squads()->sole()->id)->not->toBe($application->squad_id);
+
+    $this->actingAs($activity->group->owner)
+        ->getJson(route('groups.dashboard.activities.applicant-queue.application', [...$routes, $application]))
+        ->assertOk()->assertJsonPath('application.squad', 'Splendors')
+        ->assertJsonPath('application.squad_id', $application->squad_id);
+    $this->getJson(route('groups.dashboard.activities.management-data', $routes))
+        ->assertOk()->assertJsonCount(1, 'activity.squad_members')
+        ->assertJsonPath('activity.squad_members.0.application_id', $application->id)
+        ->assertJsonPath('activity.squad_members.0.name', 'Warrior Light');
+});
+
 it('allows authenticated users to submit applications after the roster is published but before the run starts', function () {
     $activity = createGuestApplicationActivity([
         'status' => Activity::STATUS_ASSIGNED,

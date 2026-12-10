@@ -134,6 +134,11 @@ const withdrawApplication = () => {
 
         <SubmittedApplicationAnswers v-if="applicationSchema.length" :questions="applicationSchema" :answers="application.answers" />
 
+        <section v-if="application.squad" class="space-y-1.5">
+            <h3 class="text-sm font-medium text-default">{{ t('groups.activities.management.queue.modal.inspector.squad') }}</h3>
+            <p class="text-base text-highlighted wrap-anywhere">{{ application.squad }}</p>
+        </section>
+
         <section class="space-y-2 border-t border-default pt-4">
             <h3 class="text-sm font-medium text-default">{{ t('groups.activities.management.queue.modal.inspector.application_note') }}</h3>
             <p class="text-base leading-relaxed whitespace-pre-line wrap-anywhere" :class="application.notes ? 'text-toned' : 'text-muted'">

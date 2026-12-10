@@ -35,7 +35,9 @@ final class PersonalRunCalendar
                     ->whereIn('status', $applicationStatuses))
                 ->orWhereHas('slots', fn (Builder $slots) => $slots->whereIn('assigned_character_id', $characterIds))
                 ->orWhereIn('activities.id', CharacterRunVerification::select('activity_id')->where('user_id', $user->id)->whereNotNull('completed_at'))
+                ->orWhereHas('followers', fn (Builder $users) => $users->whereKey($user->id))
                 ->orWhereHas('savedByUsers', fn (Builder $users) => $users->whereKey($user->id)))
+            ->withExists(['followers as is_following' => fn (Builder $users) => $users->whereKey($user->id)])
             ->withExists(RunBookmarkState::existsRelations($user->id))
             ->with([
                 'group.memberships' => fn ($query) => $query->where('user_id', $user->id),
@@ -53,7 +55,8 @@ final class PersonalRunCalendar
             ...$this->serializer->serialize($run, $user->id, $run->group->hasModeratorAccess($user->id)),
             'participation_status' => $statuses[$run->id] ?? null,
             'verification_status' => $verification->get($run->id),
-            'is_bookmark_only' => $run->is_saved && (int) $run->organized_by_user_id !== $user->id
+            'is_following' => (bool) $run->is_following,
+            'is_bookmark_only' => $run->is_saved && ! $run->is_following && (int) $run->organized_by_user_id !== $user->id
                 && ! $verification->has($run->id)
                 && ! $run->applications->contains(fn ($application) => (int) $application->user_id === $user->id
                     && in_array($application->status, $applicationStatuses, true))

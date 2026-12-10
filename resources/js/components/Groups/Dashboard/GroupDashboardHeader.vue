@@ -75,9 +75,9 @@ const { notificationPreferencesOpen, openNotificationPreferences, leaveConfirmat
                             @click="openNotificationPreferences"
                         />
                     </UTooltip>
-                    <UTooltip v-if="group.permissions.can_manage_activities" :text="t('groups.dashboard.actions.open_settings')">
+                    <UTooltip v-if="group.current_user_role" :text="t('groups.dashboard.actions.open_settings')">
                         <UButton
-                            :href="route('groups.dashboard.settings', { group: group.slug, locale }, false)"
+                            :href="route(group.permissions.can_manage_activities ? 'groups.dashboard.settings' : 'groups.dashboard.sharing', { group: group.slug, locale }, false)"
                             icon="i-lucide-settings" color="neutral" variant="solid"
                             :aria-label="t('groups.dashboard.actions.open_settings')"
                             class="bg-neutral-950/75 text-white backdrop-blur-sm hover:bg-neutral-950"

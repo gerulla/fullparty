@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         api: [
             __DIR__.'/../routes/api.php',
+            __DIR__.'/../routes/group_api.php',
             __DIR__.'/../routes/integration_members.php',
             __DIR__.'/../routes/xivplugin.php',
         ],
@@ -67,7 +68,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request, Throwable $e) => $request->is('api/*') || $request->expectsJson());
         $exceptions->respond(function (Response $response) {
-            if (request()->is('api/integrations/v1/*')) {
+            if (request()->is('api/integrations/v1/*', 'api/group/v1/*')) {
                 $response->headers->set('Cache-Control', 'private, no-store');
             }
 

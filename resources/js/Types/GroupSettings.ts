@@ -1,6 +1,6 @@
 import type { GroupDashboardGroup, GroupFeatureSettings, GroupJoinMode, GroupRole, GroupType } from '@/Types/Groups'
 
-export type GroupSettingsSection = 'general' | 'invites' | 'features' | 'discovery' | 'shortcuts' | 'audit_log' | 'discord' | 'ownership' | 'danger_zone'
+export type GroupSettingsSection = 'general' | 'invites' | 'features' | 'discovery' | 'shortcuts' | 'audit_log' | 'discord' | 'api' | 'sharing' | 'ownership' | 'danger_zone'
 
 export type GroupQuickCreateShortcut = {
     id: number | null

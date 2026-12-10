@@ -51,6 +51,7 @@ const applicationWindowClosed = computed(() => selected.value === 'ongoing'
 const showGuestAccess = computed(() => visibility.value === 'public' && !isArchivedActivityStatus(selected.value)
     && (!props.run.needs_application || !applicationWindowClosed.value))
 const joining = computed(() => {
+    if (props.run.external_signup_url) return t('external_runs.method_help')
     const stage = selected.value
     if (stage === 'cancelled' && !props.run.needs_application) return t(base + 'joining.cancelled_slots')
     if (isArchivedActivityStatus(stage)) return t(base + 'joining.' + stage)
@@ -66,10 +67,12 @@ const facts = computed(() => {
     return [
         { label: 'visibility', icon: 'i-lucide-eye', text: t(base + 'visibility.' + visibility.value) },
         { label: 'joining', icon: 'i-lucide-user-round-plus', text: joining.value },
-        { label: 'notifications', icon: 'i-lucide-bell', text: t(detailKey.value + 'notice') },
+        { label: 'notifications', icon: 'i-lucide-bell', text: t(props.run.external_signup_url ? 'external_runs.notifications' : detailKey.value + 'notice') },
     ]
 })
 const nextKey = computed(() => {
+    if (props.run.external_signup_url && selected.value === 'scheduled') return 'external_runs.roster_help'
+    if (props.run.external_signup_url && ['assigned', 'upcoming', 'ongoing'].includes(selected.value)) return 'external_runs.credit'
     if (selected.value === 'draft') return detailKey.value + (props.run.is_public ? 'next_public' : 'next_members')
     if (selected.value === 'scheduled' && !props.run.needs_application) return detailKey.value + 'next_slots'
     if (selected.value === 'assigned' && !props.run.starts_at) return base + 'no_start'
@@ -104,7 +107,7 @@ const nextKey = computed(() => {
                         <UBadge color="neutral" variant="subtle" size="sm" class="rounded-md"
                             :label="t(base + (activeStep ? 'current' : passed(selected) ? 'previous' : 'preview'))" />
                     </div>
-                    <p class="mt-1 text-sm leading-relaxed text-toned">
+                    <p v-if="!run.external_signup_url" class="mt-1 text-sm leading-relaxed text-toned">
                         {{ t(detailKey + (selected === 'scheduled' && !run.needs_application ? 'host_slots' : 'host')) }}
                     </p>
                     <dl class="mt-4 grid overflow-hidden rounded-lg border border-default divide-y divide-default md:grid-cols-3 md:divide-x md:divide-y-0">
@@ -118,7 +121,7 @@ const nextKey = computed(() => {
                                 <template v-if="fact.label === 'visibility' && visibility !== 'draft'">
                                     <UBadge color="neutral" variant="subtle" size="sm" class="rounded-md"
                                         :label="t('groups.activities.create.fields.visibility.' + (run.is_public ? 'public' : 'members_only'))" />
-                                    <UBadge v-if="showGuestAccess" :color="run.allow_guest_applications ? 'success' : 'neutral'"
+                                    <UBadge v-if="showGuestAccess && !run.external_signup_url" :color="run.allow_guest_applications ? 'success' : 'neutral'"
                                         variant="subtle" size="sm" class="rounded-md"
                                         :label="t(base + 'guest_access.' + (run.allow_guest_applications ? 'allowed' : 'sign_in'))" />
                                 </template>

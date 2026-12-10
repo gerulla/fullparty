@@ -1,0 +1,19 @@
+{
+    "description": "Choose which sites players can open directly from application and roster buttons. Other destinations show the external-link warning.",
+    "add": "Add site",
+    "edit": "Edit site",
+    "label": "Site name",
+    "urls": "Allowed URLs",
+    "urls_help": "Enter one HTTPS host per line. Add a path to approve only that section of a site.",
+    "group": "Limit to group (optional)",
+    "group_help": "Enter the group’s URL slug to approve a partner site for that group. Leave blank for all groups.",
+    "all_groups": "All groups",
+    "empty": "No application sites have been approved.",
+    "saved": "Application site saved",
+    "removed": "Application site removed",
+    "remove_title": "Remove {site}?",
+    "remove_help": "Links covered only by this entry will show the external-link warning again.",
+    "invalid_url": "Enter an HTTPS host and optional path for “:url”. Omit wildcards, query strings and fragments.",
+    "audit_saved": "Updated approved application site: :label",
+    "audit_removed": "Removed approved application site: :label"
+}

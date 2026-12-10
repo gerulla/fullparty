@@ -72,6 +72,12 @@ export const BOOKMARKED_RUN_META = {
 	labelKey: 'groups.activities.legend.bookmarked',
 } as const
 
+export const FOLLOWING_RUN_META = {
+	color: 'info',
+	icon: 'i-lucide-bell-ring',
+	labelKey: 'external_runs.following',
+} as const
+
 export function participationBadge(status: RunParticipationStatus) {
 	const placement = status === 'approved' ? 'pending' : status
 	return { ...RUN_PARTICIPATION_META[placement], labelKey: `runs.participation.statuses.${placement}` }
@@ -80,6 +86,7 @@ export function participationBadge(status: RunParticipationStatus) {
 export function personalCalendarBadge(run: ActivityIndexItem, viewerId: number): CalendarRunBadge {
 	if (run.participation_status) return participationBadge(run.participation_status)
 	if (run.organized_by?.id === viewerId) return { color: 'secondary', icon: 'i-lucide-crown', labelKey: 'my_runs.hosted_by_me' }
+	if (run.is_following) return FOLLOWING_RUN_META
 	if (run.is_saved) return BOOKMARKED_RUN_META
 	return { color: 'neutral', icon: 'i-lucide-user-round', labelKey: 'runs.participation.preview.not_applied' }
 }

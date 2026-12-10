@@ -34,6 +34,8 @@ export type ActivityProgressPoint = {
 export interface ActivityIndexItem {
     calendarBadge?: CalendarRunBadge
     is_recurring: boolean
+    is_external?: boolean
+    is_following?: boolean
     verification_status?: RunVerificationStatus | null
     is_bookmark_only?: boolean
     participation_status?: RunParticipationStatus | null

@@ -14,6 +14,7 @@ const titleKeys: Record<string, string> = {
     'Resources/Manage': 'groups.index.navigation.manage_resources',
     'Content/Index': 'groups.dashboard.navigation.content_customization',
     'Settings/Index': 'groups.index.navigation.settings',
+    'Settings/Sharing': 'groups.index.navigation.settings',
     'MembershipApplications/Index': 'groups.index.navigation.membership_applications',
     'MembershipApplicationForm/Edit': 'groups.index.navigation.application_form',
     GroupProfile: 'groups.index.navigation.info',

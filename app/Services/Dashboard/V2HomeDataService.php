@@ -427,6 +427,7 @@ final class V2HomeDataService
             'min_item_level' => $activity->min_item_level,
             'beginner_friendly' => (bool) $activity->beginner_friendly,
             'needs_application' => (bool) $activity->needs_application,
+            'is_external' => $activity->isExternal(),
             'group' => $this->serializeGroup($activity->group),
             'activity_type' => [
                 'id' => $activity->activity_type_id,

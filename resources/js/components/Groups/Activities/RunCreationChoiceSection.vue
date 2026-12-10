@@ -14,7 +14,7 @@ const name = useId()
     <div class="rounded-2xl bg-elevation-1 p-4 shadow-sm sm:p-6 dark:bg-elevation-3">
         <fieldset :aria-describedby="error ? name + '-error' : undefined">
             <legend class="mb-3 text-base font-semibold text-highlighted">{{ title }}</legend>
-            <div class="grid gap-3 sm:grid-cols-2">
+            <div class="grid gap-3 sm:grid-cols-2" :class="{ 'xl:grid-cols-3': options.length === 3 }">
                 <label v-for="option in options" :key="option.value"
                     class="relative flex cursor-pointer items-center gap-3 rounded-xl border p-4 pe-10 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
                     :class="model === option.value ? 'border-primary bg-primary/8' : 'border-default hover:bg-elevated'">

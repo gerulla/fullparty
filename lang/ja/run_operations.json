@@ -1,4 +1,17 @@
 {
+    "non_members": {
+        "action": "グループ外の参加者を表示",
+        "title": "ロスター内のグループ外参加者",
+        "description": "ロスターにいる FullParty グループ外の参加者と、各参加者の Discord 連携状況を確認できます。",
+        "all_count": "すべて（{count}）",
+        "without_count": "Discord 未連携（{count}）",
+        "linked": "Discord 連携済み",
+        "unlinked": "Discord 未連携",
+        "empty": "このロスターにグループ外の参加者はいません。",
+        "all_linked": "全員が Discord を連携しています。",
+        "fill_in": "補充枠",
+        "bench": "補欠"
+    },
     "use_legacy_editor": "旧エディターを使用",
     "preview_post_run": "開催後の操作をプレビュー",
     "preview_recurring": "繰り返し設定をプレビュー",

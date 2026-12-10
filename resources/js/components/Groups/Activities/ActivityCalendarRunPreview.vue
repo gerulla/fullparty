@@ -121,7 +121,8 @@ const content = computed(() => ({
                             <span v-if="date">{{ date }} ·</span><span>{{ time }}</span>
                         </p>
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="flex items-center gap-1.5 text-sm text-toned">
+                            <UBadge v-if="activity.is_external" :label="t('external_runs.badge')" icon="i-lucide-external-link" color="info" variant="soft" size="sm" class="rounded-md" />
+                            <span v-else class="flex items-center gap-1.5 text-sm text-toned">
                                 <UIcon name="i-lucide-users" class="size-4 shrink-0" />
                                 {{ t('groups.activities.calendar.preview.applicants', { count: activity.application_count }) }}
                             </span>

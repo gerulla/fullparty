@@ -18,6 +18,7 @@ const props = defineProps<{
 	reloadRoster?: () => Promise<void>
 	isSubmitting: boolean
 	canUseFflogsCompletion: boolean
+    external?: boolean
 	progPoints: ActivityProgressPoint[]
 	progressMilestones: ActivityProgressMilestone[]
 	errors?: Record<string, string[] | undefined>
@@ -62,9 +63,9 @@ const hasProgressMilestones = computed(() => rows.value.length > 0);
 const completionDetails = computed(() => {
 	const copy = 'groups.activities.management.confirmation.';
 	return [
-		{ icon: 'i-lucide-user-round-check', title: t(copy + 'attendance'), description: t(copy + 'attendance_help') },
+		{ icon: 'i-lucide-user-round-check', title: t(copy + 'attendance'), description: t(props.external ? 'external_runs.credit' : copy + 'attendance_help') },
 		{ icon: 'i-lucide-lock-keyhole', title: t(copy + 'archive'), description: t(copy + (hasProgressMilestones.value ? 'archive_progress' : 'archive_only')) },
-		{ icon: 'i-lucide-bell', title: t('groups.activities.management.stages.labels.notifications'), description: t('groups.activities.management.stages.complete.notice') },
+		{ icon: 'i-lucide-bell', title: t('groups.activities.management.stages.labels.notifications'), description: t(props.external ? 'external_runs.notifications' : 'groups.activities.management.stages.complete.notice') },
 	];
 });
 const steps = computed(() => {

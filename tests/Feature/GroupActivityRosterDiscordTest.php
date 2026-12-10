@@ -125,3 +125,26 @@ it('requires authentication and rejects a mismatched group', function () {
         'activity' => $this->activity,
     ]))->assertNotFound();
 });
+
+it('lists current non-member placements for staff with unlinked players first', function () {
+    $url = route('groups.dashboard.activities.non-members', ['group' => $this->group, 'activity' => $this->activity]);
+    $guest = Character::factory()->provisional()->create();
+    $member = User::factory()->create();
+    $this->group->memberships()->create(['user_id' => $member->id, 'role' => 'member']);
+    $people = [$guest, Character::factory()->for($member)->create(), Character::factory()->for($this->group->owner)->create()];
+    foreach ($people as $index => $character) {
+        $extra = $this->slot->replicate();
+        $extra->forceFill(['slot_key' => 'outside-'.($index + 1), 'position_in_group' => 80 + $index, 'assigned_character_id' => $character->id])->save();
+    }
+    $this->applicant->socialAccounts()->create(['provider' => 'discord', 'provider_user_id' => '123456789012345678']);
+    $this->actingAs($member)->getJson($url)->assertForbidden();
+    $this->actingAs($this->group->owner)->getJson($url)->assertOk()
+        ->assertJsonCount(2, 'players')->assertJsonPath('players.0.name', $guest->name)
+        ->assertJsonPath('players.0.guest', true)->assertJsonPath('players.0.discord_linked', false)
+        ->assertJsonPath('players.1.name', $this->character->name)->assertJsonPath('players.1.discord_linked', true)
+        ->assertDontSee('123456789012345678');
+    $this->slot->update(['assigned_character_id' => null]);
+    $this->getJson($url)->assertJsonCount(1, 'players');
+    $this->activity->update(['status' => Activity::STATUS_COMPLETE]);
+    $this->getJson($url)->assertNotFound();
+});

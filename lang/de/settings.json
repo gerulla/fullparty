@@ -285,7 +285,7 @@
         "manage_login": "Anmeldekonten verwalten",
         "app_title": "Discord-App verbinden",
         "app_description": "Damit verknüpfst du dein Konto für unterstützte Benachrichtigungen und Bot-Funktionen mit dem FullParty-Bot. Das funktioniert auch, wenn du dich mit E-Mail, Google oder XIVAuth anmeldest.",
-        "personal_connection": "Dies ist deine persönliche Verbindung. Discord-Server von Gruppen werden separat von den Gruppenorganisatoren verknüpft.",
+        "personal_connection": "Dies ist deine persönliche Verbindung. Discord-Server von Gruppen werden separat von den Gruppenorganisatoren verknüpft. Ein Gruppentool erhält deine Discord-ID und Namen nur mit deiner gesonderten Einwilligung für dieses Tool.",
         "how_title": "So stellst du die Verbindung her",
         "steps": {
             "connect": "Wähle „Discord-App verbinden“, um die Autorisierungsseite von Discord zu öffnen.",

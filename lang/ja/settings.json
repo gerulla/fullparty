@@ -285,7 +285,7 @@
         "manage_login": "ログイン用アカウントを管理",
         "app_title": "Discordアプリを連携",
         "app_description": "対応する通知やボット機能を使うために、アカウントをFullPartyボットと連携します。メール、Google、XIVAuthでログインしている場合も利用できます。",
-        "personal_connection": "これは個人用の連携です。グループのDiscordサーバーは、グループの主催者が別途連携します。",
+        "personal_connection": "これは個人用の連携です。グループのDiscordサーバーは、グループの主催者が別途連携します。 グループのツールがDiscord IDと名前を読み取れるのは、そのツールへの共有に別途同意した場合だけです。",
         "how_title": "連携の手順",
         "steps": {
             "connect": "「Discordアプリを連携」を選択して、Discordの認証画面を開きます。",

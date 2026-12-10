@@ -39,10 +39,10 @@ const rows = computed(() => {
         { label: label('min_item_level'), value: props.editor.itemLevelEnabled ? (form.min_item_level ?? '—') : label('min_item_level_disabled'), icon: 'i-lucide-layers' },
         { label: label('beginner_friendly'), value: t(form.beginner_friendly ? 'general.yes' : 'general.no'), icon: 'i-lucide-sprout' },
         { label: label('visibility'), value: label(form.is_public ? 'visibility_public' : 'visibility_private'), icon: 'i-lucide-eye' },
-        { label: label('assignment'), value: label(form.needs_application ? 'assignment_application' : 'assignment_self_assign'), icon: 'i-lucide-users' },
+        { label: label('assignment'), value: form.externally_managed ? t('external_runs.badge') : label(form.needs_application ? 'assignment_application' : 'assignment_self_assign'), icon: 'i-lucide-users' },
         { label: label('status'), value: t(`groups.activities.statuses.${form.status}`), icon: 'i-lucide-calendar' },
     )
-    if (props.full && form.is_public) result.push({ label: label('guest_applications'), value: label(form.allow_guest_applications ? 'guest_applications_enabled' : 'guest_applications_disabled'), icon: 'i-lucide-user-plus' })
+    if (props.full && form.is_public && !form.externally_managed) result.push({ label: label('guest_applications'), value: label(form.allow_guest_applications ? 'guest_applications_enabled' : 'guest_applications_disabled'), icon: 'i-lucide-user-plus' })
     return result
 })
 const labelDuration = computed(() => form.duration_hours ? t('groups.activities.create.summary.duration_value', { count: form.duration_hours }) : '—')

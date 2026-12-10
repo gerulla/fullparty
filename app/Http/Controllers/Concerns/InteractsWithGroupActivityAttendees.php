@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Concerns;
 use App\Models\Activity;
 use App\Models\Group;
 use App\Services\Groups\ActivitySlotSerializer;
+use App\Services\Runs\ApprovedApplicationSites;
 use App\Services\Runs\RunAccessService;
 use Illuminate\Http\Request;
 
@@ -95,6 +96,10 @@ trait InteractsWithGroupActivityAttendees
                 ? (float) $activity->furthest_progress_percent
                 : null,
             'needs_application' => $activity->needs_application,
+            'external_signup_url' => $activity->external_signup_url,
+            'approved_signup_rules' => app(ApprovedApplicationSites::class)->candidates($activity->group_id, $activity->external_signup_url),
+            'approved_roster_rules' => app(ApprovedApplicationSites::class)->candidates($activity->group_id, $activity->external_roster_url),
+            'external_roster' => \App\Services\Groups\ExternalRunRoster::present($activity),
             'allow_guest_applications' => $activity->allow_guest_applications,
             'progress_entry_mode' => $activity->progress_entry_mode,
             'progress_link_url' => $activity->progress_link_url,

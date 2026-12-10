@@ -15,7 +15,7 @@ class ActivityBenchSlotBackfillService
     {
         $benchSize = max(0, (int) ($activity->activityTypeVersion?->bench_size ?? 0));
 
-        if ($benchSize === 0) {
+        if ($benchSize === 0 || $activity->isExternal()) {
             return;
         }
 

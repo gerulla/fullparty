@@ -28,6 +28,7 @@ const statusMeta = computed(() => getActivityStatusMeta(props.activity?.status ?
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                         <h3 class="text-lg font-semibold text-highlighted [overflow-wrap:anywhere]">{{ title(activity) }}</h3>
                         <UBadge :color="statusMeta.color" :icon="statusMeta.icon" variant="subtle" :label="t(`groups.activities.statuses.${activity.status}`)" />
+                        <UBadge v-if="activity.is_external" color="info" icon="i-lucide-external-link" variant="soft" :label="t('external_runs.badge')" />
                     </div>
                     <p v-if="activity.title && activity.title !== typeName(activity)" class="text-sm text-muted">{{ typeName(activity) }}</p>
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-toned">

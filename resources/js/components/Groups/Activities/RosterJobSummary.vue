@@ -16,8 +16,11 @@ const props = defineProps<{
     forkedTower: boolean
     locked: boolean
     selectedParty: number | null
+    previewPartyKeys?: string[]
 }>()
 const emit = defineEmits<{
+    dragStart: [slotId: number]
+    dragEnd: []
     edit: [slotId: number]
     assign: [payload: { slotId: number; application: QueueApplication }]
     swap: [move: RosterMove, event: DragEvent]
@@ -50,11 +53,13 @@ function startDrag(event: DragEvent, slot: ActivitySlot) {
         return
     }
     draggedSeat.value = slot
+    emit('dragStart', slot.id)
     event.dataTransfer.effectAllowed = 'move'
     setRosterSlotDragData(event, slot)
 }
 function endDrag() {
     draggedSeat.value = null
+    emit('dragEnd')
     dropTarget.value = null
     clearDwell()
 }
@@ -115,6 +120,7 @@ function drop(event: DragEvent, slotId: number) {
         </DefineSeat>
         <div v-if="groups.length" class="grid grid-cols-2 gap-2 lg:grid-cols-3 @sm:gap-3">
             <section v-for="group in groups" :key="group.key" class="relative min-w-0 rounded-xl bg-elevation-2 p-2.5 @sm:p-3 dark:bg-elevation-3"
+                :data-party-preview="previewPartyKeys ? (previewPartyKeys.includes(group.key) ? 'available' : 'dimmed') : undefined"
                 :data-summary-party="small ? group.key : undefined"
                 :data-roster-holding="hoveringParty === group.key ? '' : undefined"
                 :class="{ 'ring-1 ring-primary': group.firstId === selectedParty }"
@@ -131,7 +137,7 @@ function drop(event: DragEvent, slotId: number) {
                         <UIcon v-if="desktop || small" name="i-lucide-chevron-right" class="size-3.5 text-muted" />
                     </component>
                 </h3>
-                <div class="grid grid-cols-4 gap-1">
+                <div class="party-slots grid grid-cols-4 gap-1">
                     <template v-for="slot in group.slots" :key="slot.id">
                         <RosterSummarySeat v-if="small" :slot="slot" :party="group.label" :icons="icons" preview />
                         <Seat v-else :slot="slot" :party="group.label" />

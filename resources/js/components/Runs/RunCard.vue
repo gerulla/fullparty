@@ -121,8 +121,10 @@ const applicantAvatars = computed(() => (props.run.applicant_avatars ?? []).slic
             <UBadge v-else-if="guestAccess" :id="guestBadgeId" :label="t(`runs.browse.guest_access.${guestAccess}`)"
                 :icon="guestAccess === 'allowed' ? 'i-lucide-door-open' : 'i-lucide-lock-keyhole'"
                 :color="guestAccess === 'allowed' ? 'success' : 'neutral'" :variant="badgeVariant" size="md" class="rounded-md dark:bg-elevation-3/95" />
-            <UBadge v-else :label="t(`groups.dashboard.upcoming_runs.${run.is_public ? 'public' : 'private'}`)"
+            <UBadge v-else-if="!run.is_external" :label="t(`groups.dashboard.upcoming_runs.${run.is_public ? 'public' : 'private'}`)"
                 color="neutral" variant="soft" size="md" class="rounded-md bg-elevation-1 text-default dark:bg-elevation-3" />
+            <UBadge v-if="run.is_external" :label="t('external_runs.badge')" icon="i-lucide-external-link"
+                color="info" :variant="badgeVariant" size="md" class="rounded-md dark:bg-elevation-3/95" />
             <UButton v-if="showBookmark" type="button" color="neutral" variant="link"
                 :icon="saved ? BOOKMARKED_RUN_META.icon : 'i-lucide-bookmark'"
                 :aria-label="`${bookmarkLabel} · ${title}`" :title="bookmarkLabel" :aria-pressed="saved"
@@ -143,7 +145,7 @@ const applicantAvatars = computed(() => (props.run.applicant_avatars ?? []).slic
                     class="shrink-0" :ui="{ root: 'bg-elevation-3 text-muted dark:bg-elevation-5' }" />
                 <p class="min-w-0 truncate text-sm">{{ run.group.name }}</p>
             </component>
-            <component :is="type === 'default' ? Link : 'div'" :href="type === 'default' ? run.href : undefined" :draggable="false"
+            <component v-if="!run.is_external" :is="type === 'default' ? Link : 'div'" :href="type === 'default' ? run.href : undefined" :draggable="false"
                 :class="{ 'ms-auto': run.calendarBadge }"
                 class="flex shrink-0 items-center gap-1.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                 <UAvatarGroup v-if="applicantAvatars.length" size="2xs" :max="3" aria-hidden="true">

@@ -36,7 +36,7 @@ const canOpenOverview = computed(() => true);
 const canOpenManagement = computed(() => props.canManageActivities);
 const canEditRun = computed(() => props.canManageActivities && !isArchivedActivityStatus(props.activity.status));
 const canCopyApplicationLink = computed(() => (
-	props.activity.needs_application
+	!props.activity.is_external && props.activity.needs_application
 	&& canAcceptActivityApplications(props.activity.status, props.activity.starts_at)
 ));
 

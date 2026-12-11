@@ -15,6 +15,7 @@ function editor() {
     const modules = {
         vue, 'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('en') }) },
         '@/utils/resourceEmbedPreview': preview,
+        './resourceWorkspaceTheme': { resourceWorkspaceInputUi: {}, resourceWorkspaceMenuUi: {} },
         './ResourceEmbedPreview.vue': { default: {} }, './ResourceImagePicker.vue': { default: {} },
         './ResourceDiscordButtonsEditor.vue': { default: {} },
     }

@@ -178,7 +178,7 @@ it('shows upcoming applications and manual placements in date order without unre
     $manual = $run(['starts_at' => now()->addDays(4), 'needs_application' => false]);
     $apply($pending);
     $apply($pending, 'withdrawn');
-    $apply($approved, 'approved');
+    $apply($approved, 'assigned');
     $apply($bench, 'on_bench');
     ActivitySlot::factory()->create(['activity_id' => $bench->id, 'slot_kind' => 'bench', 'assigned_character_id' => $character->id]);
     ActivitySlot::factory()->create(['activity_id' => $manual->id, 'assigned_character_id' => $character->id]);

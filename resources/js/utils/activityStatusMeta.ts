@@ -79,8 +79,7 @@ export const FOLLOWING_RUN_META = {
 } as const
 
 export function participationBadge(status: RunParticipationStatus) {
-	const placement = status === 'approved' ? 'pending' : status
-	return { ...RUN_PARTICIPATION_META[placement], labelKey: `runs.participation.statuses.${placement}` }
+	return { ...RUN_PARTICIPATION_META[status], labelKey: `runs.participation.statuses.${status}` }
 }
 
 export function personalCalendarBadge(run: ActivityIndexItem, viewerId: number): CalendarRunBadge {

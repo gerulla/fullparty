@@ -167,7 +167,7 @@ it('provides at most three active applicant previews per run without confusing t
             'starts_at' => now()->addDay()->addHours($offset),
             'needs_application' => true,
         ]);
-        foreach (['withdrawn', 'declined', 'cancelled', 'pending', 'approved', 'on_bench', 'pending', 'approved'] as $index => $status) {
+        foreach (['withdrawn', 'declined', 'cancelled', 'pending', 'assigned', 'on_bench', 'pending', 'assigned'] as $index => $status) {
             $application = ActivityApplication::factory()->create([
                 'activity_id' => $run->id,
                 'status' => $status,
@@ -260,7 +260,7 @@ it('tracks the viewers application independently of the three preview applicants
             ->has('group.calendar_activities.0.applicant_avatars', 3)
             ->where('group.calendar_activities.0.has_existing_application', $status !== ActivityApplication::STATUS_WITHDRAWN)
             ->where('group.calendar_activities.0.can_apply', $status === ActivityApplication::STATUS_WITHDRAWN)
-            ->where('group.calendar_activities.0.participation_status', $status)
+            ->where('group.calendar_activities.0.participation_status', in_array($status, ActivityApplication::ACTIVE_STATUSES, true) ? ActivityApplication::STATUS_PENDING : $status)
         );
 })->with(ActivityApplication::STATUSES);
 

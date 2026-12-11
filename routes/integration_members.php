@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AccountApplicationController;
 use App\Http\Controllers\AccountNotificationController;
 use App\Http\Controllers\Api\Members;
 use App\Http\Controllers\CharacterController;
@@ -79,9 +78,6 @@ Route::prefix('integrations/v1')->name('api.members.')->middleware(IntegrationAp
         Route::delete('groups/{group:slug}/run-list', [GroupRunListController::class, 'destroy'])->name('groups.unfollow');
         Route::put('runs/{activity}/saved', [RunDiscoveryController::class, 'save'])->name('runs.save');
         Route::delete('runs/{activity}/saved', [RunDiscoveryController::class, 'unsave'])->name('runs.unsave');
-        Route::post('groups/{group:slug}/runs/{activity}/application', [GroupActivityApplicationController::class, 'store'])->middleware('throttle:application.submit')->name('application.store');
-        Route::put('groups/{group:slug}/runs/{activity}/application', [GroupActivityApplicationController::class, 'update'])->middleware('throttle:application.submit')->name('application.update');
-        Route::delete('me/applications/{application}', [AccountApplicationController::class, 'destroy'])->name('applications.withdraw');
         Route::post('me/notifications/read-all', [AccountNotificationController::class, 'readAll'])->name('notifications.read-all');
         Route::post('me/notifications/{notification}/read', [AccountNotificationController::class, 'open'])->name('notifications.read');
         Route::post('me/notification-broadcasts/{broadcast}/read', [AccountNotificationController::class, 'openBroadcast'])->name('notifications.broadcast-read');

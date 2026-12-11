@@ -62,8 +62,8 @@
     "empty_title": "No applications yet",
     "empty_description": "Application activity will appear here once players apply to runs.",
     "statuses": {
-      "pending": "Pending",
-      "approved": "Approved",
+      "pending": "In queue",
+      "assigned": "Assigned",
       "declined": "Denied",
       "cancelled": "Cancelled",
       "withdrawn": "Withdrawn"

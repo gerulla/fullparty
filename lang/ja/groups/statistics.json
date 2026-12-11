@@ -62,8 +62,8 @@
         "empty_title": "応募はまだありません",
         "empty_description": "プレイヤーがランに応募すると応募状況がここに表示されます。",
         "statuses": {
-            "pending": "保留中",
-            "approved": "承認",
+            "pending": "順番待ち",
+            "assigned": "配置済み",
             "declined": "却下",
             "cancelled": "キャンセル",
             "withdrawn": "取り下げ"

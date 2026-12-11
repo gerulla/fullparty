@@ -4,7 +4,7 @@
   "info": {
     "title": "FullParty Integration API",
     "version": "1.0.0",
-    "description": "# Build for your community\nRead characters, discover runs, submit applications and keep members informed through an approved FullParty integration.\n\n## Authentication\nSend `Authorization: Bearer <integration-api-token>` on every API request. An administrator grants scopes to each integration. Tokens are server credentials: keep them in your backend, never ship them in a browser or game plugin.\n\nThe **member API** also requires `X-FullParty-Discord-User-Id`. Your trusted client must authenticate the Discord user before supplying this header. FullParty resolves an active connection, checks the account is verified and not banned, then applies the member's permissions. Never accept this identifier unverified from an end user. `members:read` and `members:write` are independent opt-in scopes; bot clients do not gain them automatically.\n\n## API paths\nAll integration endpoints are versioned under `/api/integrations/v1`. Bot operations use `/api/integrations/v1/bot` with the existing integration token and scopes; no linked-member header is required. Member operations use `/api/integrations/v1` and require the linked-member header and member scopes described above.\n\nTo migrate an existing bot, change its API base path from `/api/integrations` to `/api/integrations/v1/bot` and keep every endpoint suffix, method, body, and response parser unchanged. The unversioned endpoints have been removed, with no redirects or compatibility aliases. Coordinate the bot update with the website deployment. Website-to-bot webhooks are unchanged.\n\n## Supported actions\nAccount and profile preferences, Lodestone claims and verification, group membership and availability, run discovery, saved runs, applications, notifications, reports and published resources are available. Moderator workflows, roster changes, passwords, account deletion and login-provider connections remain website-only. The separate XIVPlugin OAuth API is not part of this trusted-client contract.\n\n## Requests and errors\nUse JSON except for image uploads (multipart/form-data). Discord snowflakes are **strings**. Timestamps use ISO 8601. Member requests accept `Accept-Language: en`, `de`, `fr` or `ja` (English by default).\n- 401: invalid or inactive integration credential.\n- 403: missing scope, banned account or forbidden action.\n- 404: record missing or inaccessible.\n- 422: validation failed; inspect `errors` for field messages.\n- 429: rate limited; respect `Retry-After`.\n\n## Limits and retries\nRequests are limited to 360/minute/source IP before authentication and 180/minute/authenticated client. Avatar uploads and profile image uploads are additionally limited to 5/minute and 30/day per linked member, shared across integration clients; profile changes without an uploaded image do not consume the upload limit. External lookups, membership writes, reports and application submissions also use normal per-user limits. Cache read results where appropriate and use exponential backoff for transient failures. Personal API responses use private, no-store caching headers.\n\nThere is no generic Idempotency-Key contract. Do not blindly retry mutations: verify the result first. Application submission returns an existing non-withdrawn application, and saving/following is idempotent.\n\n## Pagination\nMost member lists accept `page` (starting at 1) and `per_page` (1–100, default 25). Run discovery returns 10, notifications 50 and resources 50 per page. Bot endpoint limits are documented individually.\n\n## Webhook verification\nFullParty sends POST requests to your configured webhook URL. Webhook and healthcheck destinations require HTTPS outside local development and tests. Redirects are not followed: configure the final destination URL so signed payloads and credentials cannot be forwarded to another host. Verify the `sha256=` prefixed HMAC-SHA256 of `timestamp + '.' + rawRequestBody` using your webhook signing secret, compare in constant time, reject stale timestamps, and deduplicate delivery IDs. Headers are `X-FullParty-Event`, `X-FullParty-Delivery`, `X-FullParty-Timestamp`, and `X-FullParty-Signature`. API tokens and signing secrets are separate credentials.\n\nStarting-soon and starting-now capabilities both deliver **discord.guild.run_reminder**, distinguished by `reminder_type`. Guild disconnection uses the guild-settings capability. A separate signed GET healthcheck runs every 15 minutes; its signature uses an empty body (`timestamp + '.'`). Return JSON `status: \"healthy\"`, `\"degraded\"` or `\"unhealthy\"`."
+    "description": "# Build for your community\nRead characters, discover runs, track applications and keep members informed through an approved FullParty integration.\n\n## Authentication\nSend `Authorization: Bearer <integration-api-token>` on every API request. An administrator grants scopes to each integration. Tokens are server credentials: keep them in your backend, never ship them in a browser or game plugin.\n\nThe **member API** also requires `X-FullParty-Discord-User-Id`. Your trusted client must authenticate the Discord user before supplying this header. FullParty resolves an active connection, checks the account is verified and not banned, then applies the member's permissions. Never accept this identifier unverified from an end user. `members:read` and `members:write` are independent opt-in scopes; bot clients do not gain them automatically.\n\n## API paths\nAll integration endpoints are versioned under `/api/integrations/v1`. Bot operations use `/api/integrations/v1/bot` with the existing integration token and scopes; no linked-member header is required. Member operations use `/api/integrations/v1` and require the linked-member header and member scopes described above.\n\nTo migrate an existing bot, change its API base path from `/api/integrations` to `/api/integrations/v1/bot` and keep every endpoint suffix, method, body, and response parser unchanged. The unversioned endpoints have been removed, with no redirects or compatibility aliases. Coordinate the bot update with the website deployment. Website-to-bot webhooks are unchanged.\n\n## Supported actions\nAccount and profile preferences, Lodestone claims and verification, group membership and availability, run discovery, saved runs, applications, notifications, reports and published resources are available. Moderator workflows, roster changes, passwords, account deletion and login-provider connections remain website-only. The separate XIVPlugin OAuth API is not part of this trusted-client contract.\n\n## Requests and errors\nUse JSON except for image uploads (multipart/form-data). Discord snowflakes are **strings**. Timestamps use ISO 8601. Member requests accept `Accept-Language: en`, `de`, `fr` or `ja` (English by default).\n- 401: invalid or inactive integration credential.\n- 403: missing scope, banned account or forbidden action.\n- 404: record missing or inaccessible.\n- 422: validation failed; inspect `errors` for field messages.\n- 429: rate limited; respect `Retry-After`.\n\n## Limits and retries\nRequests are limited to 360/minute/source IP before authentication and 180/minute/authenticated client. Avatar uploads and profile image uploads are additionally limited to 5/minute and 30/day per linked member, shared across integration clients; profile changes without an uploaded image do not consume the upload limit. External lookups, membership writes, and reports also use normal per-user limits. Cache read results where appropriate and use exponential backoff for transient failures. Personal API responses use private, no-store caching headers.\n\nThere is no generic Idempotency-Key contract. Do not blindly retry mutations: verify the result first. Saving and following are idempotent. Run applications are read-only through this API. Medas 1.7 changes the main-roster application status from `approved` to `assigned`. The bench status remains `on_bench`. Players apply, edit, and withdraw on the website.\n\n## Pagination\nMost member lists accept `page` (starting at 1) and `per_page` (1–100, default 25). Run discovery returns 10, notifications 50 and resources 50 per page. Bot endpoint limits are documented individually.\n\n## Webhook verification\nFullParty sends POST requests to your configured webhook URL. Webhook and healthcheck destinations require HTTPS outside local development and tests. Redirects are not followed: configure the final destination URL so signed payloads and credentials cannot be forwarded to another host. Verify the `sha256=` prefixed HMAC-SHA256 of `timestamp + '.' + rawRequestBody` using your webhook signing secret, compare in constant time, reject stale timestamps, and deduplicate delivery IDs. Headers are `X-FullParty-Event`, `X-FullParty-Delivery`, `X-FullParty-Timestamp`, and `X-FullParty-Signature`. API tokens and signing secrets are separate credentials.\n\nStarting-soon and starting-now capabilities both deliver **discord.guild.run_reminder**, distinguished by `reminder_type`. Guild disconnection uses the guild-settings capability. A separate signed GET healthcheck runs every 15 minutes; its signature uses an empty body (`timestamp + '.'`). Return JSON `status: \"healthy\"`, `\"degraded\"` or `\"unhealthy\"`."
   },
   "servers": [
     {
@@ -3148,226 +3148,6 @@
           }
         },
         "x-required-scope": "members:read"
-      },
-      "post": {
-        "operationId": "members.application.store",
-        "tags": [
-          "Applications"
-        ],
-        "summary": "Submit run application",
-        "description": "Required scope: `members:write`.\n\nUses the website's character ownership checks, quotas, notifications and queue updates. Returns the existing non-withdrawn application if already submitted.",
-        "security": [
-          {
-            "IntegrationToken": [],
-            "LinkedDiscordUser": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Locale"
-          },
-          {
-            "name": "group",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Group slug, not the numeric database ID."
-          },
-          {
-            "name": "activity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "minimum": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ApplicationEdit"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-required-scope": "members:write",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "selected_character_id": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "answers": {
-                    "$ref": "#/components/schemas/Answers"
-                  },
-                  "notes": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 5000
-                  },
-                  "remember_application_defaults": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "selected_character_id"
-                ]
-              },
-              "example": {
-                "selected_character_id": 123,
-                "answers": {
-                  "preferred_jobs": [
-                    "19"
-                  ]
-                },
-                "notes": "Available for the full run.",
-                "remember_application_defaults": true
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "members.application.update",
-        "tags": [
-          "Applications"
-        ],
-        "summary": "Edit personal run application",
-        "description": "Required scope: `members:write`.\n\nAllowed only while the application is editable. Changes can flag an existing placement for moderator review.",
-        "security": [
-          {
-            "IntegrationToken": [],
-            "LinkedDiscordUser": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Locale"
-          },
-          {
-            "name": "group",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Group slug, not the numeric database ID."
-          },
-          {
-            "name": "activity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "minimum": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/ApplicationEdit"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-required-scope": "members:write",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "selected_character_id": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "answers": {
-                    "$ref": "#/components/schemas/Answers"
-                  },
-                  "notes": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 5000
-                  },
-                  "remember_application_defaults": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "selected_character_id"
-                ]
-              }
-            }
-          }
-        }
       }
     },
     "/api/integrations/v1/me/applications": {
@@ -3411,15 +3191,7 @@
             "name": "status",
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "pending",
-                "approved",
-                "on_bench",
-                "declined",
-                "withdrawn",
-                "cancelled"
-              ]
+              "$ref": "#/components/schemas/RunApplicationStatus"
             }
           }
         ],
@@ -3532,62 +3304,6 @@
           }
         },
         "x-required-scope": "members:read"
-      },
-      "delete": {
-        "operationId": "members.applications.withdraw",
-        "tags": [
-          "Applications"
-        ],
-        "summary": "Withdraw an application",
-        "description": "Required scope: `members:write`.\n\nUses normal withdrawal rules and assignment/notification side effects.",
-        "security": [
-          {
-            "IntegrationToken": [],
-            "LinkedDiscordUser": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Locale"
-          },
-          {
-            "name": "application",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "minimum": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-required-scope": "members:write"
       }
     },
     "/api/integrations/v1/me/notifications": {
@@ -6555,6 +6271,10 @@
           "group"
         ]
       },
+      "RunApplicationStatus": {
+        "type": "string",
+        "enum": ["pending", "assigned", "on_bench", "declined", "withdrawn", "cancelled"]
+      },
       "Application": {
         "type": "object",
         "properties": {
@@ -6578,7 +6298,7 @@
             ]
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/RunApplicationStatus"
           },
           "notes": {
             "anyOf": [
@@ -6661,7 +6381,7 @@
             ]
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/RunApplicationStatus"
           },
           "is_rostered": {
             "type": "boolean"
@@ -8638,7 +8358,7 @@
               "application_status": {
                 "anyOf": [
                   {
-                    "type": "string"
+                    "$ref": "#/components/schemas/RunApplicationStatus"
                   },
                   {
                     "type": "null"

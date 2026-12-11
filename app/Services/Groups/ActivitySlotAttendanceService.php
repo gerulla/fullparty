@@ -549,7 +549,7 @@ class ActivitySlotAttendanceService
                 $assignment->application->update([
                     'status' => $slotBench->isBench($targetSlot)
                         ? ActivityApplication::STATUS_ON_BENCH
-                        : ActivityApplication::STATUS_APPROVED,
+                        : ActivityApplication::STATUS_ASSIGNED,
                     'reviewed_by_user_id' => $userId,
                     'reviewed_at' => now(),
                 ]);

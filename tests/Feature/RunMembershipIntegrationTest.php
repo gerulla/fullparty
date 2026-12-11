@@ -102,7 +102,7 @@ it('rechecks membership for quota idempotency even when the caller cached an old
 it('does not send current run details to former members or banned participants', function (string $reason) {
     $application = ActivityApplication::factory()->create([
         'activity_id' => $this->run->id, 'user_id' => $this->participant->id,
-        'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_APPROVED,
+        'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $this->run->update(['is_public' => $reason !== 'former_member', 'status' => Activity::STATUS_COMPLETE]);
     if ($reason === 'former_member') {
@@ -122,7 +122,7 @@ it('does not send current run details to former members or banned participants',
 it('still sends public run updates to participating nonmembers of invite-only groups', function () {
     ActivityApplication::factory()->create([
         'activity_id' => $this->run->id, 'user_id' => $this->participant->id,
-        'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_APPROVED,
+        'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $this->group->memberships()->where('user_id', $this->participant->id)->delete();
     $this->run->update(['status' => Activity::STATUS_COMPLETE]);
@@ -162,7 +162,7 @@ it('keeps completion followups audit and notifications in one transaction', func
 it('does not repeat completion notifications when a stale completion request is replayed', function () {
     ActivityApplication::factory()->create([
         'activity_id' => $this->run->id, 'user_id' => $this->participant->id,
-        'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_APPROVED,
+        'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $this->run->update(['status' => Activity::STATUS_ONGOING]);
     $stale = $this->run->fresh();
@@ -175,7 +175,7 @@ it('does not repeat completion notifications when a stale completion request is 
 it('rechecks run access when a queued roster notification is handled', function (bool $manual, bool $public) {
     $application = ActivityApplication::factory()->create([
         'activity_id' => $this->run->id, 'user_id' => $this->participant->id,
-        'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_APPROVED,
+        'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $this->run->update(['is_public' => $public, 'status' => Activity::STATUS_ASSIGNED]);
     $slot = $this->run->slots()->firstOrFail();

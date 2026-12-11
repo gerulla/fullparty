@@ -185,7 +185,7 @@ class ActivitySlotAssignmentService
             }
 
             $application->update([
-                'status' => $isTargetBench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_APPROVED,
+                'status' => $isTargetBench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_ASSIGNED,
                 'reviewed_by_user_id' => $assignedByUserId,
                 'reviewed_at' => now(),
                 'review_reason' => null,
@@ -566,7 +566,7 @@ class ActivitySlotAssignmentService
             ?->applications()
             ->where('selected_character_id', $slot->assigned_character_id)
             ->whereIn('status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->latest('reviewed_at')

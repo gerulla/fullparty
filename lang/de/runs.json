@@ -28,8 +28,7 @@
       "help": "Zeigt die Bewerbungskarte für diesen Run. Bewerbungslinks sind in der Vorschau inaktiv."
     },
     "statuses": {
-      "pending": "Beworben",
-      "approved": "Genehmigt",
+      "pending": "In der Warteschlange",
       "assigned": "Zugewiesen",
       "on_bench": "Auf der Ersatzbank",
       "filled_in": "Aushilfe",

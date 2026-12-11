@@ -93,7 +93,7 @@ it('offers view application only for the viewers non-withdrawn application', fun
         ->and($run['application_href'])->not->toBeNull()
         ->and($run)->not->toHaveKey('applications');
 })->with([
-    ['pending', 'pending'], ['approved', 'pending'], ['on_bench', 'pending'],
+    ['pending', 'pending'], ['assigned', 'pending'], ['on_bench', 'pending'],
     ['declined', 'declined'], ['cancelled', 'cancelled'], ['withdrawn', 'withdrawn'],
 ]);
 
@@ -131,7 +131,7 @@ it('counts active applicants and limits avatar previews to three per home run', 
 
     foreach ([$this->run, $secondRun] as $activity) {
         // Inactive applications must not consume preview positions, even when they were created first.
-        foreach (['withdrawn', 'declined', 'cancelled', 'pending', 'approved', 'on_bench', 'pending', 'approved'] as $index => $status) {
+        foreach (['withdrawn', 'declined', 'cancelled', 'pending', 'assigned', 'on_bench', 'pending', 'assigned'] as $index => $status) {
             $application = ActivityApplication::factory()->create([
                 'activity_id' => $activity->id,
                 'status' => $status,

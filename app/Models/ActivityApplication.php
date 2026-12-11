@@ -15,7 +15,7 @@ class ActivityApplication extends Model
 
     public const STATUS_PENDING = 'pending';
 
-    public const STATUS_APPROVED = 'approved';
+    public const STATUS_ASSIGNED = 'assigned';
 
     public const STATUS_ON_BENCH = 'on_bench';
 
@@ -27,7 +27,7 @@ class ActivityApplication extends Model
 
     public const STATUSES = [
         self::STATUS_PENDING,
-        self::STATUS_APPROVED,
+        self::STATUS_ASSIGNED,
         self::STATUS_ON_BENCH,
         self::STATUS_DECLINED,
         self::STATUS_CANCELLED,
@@ -36,13 +36,13 @@ class ActivityApplication extends Model
 
     public const ACTIVE_STATUSES = [
         self::STATUS_PENDING,
-        self::STATUS_APPROVED,
+        self::STATUS_ASSIGNED,
         self::STATUS_ON_BENCH,
     ];
 
     public const WITHDRAWABLE_STATUSES = [
         self::STATUS_PENDING,
-        self::STATUS_APPROVED,
+        self::STATUS_ASSIGNED,
         self::STATUS_ON_BENCH,
     ];
 

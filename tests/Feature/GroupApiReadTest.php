@@ -262,7 +262,7 @@ it('matches placed, waiting and cancelled applications to the selected sandbox r
         return $records;
     };
     $scheduled = $applications(Activity::STATUS_SCHEDULED);
-    expect($scheduled->where('status', 'pending')->count())->toBeGreaterThan($scheduled->where('status', 'approved')->count());
+    expect($scheduled->where('status', 'pending')->count())->toBeGreaterThan($scheduled->where('status', 'assigned')->count());
     $complete = $applications(Activity::STATUS_COMPLETE);
     expect($complete->where('placement.kind', 'roster')->pluck('placement.position')->all())->toBe(range(1, 8));
     $cancelled = $applications(Activity::STATUS_CANCELLED);

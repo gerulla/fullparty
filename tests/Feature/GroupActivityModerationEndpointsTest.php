@@ -1,6 +1,7 @@
 <?php
 
 use App\Events\ActivityManagementUpdated;
+use App\Jobs\DeliverAssignmentNotification;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivitySlotAssignment;
@@ -101,12 +102,12 @@ function createModerationEndpointSetup(array $versionOverrides = [], array $acti
 it('returns management data with missing assignments and backfilled active assignments', function () {
     extract(createModerationEndpointSetup());
 
-    $assignedApplicant = ActivityApplication::factory()->approved($owner)->create([
+    $assignedApplicant = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
     ]);
     $assignedApplicant->load('selectedCharacter');
 
-    $guestMissingApplicant = ActivityApplication::factory()->guest()->approved($owner)->create([
+    $guestMissingApplicant = ActivityApplication::factory()->guest()->assigned($owner)->create([
         'activity_id' => $activity->id,
     ]);
     $guestMissingApplicant->load('selectedCharacter');
@@ -201,7 +202,7 @@ it('returns guest application ff logs progress using the applicant identity snap
 it('returns an assignment context payload for guest applicants on filled slots', function () {
     extract(createModerationEndpointSetup());
 
-    $application = ActivityApplication::factory()->guest()->approved($owner)->create([
+    $application = ActivityApplication::factory()->guest()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'applicant_character_name' => 'Guest Tank',
         'applicant_world' => 'Twintania',
@@ -232,7 +233,7 @@ it('returns an assignment context payload for guest applicants on filled slots',
 it('includes assignment source metadata for filled slots in management data', function () {
     extract(createModerationEndpointSetup());
 
-    $application = ActivityApplication::factory()->approved($owner)->create([
+    $application = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
     ]);
     $application->load('selectedCharacter');
@@ -510,7 +511,7 @@ it('sanitizes decline reasons before storing and broadcasting them', function ()
 it('does not allow moderators to decline applications that are no longer pending', function () {
     extract(createModerationEndpointSetup());
 
-    $application = ActivityApplication::factory()->approved($owner)->create([
+    $application = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
     ]);
 
@@ -528,7 +529,7 @@ it('does not allow moderators to decline applications that are no longer pending
         ->assertStatus(422)
         ->assertJsonValidationErrors(['application']);
 
-    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 });
 
 it('marks assigned group owners, admins, and moderators as raid leaders without toggling existing designations', function () {
@@ -655,7 +656,7 @@ it('marks assigned group owners, admins, and moderators as raid leaders without 
 });
 
 it('allows multiple host designations on published slots with audit, notifications, and live sync', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     extract(createModerationEndpointSetup([], [
         'status' => Activity::STATUS_ASSIGNED,
@@ -701,7 +702,7 @@ it('allows multiple host designations on published slots with audit, notificatio
         'assigned_by_user_id' => $owner->id,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $firstUser->id,
         'selected_character_id' => $firstCharacter->id,
@@ -710,7 +711,7 @@ it('allows multiple host designations on published slots with audit, notificatio
         'applicant_world' => $firstCharacter->world,
         'applicant_datacenter' => $firstCharacter->datacenter,
     ]);
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $secondUser->id,
         'selected_character_id' => $secondCharacter->id,
@@ -806,7 +807,7 @@ it('replaces an existing host designation when the same slot is marked as raid l
         'is_raid_leader' => false,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
@@ -871,7 +872,7 @@ it('clears host designations when a designated slot is returned to the queue', f
         'is_host' => true,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $applicant->id,
         'selected_character_id' => $character->id,

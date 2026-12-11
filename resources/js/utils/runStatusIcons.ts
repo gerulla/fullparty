@@ -10,7 +10,6 @@ const RUN_STATUS_ICONS = {
     complete: 'i-lucide-flag',
     cancelled: 'i-lucide-ban',
     pending: 'i-lucide-clock',
-    approved: 'i-lucide-check',
     assigned: 'i-lucide-user-round-check',
     on_bench: 'i-lucide-armchair',
     filled_in: 'i-lucide-user-round-plus',

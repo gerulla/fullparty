@@ -177,7 +177,7 @@ it('keeps personal history but removes inaccessible links and skips hidden upcom
     foreach ([$private, $public] as $run) {
         if ($participation === 'application') {
             ActivityApplication::factory()->for($viewer)->for($run)->create([
-                'selected_character_id' => $character->id, 'status' => ActivityApplication::STATUS_APPROVED,
+                'selected_character_id' => $character->id, 'status' => ActivityApplication::STATUS_ASSIGNED,
             ]);
         } else {
             $slot = $run->slots()->firstOrFail();

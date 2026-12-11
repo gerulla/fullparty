@@ -1155,8 +1155,8 @@
             "character": "Character",
             "status": "Submission Status",
               "statuses": {
-                  "pending": "Pending review",
-                  "approved": "Approved",
+                  "pending": "In queue",
+                  "assigned": "Assigned",
                   "on_bench": "On bench",
                   "declined": "Declined",
                   "cancelled": "Cancelled",

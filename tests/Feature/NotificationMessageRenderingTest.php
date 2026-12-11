@@ -40,12 +40,21 @@ it('resolves every notification title and body for off-site delivery in each lan
     $catalog = Arr::dot(array_replace_recursive($shared, $email));
     $renderer = app(NotificationMessageRenderer::class);
 
+    $messages = [];
     foreach ($catalog as $key => $copy) {
         if (! preg_match('/^(.+)\.(body(?:_[a-z_]+)?)$/', $key, $match)) {
             continue;
         }
 
-        $titleKey = $match[1].'.title';
+        $titles = $match[1] === 'runs.external_roster'
+            ? ['runs.external_roster.published', 'runs.external_roster.updated']
+            : [$match[1].'.title'];
+        foreach ($titles as $titleKey) {
+            $messages[] = [$titleKey, $key, $copy];
+        }
+    }
+
+    foreach ($messages as [$titleKey, $key, $copy]) {
         preg_match_all('/\{([a-zA-Z_][a-zA-Z0-9_]*)\}|:([a-zA-Z_][a-zA-Z0-9_]*)/', $catalog[$titleKey].' '.$copy, $placeholders, PREG_SET_ORDER);
         $params = [];
         foreach ($placeholders as $placeholder) {

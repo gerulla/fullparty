@@ -39,7 +39,7 @@ class AssignmentNotificationService
         $applicationsByCharacterId = $activity->applications
             ->filter(fn (ActivityApplication $application) => $application->selected_character_id !== null)
             ->filter(fn (ActivityApplication $application) => in_array($application->status, [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ], true))
             ->keyBy('selected_character_id');
@@ -103,7 +103,7 @@ class AssignmentNotificationService
                 && $application->activity_id === $activity->id
                 && $application->selectedCharacter
                 && (int) $slot->assigned_character_id === (int) $application->selected_character_id
-                && in_array($application->status, [ActivityApplication::STATUS_APPROVED, ActivityApplication::STATUS_ON_BENCH], true)
+                && in_array($application->status, [ActivityApplication::STATUS_ASSIGNED, ActivityApplication::STATUS_ON_BENCH], true)
             ) {
                 $this->notifyApplicationPlacement(
                     $application,
@@ -358,7 +358,7 @@ class AssignmentNotificationService
         }
 
         $config = $this->eventConfigForStatus(
-            $slot?->is_bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_APPROVED,
+            $slot?->is_bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_ASSIGNED,
             $published,
         );
 
@@ -437,7 +437,7 @@ class AssignmentNotificationService
     private function eventConfigForStatus(string $status, bool $published): ?array
     {
         return match ($status) {
-            ActivityApplication::STATUS_APPROVED => [
+            ActivityApplication::STATUS_ASSIGNED => [
                 'type' => $published ? 'assignments.roster_published_assigned' : 'assignments.assigned',
                 'titleKey' => $published
                     ? 'notifications.assignments.roster_published_assigned.title'
@@ -570,7 +570,7 @@ class AssignmentNotificationService
             'activity_title' => $this->activityTitle($activity),
             'character_id' => $character->id,
             'character_name' => $character->name,
-            'status' => $slot?->is_bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_APPROVED,
+            'status' => $slot?->is_bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_ASSIGNED,
             'slot_id' => $slot?->id,
             'slot_key' => $slot?->slot_key,
             'slot_label' => $this->slotLabel($slot),

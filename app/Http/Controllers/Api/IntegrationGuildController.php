@@ -450,7 +450,7 @@ class IntegrationGuildController extends Controller
 
         $activity->applications
             ->filter(fn (ActivityApplication $application): bool => in_array($application->status, [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ], true))
             ->filter(fn (ActivityApplication $application): bool => $application->user instanceof User)

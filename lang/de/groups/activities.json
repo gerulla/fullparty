@@ -1155,8 +1155,8 @@
             "character": "Charakter",
             "status": "Status",
             "statuses": {
-                "pending": "Prüfung ausstehend",
-                "approved": "Angenommen",
+                "pending": "In der Warteschlange",
+                "assigned": "Zugewiesen",
                 "on_bench": "Auf der Bank",
                 "declined": "Abgelehnt",
                 "cancelled": "Abgesagt",

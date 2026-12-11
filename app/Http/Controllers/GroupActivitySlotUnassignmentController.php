@@ -155,7 +155,7 @@ class GroupActivitySlotUnassignmentController extends Controller
                 ->whereKey($activeAssignment->application_id)
                 ->whereIn('status', [
                     ActivityApplication::STATUS_PENDING,
-                    ActivityApplication::STATUS_APPROVED,
+                    ActivityApplication::STATUS_ASSIGNED,
                     ActivityApplication::STATUS_ON_BENCH,
                 ])
                 ->first()
@@ -163,7 +163,7 @@ class GroupActivitySlotUnassignmentController extends Controller
                 ->with(['answers', 'selectedCharacter.occultProgress', 'selectedCharacter.phantomJobs', 'user'])
                 ->where('selected_character_id', $slot->assigned_character_id)
                 ->whereIn('status', [
-                    ActivityApplication::STATUS_APPROVED,
+                    ActivityApplication::STATUS_ASSIGNED,
                     ActivityApplication::STATUS_ON_BENCH,
                 ])
                 ->latest('reviewed_at')

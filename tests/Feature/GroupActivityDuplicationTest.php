@@ -141,7 +141,7 @@ it('duplicates a run and rebuilds selected roster assignments without operationa
     ActivityApplication::factory()->create([
         'activity_id' => $source->id,
         'selected_character_id' => $mainCharacter->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $source->progressMilestones()->firstOrFail()->update([
         'kills' => 4,

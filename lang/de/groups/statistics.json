@@ -62,8 +62,8 @@
         "empty_title": "Noch keine Bewerbungen",
         "empty_description": "Bewerbungsaktivitaet erscheint hier, sobald Spieler sich für Runs bewerben.",
         "statuses": {
-            "pending": "Ausstehend",
-            "approved": "Angenommen",
+            "pending": "In der Warteschlange",
+            "assigned": "Zugewiesen",
             "declined": "Abgelehnt",
             "cancelled": "Abgebrochen",
             "withdrawn": "Zurückgezogen"

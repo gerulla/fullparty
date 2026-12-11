@@ -1155,8 +1155,8 @@
             "character": "Personnage",
             "status": "Statut",
             "statuses": {
-                "pending": "En attente d'examen",
-                "approved": "Approuvée",
+                "pending": "En file d’attente",
+                "assigned": "Assigné",
                 "on_bench": "En remplacement",
                 "declined": "Refusée",
                 "cancelled": "Annulée",

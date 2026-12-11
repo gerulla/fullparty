@@ -61,7 +61,7 @@ beforeEach(function () {
         'avatar_url' => 'https://img2.finalfantasyxiv.com/f/ari.jpg',
     ]);
     Character::factory()->primary()->create(['user_id' => $this->member->id, 'world' => 'Gilgamesh']);
-    $this->application = ActivityApplication::factory()->approved($this->owner)->create([
+    $this->application = ActivityApplication::factory()->assigned($this->owner)->create([
         'activity_id' => $this->activity->id, 'user_id' => $this->member->id,
         'selected_character_id' => $this->character->id,
         'applicant_lodestone_id' => $this->character->lodestone_id,

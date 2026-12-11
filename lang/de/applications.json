@@ -33,13 +33,13 @@
   "unknown_character": "Unbekannter Charakter",
   "editable": "Wartet noch auf Prüfung",
   "locked": "Nicht mehr änderbar",
-  "locked_help": "Bewerbungen können nur bearbeitet werden, solange sie noch auf Prüfung warten. Angenommene Bewerbungen oder Bankplätze können weiterhin zurückgezogen werden, solange der Run aktiv ist.",
+  "locked_help": "Du kannst deine Bewerbung bearbeiten, solange die Anmeldung offen ist. Bei einem aktiven Run kannst du dich auch mit einem Platz im Roster oder auf der Ersatzbank abmelden.",
   "statuses": {
     "withdrawn": "Zurückgezogen"
   },
   "sections": {
     "active_title": "Aktive Bewerbungen",
-    "active_description": "Runs, bei denen du noch wartest oder schon bestätigt bist.",
+    "active_description": "Runs, bei denen du in der Warteschlange, im Roster oder auf der Ersatzbank stehst.",
     "active_empty_title": "Keine aktiven Bewerbungen",
     "active_empty_description": "Alles, was noch im Gange ist, erscheint hier.",
     "history_title": "Verlauf",

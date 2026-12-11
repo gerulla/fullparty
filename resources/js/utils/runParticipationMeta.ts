@@ -4,7 +4,6 @@ import { getRunStatusIcon } from '@/utils/runStatusIcons'
 // Application decisions, placement and attendance share colors and icons across run surfaces.
 export const RUN_PARTICIPATION_META = {
     pending: { color: 'warning', icon: getRunStatusIcon('pending'), participating: true },
-    approved: { color: 'success', icon: getRunStatusIcon('approved'), participating: true },
     assigned: { color: 'brand', icon: getRunStatusIcon('assigned'), participating: true },
     on_bench: { color: 'info', icon: getRunStatusIcon('on_bench'), participating: true },
     filled_in: { color: 'info', icon: getRunStatusIcon('filled_in'), participating: true },

@@ -157,13 +157,13 @@ it('clears upcoming assigned slots and notifies group moderators when deleting a
         'title' => 'Past Clear Night',
     ]);
 
-    $upcomingApplication = ActivityApplication::factory()->approved($owner)->create([
+    $upcomingApplication = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $upcomingActivity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
     ]);
 
-    $historicalApplication = ActivityApplication::factory()->approved($owner)->create([
+    $historicalApplication = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $historicalActivity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
@@ -211,7 +211,7 @@ it('clears upcoming assigned slots and notifies group moderators when deleting a
         ->assertRedirect('/');
 
     expect($upcomingApplication->fresh()->status)->toBe(ActivityApplication::STATUS_WITHDRAWN)
-        ->and($historicalApplication->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED)
+        ->and($historicalApplication->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED)
         ->and($upcomingSlot->fresh()->assigned_character_id)->toBeNull()
         ->and($upcomingSlot->fresh()->assigned_by_user_id)->toBeNull()
         ->and($upcomingSlot->fresh()->is_host)->toBeFalse()

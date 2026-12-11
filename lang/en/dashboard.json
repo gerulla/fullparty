@@ -80,8 +80,7 @@
     "starts": "Starts {time}",
     "now": "now",
     "statuses": {
-      "approved": "Approved",
-      "pending": "Pending",
+      "pending": "In queue",
       "on_bench": "On bench",
       "declined": "Declined",
       "withdrawn": "Withdrawn",
@@ -392,9 +391,8 @@
       "run_started": "Run has started",
       "statuses": {
         "assigned": "Assigned",
-        "pending": "Pending",
-        "waitlist": "Waitlist",
-        "accepted": "Accepted",
+        "pending": "In queue",
+        "on_bench": "On Bench",
         "declined": "Declined",
         "cancelled": "Cancelled",
         "withdrawn": "Withdrawn",
@@ -472,7 +470,7 @@
     "active_applications": "Active Applications",
     "active_applications_hint": "{count} still pending review",
     "confirmed_runs": "Confirmed Runs",
-    "confirmed_runs_hint": "Approved or benched runs still ahead",
+    "confirmed_runs_hint": "Upcoming runs where you have a roster or bench slot",
     "groups": "Groups",
     "groups_hint": "{count} owned directly"
   },

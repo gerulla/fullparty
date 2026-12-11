@@ -133,7 +133,7 @@ it('allows users to withdraw approved applications and removes them from the ros
         'user_id' => $user->id,
     ]);
 
-    $application = ActivityApplication::factory()->approved()->create([
+    $application = ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
@@ -167,7 +167,7 @@ it('warns moderators when an assigned Party Lead withdraws', function () {
         'name' => 'Departing Lead',
     ]);
 
-    $application = ActivityApplication::factory()->approved()->create([
+    $application = ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
@@ -311,7 +311,7 @@ it('includes roster snapshots in application tickets', function () {
         'user_id' => $user->id,
     ]);
 
-    $application = ActivityApplication::factory()->approved()->create([
+    $application = ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,

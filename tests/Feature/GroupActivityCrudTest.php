@@ -1283,7 +1283,7 @@ it('cancels active applications, preserves roster slots, and keeps guest status 
         'user_id' => $approvedUser->id,
         'lodestone_id' => '10000002',
     ]);
-    $approvedApplication = ActivityApplication::factory()->approved($owner)->create([
+    $approvedApplication = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $approvedUser->id,
         'selected_character_id' => $approvedCharacter->id,

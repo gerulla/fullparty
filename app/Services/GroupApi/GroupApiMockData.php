@@ -143,7 +143,7 @@ final class GroupApiMockData implements GroupApiDataset
                 'character' => ['name' => $character['name'], 'world' => $character['world'], 'lodestone_id' => $character['lodestone_id']],
                 'submitted_at' => $start->subDays(3)->addMinutes($index)->toIso8601String(),
                 'edited_at' => $index === 0 ? $start->subDays(2)->toIso8601String() : null,
-                'status' => $run->status === Activity::STATUS_CANCELLED ? 'cancelled' : ($kind ? 'approved' : 'pending'),
+                'status' => $run->status === Activity::STATUS_CANCELLED ? 'cancelled' : ($kind ? 'assigned' : 'pending'),
                 'placement' => $kind ? [
                     'slot_id' => $id, 'kind' => $kind, 'party' => 'party-a', 'position' => $index + 1,
                     'fields' => $fields,

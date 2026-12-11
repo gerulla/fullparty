@@ -28,8 +28,7 @@
       "help": "Aperçu de la carte de candidature pour cette sortie. Les liens de candidature sont inactifs dans cet aperçu."
     },
     "statuses": {
-      "pending": "Candidature envoyée",
-      "approved": "Approuvé",
+      "pending": "En file d’attente",
       "assigned": "Assigné",
       "on_bench": "En réserve",
       "filled_in": "Remplaçant",

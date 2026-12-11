@@ -10,7 +10,6 @@ use App\Models\GroupResource;
 use App\Models\GroupResourceImage;
 use App\Models\IntegrationClient;
 use App\Models\User;
-use App\Services\Groups\ActivityApplicationCharacterRefreshService;
 use App\Support\Integrations\IntegrationPermissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -109,12 +108,13 @@ it('keeps group visibility separate from public runs and hides drafts even from 
 
 it('returns published runs and protects application ownership', function () {
     $run = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED]);
-    $application = ActivityApplication::factory()->create(['activity_id' => $run->id, 'user_id' => $this->member->id]);
+    $application = ActivityApplication::factory()->assigned()->create(['activity_id' => $run->id, 'user_id' => $this->member->id]);
     $other = ActivityApplication::factory()->create();
     $this->getJson('/api/integrations/v1/runs/'.$run->id, $this->headers)->assertOk()->assertJsonPath('data.id', $run->id);
-    $this->getJson('/api/integrations/v1/me/applications', $this->headers)->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.guest_access_token');
+    $this->getJson('/api/integrations/v1/me/applications?status=assigned', $this->headers)->assertOk()
+        ->assertJsonPath('data.0.id', $application->id)->assertJsonPath('data.0.status', 'assigned')->assertJsonMissingPath('data.0.guest_access_token');
+    $this->getJson('/api/integrations/v1/me/applications?status=approved', $this->headers)->assertUnprocessable();
     $this->getJson('/api/integrations/v1/me/applications/'.$other->id, $this->headers)->assertNotFound();
-    $this->deleteJson('/api/integrations/v1/me/applications/'.$other->id, [], $this->headers)->assertNotFound();
     $this->getJson('/api/integrations/v1/me/runs', $this->headers)->assertOk()->assertJsonPath('data.0.id', $run->id);
 });
 
@@ -170,35 +170,19 @@ it('rejects excessive pagination and has no account security or roster mutation 
     }
 });
 
-it('submits edits and withdraws run applications through the existing workflow', function () {
+it('exposes run applications as read-only even with member write permission', function () {
     $group = Group::factory()->open()->create();
     $run = Activity::factory()->create(['group_id' => $group->id, 'status' => Activity::STATUS_SCHEDULED, 'is_public' => true]);
     $run->activityTypeVersion->update(['application_schema' => [['key' => 'ready', 'label' => ['en' => 'Ready?'], 'type' => 'boolean', 'required' => true]]]);
-    $character = Character::factory()->create(['user_id' => $this->member->id, 'lodestone_refreshed_at' => now()]);
-    $this->mock(ActivityApplicationCharacterRefreshService::class, function ($mock) {
-        $mock->shouldReceive('refreshSelectedCharacterIfDue')->andReturn(['refreshed' => false, 'available_at' => null, 'character' => null, 'fflogs_error' => null]);
-    });
     $path = '/api/integrations/v1/groups/'.$group->slug.'/runs/'.$run->id.'/application';
     $this->getJson($path, $this->headers)->assertOk()->assertJsonPath('applicationSchema.0.key', 'ready');
-    $this->postJson($path, ['selected_character_id' => $character->id], $this->headers)->assertUnprocessable();
-    $response = $this->postJson($path, ['selected_character_id' => $character->id, 'answers' => ['ready' => true]], $this->headers)->assertOk();
-    $id = $response->json('data.id');
-    $this->postJson($path, ['selected_character_id' => $character->id], $this->headers)->assertOk()->assertJsonPath('data.id', $id);
-    $this->putJson($path, ['selected_character_id' => $character->id, 'answers' => ['ready' => false], 'notes' => 'Changed'], $this->headers)->assertOk()->assertJsonPath('data.notes', 'Changed');
-    $this->deleteJson('/api/integrations/v1/me/applications/'.$id, [], $this->headers)->assertOk();
-    expect(ActivityApplication::findOrFail($id)->status)->toBe(ActivityApplication::STATUS_WITHDRAWN);
-});
+    $this->postJson($path, [], $this->headers)->assertMethodNotAllowed();
 
-it('does not accept unverified characters or another members character in an application', function () {
-    $run = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED, 'is_public' => true]);
-    $run->activityTypeVersion->update(['application_schema' => []]);
-    $path = '/api/integrations/v1/groups/'.$run->group->slug.'/runs/'.$run->id.'/application';
-    $unverified = Character::factory()->unverified()->create(['user_id' => $this->member->id]);
-    $other = Character::factory()->create();
-    foreach ([$unverified, $other] as $character) {
-        $this->postJson($path, ['selected_character_id' => $character->id], $this->headers)->assertUnprocessable()->assertJsonValidationErrors('selected_character_id');
-    }
-    expect(ActivityApplication::where('activity_id', $run->id)->count())->toBe(0);
+    $application = ActivityApplication::factory()->create(['activity_id' => $run->id, 'user_id' => $this->member->id]);
+    $detail = '/api/integrations/v1/me/applications/'.$application->id;
+    $this->getJson($detail, $this->headers)->assertOk()->assertJsonPath('data.id', $application->id);
+    $this->putJson($path, ['notes' => 'Changed'], $this->headers)->assertMethodNotAllowed();
+    $this->deleteJson($detail, [], $this->headers)->assertMethodNotAllowed();
 });
 
 it('rejects retired membership request endpoints for member integrations', function () {

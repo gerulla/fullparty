@@ -21,7 +21,7 @@ class GroupStatisticsService
 
     private int $applicationBatchSize = 500;
 
-    private const APPLICATION_BUCKETS = ['pending', 'approved', 'declined', 'cancelled', 'withdrawn'];
+    private const APPLICATION_BUCKETS = ['pending', 'assigned', 'declined', 'cancelled', 'withdrawn'];
 
     /** Configure how many whole activity rosters are processed together. */
     public function batchSize(int $size): static
@@ -342,8 +342,8 @@ class GroupStatisticsService
     private function applicationBucket(string $status): string
     {
         return match ($status) {
-            ActivityApplication::STATUS_APPROVED,
-            ActivityApplication::STATUS_ON_BENCH => 'approved',
+            ActivityApplication::STATUS_ASSIGNED,
+            ActivityApplication::STATUS_ON_BENCH => 'assigned',
             ActivityApplication::STATUS_DECLINED => 'declined',
             ActivityApplication::STATUS_CANCELLED => 'cancelled',
             ActivityApplication::STATUS_WITHDRAWN => 'withdrawn',

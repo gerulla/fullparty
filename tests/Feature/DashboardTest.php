@@ -160,7 +160,7 @@ it('renders the home banner eagerly and loads home activity data as deferred pro
         'furthest_progress_percent' => 76,
     ]);
 
-    $approvedApplication = ActivityApplication::factory()->approved($memberGroup->owner)->create([
+    $approvedApplication = ActivityApplication::factory()->assigned($memberGroup->owner)->create([
         'activity_id' => $approvedActivity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
@@ -174,7 +174,7 @@ it('renders the home banner eagerly and loads home activity data as deferred pro
         'submitted_at' => now()->subHour(),
     ]);
 
-    $completedApplication = ActivityApplication::factory()->approved($ownedGroup->owner)->create([
+    $completedApplication = ActivityApplication::factory()->assigned($ownedGroup->owner)->create([
         'activity_id' => $completeActivity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,

@@ -9,7 +9,7 @@ function applicationStatus(state: Exclude<RunApplicationPreviewState, 'live' | '
         case 'checked_in':
         case 'late':
         case 'missing':
-            return 'approved'
+            return 'assigned'
         default:
             return state
     }

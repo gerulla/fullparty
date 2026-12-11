@@ -80,8 +80,7 @@
         "starts": "Début : {time}",
         "now": "maintenant",
         "statuses": {
-            "approved": "Acceptée",
-            "pending": "En attente",
+            "pending": "En file d’attente",
             "on_bench": "En réserve",
             "declined": "Refusée",
             "withdrawn": "Retirée",
@@ -392,9 +391,8 @@
             "run_started": "Run commencé",
             "statuses": {
                 "assigned": "Assigné",
-                "pending": "En attente",
-                "waitlist": "Liste d'attente",
-                "accepted": "Accepté",
+                "pending": "En file d’attente",
+                "on_bench": "En réserve",
                 "declined": "Refusé",
                 "cancelled": "Annulé",
                 "withdrawn": "Retiré",
@@ -472,7 +470,7 @@
         "active_applications": "Candidatures actives",
         "active_applications_hint": "{count} encore en attente d'examen",
         "confirmed_runs": "Runs confirmés",
-        "confirmed_runs_hint": "Runs approuvés ou en remplaçant encore à venir",
+        "confirmed_runs_hint": "Runs à venir où vous avez une place dans le roster ou sur le banc",
         "groups": "Groupes",
         "groups_hint": "{count} dont vous êtes propriétaire"
     },

@@ -225,7 +225,7 @@ it('assigns a pending application to a roster slot and creates an active assignm
     expect($mainSlot->assigned_character_id)->toBe($character->id);
     expect($mainSlot->compositionHints)->toHaveCount(2)
         ->and($mainSlot->compositionHints->pluck('hint_key')->all())->toBe(['tank', 'PLD']);
-    expect($application->status)->toBe(ActivityApplication::STATUS_APPROVED);
+    expect($application->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
     expect($application->reviewed_by_user_id)->toBe($owner->id);
 
     expect($mainSlot->fieldValues->firstWhere('field_key', 'character_class')?->value)
@@ -255,7 +255,7 @@ it('assigns a pending application to a roster slot and creates an active assignm
 
     expect($auditLog->actor_user_id)->toBe($owner->id)
         ->and($auditLog->metadata['selected_character_name'])->toBe($character->name)
-        ->and($auditLog->metadata['application_status'])->toBe(ActivityApplication::STATUS_APPROVED);
+        ->and($auditLog->metadata['application_status'])->toBe(ActivityApplication::STATUS_ASSIGNED);
 });
 
 it('preserves application roster designations when editing and moving the same character', function (string $designationColumn) {
@@ -329,7 +329,7 @@ it('preserves application roster designations when editing and moving the same c
 it('clears application review warnings when a moderator rechecks an assigned application', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight, [
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]));
 
     $mainSlot->update([
@@ -374,13 +374,13 @@ it('clears application review warnings when a moderator rechecks an assigned app
     expect($mainSlot->fresh()->assigned_character_id)->toBe($character->id)
         ->and($mainSlot->fresh()->application_review_required_application_id)->toBeNull()
         ->and($mainSlot->fresh()->application_review_required_at)->toBeNull()
-        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 });
 
 it('lets moderators clear application review warnings without changing the assigned slot', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight, [
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]));
 
     $mainSlot->update([
@@ -418,13 +418,13 @@ it('lets moderators clear application review warnings without changing the assig
         ->assertOk()
         ->assertJsonPath('slot.assigned_character_id', $character->id)
         ->assertJsonPath('slot.application_review_required', false)
-        ->assertJsonPath('application_status', ActivityApplication::STATUS_APPROVED)
+        ->assertJsonPath('application_status', ActivityApplication::STATUS_ASSIGNED)
         ->assertJsonPath('queue_application_remove_ids', []);
 
     expect($mainSlot->fresh()->assigned_character_id)->toBe($character->id)
         ->and($mainSlot->fresh()->application_review_required_application_id)->toBeNull()
         ->and($mainSlot->fresh()->application_review_required_at)->toBeNull()
-        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED)
+        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED)
         ->and($application->fresh()->reviewed_by_user_id)->toBe($owner->id)
         ->and($application->fresh()->reviewed_at)->not->toBeNull();
 
@@ -483,7 +483,7 @@ it('returns edited bench applications to bench status when clearing the warning'
 it('does not clear application review warnings when the edited application changed character', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight, [
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]));
 
     $replacementCharacter = Character::factory()->primary()->create([
@@ -513,13 +513,13 @@ it('does not clear application review warnings when the edited application chang
 
     expect($mainSlot->fresh()->assigned_character_id)->toBe($character->id)
         ->and($mainSlot->fresh()->application_review_required_application_id)->toBe($application->id)
-        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 });
 
 it('reassigns a reviewed application after the applicant changes character', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight, [
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]));
 
     $replacementCharacter = Character::factory()->primary()->create([
@@ -578,7 +578,7 @@ it('reassigns a reviewed application after the applicant changes character', fun
         ->assertJsonPath('queue_application_remove_ids', []);
 
     expect($mainSlot->fresh()->assigned_character_id)->toBe($replacementCharacter->id)
-        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED)
+        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED)
         ->and($originalAssignment->fresh()->ended_at)->not->toBeNull()
         ->and(ActivitySlotAssignment::query()
             ->where('activity_id', $activity->id)
@@ -591,7 +591,7 @@ it('reassigns a reviewed application after the applicant changes character', fun
 it('releases flagged assigned slots when a moderator declines an edited application', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight, [
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]));
 
     $mainSlot->update([
@@ -1541,7 +1541,7 @@ it('returns the displaced application to pending when replacing a filled roster 
     expect($mainSlot->assigned_character_id)->toBe($replacement['character']->id);
     expect($occupant['application']->status)->toBe(ActivityApplication::STATUS_PENDING);
     expect($occupant['application']->reviewed_by_user_id)->toBeNull();
-    expect($replacement['application']->status)->toBe(ActivityApplication::STATUS_APPROVED);
+    expect($replacement['application']->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 
     $endedAssignment = ActivitySlotAssignment::query()
         ->where('activity_id', $activity->id)
@@ -2443,7 +2443,7 @@ it('rejects filled roster and bench swaps while allowing empty-target moves with
         ->and($secondBenchSlot->assigned_character_id)->toBe($rosterApplicant['character']->id)
         ->and($thirdBenchSlot->assigned_character_id)->toBe($secondBenchApplicant['character']->id)
         ->and($rosterApplicant['application']->fresh()->status)->toBe(ActivityApplication::STATUS_ON_BENCH)
-        ->and($benchApplicant['application']->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED)
+        ->and($benchApplicant['application']->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED)
         ->and($secondBenchApplicant['application']->fresh()->status)->toBe(ActivityApplication::STATUS_ON_BENCH)
         ->and($assignedCharacterIds)->toHaveCount(count(array_unique($assignedCharacterIds)));
 });

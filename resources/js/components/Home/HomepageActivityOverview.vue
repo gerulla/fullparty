@@ -389,8 +389,8 @@ const notificationCategoryLabel = (notification: NotificationRecord) => {
 							</div>
 
 							<UBadge
-								:color="getRunParticipationColor(application.status_key === 'assigned' ? 'assigned' : application.status)"
-								:icon="getRunParticipationMeta(application.status_key === 'assigned' ? 'assigned' : application.status)?.icon"
+								:color="getRunParticipationColor(application.status_key)"
+								:icon="getRunParticipationMeta(application.status_key)?.icon"
 								variant="soft"
 								:label="t(`dashboard.home_sections.applications.statuses.${application.status_key}`)"
 								class="shrink-0"

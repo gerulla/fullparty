@@ -170,7 +170,7 @@ it('returns not found for non member writes to dashboard endpoints', function ()
         'activity_id' => $activity->id,
         'user_id' => $applicant->id,
         'selected_character_id' => $character->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
         'reviewed_by_user_id' => $owner->id,
         'reviewed_at' => now(),
     ]);
@@ -189,7 +189,7 @@ it('returns not found for non member writes to dashboard endpoints', function ()
 
     $response->assertNotFound();
     expect($slot->fresh()->assigned_character_id)->toBe($character->id);
-    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 });
 
 it('allows public runs regardless of legacy group visibility', function () {

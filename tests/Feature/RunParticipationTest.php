@@ -34,7 +34,7 @@ beforeEach(function () {
     $this->application = ActivityApplication::factory()->create([
         'activity_id' => $this->run->id,
         'user_id' => $this->viewer->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $this->assign = function (string $kind = 'roster', string $attendance = 'assigned', bool $ended = false): ActivitySlotAssignment {
         $slot = ActivitySlot::factory()->create([
@@ -57,6 +57,35 @@ beforeEach(function () {
     };
     $this->statuses = fn () => app(RunParticipationService::class)
         ->statusesFor(Activity::whereKey($this->run->id)->get(), $this->viewer->id);
+});
+
+it('migrates legacy application placements without losing attendance or re-opening archived runs', function () {
+    $this->application->update(['status' => 'approved']);
+    $placement = ($this->assign)();
+    $unplaced = ActivityApplication::factory()->for($this->run, 'activity')->create(['status' => 'on_bench']);
+    $absent = ActivityApplication::factory()->for($this->run, 'activity')->create(['status' => 'approved']);
+    ActivitySlotAssignment::create([
+        'activity_id' => $this->run->id,
+        'group_id' => $this->group->id,
+        'activity_slot_id' => $placement->activity_slot_id,
+        'character_id' => $absent->selected_character_id,
+        'application_id' => $absent->id,
+        'attendance_status' => 'missing',
+        'assigned_at' => now()->subHour(),
+        'ended_at' => now(),
+    ]);
+    $archived = ActivityApplication::factory()->for(Activity::factory()->state(['status' => 'complete']), 'activity')
+        ->create(['status' => 'approved']);
+
+    $migration = require database_path('migrations/2026_12_10_200000_rename_run_application_placement_status.php');
+    $migration->up();
+    expect($this->application->fresh()->status)->toBe('assigned')
+        ->and($unplaced->fresh()->status)->toBe('pending')
+        ->and($absent->fresh()->status)->toBe('assigned')
+        ->and($archived->fresh()->status)->toBe('assigned');
+    $migration->down();
+    expect($this->application->fresh()->status)->toBe('approved')
+        ->and($unplaced->fresh()->status)->toBe('pending');
 });
 
 it('only returns private joining details for a current placement on the overview', function () {
@@ -92,7 +121,7 @@ it('uses the same placement badge on upcoming home runs, home group runs and the
 
     $this->get(route('groups.activities.overview', [$this->group, $this->run]))->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('viewer_participation.application.status', 'approved')
+            ->where('viewer_participation.application.status', 'assigned')
             ->where('viewer_participation.application.view_url', route('groups.activities.application', [$this->group, $this->run, 'view' => 'status']))
             ->where('viewer_participation.placement.slot_id', $assignment->activity_slot_id)
             ->where('viewer_participation.placement.slot_kind', $kind)
@@ -142,7 +171,7 @@ it('shows only the authenticated viewer’s application and gives it the same ed
     $this->getJson($selected)->assertNotFound();
     $this->actingAs($this->viewer)->get($overview)->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('viewer_participation.application.status', 'approved')
+            ->where('viewer_participation.application.status', 'assigned')
             ->where('viewer_participation.application.can_edit', true)
             ->where('viewer_participation.application.url', $form)
             ->where('viewer_participation.application.view_url', $status)
@@ -164,7 +193,7 @@ it('shows only the authenticated viewer’s application and gives it the same ed
     $this->getJson($status)->assertOk()->assertJsonPath('application.status', 'declined')
         ->assertJsonPath('confirmation.can_edit', false)->assertJsonPath('confirmation.show_edit', true);
 
-    $this->application->update(['status' => ActivityApplication::STATUS_APPROVED]);
+    $this->application->update(['status' => ActivityApplication::STATUS_ASSIGNED]);
     $this->application->answers()->create([
         'question_key' => 'experience', 'question_label' => ['en' => 'Experience'],
         'question_type' => 'textarea', 'value' => 'Practiced through enrage.',
@@ -237,15 +266,15 @@ it('preserves decisions, attendance and cancellation precedence on cards', funct
 
     expect(($this->statuses)()[$this->run->id])->toBe($expected);
 })->with([
-    'removed placement' => ['approved', 'roster', 'assigned', true, false, 'scheduled', 'pending'],
+    'removed placement' => ['assigned', 'roster', 'assigned', true, false, 'scheduled', 'pending'],
     'declined with stale placement' => ['declined', 'roster', 'assigned', false, false, 'scheduled', 'declined'],
     'withdrawn with stale placement' => ['withdrawn', 'roster', 'assigned', false, false, 'scheduled', 'withdrawn'],
-    'checked in' => ['approved', 'roster', 'checked_in', false, true, 'ongoing', 'checked_in'],
-    'late' => ['approved', 'roster', 'late', false, true, 'ongoing', 'late'],
-    'missing and removed' => ['approved', 'roster', 'missing', true, true, 'ongoing', 'missing'],
-    'filled in' => ['approved', 'fill_in', 'checked_in', false, true, 'ongoing', 'filled_in'],
-    'late fill in' => ['approved', 'fill_in', 'late', false, true, 'ongoing', 'late'],
-    'cancelled run' => ['approved', 'roster', 'checked_in', false, true, 'cancelled', 'cancelled'],
+    'checked in' => ['assigned', 'roster', 'checked_in', false, true, 'ongoing', 'checked_in'],
+    'late' => ['assigned', 'roster', 'late', false, true, 'ongoing', 'late'],
+    'missing and removed' => ['assigned', 'roster', 'missing', true, true, 'ongoing', 'missing'],
+    'filled in' => ['assigned', 'fill_in', 'checked_in', false, true, 'ongoing', 'filled_in'],
+    'late fill in' => ['assigned', 'fill_in', 'late', false, true, 'ongoing', 'late'],
+    'cancelled run' => ['assigned', 'roster', 'checked_in', false, true, 'cancelled', 'cancelled'],
 ]);
 
 it('prefers the current application over withdrawn attempts and never uses another account or guest application', function () {
@@ -287,7 +316,7 @@ it('loads only the latest assignment per character and ignores other characters 
 it('loads statuses for multiple runs together without mixing placements or querying per card', function () {
     ($this->assign)();
     $expected = [$this->run->id => 'assigned'];
-    foreach (['pending' => 'pending', 'approved' => 'pending', 'on_bench' => 'pending', 'withdrawn' => 'withdrawn'] as $status => $badge) {
+    foreach (['pending' => 'pending', 'assigned' => 'pending', 'on_bench' => 'pending', 'withdrawn' => 'withdrawn'] as $status => $badge) {
         $run = Activity::factory()->create([
             'group_id' => $this->group->id,
             'activity_type_version_id' => $this->run->activity_type_version_id,

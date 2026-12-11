@@ -16,6 +16,7 @@ function editor() {
         vue, 'vue-i18n': { useI18n: () => ({ t: key => key }) },
         '@/Types/ResourceContent': { resourceContentKey: Symbol('content') },
         './resourceContentExtensions': { resourceContentExtensions: () => [] },
+        './resourceWorkspaceTheme': { resourceWorkspaceInputUi: {}, resourceWorkspaceMenuUi: {} },
         './ResourceContentTools.vue': { default: () => null },
         './ResourceImageLibraryModal.vue': { default: () => null },
         '@/composables/useResourceImageUpload': { useResourceImageUpload: () => async () => '' },

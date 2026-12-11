@@ -35,8 +35,7 @@ async function toggleBookmark() {
 const { formatDateTime, formatDateTimeParts, displayTimeZoneLabel } = useDateTimeFormat()
 const badgeVariant = computed(() => isDark.value ? 'outline' : 'solid')
 const status = computed(() => getActivityStatusMeta(props.run.status))
-// Previously loaded cards can still contain the raw application decision.
-const participationStatus = computed(() => props.run.participation_status === 'approved' ? 'pending' : props.run.participation_status)
+const participationStatus = computed(() => props.run.participation_status)
 const participation = computed(() => getRunParticipationMeta(participationStatus.value))
 const activityName = computed(() => localizedValue(props.run.activity_type.name, locale.value)
     || t('groups.activities.cards.unknown_type'))

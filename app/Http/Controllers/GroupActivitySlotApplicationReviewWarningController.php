@@ -61,7 +61,7 @@ class GroupActivitySlotApplicationReviewWarningController extends Controller
 
         if (! $application || ! in_array($application->status, [
             ActivityApplication::STATUS_PENDING,
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ], true)) {
             throw ValidationException::withMessages([
@@ -79,7 +79,7 @@ class GroupActivitySlotApplicationReviewWarningController extends Controller
 
         $reviewedStatus = $slotBench->isBench($slot)
             ? ActivityApplication::STATUS_ON_BENCH
-            : ActivityApplication::STATUS_APPROVED;
+            : ActivityApplication::STATUS_ASSIGNED;
 
         DB::transaction(function () use ($slot, $application, $request, $reviewedStatus, $activityAuditService): void {
             $slot->update([

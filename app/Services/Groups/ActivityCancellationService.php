@@ -41,7 +41,7 @@ class ActivityCancellationService
 
         $placedApplications = $activity->applications
             ->filter(fn (ActivityApplication $application) => in_array($application->status, [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ], true))
             ->values();
@@ -53,7 +53,7 @@ class ActivityCancellationService
             $applicationsToCancel = $activity->applications
                 ->filter(fn (ActivityApplication $application) => in_array($application->status, [
                     ActivityApplication::STATUS_PENDING,
-                    ActivityApplication::STATUS_APPROVED,
+                    ActivityApplication::STATUS_ASSIGNED,
                     ActivityApplication::STATUS_ON_BENCH,
                 ], true))
                 ->values();

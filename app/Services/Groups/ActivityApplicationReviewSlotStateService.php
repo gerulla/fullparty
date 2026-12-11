@@ -143,7 +143,7 @@ class ActivityApplicationReviewSlotStateService
         }
 
         if (! $application->selected_character_id || ! in_array($application->status, [
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ], true)) {
             return new EloquentCollection;

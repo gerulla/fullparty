@@ -740,7 +740,7 @@ it('does not create a separate application-category cancellation notification wh
         'applicant_datacenter' => $signedInCharacter->datacenter,
     ]);
 
-    ActivityApplication::factory()->guest()->approved($owner)->create([
+    ActivityApplication::factory()->guest()->assigned($owner)->create([
         'activity_id' => $activity->id,
     ]);
 

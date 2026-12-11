@@ -183,7 +183,7 @@ class GroupActivitySlotSwapController extends Controller
                 ->with(['activity.group', 'user', 'selectedCharacter'])
                 ->whereIn('selected_character_id', $involvedCharacterIds)
                 ->whereIn('status', [
-                    ActivityApplication::STATUS_APPROVED,
+                    ActivityApplication::STATUS_ASSIGNED,
                     ActivityApplication::STATUS_ON_BENCH,
                 ])
                 ->get()
@@ -262,7 +262,7 @@ class GroupActivitySlotSwapController extends Controller
         $applicationsByCharacter = $activity->applications()
             ->whereIn('selected_character_id', array_filter([$sourceCharacterId, $targetCharacterId]))
             ->whereIn('status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->get()
@@ -274,7 +274,7 @@ class GroupActivitySlotSwapController extends Controller
 
             if ($sourceApplication) {
                 $sourceApplication->update([
-                    'status' => $targetIsBench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_APPROVED,
+                    'status' => $targetIsBench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_ASSIGNED,
                     'reviewed_at' => now(),
                 ]);
             }
@@ -285,7 +285,7 @@ class GroupActivitySlotSwapController extends Controller
 
             if ($targetApplication) {
                 $targetApplication->update([
-                    'status' => $sourceIsBench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_APPROVED,
+                    'status' => $sourceIsBench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_ASSIGNED,
                     'reviewed_at' => now(),
                 ]);
             }

@@ -1534,7 +1534,7 @@ it('allows guests to edit approved applications when they are not assigned to th
         'status' => Activity::STATUS_SCHEDULED,
     ]);
 
-    $application = ActivityApplication::factory()->guest()->approved($activity->group->owner)->create([
+    $application = ActivityApplication::factory()->guest()->assigned($activity->group->owner)->create([
         'activity_id' => $activity->id,
     ]);
 
@@ -1581,7 +1581,7 @@ it('allows guests to edit approved applications when they are not assigned to th
 
     $updateResponse->assertOk()->assertJsonPath('updated', true);
 
-    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 });
 
 it('broadcasts pending guest application withdrawals to the roster queue', function () {
@@ -1703,7 +1703,7 @@ it('marks guest main roster assignments as needing review when the application i
 
     $application = ActivityApplication::factory()->guest()->create([
         'activity_id' => $activity->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $application->load('selectedCharacter');
 
@@ -1744,7 +1744,7 @@ it('marks guest main roster assignments as needing review when the application i
         'accessToken' => $application->guest_access_token,
     ]));
 
-    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED)
+    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED)
         ->and($application->fresh()->answers()->where('question_key', 'experience')->value('value'))->toBe('Needs re-review.')
         ->and($slot->fresh()->assigned_character_id)->toBe($application->selectedCharacter->id)
         ->and($slot->fresh()->application_review_required_application_id)->toBe($application->id)
@@ -1820,7 +1820,7 @@ it('marks guest fill-in assignments as needing review when the application is ed
 
     $application = ActivityApplication::factory()->guest()->create([
         'activity_id' => $activity->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $application->load('selectedCharacter');
 
@@ -1860,7 +1860,7 @@ it('marks guest fill-in assignments as needing review when the application is ed
         'accessToken' => $application->guest_access_token,
     ]));
 
-    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED)
+    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED)
         ->and($application->fresh()->answers()->where('question_key', 'experience')->value('value'))->toBe('Fill-in edit needs review.')
         ->and($slot->fresh()->assigned_character_id)->toBe($application->selectedCharacter->id)
         ->and($slot->fresh()->application_review_required_application_id)->toBe($application->id)
@@ -1916,7 +1916,7 @@ it('allows authenticated users to edit approved applications when they are not a
     ]);
     $originalSubmittedAt = now()->subDay()->startOfSecond();
 
-    $application = ActivityApplication::factory()->approved($activity->group->owner)->create([
+    $application = ActivityApplication::factory()->assigned($activity->group->owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
@@ -1951,7 +1951,7 @@ it('allows authenticated users to edit approved applications when they are not a
         'activity' => $activity->id,
     ]));
 
-    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED)
+    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED)
         ->and($application->fresh()->submitted_at?->equalTo($originalSubmittedAt))->toBeTrue()
         ->and($application->fresh()->answers()->where('question_key', 'experience')->value('value'))->toBe('Approved application updated.');
 });
@@ -1974,7 +1974,7 @@ it('marks authenticated main roster assignments as needing review when the appli
         'applicant_character_name' => $character->name,
         'applicant_world' => $character->world,
         'applicant_datacenter' => $character->datacenter,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
 
     $slot = $activity->slots()->firstOrFail();
@@ -2000,7 +2000,7 @@ it('marks authenticated main roster assignments as needing review when the appli
         'activity' => $activity->id,
     ]));
 
-    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED)
+    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED)
         ->and($application->fresh()->answers()->where('question_key', 'experience')->value('value'))->toBe('Needs re-review.')
         ->and($slot->fresh()->assigned_character_id)->toBe($character->id)
         ->and($slot->fresh()->application_review_required_application_id)->toBe($application->id)
@@ -2083,7 +2083,7 @@ it('marks authenticated fill-in assignments as needing review when the applicati
         'applicant_character_name' => $character->name,
         'applicant_world' => $character->world,
         'applicant_datacenter' => $character->datacenter,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
 
     $slot = ActivitySlot::factory()->create([
@@ -2116,7 +2116,7 @@ it('marks authenticated fill-in assignments as needing review when the applicati
         'activity' => $activity->id,
     ]));
 
-    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED)
+    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED)
         ->and($application->fresh()->answers()->where('question_key', 'experience')->value('value'))->toBe('Fill-in edit needs review.')
         ->and($slot->fresh()->assigned_character_id)->toBe($character->id)
         ->and($slot->fresh()->application_review_required_application_id)->toBe($application->id)
@@ -2158,7 +2158,7 @@ it('allows guests to withdraw approved applications and clears their assigned sl
         'status' => Activity::STATUS_SCHEDULED,
     ]);
 
-    $application = ActivityApplication::factory()->guest()->approved($activity->group->owner)->create([
+    $application = ActivityApplication::factory()->guest()->assigned($activity->group->owner)->create([
         'activity_id' => $activity->id,
     ]);
     $application->load('selectedCharacter');
@@ -2197,7 +2197,7 @@ it('returns assigned guest applications back to the queue', function () {
     $activity = createGuestApplicationActivity();
     $owner = $activity->group->owner;
 
-    $application = ActivityApplication::factory()->guest()->approved($owner)->create([
+    $application = ActivityApplication::factory()->guest()->assigned($owner)->create([
         'activity_id' => $activity->id,
     ]);
     $application->load('selectedCharacter');

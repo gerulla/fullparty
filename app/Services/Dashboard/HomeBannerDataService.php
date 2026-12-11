@@ -197,7 +197,7 @@ final class HomeBannerDataService
             ])
             ->where('activity_applications.user_id', $user->id)
             ->whereIn('activity_applications.status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->where('activities.status', Activity::STATUS_COMPLETE)
@@ -490,7 +490,7 @@ final class HomeBannerDataService
             ->where('activity_applications.user_id', $user->id)
             ->whereHas('activity', fn ($query) => $this->runAccess->scopeVisibleTo($query, $user->id))
             ->whereIn('activity_applications.status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->whereNotIn('activities.status', Activity::ARCHIVED_STATUSES)
@@ -594,7 +594,7 @@ final class HomeBannerDataService
             ->with('activity:id,starts_at')
             ->where('activity_applications.user_id', $user->id)
             ->whereIn('activity_applications.status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->whereNotNull('activities.starts_at')

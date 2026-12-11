@@ -80,7 +80,7 @@ final class RunOverviewParticipation
         $canOpenApplication = $application && ! $activity->isArchived() && $application->status !== ActivityApplication::STATUS_WITHDRAWN
             && ($userId !== null || $guestToken !== null);
         // Marking someone missing clears the slot but retains the application decision.
-        $markedMissing = ! $slot && $character && in_array($application->status, [ActivityApplication::STATUS_APPROVED, ActivityApplication::STATUS_ON_BENCH], true)
+        $markedMissing = ! $slot && $character && in_array($application->status, [ActivityApplication::STATUS_ASSIGNED, ActivityApplication::STATUS_ON_BENCH], true)
             && $activity->slotAssignments()->where('character_id', $character->id)
                 ->where(fn ($query) => $query->where('application_id', $application->id)->orWhereNull('application_id'))
                 ->orderByDesc('id')->value('attendance_status') === ActivitySlotAssignment::STATUS_MISSING;

@@ -75,7 +75,7 @@ it('delivers joining instructions and reminder contacts with the right visibilit
     $member->user->update(['run_and_reminder_notifications' => true, 'discord_notifications' => true, 'email_notifications' => true]);
     $unplaced = ($this->makeContact)('Waiting for placement');
     $unplaced->user->update(['run_and_reminder_notifications' => true, 'discord_notifications' => true, 'email_notifications' => true]);
-    ActivityApplication::factory()->approved($this->hostPrimary->user)->create([
+    ActivityApplication::factory()->assigned($this->hostPrimary->user)->create([
         'activity_id' => $this->activity->id, 'user_id' => $unplaced->user_id, 'selected_character_id' => $unplaced->id,
     ]);
     ($this->assign)($member, 'party-a');
@@ -172,7 +172,7 @@ it('uses the covered party for fill ins and does not invent a party for bench or
     $slot->update(['slot_kind' => ActivitySlot::SLOT_KIND_ROSTER, 'group_key' => 'bench']);
     expect($builder->forRecipient($this->activity->fresh(), $member->user_id)['party_leads'])->toBe([]);
     $slot->update(['assigned_character_id' => null]);
-    ActivityApplication::factory()->approved($this->hostPrimary->user)->create([
+    ActivityApplication::factory()->assigned($this->hostPrimary->user)->create([
         'activity_id' => $this->activity->id, 'user_id' => $member->user_id, 'selected_character_id' => $member->id,
     ]);
     expect($builder->forRecipient($this->activity->fresh(), $member->user_id)['party_leads'])->toBe([])

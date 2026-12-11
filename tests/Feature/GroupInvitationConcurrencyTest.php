@@ -104,7 +104,7 @@ function concurrentInvitationRun(Group $group, User $participant): Activity
     $character = Character::factory()->create(['user_id' => $participant->id]);
     $slot = $run->slots()->firstOrFail();
     $slot->update(['assigned_character_id' => $character->id]);
-    $application = ActivityApplication::create(['activity_id' => $run->id, 'user_id' => $participant->id, 'selected_character_id' => $character->id, 'status' => ActivityApplication::STATUS_APPROVED]);
+    $application = ActivityApplication::create(['activity_id' => $run->id, 'user_id' => $participant->id, 'selected_character_id' => $character->id, 'status' => ActivityApplication::STATUS_ASSIGNED]);
     ActivitySlotAssignment::create([
         'activity_id' => $run->id, 'group_id' => $group->id, 'activity_slot_id' => $slot->id, 'character_id' => $character->id,
         'application_id' => $application->id, 'attendance_status' => ActivitySlotAssignment::STATUS_CHECKED_IN, 'assigned_at' => now()->subHour(),

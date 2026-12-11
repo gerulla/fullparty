@@ -10,6 +10,7 @@ use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\User;
 use App\Services\Characters\CharacterTransferHistory;
+use App\Services\Groups\ActivitySlotKind;
 use App\Services\Notifications\NotificationInboxService;
 use App\Services\Runs\RunAccessService;
 use Carbon\CarbonImmutable;
@@ -22,6 +23,7 @@ final class HomeActivityOverviewDataService
         private readonly NotificationInboxService $notificationInboxService,
         private readonly CharacterTransferHistory $transferHistory,
         private readonly RunAccessService $runAccess,
+        private readonly ActivitySlotKind $slotKind,
     ) {}
 
     /**
@@ -79,7 +81,7 @@ final class HomeActivityOverviewDataService
             ])
             ->where('activity_applications.user_id', $user->id)
             ->whereIn('activity_applications.status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->whereNotNull('activities.starts_at')
@@ -268,31 +270,27 @@ final class HomeActivityOverviewDataService
      */
     private function applicationDisplayStatus(ActivityApplication $application): array
     {
-        if ($this->applicationIsRostered($application)) {
-            return ['key' => 'assigned', 'color' => 'info'];
+        if (in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true)) {
+            $slot = $application->selected_character_id
+                ? $application->activity?->slots()->where('assigned_character_id', $application->selected_character_id)
+                    ->first(['slot_kind', 'group_key'])
+                : null;
+
+            if ($slot === null) {
+                return ['key' => 'pending', 'color' => 'warning'];
+            }
+
+            return $this->slotKind->isBench($slot)
+                ? ['key' => 'on_bench', 'color' => 'primary']
+                : ['key' => 'assigned', 'color' => 'info'];
         }
 
         return match ($application->status) {
-            ActivityApplication::STATUS_PENDING => ['key' => 'pending', 'color' => 'warning'],
-            ActivityApplication::STATUS_APPROVED => ['key' => 'accepted', 'color' => 'success'],
-            ActivityApplication::STATUS_ON_BENCH => ['key' => 'waitlist', 'color' => 'primary'],
             ActivityApplication::STATUS_DECLINED => ['key' => 'declined', 'color' => 'error'],
             ActivityApplication::STATUS_CANCELLED => ['key' => 'cancelled', 'color' => 'neutral'],
             ActivityApplication::STATUS_WITHDRAWN => ['key' => 'withdrawn', 'color' => 'neutral'],
             default => ['key' => 'unknown', 'color' => 'neutral'],
         };
-    }
-
-    private function applicationIsRostered(ActivityApplication $application): bool
-    {
-        if (! $application->selected_character_id || ! $application->activity) {
-            return false;
-        }
-
-        return $application->activity
-            ->slots()
-            ->where('assigned_character_id', $application->selected_character_id)
-            ->exists();
     }
 
     private function applicationUrl(ActivityApplication $application, Activity $activity): string

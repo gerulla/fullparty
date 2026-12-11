@@ -264,7 +264,7 @@ it('notifies signed in applicants of their roster positions when the roster is p
     createAssignmentDiscordIntegration($rosterUser, 'discord-roster-user', 'Roster User');
     createAssignmentDiscordIntegration($benchUser, 'discord-bench-user', 'Bench User');
 
-    $rosterApplication = ActivityApplication::factory()->approved($owner)->create([
+    $rosterApplication = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $rosterUser->id,
         'selected_character_id' => $rosterCharacter->id,
@@ -287,7 +287,7 @@ it('notifies signed in applicants of their roster positions when the roster is p
         'applicant_datacenter' => $benchCharacter->datacenter,
     ]);
 
-    ActivityApplication::factory()->guest()->approved($owner)->create([
+    ActivityApplication::factory()->guest()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'selected_character_id' => $guestCharacter->id,
         'applicant_lodestone_id' => $guestCharacter->lodestone_id,
@@ -818,7 +818,7 @@ it('notifies affected users when assignments change after the roster has been pu
     createAssignmentDiscordIntegration($rosterUser, 'discord-roster-reassign', 'Roster User');
     createAssignmentDiscordIntegration($benchUser, 'discord-bench-reassign', 'Bench User');
 
-    $rosterApplication = ActivityApplication::factory()->approved($owner)->create([
+    $rosterApplication = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $rosterUser->id,
         'selected_character_id' => $rosterCharacter->id,
@@ -883,7 +883,7 @@ it('notifies affected users when assignments change after the roster has been pu
     );
 
     expect($rosterApplication->fresh()->status)->toBe(ActivityApplication::STATUS_ON_BENCH)
-        ->and($benchApplication->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+        ->and($benchApplication->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 
     expect(NotificationDelivery::query()->whereIn('notification_event_id', $events->pluck('id'))->count())->toBe(4);
 
@@ -947,7 +947,7 @@ it('notifies affected users when published filled slots are swapped', function (
         'assigned_by_user_id' => $owner->id,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $firstUser->id,
         'selected_character_id' => $firstCharacter->id,
@@ -957,7 +957,7 @@ it('notifies affected users when published filled slots are swapped', function (
         'applicant_datacenter' => $firstCharacter->datacenter,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $secondUser->id,
         'selected_character_id' => $secondCharacter->id,
@@ -1027,7 +1027,7 @@ it('notifies the applicant when a published roster assignment is returned to the
         'assigned_by_user_id' => $owner->id,
     ]);
 
-    $application = ActivityApplication::factory()->approved($owner)->create([
+    $application = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $applicant->id,
         'selected_character_id' => $character->id,

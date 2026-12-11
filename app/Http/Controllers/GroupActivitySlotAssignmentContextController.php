@@ -54,7 +54,7 @@ class GroupActivitySlotAssignmentContextController extends Controller
         $applicationQuery = $activity->applications()
             ->with(['answers', 'selectedCharacter.occultProgress', 'selectedCharacter.classes', 'selectedCharacter.phantomJobs', 'user'])
             ->whereIn('status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
                 ActivityApplication::STATUS_PENDING,
             ]);

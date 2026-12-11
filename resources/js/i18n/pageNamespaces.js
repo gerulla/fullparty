@@ -58,7 +58,7 @@ const features = {
     'Dashboard/Groups/StaticDashboard': ['groups/common', 'groups/notifications'],
     'Dashboard/Groups/Statistics': ['groups/statistics'],
     'Dashboard/Runs/Index': ['groups/activities', 'runs'],
-    'Dashboard/Account/MyCalendar': ['calendar', 'groups/activities', 'my_runs', 'runs'],
+    'Dashboard/Account/MyCalendar': ['calendar', 'groups/activities', 'groups/shortcuts', 'my_runs', 'runs'],
     'Dashboard/Settings/Index': [],
     'Groups/Activities/Application': ['groups/activities'],
     'Groups/Invite': ['group_invitations', 'groups/activities', 'groups/invite', 'groups/notifications', 'runs'],
@@ -96,12 +96,12 @@ export function pageNamespaces(name, application = 'main') {
         const namespaces = Object.hasOwn(standalone, name) ? [...common, ...standalone[name]]
             : Object.hasOwn(features, name) ? [...new Set([...dashboard, ...features[name]])] : null
         if (namespaces) {
-            if (namespaces.includes('dashboard')) namespaces.push('medas_tour')
-            if (name.startsWith('Dashboard/Groups/') && !namespaces.includes('groups/notifications')) namespaces.push('groups/notifications')
+            if (namespaces.includes('dashboard')) namespaces.push('medas_tour', 'groups/activities', 'my_runs', 'runs')
+            if (name.startsWith('Dashboard/Groups/')) namespaces.push('groups/notifications', 'group_invitations')
             if (namespaces.includes('groups/activities') || namespaces.includes('groups/resources')) namespaces.push('holsters')
             if (namespaces.includes('groups/activities')) namespaces.push('external_runs')
             if (namespaces.includes('groups/resources')) namespaces.push('xivgear')
-            return namespaces
+            return [...new Set(namespaces)]
         }
     }
     throw new Error(`Translation namespaces are not configured for ${application}:${name}`)

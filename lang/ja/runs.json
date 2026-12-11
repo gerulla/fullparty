@@ -28,8 +28,7 @@
       "help": "この募集の応募カードをプレビューします。プレビュー中は応募関連のリンクが無効になります。"
     },
     "statuses": {
-      "pending": "応募済み",
-      "approved": "承認済み",
+      "pending": "順番待ち",
       "assigned": "配置済み",
       "on_bench": "補欠",
       "filled_in": "助っ人",

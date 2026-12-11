@@ -39,7 +39,7 @@ beforeEach(function () {
             'user_id' => $this->user->id,
             'selected_character_id' => $this->character->id,
             'activity_id' => $run->id,
-            'status' => ActivityApplication::STATUS_APPROVED,
+            'status' => ActivityApplication::STATUS_ASSIGNED,
             ...$applicationAttributes,
         ]);
     };
@@ -137,8 +137,8 @@ it('keeps upcoming application decisions distinct from active roster placement',
     $row = app(V2HomeDataService::class)->applications($this->user)[0];
     expect($row['status'])->toBe($status)->and($row['display_status'])->toBe($expected);
 })->with([
-    'approved without a placement' => ['approved', null, 'pending'],
-    'assigned to roster' => ['approved', 'roster', 'assigned'],
+    'approved without a placement' => ['assigned', null, 'pending'],
+    'assigned to roster' => ['assigned', 'roster', 'assigned'],
     'assigned to bench' => ['on_bench', 'bench', 'on_bench'],
     'pending' => ['pending', null, 'pending'],
     'declined despite an old slot' => ['declined', 'roster', 'declined'],

@@ -160,7 +160,7 @@ class IntegrationUserController extends Controller
                 'applications' => fn ($query) => $query
                     ->where('user_id', $user->id)
                     ->whereIn('status', [
-                        ActivityApplication::STATUS_APPROVED,
+                        ActivityApplication::STATUS_ASSIGNED,
                         ActivityApplication::STATUS_ON_BENCH,
                     ])
                     ->with('selectedCharacter:id,name,world,datacenter'),
@@ -177,7 +177,7 @@ class IntegrationUserController extends Controller
                     ->orWhereHas('applications', fn ($applicationQuery) => $applicationQuery
                         ->where('user_id', $user->id)
                         ->whereIn('status', [
-                            ActivityApplication::STATUS_APPROVED,
+                            ActivityApplication::STATUS_ASSIGNED,
                             ActivityApplication::STATUS_ON_BENCH,
                         ]));
 

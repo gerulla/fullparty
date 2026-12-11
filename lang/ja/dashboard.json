@@ -80,8 +80,7 @@
         "starts": "開始：{time}",
         "now": "まもなく",
         "statuses": {
-            "approved": "承認済み",
-            "pending": "承認待ち",
+            "pending": "順番待ち",
             "on_bench": "補欠",
             "declined": "不承認",
             "withdrawn": "辞退済み",
@@ -392,9 +391,8 @@
             "run_started": "ランは開始済み",
             "statuses": {
                 "assigned": "割り当て済み",
-                "pending": "保留中",
-                "waitlist": "待機リスト",
-                "accepted": "承認済み",
+                "pending": "順番待ち",
+                "on_bench": "補欠",
                 "declined": "却下",
                 "cancelled": "キャンセル",
                 "withdrawn": "取り下げ",
@@ -472,7 +470,7 @@
         "active_applications": "進行中の応募",
         "active_applications_hint": "{count}件がまだ審査待ちです",
         "confirmed_runs": "確定済みラン",
-        "confirmed_runs_hint": "承認済みまたはベンチ入りの今後のラン",
+        "confirmed_runs_hint": "ロスターまたはベンチに配置されている今後のラン",
         "groups": "グループ",
         "groups_hint": "直接所有しているグループ {count} 件"
     },

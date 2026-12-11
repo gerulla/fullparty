@@ -110,10 +110,10 @@ class ActivityApplicationFactory extends Factory
             });
     }
 
-    public function approved(?User $reviewer = null): static
+    public function assigned(?User $reviewer = null): static
     {
         return $this->state(fn (array $attributes) => [
-            'status' => ActivityApplication::STATUS_APPROVED,
+            'status' => ActivityApplication::STATUS_ASSIGNED,
             'reviewed_by_user_id' => $reviewer?->id,
             'reviewed_at' => now(),
         ]);

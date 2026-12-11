@@ -1250,7 +1250,7 @@ class GroupActivityApplicationController extends Controller
         }
 
         if (! in_array($application->status, [
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ], true)) {
             return null;

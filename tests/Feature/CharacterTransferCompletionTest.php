@@ -39,7 +39,7 @@ beforeEach(function () {
     $makeApp = fn ($activity) => ActivityApplication::factory()->create([
         'activity_id' => $activity->id, 'user_id' => $this->owner->id,
         'selected_character_id' => $this->character->id, 'applicant_lodestone_id' => $this->character->lodestone_id,
-        'status' => 'approved', 'notes' => 'PRIVATE ORIGINAL NOTE', 'review_reason' => 'PRIVATE REVIEW',
+        'status' => 'assigned', 'notes' => 'PRIVATE ORIGINAL NOTE', 'review_reason' => 'PRIVATE REVIEW',
     ]);
     $this->pastApp = $makeApp($this->history);
     $this->futureApp = $makeApp($this->upcoming);
@@ -110,7 +110,7 @@ it('rolls the change of owner back when a retained run conflicts with the destin
         ])->assertUnprocessable()->assertJsonPath('errors.transfer.0', 'duplicate')
         ->assertJsonPath('errors.activity_id.0', (string) $this->upcoming->id);
     expect($this->character->fresh()->user_id)->toBe($this->owner->id)->and(CharacterTransfer::count())->toBe(0)
-        ->and($this->futureApp->fresh()->status)->toBe('approved')->and($this->assignment->fresh()->ended_at)->toBeNull()
+        ->and($this->futureApp->fresh()->status)->toBe('assigned')->and($this->assignment->fresh()->ended_at)->toBeNull()
         ->and(AuditLog::where('action', 'character.transferred')->exists())->toBeFalse();
 });
 
@@ -124,7 +124,7 @@ it('carries previously inherited history and an outstanding roster decision thro
     expect($first->fresh()->completed_at)->not->toBeNull()
         ->and(app(V2HomeDataService::class)->applicationHistory($newOwner))->toHaveCount(1)
         ->and($this->slot->fresh()->assigned_character_id)->toBe($this->character->id)
-        ->and(ActivityApplication::where('user_id', $newOwner->id)->sole()->status)->toBe('approved');
+        ->and(ActivityApplication::where('user_id', $newOwner->id)->sole()->status)->toBe('assigned');
 });
 
 it('links an ownerless character without granting verification or replacing an existing primary', function () {
@@ -177,7 +177,7 @@ it('keeps or discards each category independently without reparenting private re
     $newApp = ActivityApplication::where('user_id', $this->recipient->id)->first();
     if ($upcoming === 'keep') {
         expect($newApp)->not->toBeNull()->and($newApp->notes)->toBeNull()->and($newApp->review_reason)->toBeNull()
-            ->and($newApp->answers()->count())->toBe(0)->and($newApp->status)->toBe('approved')
+            ->and($newApp->answers()->count())->toBe(0)->and($newApp->status)->toBe('assigned')
             ->and($newApp->created_at->equalTo($this->futureApp->created_at))->toBeTrue()
             ->and($this->slot->fresh()->assigned_character_id)->toBe($this->character->id);
         $this->assertDatabaseHas('activity_slot_assignments', ['application_id' => $newApp->id, 'ended_at' => null]);
@@ -212,7 +212,7 @@ it('rolls back every choice when the receiving account already applied to the sa
     $this->postJson(route('characters.transfer.complete', $transfer), ['history' => 'keep', 'upcoming' => 'keep'])
         ->assertUnprocessable()->assertJsonPath('errors.transfer.0', 'duplicate');
     expect($transfer->fresh()->completed_at)->toBeNull()->and($transfer->runs()->whereNotNull('choice')->count())->toBe(0)
-        ->and($this->futureApp->fresh()->status)->toBe('approved')->and($this->assignment->fresh()->ended_at)->toBeNull();
+        ->and($this->futureApp->fresh()->status)->toBe('assigned')->and($this->assignment->fresh()->ended_at)->toBeNull();
 });
 
 it('blocks inherited participation in members-only runs without membership', function () {

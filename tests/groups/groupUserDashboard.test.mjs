@@ -215,6 +215,7 @@ test('renders the group, notification settings and shared run cards in the selec
     await vue.nextTick()
     assert.equal(ui.root.querySelector('[aria-label="Open Settings"]'), null)
     ui.props.group.permissions.can_manage_activities = true
+    ui.props.group.current_user_role = 'moderator'
     await vue.nextTick()
     assert.equal(ui.root.querySelector('[aria-label="Open Settings"]').getAttribute('href'), '/en/groups/storm/dashboard/settings')
     ui.props.view = 'user'
@@ -326,7 +327,7 @@ test('shows every seven-day run in time order and filters only by represented ac
 
 test('participation filtering composes with activity types and leaves the personal carousel unchanged', async t => {
     const data = group()
-    const statuses = ['pending', 'approved', 'assigned', 'on_bench', 'filled_in', 'checked_in', 'late',
+    const statuses = ['pending', 'assigned', 'on_bench', 'filled_in', 'checked_in', 'late',
         'missing', 'declined', 'cancelled', 'withdrawn', null]
     data.calendar_activities = statuses.map((participation_status, index) => activity(index + 1, '2026-11-03T18:00:00Z', {
         participation_status,
@@ -342,11 +343,11 @@ test('participation filtering composes with activity types and leaves the person
     const options = [...select.options].map(option => option.textContent)
     assert.equal(toggle.textContent, 'Hide participating')
     assert.equal(toggle.getAttribute('aria-checked'), 'false')
-    assert.equal(links().length, 12)
+    assert.equal(links().length, 11)
     toggle.click()
     await vue.nextTick()
     assert.equal(toggle.getAttribute('aria-checked'), 'true')
-    assert.deepEqual(links(), ['/runs/8', '/runs/9', '/runs/10', '/runs/11', '/runs/12'])
+    assert.deepEqual(links(), ['/runs/7', '/runs/8', '/runs/9', '/runs/10', '/runs/11'])
     assert.equal(personal.querySelectorAll('article').length, 2)
     assert.deepEqual([...select.options].map(option => option.textContent), options)
 
@@ -568,7 +569,7 @@ for (const type of ['default', 'date', 'finder']) {
         const ui = mount(t, group(), { run, type })
         const overlay = () => ui.root.querySelector('article > div.pointer-events-none')
         for (const [status, label, color] of [
-            ['pending', 'Applied', 'warning'], ['approved', 'Applied', 'warning'],
+            ['pending', 'In queue', 'warning'],
             ['assigned', 'Assigned', 'brand'], ['on_bench', 'On Bench', 'info'],
             ['filled_in', 'Fill-in', 'info'], ['checked_in', 'Checked in', 'success'],
             ['late', 'Late', 'warning'], ['missing', 'Missing', 'error'],

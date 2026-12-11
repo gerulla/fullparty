@@ -68,7 +68,7 @@ final class GuestSelfAssignmentService
                 'applicant_avatar_url' => $character->avatar_url,
                 'guest_access_token' => ActivityApplication::generateGuestAccessToken(),
                 'is_self_assignment' => true,
-                'status' => ActivityApplication::STATUS_APPROVED,
+                'status' => ActivityApplication::STATUS_ASSIGNED,
                 'submitted_at' => now(),
             ]);
             $definitions = collect($this->fields->build($activity->activityTypeVersion, $group->id))->keyBy('key')->all();

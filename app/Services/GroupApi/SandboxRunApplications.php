@@ -106,7 +106,7 @@ final class SandboxRunApplications
                     continue;
                 }
                 $seat = ['slot_id' => $base + $slot, 'kind' => ActivitySlot::SLOT_KIND_ROSTER, 'party' => $group['key'], 'position' => $position];
-                $rows[] = [ActivityApplication::STATUS_APPROVED, $seat, $raidPosition, $classHint];
+                $rows[] = [ActivityApplication::STATUS_ASSIGNED, $seat, $raidPosition, $classHint];
             }
         }
 
@@ -119,7 +119,7 @@ final class SandboxRunApplications
         if (! $scheduled && $activity['groups']) {
             $group = $activity['groups'][$run->seed % count($activity['groups'])];
             $seat = ['slot_id' => $base + $slot + $benchSize + 1, 'kind' => ActivitySlot::SLOT_KIND_FILL_IN, 'party' => $group['key'], 'position' => 1];
-            $rows[] = [ActivityApplication::STATUS_APPROVED, $seat, 'h1', null];
+            $rows[] = [ActivityApplication::STATUS_ASSIGNED, $seat, 'h1', null];
         }
         foreach ([ActivityApplication::STATUS_PENDING, ActivityApplication::STATUS_PENDING, ActivityApplication::STATUS_DECLINED, ActivityApplication::STATUS_WITHDRAWN] as $status) {
             $rows[] = [$status, null, self::POSITIONS[count($rows) % 8], null];

@@ -33,13 +33,13 @@
   "unknown_character": "Unknown character",
   "editable": "Still pending review",
   "locked": "Locked for changes",
-  "locked_help": "Applications can only be edited while they are still pending review. Approved or benched applications can still be withdrawn while the run is active.",
+  "locked_help": "You can edit your application while signups are open. You can withdraw from an active run even after receiving a roster or bench slot.",
   "statuses": {
     "withdrawn": "Withdrawn"
   },
   "sections": {
     "active_title": "Active Applications",
-    "active_description": "Runs you’re still waiting on or already approved for.",
+    "active_description": "Runs where you’re in the queue, on the roster, or on the bench.",
     "active_empty_title": "No active applications",
     "active_empty_description": "Anything still in progress will show up here.",
     "history_title": "History",

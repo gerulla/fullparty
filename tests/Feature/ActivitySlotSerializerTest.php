@@ -69,7 +69,7 @@ it('serializes slot field values in activity type schema order', function () {
 
 it('serializes application review warning state for stale assigned slots', function () {
     $activity = Activity::factory()->create();
-    $application = ActivityApplication::factory()->approved()->create([
+    $application = ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activity->id,
     ]);
     $slot = $activity->slots()->firstOrFail();
@@ -157,7 +157,7 @@ it('serializes dynamic application matches for assigned roster slots', function 
         'activity_type_id' => $activityType->id,
         'activity_type_version_id' => $activityTypeVersion->id,
     ]);
-    $application = ActivityApplication::factory()->approved()->create([
+    $application = ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activity->id,
     ]);
     $application->answers()->delete();
@@ -253,7 +253,7 @@ it('treats bench placement as a party match when the application allows standby'
         'activity_type_id' => $activityType->id,
         'activity_type_version_id' => $activityTypeVersion->id,
     ]);
-    $application = ActivityApplication::factory()->approved()->create([
+    $application = ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activity->id,
     ]);
     $application->answers()->delete();

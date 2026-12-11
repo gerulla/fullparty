@@ -588,7 +588,7 @@ it('renders the group statistics page with participation application and loadout
             'status' => ActivityApplication::STATUS_PENDING,
             'submitted_at' => now()->subDays(8),
         ]);
-        ActivityApplication::factory()->approved($owner)->create([
+        ActivityApplication::factory()->assigned($owner)->create([
             'activity_id' => $recentRun->id,
             'user_id' => $member->id,
             'selected_character_id' => $memberCharacter->id,
@@ -618,7 +618,7 @@ it('renders the group statistics page with participation application and loadout
                     ->where('statistics.participation_trend.1.participant_count', 2)
                     ->where('statistics.applications.distribution.0.key', 'pending')
                     ->where('statistics.applications.distribution.0.count', 1)
-                    ->where('statistics.applications.distribution.1.key', 'approved')
+                    ->where('statistics.applications.distribution.1.key', 'assigned')
                     ->where('statistics.applications.distribution.1.count', 1)
                     ->where('statistics.applications.distribution.2.key', 'declined')
                     ->where('statistics.applications.distribution.2.count', 1)

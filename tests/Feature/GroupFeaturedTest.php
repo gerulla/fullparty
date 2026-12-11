@@ -4,6 +4,7 @@ use App\Models\FeaturedGroup;
 use App\Models\Group;
 use App\Models\User;
 use App\Support\Groups\GroupDiscoveryBadgePalette;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 
@@ -21,21 +22,15 @@ it('returns curated and eligible fallback groups for the featured groups feed', 
         'created_at' => now()->addMinute(),
     ]);
 
-    $groups = Group::factory()->count(9)->open()->create([
-        'banner_image_url' => '/groups/featured.jpg',
-    ])->values();
-
-    $groups->each(function (Group $group, int $index): void {
-        $group->forceFill([
-            'name' => "Featured Group {$index}",
-            'banner_image_url' => "/groups/featured-{$index}.jpg",
-            'experience_expectation' => 'hardcore',
-            'preferred_languages' => ['en', 'de'],
-            'tags' => ["Tag {$index}", "Extra {$index}"],
-            'created_at' => now()->subMinutes(9 - $index),
-            'updated_at' => now()->subMinutes(9 - $index),
-        ])->save();
-    });
+    $groups = Group::factory()->count(9)->open()->sequence(fn (Sequence $sequence) => [
+        'name' => "Featured Group {$sequence->index}",
+        'banner_image_url' => "/groups/featured-{$sequence->index}.jpg",
+        'experience_expectation' => 'hardcore',
+        'preferred_languages' => ['en', 'de'],
+        'tags' => ["Tag {$sequence->index}", "Extra {$sequence->index}"],
+        'created_at' => now()->subMinutes(9 - $sequence->index),
+        'updated_at' => now()->subMinutes(9 - $sequence->index),
+    ])->create();
 
     FeaturedGroup::factory()->create([
         'group_id' => $groups[3]->id,

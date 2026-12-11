@@ -236,7 +236,7 @@ it('returns only ongoing applications for a linked discord user', function () {
         'status' => ActivityApplication::STATUS_PENDING,
         'submitted_at' => now()->subMinutes(3),
     ]);
-    ActivityApplication::factory()->approved()->create([
+    ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activities[1]->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
@@ -375,7 +375,7 @@ it('returns discoverable upcoming runs for a linked discord guild', function () 
         'activity_id' => $first->id,
         'status' => ActivityApplication::STATUS_PENDING,
     ]);
-    ActivityApplication::factory()->approved()->create([
+    ActivityApplication::factory()->assigned()->create([
         'activity_id' => $first->id,
     ]);
     ActivityApplication::factory()->create([
@@ -574,7 +574,7 @@ it('returns role assignment participants with discord ids and an unlinked count 
         'slot_label' => ['en' => 'Party A 1'],
         'sort_order' => 1,
     ]);
-    ActivityApplication::factory()->approved()->create([
+    ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activity->id,
         'user_id' => $linkedUser->id,
         'selected_character_id' => $linkedCharacter->id,

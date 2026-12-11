@@ -1155,8 +1155,8 @@
             "character": "キャラクター",
             "status": "送信状況",
             "statuses": {
-                "pending": "審査待ち",
-                "approved": "承認",
+                "pending": "順番待ち",
+                "assigned": "配置済み",
                 "on_bench": "ベンチ入り",
                 "declined": "却下",
                 "cancelled": "キャンセル",

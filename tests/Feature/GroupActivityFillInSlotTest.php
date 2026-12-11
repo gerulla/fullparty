@@ -382,7 +382,7 @@ it('assigns an existing application to a fill-in slot', function () {
 
     expect($fillInSlot->refresh()->assigned_character_id)->toBe($character->id)
         ->and($fillInSlot->filled_group_key)->toBe('party-b')
-        ->and($application->refresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+        ->and($application->refresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 
     $this->assertDatabaseHas('activity_slot_assignments', [
         'activity_id' => $activity->id,
@@ -516,7 +516,7 @@ it('moves benched application assignments into fill-in slots', function () {
     expect($fillInSlot->refresh()->assigned_character_id)->toBe($character->id)
         ->and($fillInSlot->filled_group_key)->toBe('party-a')
         ->and($benchSlot->refresh()->assigned_character_id)->toBeNull()
-        ->and($application->refresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+        ->and($application->refresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 
     $this->assertDatabaseHas('activity_slot_assignments', [
         'activity_id' => $activity->id,

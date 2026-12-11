@@ -59,7 +59,7 @@ it('lets moderators publish persistent party finder info to placed run users', f
         'activity_id' => $activity->id,
         'user_id' => $approvedUser->id,
         'selected_character_id' => $approvedCharacter->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
 
     $pendingUser = User::factory()->create([

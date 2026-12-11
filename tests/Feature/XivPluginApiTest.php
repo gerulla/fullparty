@@ -983,7 +983,7 @@ it('returns the application attached to an assigned slot for moderators', functi
         ],
     ]);
 
-    $application = ActivityApplication::factory()->approved($moderator)->create([
+    $application = ActivityApplication::factory()->assigned($moderator)->create([
         'activity_id' => $activity->id,
         'user_id' => $applicant->id,
         'selected_character_id' => $character->id,
@@ -1073,7 +1073,7 @@ it('returns the application attached to an assigned slot for moderators', functi
         ->assertOk()
         ->assertJsonPath('data.id', $application->id)
         ->assertJsonPath('data.activity_id', $activity->id)
-        ->assertJsonPath('data.status', ActivityApplication::STATUS_APPROVED)
+        ->assertJsonPath('data.status', ActivityApplication::STATUS_ASSIGNED)
         ->assertJsonPath('data.notes', 'I can flex around the group.')
         ->assertJsonPath('data.user.name', 'Applicant User')
         ->assertJsonPath('data.selected_character.name', 'Applied Character')

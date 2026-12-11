@@ -33,13 +33,13 @@
     "unknown_character": "不明なキャラクター",
     "editable": "まだ審査待ちです",
     "locked": "変更できません",
-    "locked_help": "応募は審査待ちの間だけ編集できます。承認済みまたはベンチ入りの応募は、ランが有効な間であれば取り下げできます。",
+    "locked_help": "募集期間中は応募内容を編集できます。開催中のランでは、ロスターやベンチに配置された後も応募を取り下げられます。",
     "statuses": {
         "withdrawn": "取り下げ"
     },
     "sections": {
         "active_title": "進行中の応募",
-        "active_description": "返事待ち、または参加が決まっているランです。",
+        "active_description": "順番待ちのランと、ロスターまたはベンチに配置されたランです。",
         "active_empty_title": "進行中の応募はありません",
         "active_empty_description": "まだ進行中のものがある場合はここに表示されます。",
         "history_title": "履歴",

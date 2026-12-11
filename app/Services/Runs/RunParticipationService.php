@@ -14,7 +14,6 @@ final class RunParticipationService
 {
     public const ACTIVE_STATUSES = [
         ...ActivityApplication::ACTIVE_STATUSES,
-        ActivitySlotAssignment::STATUS_ASSIGNED,
         ActivitySlotAssignment::STATUS_CHECKED_IN,
         ActivitySlotAssignment::STATUS_LATE,
         'filled_in',

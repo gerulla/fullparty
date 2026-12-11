@@ -40,10 +40,10 @@ class HomePreviewSeeder extends Seeder
 
         $fixtures = [
             ['upcoming-learning', 'Learning night', 4, 'pending'],
-            ['upcoming-reclear', 'Weekly reclear', 22, 'approved'],
+            ['upcoming-reclear', 'Weekly reclear', 22, 'assigned'],
             ['upcoming-reserve', 'Weekend reserve team', 40, 'on_bench'],
             ['upcoming-practice', 'Mechanics practice', 52, 'pending'],
-            ['upcoming-farm', 'Relaxed farming', 70, 'approved'],
+            ['upcoming-farm', 'Relaxed farming', 70, 'assigned'],
             ['upcoming-progression', 'Next boss progression', 94, 'pending'],
             ['hosted-first-clear', 'Giki’s first-clear workshop', 8, null],
             ['hosted-reclear', 'Giki’s weekly reclear', 28, null],
@@ -104,7 +104,7 @@ class HomePreviewSeeder extends Seeder
 
     private function application(Activity $activity, Character $character, string $status): void
     {
-        if (in_array($status, [ActivityApplication::STATUS_APPROVED, ActivityApplication::STATUS_ON_BENCH], true)) {
+        if (in_array($status, [ActivityApplication::STATUS_ASSIGNED, ActivityApplication::STATUS_ON_BENCH], true)) {
             $bench = $status === ActivityApplication::STATUS_ON_BENCH;
             if ($bench) {
                 app(ActivityBenchSlotBackfillService::class)->ensureBenchSlots($activity);

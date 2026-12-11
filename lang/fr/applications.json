@@ -33,13 +33,13 @@
   "unknown_character": "Personnage inconnu",
   "editable": "Toujours en attente de revue",
   "locked": "Modifications verrouillées",
-  "locked_help": "Les candidatures ne peuvent être modifiées que tant qu'elles sont encore en attente de revue. Les candidatures approuvées ou placées en remplacement peuvent toujours être retirées tant que le run est actif.",
+  "locked_help": "Vous pouvez modifier votre candidature tant que les inscriptions sont ouvertes. Vous pouvez vous retirer d’un run actif même si vous avez une place dans le roster ou sur le banc.",
   "statuses": {
     "withdrawn": "Retirée"
   },
   "sections": {
     "active_title": "Candidatures actives",
-    "active_description": "Les runs pour lesquels vous attendez encore une réponse ou êtes déjà accepté.",
+    "active_description": "Les runs pour lesquels vous êtes en file d’attente, dans le roster ou sur le banc.",
     "active_empty_title": "Aucune candidature active",
     "active_empty_description": "Tout ce qui est encore en cours apparaîtra ici.",
     "history_title": "Historique",

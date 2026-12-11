@@ -749,7 +749,7 @@ class ActivitySeeder extends Seeder
 
         foreach ($selectedApplicants as $user) {
             $status = $assignedCharacters->has($user->primaryCharacter->id)
-                ? ActivityApplication::STATUS_APPROVED
+                ? ActivityApplication::STATUS_ASSIGNED
                 : (fake()->boolean(25) ? ActivityApplication::STATUS_DECLINED : ActivityApplication::STATUS_PENDING);
 
             $reviewerId = null;

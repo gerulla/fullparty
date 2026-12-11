@@ -18,7 +18,7 @@ export function filterPersonalCalendar(runs: ActivityIndexItem[], filters: Perso
         if (!statuses.size || (statuses.has('bookmarked') && run.is_saved)) return true
         if (statuses.has('following') && run.is_following) return true
 
-        const status = run.participation_status === 'approved' ? 'pending' : run.participation_status
+        const status = run.participation_status
         return !!status && statuses.has(status)
     })
 }

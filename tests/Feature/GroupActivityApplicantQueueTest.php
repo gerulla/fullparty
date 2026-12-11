@@ -132,7 +132,7 @@ it('returns only pending applications in the applicant queue payload and include
 
     createQueueApplication($activity, $characterClass, [
         'user_id' => User::factory()->create()->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
         'reviewed_by_user_id' => $owner->id,
         'reviewed_at' => now(),
     ]);
@@ -260,7 +260,7 @@ it('numbers applications within each run by creation time and id across every st
     $start = now()->subDays(2)->startOfSecond();
     $third = createQueueApplication($activity, $characterClass, ['created_at' => $start->copy()->addHours(2)]);
     $first = createQueueApplication($activity, $characterClass, [
-        'created_at' => $start, 'status' => ActivityApplication::STATUS_APPROVED,
+        'created_at' => $start, 'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     createQueueApplication($activity, $characterClass, [
         'created_at' => $start->copy()->addHour(), 'status' => ActivityApplication::STATUS_WITHDRAWN,

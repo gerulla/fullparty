@@ -129,7 +129,7 @@ final class AccountApplicationFeed
         $targetProgPoint = $activity?->targetProgPoint();
         $canViewPartyFinderInfo = $assignmentPayload !== null
             || in_array($application->status, [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ], true);
 

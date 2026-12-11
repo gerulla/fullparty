@@ -71,7 +71,7 @@ it('directly assigns a guest with a private token and no approval queue', functi
     expect($registration->is_self_assignment)->toBeTrue()
         ->and($registration->user_id)->toBeNull()
         ->and($registration->selectedCharacter->user_id)->toBeNull()
-        ->and($registration->status)->toBe($bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_APPROVED)
+        ->and($registration->status)->toBe($bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_ASSIGNED)
         ->and($registration->guest_access_token)->toHaveLength(40)
         ->and(ActivityApplication::where('status', ActivityApplication::STATUS_PENDING)->count())->toBe(0);
     $assignment = ActivitySlotAssignment::query()->sole();

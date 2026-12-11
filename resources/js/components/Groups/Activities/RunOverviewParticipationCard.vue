@@ -117,7 +117,7 @@ const displayStatus = computed(() => {
     }
     if (application.value?.marked_missing) return 'missing'
     const status = application.value?.status
-    return status === 'approved' || status === 'on_bench' ? 'pending' : status
+    return status === 'assigned' || status === 'on_bench' ? 'pending' : status
 })
 const badge = computed(() => {
     const status = displayStatus.value

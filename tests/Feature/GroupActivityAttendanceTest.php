@@ -96,7 +96,7 @@ function createAttendanceApplicant(Activity $activity, User $reviewer, array $ap
         'user_id' => $user->id,
     ]);
 
-    $application = ActivityApplication::factory()->approved($reviewer)->create(array_merge([
+    $application = ActivityApplication::factory()->assigned($reviewer)->create(array_merge([
         'activity_id' => $activity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
@@ -262,7 +262,7 @@ it('marks a slot missing and restores the assignment to bench when the original 
         ->sole();
 
     $replacement = createAttendanceApplicant($activity, $owner, [
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
 
     $mainSlot->update([

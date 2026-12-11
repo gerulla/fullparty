@@ -24,7 +24,7 @@ final class ProfileRunHistory
             ->where('starts_at', '<=', now())
             ->where(fn (Builder $runs) => $runs->where('organized_by_user_id', $user->id)
                 ->orWhereHas('applications', fn (Builder $applications) => $applications->where('user_id', $user->id)
-                    ->whereIn('status', [ActivityApplication::STATUS_APPROVED, ActivityApplication::STATUS_ON_BENCH]))
+                    ->whereIn('status', [ActivityApplication::STATUS_ASSIGNED, ActivityApplication::STATUS_ON_BENCH]))
                 ->orWhereHas('slots', fn (Builder $slots) => $slots->whereIn('assigned_character_id', $characters)
                     ->tap(fn ($query) => $this->transferHistory->excludeUnaccepted($query, 'activity_slots.assigned_character_id', 'activity_slots.activity_id')))
                 ->orWhereHas('slotAssignments', fn (Builder $assignments) => $assignments->whereIn('character_id', $characters)

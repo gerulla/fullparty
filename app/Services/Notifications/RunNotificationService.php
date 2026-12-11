@@ -194,7 +194,7 @@ class RunNotificationService
         $type = 'runs.'.$stage;
         $instructions = $activity->joining_instructions;
         $recipients = $activity->isExternal() ? $activity->followers()->get() : $this->placedRunRecipients($activity);
-        // An older approved application can receive reminders without having an occupied slot.
+        // A placement can have recorded attendance after the player leaves their slot.
         // Keep private joining details out of its shared inbox/email/Discord event.
         $placedIds = $activity->slots->pluck('assignedCharacter.user_id')->filter()->flip();
         $audiences = $recipients->groupBy(fn (User $user) => $instructions !== null && $placedIds->has($user->id));
@@ -542,7 +542,7 @@ class RunNotificationService
     {
         return $this->applicantRecipientsForStatuses($activity, [
             ActivityApplication::STATUS_PENDING,
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ]);
     }
@@ -564,7 +564,7 @@ class RunNotificationService
     private function placedApplicantRecipients(Activity $activity): EloquentCollection
     {
         return $this->applicantRecipientsForStatuses($activity, [
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ]);
     }
@@ -587,7 +587,7 @@ class RunNotificationService
     {
         return $this->mergeUsers(
             $this->applicantUsersForStatuses($activity, [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ]),
             $this->assignedSlotUsers($activity),
@@ -613,7 +613,7 @@ class RunNotificationService
 
         $activity->applications
             ->filter(fn (ActivityApplication $application): bool => in_array($application->status, [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ], true))
             ->filter(fn (ActivityApplication $application): bool => $application->user instanceof User)

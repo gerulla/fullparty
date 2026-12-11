@@ -44,7 +44,7 @@ class GroupActivityApplicationDeclineController extends Controller
 
         $wasPending = $application->status === ActivityApplication::STATUS_PENDING;
         $hasReviewWarning = in_array($application->status, [
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ], true) && $activity->slots()
             ->where('application_review_required_application_id', $application->id)

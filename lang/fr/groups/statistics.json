@@ -62,8 +62,8 @@
         "empty_title": "Aucune candidature",
         "empty_description": "L'activité des candidatures apparaîtra ici quand des joueurs postuleront aux runs.",
         "statuses": {
-            "pending": "En attente",
-            "approved": "Approuvees",
+            "pending": "En file d’attente",
+            "assigned": "Assigné",
             "declined": "Refusees",
             "cancelled": "Annulees",
             "withdrawn": "Retirees"

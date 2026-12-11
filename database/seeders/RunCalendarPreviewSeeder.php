@@ -154,7 +154,7 @@ class RunCalendarPreviewSeeder extends Seeder
 
         foreach ($applicants->unique('user_id') as $character) {
             $status = $assigned->contains($character->id)
-                ? ActivityApplication::STATUS_APPROVED
+                ? ActivityApplication::STATUS_ASSIGNED
                 : ActivityApplication::STATUS_PENDING;
             if ($character->id === $previewCharacter?->id && $status === ActivityApplication::STATUS_PENDING && $sequence % 3 === 2) {
                 $status = ActivityApplication::STATUS_ON_BENCH;

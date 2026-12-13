@@ -40,11 +40,13 @@ const fanIcons = computed(() => props.stage === 'classes'
                 />
             </div>
 
-            <div v-else-if="stage === 'achievements'" class="trophy-entrance">
-                <div class="trophy-spin">
-                    <img :src="illustrations.achievements" alt="" draggable="false" class="hero-art" />
-                </div>
-            </div>
+            <img
+                v-else-if="stage === 'achievements'"
+                :src="illustrations.achievements"
+                alt=""
+                draggable="false"
+                class="hero-art trophy-entrance"
+            />
 
             <div v-else-if="stage === 'fflogs'" class="crossed-swords">
                 <img
@@ -158,12 +160,7 @@ const fanIcons = computed(() => props.stage === 'classes'
 }
 
 .trophy-entrance {
-    perspective: 32rem;
     animation: trophy-entrance var(--intro-duration) both;
-}
-
-.trophy-spin {
-    animation: trophy-spin 1s ease-in-out var(--intro-duration) infinite;
 }
 
 .crossed-swords {
@@ -234,11 +231,6 @@ const fanIcons = computed(() => props.stage === 'classes'
     23% { opacity: 1; transform: scale(1.3); }
     60% { opacity: 1; transform: scale(0.94); }
     100% { opacity: 1; transform: scale(1); }
-}
-
-@keyframes trophy-spin {
-    0% { transform: rotateY(0deg); }
-    35%, 100% { transform: rotateY(360deg); }
 }
 
 @keyframes swords-cross {

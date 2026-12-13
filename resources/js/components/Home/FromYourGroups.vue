@@ -14,7 +14,7 @@ const props = defineProps<{
 }>()
 const { t } = useI18n()
 const loading = computed(() => props.loading ?? props.groups === undefined)
-const quietGroupsIllustration = '/images/empty-states/groups-quiet.png'
+const quietGroupsIllustration = '/images/empty-states/groups-quiet.webp'
 </script>
 
 <template>

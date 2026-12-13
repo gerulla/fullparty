@@ -16,7 +16,7 @@ import HomeEmptyState from '@/components/Shared/IllustratedEmptyState.vue'
 defineOptions({ layout: V2Layout })
 
 const { t } = useI18n()
-const upcomingRunsIllustration = '/images/empty-states/upcoming-runs.png'
+const upcomingRunsIllustration = '/images/empty-states/upcoming-runs.webp'
 const props = defineProps<V2HomeProps>()
 const page = usePage()
 const guestName = computed(() => page.props.guestAccount as string | null)

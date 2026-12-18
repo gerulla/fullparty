@@ -1,91 +1,82 @@
 {
-  "push": {
-    "title": "Catch run updates on your device",
-    "intro": "Choose whether to receive notifications here. You can continue now and change this later in Settings → Notifications."
-  },
   "release": "Medas update",
-  "preview": "Preview the Medas update tour",
-  "before": "Previously",
-  "now": "Now",
-  "start": "Show me around",
+  "preview": "Preview the Medas tour",
+  "start": "Start tour",
+  "skip": "Skip tour",
   "finish": "Finish tour",
-  "retry": "Your progress couldn’t be saved. Select Finish tour to try again.",
+  "retry": "Couldn’t save your progress. Please try again.",
   "welcome": {
     "title": "Welcome back to FullParty",
-    "intro": "Looking for your next run, your application, or your group’s plans? Here’s where to find them after the Medas update.",
-    "home": "Signing in takes you to your personal home. The old setting that let you choose a different homepage has been retired."
+    "intro": "FullParty has a new look. Your home page brings your runs, applications and groups together, and you can now search for a run from any page.",
+    "preferences": "Before you explore, tell us where you play and how you’d like to hear about your runs."
   },
-  "runs": {
-    "title": "Find a run and keep it on your calendar",
-    "intro": "Start a run search from the search bar at the top of the page.",
-    "old": "My Runs",
-    "new": "Home → My Calendar",
-    "rows": [
-      {
-        "title": "Find your next run",
-        "body": "Pick an activity, date range, or group. Use the filters and sorting on the results page to narrow it down."
-      },
-      {
-        "title": "Save a run for later",
-        "body": "Bookmark a run from its card. My Calendar shows it alongside the runs you host or have applied to, even while you’re waiting for a spot."
-      }
-    ]
+  "platforms": {
+    "title": "Pick your platforms",
+    "intro": "Select every platform you use for FFXIV. Your choices appear on your profile and applications so hosts can plan for players on different systems."
   },
-  "applications": {
-    "title": "Apply from the run overview",
-    "intro": "Read the host’s notes, check the roster, and apply without losing your place.",
-    "old": "Separate application pages",
-    "new": "Run overview → Apply Here or View Application",
-    "rows": [
-      {
-        "title": "Check or change your answers",
-        "body": "Open View Application to read what you submitted. If editing is still open, choose Edit Application there."
-      },
-      {
-        "title": "Find an earlier application",
-        "body": "On Home, choose View All Applications. Selecting an entry opens your application on the corresponding run."
-      }
-    ]
+  "push": {
+    "title": "Push notifications are here",
+    "intro": "Your browser can alert you when your roster spot changes or a run is about to start. Push is off by default. Once enabled, it follows your on-site notification settings, including critical service notices."
   },
-  "groups": {
-    "title": "Find your way around a group",
-    "intro": "The group header now gives the calendar its own button.",
-    "old": "Group → Planning",
-    "new": "Group → Calendar",
-    "rows": [
-      {
-        "title": "Plan the next run",
-        "body": "On desktop, scan the month. On a phone or tablet, select a day to see its runs underneath."
-      },
-      {
-        "title": "Find people in Community",
-        "body": "Members, Past Participants, and Availability live here. The options you see depend on your group permissions."
-      },
-      {
-        "title": "See what group tools can read",
-        "body": "Group owners can connect tools to group, run, membership and application data. You decide separately whether each tool may read your Discord details. Review your choices in group settings."
-      }
-    ]
+  "tour": {
+    "title": "Ready for a quick tour?",
+    "intro": "Take a look around your new home page. See how to switch characters, track applications and find your next run."
   },
-  "profile": {
-    "title": "Choose what your profile shares",
-    "intro": "Open your account menu and choose Profile to change how other players see you.",
-    "rows": [
-      {
-        "title": "Put your groups on your profile",
-        "body": "Edit your photo, banner, and bio, then pick up to two of your groups to feature."
-      },
-      {
-        "title": "Set your audience",
-        "body": "In Settings → Privacy & Security, choose who can see your profile and whether to show achievements, featured groups, and recent activity."
-      }
-    ]
-  },
-  "feedback": {
-    "title": "How’s Medas working for you?",
-    "intro": "If something feels harder to find, or a page doesn’t work as expected, tell us on the FullParty Discord.",
-    "tip": "For a bug, include the page, what you clicked, and what happened. A screenshot helps us see what you saw.",
-    "discord": "Open FullParty Discord",
-    "unavailable": "The Discord invite is currently unavailable."
+  "steps": {
+    "character": {
+      "title": "Your characters",
+      "body": "Choose a character to see their applications and history below. You can also add another character from this list.",
+      "empty": "Add your first character here. If you play more than one, you’ll be able to switch between them here too."
+    },
+    "upcoming": {
+      "title": "Upcoming applications",
+      "body": "Check the status of this character’s applications for upcoming runs. Select a run to see the details.",
+      "empty": "Once you apply for a run, you’ll see your application here and can check whether you’re still in the queue or have a spot."
+    },
+    "history": {
+      "title": "Application history",
+      "body": "Look back at this character’s past applications. Select an entry to revisit the run.",
+      "empty": "After a run starts, you’ll find your application here. Switch characters to see each one’s history."
+    },
+    "groups": {
+      "title": "Group shortcuts",
+      "body": "Select a group to open its page, or use the calendar beside it to go straight to its runs.",
+      "empty": "When you join a group, you’ll get a shortcut here to its page and run calendar."
+    },
+    "runs": {
+      "title": "Upcoming runs",
+      "body": "See what’s coming up across all your characters, starting with the next run. Open a run to check the time and roster.",
+      "empty": "When you apply for a run or get a spot on a roster, the run will appear here. This list covers all your characters."
+    },
+    "hosting": {
+      "title": "Runs you host",
+      "body": "Pick up a draft or open a run you’re hosting to manage applications, update the roster or publish changes."
+    },
+    "groupRuns": {
+      "title": "From your groups",
+      "body": "Browse the next seven days of runs by group. Select a group’s name to see its full schedule.",
+      "empty": "When your groups have runs coming up in the next seven days, you’ll find them here, organized by group."
+    },
+    "search": {
+      "title": "Find a run from any page",
+      "body": "Use the search bar to narrow down runs by activity, date and group. Start with any of the three filters.",
+      "mobile": "Tap the search bar to choose an activity, dates and a group. Leave filters blank to see more results."
+    },
+    "activity": {
+      "title": "Choose an activity",
+      "body": "Type part of an activity’s name to find it quickly. Leave this set to Any activity to browse everything."
+    },
+    "when": {
+      "title": "Pick your dates",
+      "body": "Choose a date or a range. If your schedule is flexible, include nearby days to see more runs."
+    },
+    "group": {
+      "title": "Search by group",
+      "body": "Enter a group’s name to see just its runs, or leave this blank to include all groups. Select Search to see the results."
+    },
+    "menu": {
+      "title": "Your account menu",
+      "body": "Open your profile, manage characters and groups, or go to Settings to choose how you receive notifications."
+    }
   }
 }

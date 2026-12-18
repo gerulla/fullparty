@@ -322,6 +322,15 @@ class UserController extends Controller
         return redirect()->back();
     }
 
+    public function changeSeasonalThemePreference(Request $request): JsonResponse
+    {
+        $request->user()->update($request->validate([
+            'seasonal_theme' => ['required', 'boolean'],
+        ]));
+
+        return response()->json(['seasonal_theme' => $request->user()->seasonal_theme]);
+    }
+
     public function changePassword(ChangePasswordRequest $request): RedirectResponse
     {
         $user = $request->user();

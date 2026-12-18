@@ -30,7 +30,7 @@ const { notificationPreferencesOpen, openNotificationPreferences, leaveConfirmat
 
 <template>
     <div>
-        <div class="relative w-full overflow-hidden bg-elevated">
+        <div class="group-header-banner relative w-full overflow-hidden bg-elevated">
             <img v-if="group.banner_image_url" :src="group.banner_image_url" alt="" class="absolute inset-0 size-full object-cover">
             <div v-else class="absolute inset-0 bg-gradient-to-br from-brand/15 via-elevated to-brand/5" />
             <div class="absolute inset-0 bg-gradient-to-r from-neutral-950/75 via-neutral-950/35 to-transparent" />
@@ -58,7 +58,7 @@ const { notificationPreferencesOpen, openNotificationPreferences, leaveConfirmat
                     />
                 </div>
 
-                <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 md:absolute md:inset-x-0 md:bottom-0 md:p-4 md:px-6 lg:px-8">
+                <div class="group-header-actions ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 md:absolute md:inset-x-0 md:bottom-0 md:p-4 md:px-6 lg:px-8">
                     <UTooltip v-if="group.discord_invite_url" :text="t('groups.dashboard.actions.open_discord')">
                         <UButton
                             :href="group.discord_invite_url" target="_blank" rel="noopener noreferrer"

@@ -10,6 +10,7 @@ const page = usePage()
 const { t, locale } = useI18n()
 const { isDark } = useAppearance()
 const logoUrl = '/logos/full.png'
+const uiArtist = 'Sephira_Illustration'
 const year = new Date().getFullYear()
 const siteLinks = computed(() => page.props.site_links ?? {})
 const appVersion = computed(() => {
@@ -88,6 +89,16 @@ const sections = computed(() => [
                 <i18n-t keypath="navigation.footer.fflogs_credit" tag="p">
                     <template #provider>
                         <a href="https://www.fflogs.com/" target="_blank" rel="noopener noreferrer" class="footer-link underline decoration-current/40 underline-offset-4">FF Logs</a>
+                    </template>
+                </i18n-t>
+                <i18n-t keypath="navigation.footer.ui_art_credit" tag="p">
+                    <template #creator>
+                        <a href="https://x.com/sephi_art" target="_blank" rel="noopener noreferrer"
+                            :aria-label="t('navigation.footer.creator_x', { creator: uiArtist })"
+                            class="footer-link gap-1 align-baseline underline decoration-current/40 underline-offset-4">
+                            <span>{{ uiArtist }}</span>
+                            <UIcon name="i-lucide-arrow-up-right" class="size-3.5 shrink-0" aria-hidden="true" />
+                        </a>
                     </template>
                 </i18n-t>
                 <i18n-t keypath="navigation.footer.gpose_credit" tag="p">

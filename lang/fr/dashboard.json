@@ -109,32 +109,13 @@
             "hint": "Sélectionne toutes les plateformes sur lesquelles tu joues."
         },
         "email": {
-            "title": "Notifications par e-mail",
-            "hint": "Souhaites-tu recevoir des e-mails de FullParty concernant tes sorties et tes groupes ?"
-        },
-        "overview": {
-            "title": "Découvre FullParty",
-            "hint": "Trouve des partenaires et prépare ta prochaine sortie."
+            "title": "Notifications",
+            "hint": "Choisis comment recevoir les nouvelles de tes sorties et de tes groupes. Les notifications push sont désactivées par défaut et suivent tes préférences de notification sur le site."
         },
         "next": {
             "title": "Prochaines étapes",
             "hint": "Choisis une destination ou termine la configuration pour rester ici."
         },
-        "features": {
-            "groups": {
-                "title": "Groupes",
-                "hint": "Trouve une communauté et découvre ses prochaines sorties."
-            },
-            "runs": {
-                "title": "Sorties",
-                "hint": "Parcours les sorties prévues, postule et vérifie ta place dans l’équipe."
-            },
-            "statics": {
-                "title": "Équipes fixes",
-                "hint": "Trouve une équipe avec laquelle jouer régulièrement."
-            }
-        },
-        "tba": "À venir",
         "actions": {
             "discord": {
                 "label": "Connecter l’application Discord",

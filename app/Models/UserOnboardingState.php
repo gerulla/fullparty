@@ -9,7 +9,7 @@ class UserOnboardingState extends Model
 {
     public const STEP_WELCOME = 'welcome';
 
-    public const STEPS = [self::STEP_WELCOME, 'profile', 'platforms', 'email', 'overview', 'next'];
+    public const STEPS = [self::STEP_WELCOME, 'profile', 'platforms', 'email', 'next'];
 
     protected $fillable = [
         'user_id',

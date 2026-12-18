@@ -12,6 +12,7 @@ export function createPageRippleRenderer(canvas: HTMLCanvasElement): PageRippleR
     let radius = 0
     let seed = 0
     let colors: string[] = []
+    let solidBands = false
 
     function contour(size: number, layer: number) {
         const points = 120
@@ -45,6 +46,7 @@ export function createPageRippleRenderer(canvas: HTMLCanvasElement): PageRippleR
             radius = Math.hypot(Math.max(originX, width - originX), Math.max(originY, height - originY)) * 1.65
             seed = origin?.seed ?? Math.random() * Math.PI * 2
             const style = getComputedStyle(canvas)
+            solidBands = style.getPropertyValue('--ripple-fill').trim() === 'solid'
             colors = Array.from({ length: 5 }, (_, index) => style.getPropertyValue(`--ripple-${index + 1}`).trim())
             canvas.hidden = false
             return { x: originX / width, y: originY / height, seed }
@@ -56,10 +58,14 @@ export function createPageRippleRenderer(canvas: HTMLCanvasElement): PageRippleR
                 const fraction = revealing ? 0.68 + layer * 0.08 : 1 - layer * 0.08
                 const size = radius * eased * fraction
                 if (size < 0.01 && !revealing) continue
-                const gradient = context.createRadialGradient(originX, originY, Math.max(0, size * 0.82), originX, originY, Math.max(0.01, size * 1.05))
-                gradient.addColorStop(0, colors[Math.min(layer + 1, 4)])
-                gradient.addColorStop(1, colors[layer])
-                context.fillStyle = gradient
+                if (solidBands) {
+                    context.fillStyle = colors[layer]
+                } else {
+                    const gradient = context.createRadialGradient(originX, originY, Math.max(0, size * 0.82), originX, originY, Math.max(0.01, size * 1.05))
+                    gradient.addColorStop(0, colors[Math.min(layer + 1, 4)])
+                    gradient.addColorStop(1, colors[layer])
+                    context.fillStyle = gradient
+                }
                 context.beginPath()
                 if (revealing) context.rect(0, 0, width, height)
                 contour(size, layer)

@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useReportFeedback } from '@/composables/useReportFeedback'
+import type { ReportFeedback } from '@/Types/Reports'
 
 const { t } = useI18n()
-const { next, count, busy, failed, acknowledge } = useReportFeedback()
+defineProps<{ next: ReportFeedback | null; count: number; busy: boolean; failed: boolean }>()
+const emit = defineEmits<{ acknowledge: []; closed: [] }>()
 </script>
 
 <template>
     <UModal :open="Boolean(next)" :title="t(next?.audience === 'owner' ? 'reports.owner_notice_title' : 'reports.feedback_title')"
         :description="t(next?.audience === 'owner' ? 'reports.owner_notice_description' : 'reports.feedback_description')"
-        :dismissible="false" :close="false"
+        :dismissible="false" :close="false" @after:leave="emit('closed')"
         :ui="{ content: 'rounded-2xl bg-elevation-1 shadow-xl dark:bg-elevation-3 dark:[--ui-primary:var(--color-brand-400)]', title: 'text-xl font-semibold', header: 'border-0 pb-0 sm:pb-0', footer: 'flex-wrap justify-end' }">
         <template #body>
             <div v-if="next" :key="next.id" aria-live="polite" class="space-y-4">
@@ -25,7 +26,7 @@ const { next, count, busy, failed, acknowledge } = useReportFeedback()
         </template>
         <template #footer>
             <p v-if="count > 1" class="mr-auto text-sm text-muted">{{ t('reports.feedback_remaining', { count }) }}</p>
-            <UButton icon="i-lucide-check" class="rounded-lg" :loading="busy" :label="t('reports.acknowledge')" @click="acknowledge" />
+            <UButton icon="i-lucide-check" class="rounded-lg" :loading="busy" :label="t('reports.acknowledge')" @click="emit('acknowledge')" />
         </template>
     </UModal>
 </template>

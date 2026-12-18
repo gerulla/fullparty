@@ -15,7 +15,6 @@ import GroupMobileNavigation from '@/components/Groups/GroupMobileNavigation.vue
 import SystemBanner from '@/components/SystemBanner.vue'
 import type { GroupDashboardHeaderGroup } from '@/Types/GroupNavigation'
 import DevelopmentPreviewHost from '@/components/Shared/DevelopmentPreviewHost.vue'
-import AccountWelcomeHost from '@/components/Home/AccountWelcomeHost.vue'
 import { usePersistentLocale } from '@/composables/usePersistentLocale'
 import { useUiTheme } from '@/composables/useUiTheme'
 import { provideDevelopmentPreviewMenu } from '@/composables/useDevelopmentPreviewMenu'
@@ -28,6 +27,7 @@ useXivAuthConflictToast()
 defineProps<{ showSystemBanner?: boolean; fullBleed?: boolean }>()
 const page = usePage()
 const user = computed(() => page.props.auth?.user ?? null)
+const christmas = computed(() => user.value?.seasonal_theme !== false)
 const { currentUiLocale } = usePersistentLocale()
 const breakpoints = useBreakpoints(breakpointsTailwind)
 const isMobile = breakpoints.smaller('md')
@@ -45,7 +45,10 @@ const isGroupHomepage = computed(() => ['Dashboard/Groups/CommunityDashboard', '
 
 <template>
     <UApp :locale="currentUiLocale" class="font-inter">
-        <div class="flex min-h-dvh flex-col text-default font-inter">
+        <div class="flex min-h-dvh flex-col text-default font-inter" :class="{ christmas }">
+            <div v-if="christmas" class="christmas-snow" aria-hidden="true">
+                <UIcon v-for="flake in 24" :key="flake" name="i-lucide-snowflake" :style="{ '--flake': flake }" />
+            </div>
             <SystemBanner v-if="(showSystemBanner || dashboardGroup || page.component.startsWith('Admin/')) && page.props.system_banner" :banner="page.props.system_banner" />
             <SearchableTopbar>
                 <template #leading>
@@ -75,7 +78,6 @@ const isGroupHomepage = computed(() => ['Dashboard/Groups/CommunityDashboard', '
                 <slot v-else />
             </main>
             <V2Footer />
-            <AccountWelcomeHost />
         </div>
     </UApp>
 </template>

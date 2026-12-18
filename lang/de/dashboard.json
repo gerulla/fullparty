@@ -109,32 +109,13 @@
             "hint": "Wähle alle Plattformen aus, auf denen du spielst."
         },
         "email": {
-            "title": "E-Mail-Benachrichtigungen",
-            "hint": "Möchtest du E-Mails von FullParty zu deinen Runs und Gruppen erhalten?"
-        },
-        "overview": {
-            "title": "Entdecke FullParty",
-            "hint": "Hier findest du Mitspieler und kannst deinen nächsten Run planen."
+            "title": "Benachrichtigungen",
+            "hint": "Wähle, wie du über deine Runs und Gruppen informiert werden möchtest. Push-Benachrichtigungen sind standardmäßig aus und richten sich nach deinen Benachrichtigungseinstellungen auf der Website."
         },
         "next": {
             "title": "Nächste Schritte",
             "hint": "Wähle dein nächstes Ziel oder schließe die Einrichtung ab, um hier zu bleiben."
         },
-        "features": {
-            "groups": {
-                "title": "Gruppen",
-                "hint": "Finde eine Community und sieh dir ihre geplanten Runs an."
-            },
-            "runs": {
-                "title": "Runs",
-                "hint": "Entdecke geplante Runs, bewirb dich und prüfe deinen Platz im Team."
-            },
-            "statics": {
-                "title": "Statics",
-                "hint": "Finde ein festes Team zum Spielen."
-            }
-        },
-        "tba": "In Planung",
         "actions": {
             "discord": {
                 "label": "Discord-App verbinden",

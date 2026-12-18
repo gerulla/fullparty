@@ -11,7 +11,8 @@ usePageTransition(canvas, () => page.props.auth?.user?.page_transition_enabled !
 
 <template>
     <Teleport to="body">
-        <canvas ref="canvas" hidden aria-hidden="true" class="page-ripple" />
+        <canvas ref="canvas" hidden aria-hidden="true" class="page-ripple"
+            :class="{ christmas: page.props.auth?.user?.seasonal_theme !== false }" />
     </Teleport>
 </template>
 

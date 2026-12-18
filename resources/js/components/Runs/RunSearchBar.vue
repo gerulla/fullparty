@@ -28,6 +28,7 @@ const props = defineProps<{
     optionsFailed?: boolean
     loading?: boolean
     pinned?: boolean
+    tourField?: RunSearchField
 }>()
 const model = defineModel<RunSearchState>({ required: true })
 const emit = defineEmits<{
@@ -40,6 +41,7 @@ const { t } = useI18n()
 const { formatDateOnly } = useDateTimeFormat()
 const mobile = useBreakpoints(breakpointsTailwind).smaller('md')
 const active = ref<RunSearchField | null>(null)
+const visibleField = computed(() => (!mobile.value && props.tourField) || active.value)
 const activityOptions = computed(() => props.lookups.activity_types.map(item => ({
     value: item.value,
     label: item.label,
@@ -80,14 +82,20 @@ function submit() {
 }
 
 watch(mobile, close)
-watch(() => !!active.value && !mobile.value, value => emit('update:expanded', value), { flush: 'sync' })
+watch(() => props.tourField, field => {
+    if (field) {
+        close()
+        emit('open')
+    }
+}, { immediate: true })
+watch(() => !!visibleField.value && !mobile.value, value => emit('update:expanded', value), { flush: 'sync', immediate: true })
 defineExpose({ close })
 </script>
 
 <template>
     <div>
         <component :is="mobile ? RunSearchMobile : RunSearchDesktop"
-            :pinned="pinned" :segments="segments" :compact-segments="compactSegments" :submitted="Boolean(appliedSearch)" :active="active" :loading="loading"
+            :pinned="pinned" :segments="segments" :compact-segments="compactSegments" :submitted="Boolean(appliedSearch)" :active="visibleField" :loading="loading"
             @open="open" @close="close" @search="submit" @clear="model = emptyRunSearch()">
             <template #default="{ field }">
                 <RunSearchDatePicker v-if="field === 'when'" :model-value="model.dates" :show-done="!mobile"

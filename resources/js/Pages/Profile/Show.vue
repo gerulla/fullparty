@@ -21,7 +21,7 @@ defineProps<{
     homeBanner: DashboardHomeBanner
     homeAccountCompletion?: DashboardAccountCompletion
     featuredGroups: ProfileGroup[]
-    achievements: ProfileAchievementsData
+    achievements?: ProfileAchievementsData
     weeklyParticipation?: ParticipationWeeks
     runHistory?: ProfileRunPage
 }>()
@@ -47,7 +47,7 @@ const celebration = useTemplateRef('celebration')
     <ProfileEditModal ref="editor" :profile="profile" :home-profile-options="homeProfileOptions" />
     <div class="mx-auto w-full max-w-6xl space-y-7 px-4 pb-12 sm:space-y-9 sm:px-6 lg:px-8">
         <ProfileSetupCelebration ref="celebration" :avatar="header?.avatar ?? null" :user-id="profile.id" :earned="profile.setup_celebrated" :completion="homeAccountCompletion" />
-        <ProfileAchievements :user-id="profile.id" :achievements="achievements" />
+        <ProfileAchievements v-if="achievements" :user-id="profile.id" :achievements="achievements" />
         <ProfileGroups :user-id="profile.id" :featured="featuredGroups" />
         <ProfileParticipation :weeks="weeklyParticipation" />
         <ProfileRunList :user-id="profile.id" :initial="runHistory" />

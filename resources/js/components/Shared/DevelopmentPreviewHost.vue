@@ -49,7 +49,7 @@ function showPreview(preview: 'onboarding' | 'medas' | 'run') {
                 <div id="v2-preview-content" class="flex flex-col gap-2" />
                 <UButton v-if="page.props.auth?.user" icon="i-lucide-sparkles" color="neutral" variant="soft"
                     class="justify-start rounded-md" :label="t('dashboard.preview.onboarding')" @click="showPreview('onboarding')" />
-                <UButton icon="i-lucide-map" color="neutral" variant="soft" class="justify-start rounded-md"
+                <UButton v-if="page.props.auth?.user" icon="i-lucide-map" color="neutral" variant="soft" class="justify-start rounded-md"
                     :label="t('medas_tour.preview')" @click="showPreview('medas')" />
                 <UButton icon="i-lucide-list-checks" color="neutral" variant="soft" class="justify-start rounded-md"
                     :label="t('groups.activities.management.confirmation_preview.title')" @click="showPreview('run')" />

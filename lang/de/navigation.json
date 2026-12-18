@@ -109,6 +109,8 @@
         "game_assets": "Spielinhalte aus FINAL FANTASY XIV © SQUARE ENIX.",
         "independence": "FullParty ist ein unabhängiges Community-Projekt und ist weder mit Square Enix verbunden noch von Square Enix offiziell unterstützt.",
         "fflogs_credit": "Zusätzliche Fortschrittsdaten werden von {provider} bereitgestellt.",
+        "ui_art_credit": "Mogrys und UI-Grafiken von {creator}.",
+        "creator_x": "{creator} auf X ansehen",
         "gpose_credit": "Alle auf FullParty gezeigten GPose-Aufnahmen stammen von {creator}.",
         "creator_bluesky": "{creator} auf Bluesky ansehen",
         "cookies": "Cookies",

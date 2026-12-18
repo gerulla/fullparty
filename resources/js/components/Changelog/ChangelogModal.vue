@@ -4,14 +4,15 @@ import RichTextReader from '@/components/Shared/RichText/RichTextReader.vue'
 import type { ChangelogArticle, ChangelogSummary } from '@/Types/Changelog'
 
 defineProps<{ open: boolean; loading: boolean; error: string; article: ChangelogArticle | null; history: ChangelogSummary[]; historyOpen: boolean; historyLoading: boolean; historyError: string; hasMore: boolean }>()
-const emit = defineEmits<{ close: []; load: [id: number]; retryArticle: []; older: [] }>()
+const emit = defineEmits<{ close: []; closed: []; load: [id: number]; retryArticle: []; older: [] }>()
 const { t, locale } = useI18n()
 const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'long' }).format(new Date(value))
 const range = (entry: ChangelogSummary) => entry.version_from ? t('changelog.range', { from: entry.version_from, to: entry.version_to }) : t('changelog.version', { version: entry.version_to })
 </script>
 
 <template>
-    <UModal :open="open" :title="t('changelog.title')" :ui="{ content: 'sm:max-w-4xl', body: 'max-h-[75dvh] overflow-y-auto' }" @update:open="!$event && emit('close')">
+    <UModal :open="open" :title="t('changelog.title')" :ui="{ content: 'sm:max-w-4xl', body: 'max-h-[75dvh] overflow-y-auto' }"
+        @update:open="!$event && emit('close')" @after:leave="emit('closed')">
         <template #body>
             <div class="space-y-6">
                 <UAlert v-if="error" :title="error" color="error" variant="soft" />

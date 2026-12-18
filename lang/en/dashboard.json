@@ -109,32 +109,13 @@
       "hint": "Select every platform you play on."
     },
     "email": {
-      "title": "Email notifications",
-      "hint": "Would you like FullParty to email you about your runs and groups?"
-    },
-    "overview": {
-      "title": "Explore FullParty",
-      "hint": "Here’s where to find your people and plan your next run."
+      "title": "Notifications",
+      "hint": "Choose how to get updates about your runs and groups. Push notifications are off by default and follow your on-site notification settings."
     },
     "next": {
       "title": "Next steps",
       "hint": "Choose where to go next, or complete setup and stay here."
     },
-    "features": {
-      "groups": {
-        "title": "Groups",
-        "hint": "Find a community to run with and see what they have planned."
-      },
-      "runs": {
-        "title": "Runs",
-        "hint": "Browse scheduled runs, send applications and check your roster spot."
-      },
-      "statics": {
-        "title": "Statics",
-        "hint": "Find a regular team to play with."
-      }
-    },
-    "tba": "TBA",
     "actions": {
       "discord": {
         "label": "Connect Discord App",

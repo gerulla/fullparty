@@ -14,17 +14,17 @@ const { t } = useI18n();
 const form = useForm({
 	profile_visibility: props.user.profile_visibility,
 	public_characters: props.user.public_characters,
-	show_profile_achievements: props.user.show_profile_achievements,
+	...(props.user.show_profile_achievements !== undefined && { show_profile_achievements: props.user.show_profile_achievements }),
 	show_profile_groups: props.user.show_profile_groups,
 	show_profile_activity: props.user.show_profile_activity,
 });
 
-const sections = [
+const sections = ([
 	{ field: 'public_characters', label: 'show_character_data' },
 	{ field: 'show_profile_achievements', label: 'achievement_showcase' },
 	{ field: 'show_profile_groups', label: 'featured_groups' },
 	{ field: 'show_profile_activity', label: 'recent_activity' },
-] as const;
+] as const).filter(({ field }) => props.user[field] !== undefined);
 
 const audiences = computed(() => (['everyone', 'signed_in', 'private'] as const)
 	.map(value => ({ value, label: t('settings.privacy.audience.' + value) })));

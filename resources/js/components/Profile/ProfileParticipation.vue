@@ -11,7 +11,7 @@ const date = (value: string) => formatDateOnly(value, { month: 'short', day: 'nu
 </script>
 
 <template>
-    <section class="rounded-2xl bg-elevation-1 p-4 shadow-sm dark:bg-elevation-3 sm:p-6">
+    <section class="profile-panel rounded-2xl bg-elevation-1 p-4 shadow-sm dark:bg-elevation-3 sm:p-6">
         <h2 class="text-xl font-semibold tracking-tight text-highlighted">{{ t('profile.weekly') }}</h2>
         <p class="mt-1 text-sm text-muted">{{ t('profile.weekly_hint') }}</p>
         <USkeleton v-if="!weeks" class="mt-5 h-28 w-full rounded-lg" />

@@ -47,7 +47,7 @@ export type SettingsUser = {
 	email: string
 	avatar_url: string | null
 	profile_visibility: ProfileVisibility
-	show_profile_achievements: boolean
+	show_profile_achievements?: boolean
 	show_profile_groups: boolean
 	show_profile_activity: boolean
 	public_characters: boolean
@@ -62,6 +62,7 @@ export type SettingsUser = {
 	notification_preferences: Record<string, Partial<Record<"in_app" | "email" | "discord", boolean>>>
 	time_display_mode: "local" | "server"
 	page_transition_enabled: boolean
+	seasonal_theme: boolean
 	discord_link_token_expires_at: string | null
 	notification_preferences_reviewed_at: string | null
 	discord_user_integration: SettingsDiscordUserIntegration | null

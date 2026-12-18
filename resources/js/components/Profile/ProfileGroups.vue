@@ -48,11 +48,11 @@ function save() {
             <h2 class="text-xl font-semibold tracking-tight text-highlighted">{{ t(userId ? 'profile.groups' : 'settings.privacy.featured_groups') }}</h2>
             <UButton v-if="userId" icon="i-lucide-pencil" color="neutral" variant="ghost" :label="t('general.edit')" :aria-label="t('profile.choose')" @click="openPicker" />
         </div>
-        <p v-if="!featured.length" class="flex items-center gap-3 rounded-xl bg-elevation-1 px-5 py-6 text-sm text-muted shadow-sm dark:bg-elevation-3">
+        <p v-if="!featured.length" class="profile-panel flex items-center gap-3 rounded-xl bg-elevation-1 px-5 py-6 text-sm text-muted shadow-sm dark:bg-elevation-3">
             <UIcon name="i-lucide-users" class="size-5 shrink-0" />{{ t(userId ? 'profile.empty_groups' : 'profile.no_featured_groups') }}
         </p>
         <ul v-else class="grid gap-3 md:grid-cols-2">
-            <li v-for="group in featured" :key="group.id" class="rounded-xl bg-elevation-1 p-5 shadow-sm dark:bg-elevation-3">
+            <li v-for="group in featured" :key="group.id" class="profile-panel rounded-xl bg-elevation-1 p-5 shadow-sm dark:bg-elevation-3">
                 <div class="flex items-center gap-3">
                     <UAvatar :src="group.icon || undefined" :alt="group.name" class="size-12 shrink-0 rounded-xl" />
                     <div class="min-w-0">

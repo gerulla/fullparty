@@ -40,6 +40,7 @@ use Laravel\Passport\HasApiTokens;
     'discord_link_token_expires_at',
     'time_display_mode',
     'page_transition_enabled',
+    'seasonal_theme',
     'notification_preferences_reviewed_at',
     'account_completion_celebrated_at',
 ])]
@@ -83,6 +84,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
             'show_profile_activity' => 'boolean',
             'public_characters' => 'boolean',
             'page_transition_enabled' => 'boolean',
+            'seasonal_theme' => 'boolean',
             'medas_tour_pending' => 'boolean',
             'application_notifications' => 'boolean',
             'run_and_reminder_notifications' => 'boolean',

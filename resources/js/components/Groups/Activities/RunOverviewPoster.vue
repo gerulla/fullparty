@@ -75,7 +75,7 @@ const facts = computed(() => {
                 @error="imageIndex++"
             />
             <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 bg-linear-to-t from-neutral-950/90 via-neutral-950/35 to-transparent" />
-            <div class="col-start-2 flex min-w-0 flex-col items-start py-4 sm:py-5 xl:py-7">
+            <div class="run-poster-heading col-start-2 flex min-w-0 flex-col items-start py-4 sm:py-5 xl:py-7">
                 <a
                     :href="backUrl"
                     :aria-label="t('general.back')"
@@ -114,7 +114,7 @@ const facts = computed(() => {
                     </div>
                 </div>
             </div>
-            <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 border-t" :class="statusMeta.borderClass" />
+            <div aria-hidden="true" class="run-status-line pointer-events-none absolute inset-x-0 bottom-0 h-px" :class="statusMeta.dotClass" />
         </header>
 
         <div class="col-start-2 row-start-2 mt-5 flex min-w-0 items-center gap-3 sm:mt-6 sm:gap-4 xl:mt-7">

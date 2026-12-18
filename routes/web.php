@@ -518,7 +518,7 @@ Route::prefix('{locale?}')
             Route::put('/settings/platforms', [UserController::class, 'updatePlatforms'])->name('settings.platforms');
             Route::patch('/onboarding', [UserOnboardingController::class, 'update'])->name('onboarding.update');
             Route::post('/onboarding/complete', [UserOnboardingController::class, 'complete'])->name('onboarding.complete');
-            Route::post('/onboarding/medas/complete', [UserOnboardingController::class, 'completeMedasTour'])->name('onboarding.medas.complete');
+            Route::post('/onboarding/medas/complete', [UserOnboardingController::class, 'completeMedasSetup'])->name('onboarding.medas.complete');
             Route::get('/dashboard/search', GlobalSearchController::class)->name('dashboard.search');
             Route::prefix('runs')->name('dashboard.runs.')->controller(RunDiscoveryController::class)->group(function () {
                 Route::post('/{activity}/save', 'save')->name('save');
@@ -842,6 +842,7 @@ Route::prefix('{locale?}')
             });
             Route::patch('/settings/time-display', [UserController::class, 'changeTimeDisplayPreference'])->name('settings.time-display');
             Route::patch('/settings/page-transition', [UserController::class, 'changePageTransitionPreference'])->name('settings.page-transition');
+            Route::patch('/settings/seasonal-theme', [UserController::class, 'changeSeasonalThemePreference'])->name('settings.seasonal-theme');
             Route::post('/settings/discord-integration/link-token', [UserController::class, 'generateDiscordLinkToken'])->name('settings.discord-integration.link-token');
             Route::delete('/settings/discord-integration', [UserController::class, 'disconnectDiscordIntegration'])->name('settings.discord-integration.destroy');
             Route::delete('/settings/linked-sessions/{token}', [SettingsLinkedSessionController::class, 'destroy'])->name('settings.linked-sessions.destroy');

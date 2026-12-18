@@ -2,8 +2,7 @@ import './bootstrap'
 import { ZiggyVue } from 'ziggy-js'
 import { createLocalizedApp } from './bootstrap/createLocalizedApp.js'
 import { translations } from './lang.js'
-import ReportFeedbackHost from './components/Shared/Reports/ReportFeedbackHost.vue'
-import GroupIntegrationConsentPrompt from './components/Groups/Integrations/GroupIntegrationConsentPrompt.vue'
+import AccountWelcomeHost from './components/Home/AccountWelcomeHost.vue'
 import { initializeAppearance } from './composables/useAppearance'
 import { initializeRunOriginTracking } from './bootstrap/runOverviewHistory'
 import PageTransition from './components/Navigation/PageTransition.vue'
@@ -26,7 +25,7 @@ createLocalizedApp({
             app.onUnmount(initializeRunOriginTracking())
         },
     }],
-    rootComponents: [ReportFeedbackHost, GroupIntegrationConsentPrompt, PageTransition, ViewportBreakpointIndicator, GuestAccountNotice, DiscordInstallToast],
+    rootComponents: [AccountWelcomeHost, PageTransition, ViewportBreakpointIndicator, GuestAccountNotice, DiscordInstallToast],
     beforePageSwap: waitForPageTransition,
     title: title => `${title} FullParty`,
     progress: { color: '#70439b', includeCSS: true, showSpinner: true },

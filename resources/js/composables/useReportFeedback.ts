@@ -11,6 +11,7 @@ export function useReportFeedback() {
     const count = ref(0)
     const busy = ref(false)
     const failed = ref(false)
+    const checked = ref(false)
     let requestGeneration = 0
     let loading = false
     let stopNavigation: (() => void) | undefined
@@ -23,7 +24,11 @@ export function useReportFeedback() {
             const { data } = await axios.get(route('reports.feedback.pending'))
             if (generation === requestGeneration) { next.value = data.next; count.value = data.count }
         } catch { /* Retry on the next navigation or visit; never acknowledge a failed fetch. */ }
-        finally { loading = false; if (generation !== requestGeneration) void reload() }
+        finally {
+            loading = false
+            if (generation === requestGeneration) checked.value = true
+            else void reload()
+        }
     }
     async function acknowledge() {
         if (!next.value || busy.value) return
@@ -39,12 +44,19 @@ export function useReportFeedback() {
         }
     }
     function visible() { if (document.visibilityState === 'visible') void reload() }
-    watch(userId, () => { requestGeneration++; next.value = null; count.value = 0; failed.value = false; void reload() })
+    watch(userId, () => {
+        requestGeneration++
+        checked.value = false
+        next.value = null
+        count.value = 0
+        failed.value = false
+        void reload()
+    })
     onMounted(() => {
         void reload()
         stopNavigation = router.on('finish', () => { void reload() })
         document.addEventListener('visibilitychange', visible)
     })
     onUnmounted(() => { requestGeneration++; stopNavigation?.(); document.removeEventListener('visibilitychange', visible) })
-    return { next, count, busy, failed, acknowledge }
+    return { next, count, busy, failed, checked, acknowledge }
 }

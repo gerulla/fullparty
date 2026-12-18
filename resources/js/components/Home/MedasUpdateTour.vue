@@ -1,135 +1,120 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId } from 'vue'
-import { router, usePage } from '@inertiajs/vue3'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { router, useForm, usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
-import axios from 'axios'
 import { route } from 'ziggy-js'
-import welcomeArt from '@/assets/onboarding/welcome-party.webp'
+import { useMedasTour } from '@/composables/useMedasTour'
+import { medasSetupSteps as steps, type MedasSetupStep } from '@/Types/V2Home'
+import type { PlayerPlatform } from '@/Types/Settings'
+import GamePlatformPicker from '@/components/Settings/GamePlatformPicker.vue'
 import DevicePushControl from '@/components/Settings/DevicePushControl.vue'
+import welcomeArt from '@/assets/onboarding/welcome-party.webp'
 
 const props = defineProps<{ preview?: boolean }>()
 const emit = defineEmits<{ finished: [] }>()
-const page = usePage()
 const { t } = useI18n()
-const steps = [
-    { key: 'welcome', icon: 'i-lucide-sparkles', rows: [], moved: false },
-    { key: 'runs', icon: 'i-lucide-calendar-days', rows: ['i-lucide-search', 'i-lucide-bookmark'], moved: true },
-    { key: 'applications', icon: 'i-lucide-ticket', rows: ['i-lucide-file-pen-line', 'i-lucide-tickets'], moved: true },
-    { key: 'groups', icon: 'i-lucide-users-round', rows: ['i-lucide-calendar-days', 'i-lucide-contact-round', 'i-lucide-shield-check'], moved: true },
-    { key: 'profile', icon: 'i-lucide-contact-round', rows: ['i-lucide-image', 'i-lucide-eye'], moved: false },
-    { key: 'push', icon: 'i-lucide-bell-ring', rows: [], moved: false },
-    { key: 'feedback', icon: 'ic:baseline-discord', rows: [], moved: false },
-] as const
-const index = ref(0)
-const step = computed(() => steps[index.value])
-const prefix = computed(() => 'medas_tour.' + step.value.key + '.')
-const last = computed(() => index.value === steps.length - 1)
+const page = usePage<{ auth: { user: { platforms: PlayerPlatform[] } } }>()
+const { start, resumeSetup, remember, completeSetup, busy, failed } = useMedasTour()
 const open = ref(true)
-const busy = ref(false)
-const failed = ref(false)
-const body = ref<HTMLElement | null>(null)
-const heading = ref<HTMLElement | null>(null)
-const titleId = useId()
-const introId = useId()
+const step = ref<MedasSetupStep>(props.preview ? 'welcome' : resumeSetup())
+const index = computed(() => steps.indexOf(step.value))
+const prefix = computed(() => `medas_tour.${step.value}.`)
+const icons = { welcome: 'i-lucide-sparkles', platforms: 'i-lucide-gamepad-2', push: 'i-lucide-bell-ring', tour: 'i-lucide-map' }
+const form = useForm({ platforms: props.preview ? [] : [...(page.props.auth.user.platforms ?? [])] })
+const pushControl = useTemplateRef('pushControl')
+const heading = useTemplateRef('heading')
+const waiting = computed(() => busy.value || form.processing || pushControl.value?.busy)
+const starting = ref(false)
 
-async function move(direction: -1 | 1) {
-    if (busy.value) return
-    index.value = Math.max(0, Math.min(steps.length - 1, index.value + direction))
+function show(next: MedasSetupStep) {
+    step.value = next
     failed.value = false
-    await nextTick()
-    body.value?.scrollTo(0, 0)
-    heading.value?.focus({ preventScroll: true })
+    form.clearErrors()
+    if (!props.preview) remember(next)
+    nextTick(() => heading.value?.focus())
 }
 
-async function finish() {
-    if (busy.value || !last.value) return
-    if (props.preview) {
-        open.value = false
+function advance() {
+    if (waiting.value) return
+    if (step.value === 'tour') {
+        void finishSetup(true)
         return
     }
-    busy.value = true
-    failed.value = false
-    try {
-        await axios.post(route('onboarding.medas.complete'))
-        open.value = false
-        router.replaceProp('auth.user.medas_tour_pending', false)
-    } catch {
-        failed.value = true
-    } finally {
-        busy.value = false
+    if (step.value === 'platforms' && !form.platforms.length) return
+    if (step.value === 'platforms' && !props.preview && form.isDirty) {
+        form.put(route('settings.platforms'), {
+            preserveScroll: true,
+            preserveState: true,
+            only: ['auth', 'profile', 'homeAccountCompletion'],
+            onSuccess: () => show('push'),
+        })
+        return
     }
+    show(steps[index.value + 1])
+}
+
+async function finishSetup(takeTour: boolean) {
+    if (waiting.value) return
+    starting.value = takeTour
+    if (!props.preview && !(await completeSetup())) return
+    open.value = false
+}
+
+function afterLeave() {
+    if (starting.value) start(Boolean(props.preview))
+    if (!props.preview) router.replaceProp('auth.user.medas_tour_pending', false)
+    emit('finished')
 }
 </script>
 
 <template>
-    <UModal :open="open" :dismissible="false" :close="false"
-        :content="{ 'aria-labelledby': titleId, 'aria-describedby': introId }"
-        :ui="{ content: 'w-[calc(100%-1.5rem)] max-w-xl max-h-[90dvh] overflow-hidden divide-y-0 rounded-3xl bg-elevation-1 text-default shadow-2xl dark:bg-elevation-3' }"
-        @after:leave="preview && emit('finished')">
-        <template #content>
-            <div ref="body" class="min-h-0 overflow-y-auto overscroll-contain">
-                <img v-if="index === 0" :src="welcomeArt" alt="" width="1120" height="560"
-                    class="h-[clamp(7rem,22dvh,12rem)] w-full object-cover object-center" />
-                <div class="px-5 pt-5 pb-1 sm:px-8 sm:pt-7">
-                    <div class="flex items-center justify-between gap-3 text-xs font-semibold">
-                        <span class="flex items-center gap-2 text-brand-700 dark:text-brand-300">
-                            <UIcon :name="step.icon" class="size-4" />{{ t('medas_tour.release') }}
-                        </span>
-                        <span class="text-muted">{{ t('dashboard.onboarding.step_count', { current: index + 1, total: steps.length }) }}</span>
-                    </div>
-                    <h2 :id="titleId" ref="heading" tabindex="-1" class="mt-3 text-balance text-2xl leading-tight font-bold tracking-tight text-highlighted outline-none sm:text-3xl">
-                        {{ t(prefix + 'title') }}
-                    </h2>
-                    <p :id="introId" class="mt-2 text-pretty text-base/6 text-default">{{ t(prefix + 'intro') }}</p>
-
-                    <div v-if="step.moved" class="mt-5 grid gap-2 rounded-xl bg-elevation-2 px-4 py-3 text-sm dark:bg-elevation-4">
-                        <div class="grid grid-cols-[5rem_1fr] items-baseline gap-2">
-                            <span class="text-muted">{{ t('medas_tour.before') }}</span>
-                            <span>{{ t(prefix + 'old') }}</span>
-                        </div>
-                        <div class="grid grid-cols-[5rem_1fr] items-baseline gap-2">
-                            <span class="font-medium text-brand-700 dark:text-brand-300">{{ t('medas_tour.now') }}</span>
-                            <strong class="font-semibold text-highlighted">{{ t(prefix + 'new') }}</strong>
-                        </div>
-                    </div>
-                    <ul v-if="step.rows.length" class="mt-5 space-y-4">
-                        <li v-for="(icon, i) in step.rows" :key="icon" class="flex items-start gap-3">
-                            <UIcon :name="icon" class="mt-0.5 size-5 shrink-0 text-brand-700 dark:text-brand-300" />
-                            <div>
-                                <h3 class="font-semibold leading-5 text-highlighted">{{ t(prefix + 'rows.' + i + '.title') }}</h3>
-                                <p class="mt-1 text-sm/5 text-muted">{{ t(prefix + 'rows.' + i + '.body') }}</p>
-                            </div>
-                        </li>
-                    </ul>
-                    <p v-if="index === 0" class="mt-4 text-sm/5 text-muted">{{ t(prefix + 'home') }}</p>
-                    <UButton v-if="step.key === 'groups'" :href="route('legal.privacy')" target="_blank" rel="noopener noreferrer"
-                        color="neutral" variant="link" trailing-icon="i-lucide-arrow-up-right" class="mt-2" :label="t('group_api_consent.privacy')" />
-                    <DevicePushControl v-if="step.key === 'push'" :preview="preview" class="mt-5" />
-                    <div v-if="last" class="mt-5 space-y-3 rounded-2xl bg-elevation-2 p-4 dark:bg-elevation-4">
-                        <p class="text-sm/5">{{ t(prefix + 'tip') }}</p>
-                        <UButton v-if="page.props.site_links?.discord" :href="page.props.site_links.discord" target="_blank" rel="noopener noreferrer"
-                            color="neutral" variant="soft" icon="ic:baseline-discord" trailing-icon="i-lucide-arrow-up-right"
-                            class="min-h-10 rounded-lg bg-brand-100 px-4 text-brand-800 hover:bg-brand-200 dark:bg-brand-400/15 dark:text-brand-200 dark:hover:bg-brand-400/25"
-                            :label="t(prefix + 'discord')" />
-                        <p v-else class="text-sm text-muted">{{ t(prefix + 'unavailable') }}</p>
-                    </div>
-                    <p v-if="failed" role="alert" class="mt-4 text-sm font-medium text-error">{{ t('medas_tour.retry') }}</p>
+    <UModal v-model:open="open" :dismissible="Boolean(preview)" :close="false"
+        :title="t(prefix + 'title')" :description="t(prefix + 'intro')"
+        :ui="{ content: 'w-[calc(100%-1.5rem)] max-w-lg max-h-[92dvh] overflow-hidden rounded-3xl divide-y-0 bg-elevation-1 dark:bg-elevation-3 shadow-2xl',
+            header: 'sr-only', body: 'min-h-0 overflow-y-auto p-0 sm:p-0',
+            footer: 'shrink-0 flex-col items-stretch gap-4 px-5 pt-0 pb-5 sm:px-7 sm:pt-0 sm:pb-6' }"
+        @after:leave="afterLeave">
+        <template #body>
+            <img v-if="step === 'welcome'" :src="welcomeArt" alt="" width="1683" height="864"
+                class="max-h-[32dvh] w-full object-cover" />
+            <div class="p-5 sm:p-7">
+                <p class="flex items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-300">
+                    <UIcon :name="icons[step]" class="size-4" />{{ t('medas_tour.release') }}
+                </p>
+                <h2 :key="step" ref="heading" tabindex="-1" class="mt-2 text-balance text-2xl font-bold tracking-tight text-highlighted outline-none">{{ t(prefix + 'title') }}</h2>
+                <p class="mt-2 text-pretty text-base/6 text-toned">{{ t(prefix + 'intro') }}</p>
+                <p v-if="step === 'welcome'" class="mt-3 text-base/6 text-default">{{ t('medas_tour.welcome.preferences') }}</p>
+                <GamePlatformPicker v-else-if="step === 'platforms'" v-model="form.platforms"
+                    :disabled="form.processing" class="mt-5 sm:grid-cols-3" />
+                <KeepAlive>
+                    <DevicePushControl v-if="step === 'push'" ref="pushControl" :preview="preview" hide-description class="mt-5" />
+                </KeepAlive>
+                <p v-if="form.hasErrors" role="alert" class="mt-3 text-sm text-error">{{ Object.values(form.errors)[0] }}</p>
+                <p v-if="failed" role="alert" class="mt-3 text-sm text-error">{{ t('medas_tour.retry') }}</p>
+            </div>
+        </template>
+        <template #footer>
+            <div class="flex items-center justify-between gap-3 text-xs text-muted">
+                <span aria-live="polite">{{ t('dashboard.onboarding.step_count', { current: index + 1, total: steps.length }) }}</span>
+                <span v-if="preview">{{ t('dashboard.preview.onboarding_local') }}</span>
+            </div>
+            <div aria-hidden="true" class="-mt-2 flex gap-1.5">
+                <span v-for="(_, i) in steps" :key="i" class="h-1 flex-1 rounded-full"
+                    :class="i <= index ? 'bg-brand-700 dark:bg-brand-400' : 'bg-elevation-4 dark:bg-elevation-6'" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <UButton v-if="index > 0" color="neutral" variant="ghost" icon="i-lucide-arrow-left" class="min-h-10 rounded-full"
+                    :label="t('general.back')" :disabled="waiting" @click="show(steps[index - 1])" />
+                <div class="ms-auto flex items-center gap-2" :class="{ 'w-full': step === 'welcome' }">
+                    <UButton v-if="step === 'tour'" color="neutral" variant="ghost" class="min-h-10 rounded-full"
+                        :label="t('medas_tour.skip')" :loading="busy && !starting" :disabled="waiting" @click="finishSetup(false)" />
+                    <UButton color="neutral" trailing-icon="i-lucide-arrow-right" :loading="form.processing || (busy && starting)"
+                        :disabled="waiting || (step === 'platforms' && !form.platforms.length)"
+                        :label="step === 'tour' ? t('medas_tour.start') : t('general.continue')"
+                        class="min-h-10 rounded-full bg-brand-700 px-5 font-semibold text-white hover:bg-brand-800 dark:bg-brand-400 dark:text-neutral-950 dark:hover:bg-brand-300"
+                        :class="{ 'min-h-11 w-full justify-center': step === 'welcome' }" @click="advance" />
                 </div>
             </div>
-            <footer class="shrink-0 px-5 pt-5 pb-5 sm:px-8 sm:pt-6 sm:pb-6">
-                <div aria-hidden="true" class="mb-4 flex gap-1.5">
-                    <span v-for="(_, i) in steps" :key="i" class="h-1 flex-1 rounded-full motion-safe:transition-colors"
-                        :class="i <= index ? 'bg-brand-700 dark:bg-brand-400' : 'bg-elevation-4 dark:bg-elevation-6'" />
-                </div>
-                <div class="flex items-center justify-between gap-3">
-                    <UButton v-if="index" icon="i-lucide-arrow-left" color="neutral" variant="ghost" :disabled="busy"
-                        class="min-h-10 rounded-full" :label="t('general.back')" @click="move(-1)" />
-                    <UButton color="neutral" :trailing-icon="last ? 'i-lucide-check' : 'i-lucide-arrow-right'" :loading="busy"
-                        class="ms-auto min-h-10 rounded-full bg-brand-700 px-5 font-semibold text-white hover:bg-brand-800 dark:bg-brand-400 dark:text-black dark:hover:bg-brand-300"
-                        :label="last ? t('medas_tour.finish') : index === 0 ? t('medas_tour.start') : t('general.continue')"
-                        @click="last ? finish() : move(1)" />
-                </div>
-            </footer>
         </template>
     </UModal>
 </template>

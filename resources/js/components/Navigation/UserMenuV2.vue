@@ -155,6 +155,7 @@ const items = computed<DropdownMenuItem[][]>(() => user.value || guestName.value
     >
         <template #default="{ open }">
             <UButton
+                data-home-tour="menu"
                 color="neutral"
                 variant="ghost"
                 class="gap-2 rounded-md px-1.5 py-1.5 sm:px-2 sm:py-2 hover:bg-elevated focus-visible:bg-transparent focus-visible:hover:bg-elevated focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"

@@ -32,7 +32,7 @@
             "danger": "Zone de danger"
         },
         "sections": {
-            "general": { "title": "Général", "description": "Votre photo, nom d’utilisateur et transitions entre les pages." },
+            "general": { "title": "Général", "description": "Votre photo, votre nom d’utilisateur et vos préférences d’affichage." },
             "socials": { "title": "Comptes liés", "description": "Gérez les comptes utilisés pour vous connecter." },
             "notifications": { "title": "Notifications", "description": "Choisissez vos notifications et leurs canaux." },
             "privacy": { "title": "Confidentialité et sécurité", "description": "Gérez votre visibilité et votre mot de passe." },
@@ -58,12 +58,18 @@
         "profile_picture_too_large": "Les photos de profil doivent faire 5 Mo ou moins.",
         "update_profile_picture": "Mettre à jour la photo de profil"
     },
-    "page_transition": {
-        "title": "Transitions entre les pages",
-        "label": "Activer l’animation de transition",
-        "description": "Affiche une ondulation violette lors des changements de page. Le réglage de réduction des animations de votre appareil reste respecté.",
-        "saved": "Préférence de transition enregistrée.",
+    "appearance": {
+        "title": "Apparence",
+        "seasonal_theme": "Thème saisonnier",
+        "seasonal_theme_description": "Afficher des décorations de saison comme les guirlandes de Noël sous la barre de navigation.",
+        "enabled": "Thème saisonnier activé.",
+        "disabled": "Thème saisonnier désactivé.",
+        "saved": "Préférence d’affichage enregistrée.",
         "save_failed": "Impossible d’enregistrer votre préférence. Veuillez réessayer."
+    },
+    "page_transition": {
+        "label": "Activer l’animation de transition",
+        "description": "Affiche une ondulation lors des changements de page. Le réglage de réduction des animations de votre appareil reste respecté."
     },
     "connect": "Connecter",
     "unlink": "Dissocier",

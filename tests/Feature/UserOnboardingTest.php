@@ -8,22 +8,30 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('offers the Medas tour to rollout accounts and acknowledges it once per account', function () {
+it('sends each account to just its required setup and releases it before the optional tour', function () {
     $existing = User::factory()->create(['medas_tour_pending' => true]);
+    $existing->onboardingState()->create(['current_step' => 'profile']);
     $other = User::factory()->create(['medas_tour_pending' => true]);
     $new = User::factory()->create();
     $complete = route('onboarding.medas.complete');
+    $document = ['Accept' => 'text/html'];
 
     $this->postJson($complete)->assertUnauthorized();
-    $this->actingAs($new)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($new)->get(route('settings'), $document)->assertRedirect(route('dashboard'));
+    $this->postJson($complete)->assertNoContent();
+    $this->get(route('dashboard'), $document)->assertInertia(fn (Assert $page) => $page
         ->where('auth.user.medas_tour_pending', false)->where('onboarding.required', true));
 
-    $this->actingAs($existing)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-        ->where('auth.user.medas_tour_pending', true));
+    $this->actingAs($existing)->get(route('settings'), $document)->assertRedirect(route('dashboard'));
+    $this->get(route('dashboard'), $document)->assertInertia(fn (Assert $page) => $page
+        ->where('auth.user.medas_tour_pending', true)->where('onboarding.required', false));
+    $this->getJson(route('changelog.latest'))->assertOk();
+    $this->postJson($complete)->assertJsonValidationErrors('platforms');
+    $this->put(route('settings.platforms'), ['platforms' => ['pc']])->assertSessionHasNoErrors();
     $this->postJson($complete)->assertNoContent();
     $this->postJson($complete)->assertNoContent();
-    $this->actingAs($existing->fresh())->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-        ->where('auth.user.medas_tour_pending', false)->where('onboarding.required', true));
+    $this->actingAs($existing->fresh())->get(route('settings'), $document)->assertInertia(fn (Assert $page) => $page
+        ->where('auth.user.medas_tour_pending', false)->where('onboarding.required', false));
     expect($other->fresh()->medas_tour_pending)->toBeTrue();
 });
 
@@ -41,9 +49,8 @@ it('finishes onboarding with multiple platforms and an explicit email choice', f
     $move('platforms', 'email', ['platforms' => ['invalid']])->assertJsonValidationErrors('platforms.0');
     $platforms = ['pc', 'mac', 'ps5', 'steam', 'xbox', 'switch'];
     $move('platforms', 'email', ['platforms' => $platforms])->assertOk();
-    $move('email', 'overview')->assertJsonValidationErrors('email_notifications');
-    $move('email', 'overview', ['email_notifications' => $optIn])->assertOk();
-    $move('overview', 'next')->assertOk();
+    $move('email', 'next')->assertJsonValidationErrors('email_notifications');
+    $move('email', 'next', ['email_notifications' => $optIn])->assertOk();
     $this->postJson(route('onboarding.complete'))->assertOk()->assertJsonPath('onboarding.required', false);
     $this->postJson(route('onboarding.complete'))->assertOk();
 

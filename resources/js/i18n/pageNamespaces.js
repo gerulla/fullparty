@@ -1,4 +1,4 @@
-const common = ['general', 'meta', 'reports', 'group_api_consent']
+const common = ['general', 'meta', 'reports', 'group_api_consent', 'changelog']
 const dashboard = [...common, 'applications', 'auth', 'characters', 'changelog', 'dashboard', 'forms', 'groups/common', 'groups/dashboard', 'groups/index', 'navigation', 'notifications', 'runs/search', 'settings']
 
 // Include modal and shared-component dictionaries, not just the page's visible labels.

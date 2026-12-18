@@ -22,12 +22,9 @@ class UserOnboardingController extends Controller
         return response()->json(['onboarding' => $onboarding->complete($request->user())->toSharedPayload()]);
     }
 
-    public function completeMedasTour(Request $request): Response
+    public function completeMedasSetup(Request $request, UserOnboarding $onboarding): Response
     {
-        $user = $request->user();
-        if ($user->medas_tour_pending) {
-            $user->forceFill(['medas_tour_pending' => false])->save();
-        }
+        $onboarding->completeMedasSetup($request->user());
 
         return response()->noContent();
     }

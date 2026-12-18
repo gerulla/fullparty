@@ -32,7 +32,7 @@
             "danger": "Gefahrenbereich"
         },
         "sections": {
-            "general": { "title": "Allgemein", "description": "Dein Bild, Benutzername und Seitenübergänge." },
+            "general": { "title": "Allgemein", "description": "Dein Profilbild, dein Benutzername und die Darstellung." },
             "socials": { "title": "Verknüpfte Konten", "description": "Verwalte die Konten, mit denen du dich anmeldest." },
             "notifications": { "title": "Benachrichtigungen", "description": "Wähle, worüber und wo du informiert wirst." },
             "privacy": { "title": "Datenschutz & Sicherheit", "description": "Passe die Sichtbarkeit an und ändere dein Passwort." },
@@ -58,12 +58,18 @@
         "profile_picture_too_large": "Profilbilder dürfen höchstens 5 MB groß sein.",
         "update_profile_picture": "Profilbild aktualisieren"
     },
-    "page_transition": {
-        "title": "Seitenübergänge",
-        "label": "Animation bei Seitenwechseln aktivieren",
-        "description": "Zeigt beim Seitenwechsel die violette Wellenanimation. Die Einstellung deines Geräts für reduzierte Bewegung wird weiterhin berücksichtigt.",
-        "saved": "Einstellung für Seitenübergänge gespeichert.",
+    "appearance": {
+        "title": "Darstellung",
+        "seasonal_theme": "Saisonales Design",
+        "seasonal_theme_description": "Zeigt saisonale Dekorationen wie die Weihnachtslichter unter der Navigationsleiste an.",
+        "enabled": "Saisonales Design aktiviert.",
+        "disabled": "Saisonales Design deaktiviert.",
+        "saved": "Darstellung gespeichert.",
         "save_failed": "Deine Einstellung konnte nicht gespeichert werden. Bitte versuche es erneut."
+    },
+    "page_transition": {
+        "label": "Animation bei Seitenwechseln aktivieren",
+        "description": "Zeigt beim Seitenwechsel eine Wellenanimation. Die Einstellung deines Geräts für reduzierte Bewegung wird weiterhin berücksichtigt."
     },
     "connect": "Verbinden",
     "unlink": "Trennen",

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="48" viewBox="0 0 920 48">
+    <defs>
+        <radialGradient id="bulb">
+            <stop offset=".48" stop-color="white"/>
+            <stop offset=".54" stop-color="white" stop-opacity=".55"/>
+            <stop offset="1" stop-color="white" stop-opacity="0"/>
+        </radialGradient>
+        <g id="lights" fill="url(#bulb)">
+            <circle cx="-2" cy="-24.25" r="3.5"/>
+            <circle cx="5" cy="-16.5" r="3.75"/>
+            <circle cx="-8" cy="-8" r="3.75"/>
+            <circle cx="4" cy="-7" r="3.75"/>
+        </g>
+    </defs>
+    <!-- Match the fir positions in christmas-treeline.svg. -->
+    <use href="#lights" transform="translate(36 41) scale(.61)"/>
+    <use href="#lights" transform="translate(53 40) scale(.92)"/>
+    <use href="#lights" transform="translate(72 41) scale(.46)"/>
+    <use href="#lights" transform="translate(193 43) scale(.48)"/>
+    <use href="#lights" transform="translate(301 42) scale(.72)"/>
+    <use href="#lights" transform="translate(317 40) scale(.5)"/>
+    <use href="#lights" transform="translate(462 43) scale(.36)"/>
+    <use href="#lights" transform="translate(495 41) scale(.68)"/>
+    <use href="#lights" transform="translate(516 43)"/>
+    <use href="#lights" transform="translate(537 42) scale(.56)"/>
+    <use href="#lights" transform="translate(702 41) scale(.62)"/>
+    <use href="#lights" transform="translate(801 42) scale(.42)"/>
+    <use href="#lights" transform="translate(815 43) scale(.77)"/>
+</svg>

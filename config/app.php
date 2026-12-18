@@ -126,4 +126,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Keep sample awards off profiles until the 1.7.1 artwork and progress data are ready.
+    'profile_achievements_enabled' => false,
+
 ];

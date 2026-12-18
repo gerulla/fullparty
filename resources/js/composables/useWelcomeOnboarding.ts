@@ -7,7 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
 import type { PlayerPlatform } from '@/Types/Settings'
 
-const steps = ['welcome', 'profile', 'platforms', 'email', 'overview', 'next'] as const
+const steps = ['welcome', 'profile', 'platforms', 'email', 'next'] as const
 type Step = typeof steps[number]
 type ImageField = 'profile_picture' | 'background_image'
 type Images = Partial<Record<ImageField, File>>
@@ -22,6 +22,7 @@ export function useWelcomeOnboarding(preview: boolean) {
     const step = ref<Step>(!preview && steps.includes(initialStep) ? initialStep : 'welcome')
     const index = computed(() => steps.indexOf(step.value))
     const open = ref(true)
+    let nextDestination: string | undefined
     const saving = ref(false)
     const errors = ref<Record<string, string>>({})
     const savedName = ref(user.name)
@@ -73,7 +74,6 @@ export function useWelcomeOnboarding(preview: boolean) {
                     : await axios.patch(url, data)
                 if (!response.data.onboarding.required) {
                     open.value = false
-                    router.reload()
                     return
                 }
                 if (data.platforms && (platforms.value.length !== savedPlatforms.length || platforms.value.some(platform => !savedPlatforms.includes(platform)))) {
@@ -105,10 +105,8 @@ export function useWelcomeOnboarding(preview: boolean) {
         errors.value = {}
         try {
             await axios.post(route('onboarding.complete'))
+            nextDestination = destination
             open.value = false
-            if (destination === 'discord-app.user.redirect') window.location.assign(route(destination))
-            else if (destination) router.visit(route(destination))
-            else router.reload()
         } catch (error) {
             showError(error)
         } finally {
@@ -116,10 +114,16 @@ export function useWelcomeOnboarding(preview: boolean) {
         }
     }
 
+    function afterLeave() {
+        if (nextDestination === 'discord-app.user.redirect') window.location.replace(route(nextDestination))
+        else if (nextDestination) router.visit(route(nextDestination), { replace: true })
+        else router.reload()
+    }
+
     return {
         steps, index, step, open, saving, errors, name, platforms, email, connected,
         photo: computed(() => photo.value || user.avatar_url || user.primary_character?.avatar_url),
         cover: computed(() => cover.value || shared?.cover_url),
-        chooseImage, move, complete,
+        chooseImage, move, complete, afterLeave,
     }
 }

@@ -14,6 +14,7 @@ it('enables transitions by default and replaces the retired homepage preference'
         ->assertSee('data-page-transitions="on"', false)
         ->assertInertia(fn (Assert $page) => $page
             ->where('auth.user.page_transition_enabled', true)
+            ->where('auth.user.seasonal_theme', true)
             ->missing('homepageGroups')->missing('auth.user.homepage_group_id'));
     $this->patchJson('/en/settings/homepage', ['homepage_group_id' => null])->assertNotFound();
     $this->putJson('/api/integrations/v1/me/homepage', ['homepage_group_id' => null])->assertNotFound();
@@ -36,6 +37,25 @@ it('persists the users transition opt-out and lets them enable it again', functi
         'page_transition_enabled' => true,
     ])->assertRedirect($settings);
     expect($user->fresh()->page_transition_enabled)->toBeTrue();
+});
+
+it('saves the seasonal theme opt-out independently per account', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $settings = route('settings', ['section' => 'general']);
+    $url = route('settings.seasonal-theme');
+
+    $this->patchJson($url, ['seasonal_theme' => false])->assertUnauthorized();
+    $this->actingAs($user)->patchJson($url, ['seasonal_theme' => 'invalid'])->assertJsonValidationErrors('seasonal_theme');
+    $this->patchJson($url, ['seasonal_theme' => false, 'page_transition_enabled' => false])
+        ->assertOk()->assertJsonPath('seasonal_theme', false);
+    $this->get($settings)->assertInertia(fn (Assert $page) => $page
+        ->where('auth.user.seasonal_theme', false)
+        ->where('auth.user.page_transition_enabled', true));
+    expect($other->fresh()->seasonal_theme)->toBeTrue();
+
+    $this->patchJson($url, ['seasonal_theme' => true])->assertOk()->assertJsonPath('seasonal_theme', true);
+    expect($user->fresh()->seasonal_theme)->toBeTrue();
 });
 
 it('requires an authenticated user and a valid transition preference', function () {

@@ -8,7 +8,7 @@ import ActiveLinkedSessions from "@/components/Settings/ActiveLinkedSessions.vue
 import FfxivPluginSetup from "@/components/Settings/FfxivPluginSetup.vue";
 import ConnectedAccounts from "@/components/Settings/ConnectedAccounts.vue";
 import PlayerPlatformSettings from '@/components/Settings/PlayerPlatformSettings.vue'
-import PageTransitionPreference from "@/components/Settings/PageTransitionPreference.vue";
+import AppearancePreferences from "@/components/Settings/AppearancePreferences.vue";
 import Notifications from "@/components/Settings/Notifications.vue";
 import PrivacySecurity from "@/components/Settings/PrivacySecurity.vue";
 import PasswordSettings from "@/components/Settings/PasswordSettings.vue";
@@ -252,8 +252,8 @@ watch(
                 <!-- Keep forms mounted so switching sections preserves unsaved edits and pending saves. -->
                 <div v-show="navigation.activeSection === 'general'" class="space-y-6">
                     <AccountSettings :user="user" />
-                    <PlayerPlatformSettings :user="user" />
-                    <PageTransitionPreference :user="user" />
+                    <PlayerPlatformSettings :key="user.platforms?.join(',')" :user="user" />
+                    <AppearancePreferences :user="user" />
                 </div>
                 <ConnectedAccounts v-show="navigation.activeSection === 'socials'" :user="user" />
                 <Notifications v-show="navigation.activeSection === 'notifications'" :user="user" :active="visibleSection === 'notifications'" />

@@ -4,6 +4,15 @@ import type { LocalizedText } from './Common'
 import type { CharacterIdentity } from './Characters'
 import type { RunCardData } from './RunCards'
 
+export const medasSetupSteps = ['welcome', 'platforms', 'push', 'tour'] as const
+export type MedasSetupStep = typeof medasSetupSteps[number]
+
+export const homeTourSteps = [
+    'character', 'upcoming', 'history', 'groups', 'runs', 'hosting', 'groupRuns',
+    'search', 'activity', 'when', 'group', 'menu',
+] as const
+export type HomeTourStep = typeof homeTourSteps[number]
+
 export type V2HomeCharacter = CharacterIdentity
 
 export type V2HomeUser = {

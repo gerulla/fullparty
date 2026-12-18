@@ -32,7 +32,7 @@
       "danger": "Danger Zone"
     },
     "sections": {
-      "general": { "title": "General", "description": "Your picture, username and page transitions." },
+      "general": { "title": "General", "description": "Your picture, username and appearance preferences." },
       "socials": { "title": "Socials", "description": "Manage the accounts you use to sign in." },
       "notifications": { "title": "Notifications", "description": "Choose what you hear about and where." },
       "privacy": { "title": "Privacy & Security", "description": "Control visibility and change your password." },
@@ -58,12 +58,18 @@
     "profile_picture_too_large": "Profile pictures must be 5 MB or smaller.",
     "update_profile_picture": "Update Profile Picture"
   },
-  "page_transition": {
-    "title": "Page transitions",
-    "label": "Enable page transition animation",
-    "description": "Show the purple ripple when moving between pages. Your device’s reduced-motion setting is still respected.",
-    "saved": "Page transition preference saved.",
+  "appearance": {
+    "title": "Appearance",
+    "seasonal_theme": "Seasonal Theme",
+    "seasonal_theme_description": "Show seasonal decorations like Christmas lights below the navigation bar.",
+    "enabled": "Seasonal theme enabled.",
+    "disabled": "Seasonal theme turned off.",
+    "saved": "Appearance preference saved.",
     "save_failed": "We could not save your preference. Please try again."
+  },
+  "page_transition": {
+    "label": "Enable page transition animation",
+    "description": "Show a ripple when moving between pages. Your device’s reduced-motion setting is still respected."
   },
   "connect": "Connect",
   "unlink": "Unlink",

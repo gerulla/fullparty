@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { onClickOutside, useEventListener, useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import FinderNavigation from '@/components/Navigation/FinderNavigation.vue'
@@ -52,7 +52,6 @@ function measure() {
     }
 }
 function activate(field: RunSearchField) {
-    if (!props.active) measure()
     emit('open', field)
 }
 function focusField(event: FocusEvent, field: RunSearchField) {
@@ -90,10 +89,16 @@ function retirePickerContent(element: Element) {
 useResizeObserver(pickerContent, ([entry]) => {
     if (entry?.target === pickerContent.value) pickerHeight.value = entry.contentRect.height
 })
+onMounted(() => { if (props.active) measure() })
+watch(() => props.active, (field, previous) => {
+    if (field && !previous) measure()
+})
 watch(() => props.active, (field, previous) => {
     if (!field) pickerHeight.value = undefined
     // Selecting an option may unmount the focused picker as the next step opens.
-    if (field && previous && !root.value?.contains(document.activeElement)) fieldRefs.get(field)?.focus({ preventScroll: true })
+    if (field && previous && !root.value?.contains(document.activeElement) && !document.activeElement?.closest('dialog[open]')) {
+        fieldRefs.get(field)?.focus({ preventScroll: true })
+    }
 }, { flush: 'post' })
 onClickOutside(root, () => { if (props.active) emit('close') })
 useResizeObserver(root, () => { if (props.active) measure() })
@@ -141,7 +146,7 @@ useEventListener('touchmove', scrollAway, { capture: true, passive: true })
                 </button>
             </div>
             <Transition name="search-panel" @before-leave="element => element.setAttribute('inert', '')" @before-enter="element => element.removeAttribute('inert')">
-                <section v-if="active" :id="panelId" :aria-label="segments[activeIndex].label" :data-field="active"
+                <section v-if="active" :id="panelId" :aria-label="segments[activeIndex].label" :data-field="active" data-home-tour="picker"
                     :style="{ height: pickerHeight === undefined ? undefined : pickerHeight + 'px' }"
                     class="search-picker absolute overflow-hidden rounded-3xl bg-elevation-1 text-default shadow-[0_2px_8px_rgb(0_0_0/0.08),0_12px_32px_rgb(0_0_0/0.14)] dark:bg-elevation-5 dark:shadow-xl dark:shadow-black/55 [--ui-primary:var(--color-brand-700)] dark:[--ui-primary:var(--color-brand-400)]">
                     <Transition name="picker-content" @before-leave="retirePickerContent">

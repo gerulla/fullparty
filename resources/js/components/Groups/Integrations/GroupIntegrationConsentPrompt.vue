@@ -1,26 +1,27 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { router, usePage } from '@inertiajs/vue3'
+import { ref } from 'vue'
+import { router } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import { route } from 'ziggy-js'
 import type { IntegrationPrompt } from '@/Types/GroupIntegration'
 
-const page = usePage()
+const props = defineProps<{ pending: IntegrationPrompt }>()
 const { t } = useI18n()
-const pending = computed(() => page.props.integrationConsent as IntegrationPrompt | null)
+const open = ref(true)
+let next: IntegrationPrompt | null = null
 const busy = ref(false)
 const failed = ref(false)
-watch(() => pending.value?.id, () => { failed.value = false })
 
 async function decide(granted: boolean) {
-    const prompt = pending.value
-    if (!prompt || busy.value) return
+    const prompt = props.pending
+    if (!open.value || busy.value) return
     busy.value = true
     failed.value = false
     try {
         const { data } = await axios.put(route('groups.dashboard.sharing.update', { group: prompt.group.slug, integration: prompt.id }), { granted })
-        router.replaceProp('integrationConsent', data.next)
+        next = data.next
+        open.value = false
     } catch (error) {
         failed.value = true
         if (axios.isAxiosError(error) && [403, 404, 409].includes(error.response?.status ?? 0)) {
@@ -31,7 +32,7 @@ async function decide(granted: boolean) {
 </script>
 
 <template>
-    <UModal v-if="pending" :key="pending.id" :open="true" :dismissible="false" :close="false"
+    <UModal :open="open" :dismissible="false" :close="false" @after:leave="router.replaceProp('integrationConsent', next)"
         :title="t('group_api_consent.prompt', { name: pending.name })"
         :description="t('group_api_consent.purpose', { group: pending.group.name })"
         :ui="{ content: 'rounded-2xl bg-elevation-1 dark:bg-elevation-3 dark:[--ui-primary:var(--color-brand-400)]', title: 'text-xl font-semibold text-highlighted', footer: 'flex-wrap justify-end gap-3' }">

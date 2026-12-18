@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="48" viewBox="0 0 920 48">
+    <defs>
+        <linearGradient id="drift" x2="0" y2="1">
+            <stop stop-color="#fff"/>
+            <stop offset=".58" stop-color="#e4f5ff"/>
+            <stop offset="1" stop-color="#b9d9f1"/>
+        </linearGradient>
+        <g id="fir">
+            <path fill="#503c39" d="M-1.6 -9H1.6V1H-1.6Z"/>
+            <path fill="#104e4b" d="M0 -31Q-3 -18 -14 -6Q0 -1 14 -6Q6 -15 0 -31Z"/>
+            <path fill="#d2ebf5" d="M-14 -6L-5 -19H5L14 -6L8 -9Q6 -6 4 -8L1 -10Q-3 -6 -6 -9L-8 -8Z"/>
+            <path fill="#18655b" d="M0 -36Q-5 -21 -11 -15Q0 -10 11 -15Q4 -23 0 -36Z"/>
+            <path fill="#edfaff" d="M-11 -15L-3 -28H3L11 -15L5 -18Q2 -15 -1 -19Q-4 -16 -6 -18Z"/>
+            <path fill="#318375" d="M0 -42L-8 -24Q0 -20 8 -24Z"/>
+            <path fill="white" d="M0 -42L-7 -25L-3 -28Q0 -25 2 -29L6 -26Z"/>
+            <path fill="none" stroke="#092e32" stroke-width="1.2" d="M-5 -26Q-1 -22 5 -25M-8 -17Q1 -13 8 -18M-11 -9Q0 -4 11 -9"/>
+        </g>
+    </defs>
+    <path fill="#bddced" d="M0 40Q30 40 56 34T135 38T224 39T320 36T424 40T519 36T610 40T716 37T822 39Q863 42 892 40H920V48H0Z"/>
+    <g>
+        <use href="#fir" transform="translate(36 41) scale(.61)"/>
+        <use href="#fir" transform="translate(53 40) scale(.92)"/>
+        <use href="#fir" transform="translate(72 41) scale(.46)"/>
+        <use href="#fir" transform="translate(193 43) scale(.48)"/>
+        <use href="#fir" transform="translate(301 42) scale(.72)"/>
+        <use href="#fir" transform="translate(317 40) scale(.5)"/>
+        <use href="#fir" transform="translate(462 43) scale(.36)"/>
+        <use href="#fir" transform="translate(495 41) scale(.68)"/>
+        <use href="#fir" transform="translate(516 43)"/>
+        <use href="#fir" transform="translate(537 42) scale(.56)"/>
+        <use href="#fir" transform="translate(702 41) scale(.62)"/>
+        <use href="#fir" transform="translate(801 42) scale(.42)"/>
+        <use href="#fir" transform="translate(815 43) scale(.77)"/>
+    </g>
+    <path fill="url(#drift)" d="M0 41C30 41 41 35 81 39S133 45 172 42S221 43 257 41S294 36 340 40S422 44 465 41S510 39 553 41S612 45 652 41S707 37 748 40S787 43 833 40S896 41 920 41V48H0Z"/>
+    <path fill="#fff" d="M9 43Q47 35 92 42Q46 40 9 43M265 42Q307 35 358 43Q295 39 265 42M456 44Q511 36 562 43Q518 40 456 44M657 42Q706 34 754 42Q714 38 657 42"/>
+</svg>

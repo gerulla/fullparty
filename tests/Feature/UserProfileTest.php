@@ -37,6 +37,8 @@ it('opens an owner-only profile with no featured groups and deferred participati
             ->where('profile.id', $user->id)
             ->where('profile.platforms', ['xbox'])
             ->where('profile.home_profile.description', 'Ready for the next run.')
+            ->missing('achievements')
+            ->missing('auth.user.show_profile_achievements')
             ->where('featuredGroups', [])
             ->loadDeferredProps('default', fn (Assert $page) => $page
                 ->has('weeklyParticipation', 14)
@@ -49,7 +51,7 @@ it('lets guests read public profiles while keeping owner actions behind sign-in 
 
     $this->get($url)->assertInertia(fn (Assert $page) => $page->component('Profile/Public')
         ->where('platforms', ['pc', 'ps5'])
-        ->missing('profile')->missing('homeAccountCompletion')->has('achievements')->has('featuredGroups')
+        ->missing('profile')->missing('homeAccountCompletion')->missing('achievements')->has('featuredGroups')
         ->loadDeferredProps('default', fn (Assert $page) => $page->has('weeklyParticipation', 14)->where('runHistory.data', [])));
     $this->get(route('profile.groups', $user))->assertRedirect(route('login'));
     $this->actingAs($user)->get($url)->assertRedirect(route('verification.notice'));
@@ -62,7 +64,7 @@ it('returns visitors to a signed-in-only profile after login and respects later 
     $this->get($url)->assertRedirect(route('login'))->assertSessionHas('url.intended', $url);
     $this->getJson(route('profile.runs', $owner))->assertNotFound();
     $this->post(route('login.store'), ['login' => $viewer->email, 'password' => 'password'])->assertRedirect($url);
-    $this->get($url)->assertInertia(fn (Assert $page) => $page->component('Profile/Public')->missing('profile'));
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->component('Profile/Public')->missing('profile')->missing('achievements'));
     $owner->update(['profile_visibility' => User::PROFILE_PRIVATE]);
     $this->get($url)->assertInertia(fn (Assert $page) => $page->component('Profile/Private')->missing('name'));
     $this->getJson(route('profile.runs', $owner))->assertNotFound();
@@ -145,6 +147,9 @@ it('saves the owners customization and returns to their profile', function () {
 it('persists only catalog entries in the owners achievement showcase', function () {
     $user = User::factory()->create();
     $url = route('profile.showcase.update', ['user' => $user]);
+    $this->actingAs($user)->putJson($url, ['showcase' => ['reliable-raider']])->assertNotFound();
+
+    config(['app.profile_achievements_enabled' => true]);
     $this->actingAs(User::factory()->create())->putJson($url, ['showcase' => []])->assertNotFound();
     $this->actingAs($user)->putJson($url, ['showcase' => ['unknown']])->assertJsonValidationErrors('showcase.0');
     $keys = ['delubrum-veteran', 'reliable-raider'];
@@ -218,6 +223,7 @@ it('pages the same history for visitors and owners while checking each run link 
 });
 
 it('withholds disabled profile sections and protects the activity feed independently of page rendering', function () {
+    config(['app.profile_achievements_enabled' => true]);
     $owner = User::factory()->create(['show_profile_activity' => false, 'show_profile_groups' => false]);
     $url = route('profile.show', $owner);
     $this->get($url)->assertInertia(fn (Assert $page) => $page->has('achievements')->missing('featuredGroups')

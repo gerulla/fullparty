@@ -37,8 +37,6 @@ const cards = computed(() => [
         href: route('groups.dashboard.content.index', { group: props.group.slug, locale: locale.value, type: 'forkedtower' }, false),
     },
 ])
-const holsterIcons = ['i-lucide-shield', 'i-lucide-swords', 'i-lucide-heart-pulse']
-const parties = ['A', 'B', 'C', 'D', 'E', 'F']
 </script>
 
 <template>
@@ -52,24 +50,6 @@ const parties = ['A', 'B', 'C', 'D', 'E', 'F']
                 :aria-labelledby="`content-choice-${card.key}`"
                 class="group flex min-w-0 flex-col rounded-xl border border-elevation-3 bg-elevation-1 text-left shadow-sm ring-0 transition-colors hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand motion-reduce:transition-none dark:border-elevation-7 dark:bg-elevation-3 dark:shadow-none dark:hover:border-brand-400"
                 :ui="{ body: 'flex flex-1 flex-col p-5 sm:p-6' }">
-                <div class="mb-5 flex h-28 items-center justify-center gap-4 rounded-lg bg-elevation-2 text-muted dark:bg-elevation-4" aria-hidden="true">
-                    <template v-if="card.key === 'drs'">
-                        <span v-for="(icon, index) in holsterIcons" :key="icon"
-                            class="flex size-12 items-center justify-center rounded-lg border border-elevation-4 bg-elevation-1 dark:border-elevation-7 dark:bg-elevation-3"
-                            :class="index === 1 ? '-translate-y-2 text-brand-700 dark:text-brand-300' : ''">
-                            <UIcon :name="icon" class="size-4" />
-                        </span>
-                    </template>
-                    <template v-else>
-                        <div class="grid grid-cols-3 gap-1.5">
-                            <span v-for="party in parties" :key="party"
-                                class="flex h-8 w-9 items-center justify-center rounded-md border border-elevation-4 bg-elevation-1 text-xs dark:border-elevation-7 dark:bg-elevation-3">
-                                {{ party }}
-                            </span>
-                        </div>
-                        <UIcon name="i-lucide-sparkles" class="size-4" />
-                    </template>
-                </div>
                 <h2 :id="`content-choice-${card.key}`" class="text-lg font-semibold text-highlighted">
                     {{ card.title }}
                 </h2>

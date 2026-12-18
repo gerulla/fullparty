@@ -4,7 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
 
-const props = defineProps<{ preview?: boolean; allowTest?: boolean }>()
+const props = defineProps<{ preview?: boolean; allowTest?: boolean; hideDescription?: boolean }>()
 const { t } = useI18n()
 const state = ref<'loading' | 'off' | 'on' | 'blocked' | 'install' | 'unsupported' | 'unavailable' | 'error'>('loading')
 const busy = ref(false)
@@ -12,6 +12,7 @@ const feedback = ref('')
 let registration: ServiceWorkerRegistration | undefined
 let key: Uint8Array<ArrayBuffer>
 const testing = ref(false)
+defineExpose({ busy })
 
 const canChange = computed(() => ['off', 'on', 'error'].includes(state.value))
 const action = computed(() => state.value === 'on' ? 'disable' : state.value === 'error' ? 'retry' : 'enable')
@@ -121,7 +122,9 @@ onUnmounted(() => window.removeEventListener('fullparty:push-changed', refresh))
                 <UIcon name="i-lucide-bell-ring" class="size-4 shrink-0" />
                 {{ t('settings.push.title') }}
             </p>
-            <p class="mt-1 text-sm leading-5 text-muted" role="status">{{ t('settings.push.' + state) }}</p>
+            <p role="status" :class="hideDescription && (state === 'off' || state === 'on') ? 'sr-only' : 'mt-1 text-sm leading-5 text-muted'">
+                {{ t('settings.push.' + state) }}
+            </p>
             <p v-if="feedback" role="status" class="mt-1 text-sm text-toned">{{ t('settings.push.' + feedback) }}</p>
         </div>
         <div v-if="canChange" class="flex flex-wrap gap-2">

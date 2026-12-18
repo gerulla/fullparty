@@ -14,6 +14,26 @@ final class UserOnboarding
         private readonly UserSettingsChanges $changes,
     ) {}
 
+    public function completeMedasSetup(User $owner): void
+    {
+        DB::transaction(function () use ($owner) {
+            $user = User::lockForUpdate()->findOrFail($owner->id);
+            if (! $user->medas_tour_pending) {
+                return;
+            }
+            if (empty($user->platforms)) {
+                throw ValidationException::withMessages(['platforms' => __('dashboard.onboarding_v2.platforms.hint')]);
+            }
+
+            // The rollout replaces any unfinished welcome flow for existing accounts.
+            $state = $user->onboardingState()->firstOrNew();
+            if (! $state->completed_at) {
+                $state->fill(['current_step' => 'next', 'completed_at' => now()])->save();
+            }
+            $user->forceFill(['medas_tour_pending' => false])->save();
+        });
+    }
+
     public function move(User $owner, array $data): UserOnboardingState
     {
         return DB::transaction(function () use ($owner, $data) {
@@ -41,7 +61,7 @@ final class UserOnboarding
             if ($from === 'platforms' && $next === 'email') {
                 $user->update(['platforms' => $data['platforms']]);
             }
-            if ($from === 'email' && $next === 'overview') {
+            if ($from === 'email' && $next === 'next') {
                 $previous = $user->email_notifications;
                 $enabled = (bool) $data['email_notifications'];
                 $user->update(['email_notifications' => $enabled]);

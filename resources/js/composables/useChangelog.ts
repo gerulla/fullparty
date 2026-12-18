@@ -1,11 +1,12 @@
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import { createSharedComposable } from '@vueuse/core'
 import { usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import { route } from 'ziggy-js'
 import type { ChangelogArticle, ChangelogSummary } from '@/Types/Changelog'
 
-export function useChangelog() {
+export const useChangelog = createSharedComposable(() => {
     const page = usePage()
     const { t } = useI18n()
     const isOpen = ref(false)
@@ -32,10 +33,11 @@ export function useChangelog() {
 
     async function acknowledge(entry: ChangelogArticle) {
         if (entry.id !== latestId.value) return
+        const reader = userId.value
         try {
             if (userId.value) await axios.post(route('changelog.read', { changelogEntry: entry.id }))
             else localStorage.setItem('fullparty-changelog-read', String(entry.id))
-            acknowledged.value = entry.id
+            if (userId.value === reader) acknowledged.value = entry.id
         } catch { /* Leave it unread so a later visit can retry. */ }
     }
 
@@ -96,6 +98,10 @@ export function useChangelog() {
         historyRequest?.abort()
         historyLoading.value = false
     }
-    onBeforeUnmount(close)
-    return { isOpen, loading, error, article, history, historyOpen, historyLoading, historyError, hasMore, unread, open, close, load, older, retryArticle: () => load(requestedArticleId) }
-}
+    watch(userId, () => {
+        close()
+        acknowledged.value = null
+    })
+    onScopeDispose(close)
+    return { isOpen, loading, error, article, history, historyOpen, historyLoading, historyError, hasMore, latestId, unread, open, close, load, older, retryArticle: () => load(requestedArticleId) }
+})

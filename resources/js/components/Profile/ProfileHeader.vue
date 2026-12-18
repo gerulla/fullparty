@@ -25,10 +25,12 @@ defineExpose({ avatar })
 </script>
 
 <template>
-    <header class="mx-auto w-full max-w-6xl sm:px-6 lg:px-8">
-        <img :src="backgroundImage || '/default-homepage-bg.jpg'" alt=""
-            class="block aspect-[2.35/1] min-h-32 w-full bg-elevation-4 object-cover sm:rounded-xl" />
-        <div class="px-4 sm:px-5">
+    <header>
+        <div class="profile-cover relative aspect-[4/1] min-h-96 max-h-[32rem] w-full bg-elevation-4">
+            <img :src="backgroundImage || '/default-homepage-bg.jpg'" alt=""
+                class="absolute inset-0 size-full object-cover" />
+        </div>
+        <div class="mx-auto w-full max-w-6xl px-4 sm:px-11 lg:px-13">
             <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 pb-7 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-6 sm:pb-9">
                 <div ref="avatar" class="relative -mt-10 size-24 rounded-full shadow-lg ring-4 ring-elevation-2 dark:ring-elevation-1 sm:-mt-14 sm:size-40 lg:-mt-16 lg:size-44">
                     <UAvatar :src="portrait" :alt="displayName" @error="unavailableAvatar = avatarUrl ?? undefined" class="size-full rounded-full" />

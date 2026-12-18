@@ -78,7 +78,7 @@ const applicantAvatars = computed(() => (props.run.applicant_avatars ?? []).slic
         class="group/run-card relative font-roboto flex flex-col items-stretch justify-start p-2 gap-1 rounded-2xl transition-all duration-100 hover:scale-105">
         <Link :href="run.href" :draggable="false" :aria-describedby="guestAccess ? guestBadgeId : undefined"
             class="flex min-w-0 flex-col gap-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-		<div class="relative w-full h-36 overflow-hidden rounded-2xl bg-elevation-3 dark:bg-elevation-5 ">
+		<div class="run-card-art relative w-full h-36 overflow-hidden rounded-2xl bg-elevation-3 dark:bg-elevation-5">
 			<img v-if="imageUrl" :key="imageUrl" ref="heroImage" :src="imageUrl" alt="" :loading="eagerImage ? 'eager' : 'lazy'" decoding="async"
                 class="w-full h-full object-cover" @load="emit('ready')" @error="imageIndex++">
             <div class="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2">

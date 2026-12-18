@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3'
 import { breakpointsTailwind, useBreakpoints, useNow } from '@vueuse/core'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
 import HomeEmptyState from '@/components/Shared/IllustratedEmptyState.vue'
@@ -23,6 +23,7 @@ const isMobileOrTablet = breakpoints.smaller('xl')
 const applicationLimit = computed(() => isMobile.value ? 2 : isMobileOrTablet.value ? 3 : 4)
 
 const props = defineProps<{
+    tourTab?: 'upcoming' | 'history'
 	applications?: V2HomeApplication[]
 	history?: V2HomeApplication[]
 	character?: V2HomeCharacter | null
@@ -31,6 +32,7 @@ const props = defineProps<{
     guestUpcoming?: GuestHomeApplicationPage
     guestHistory?: GuestHomeApplicationPage
 }>()
+const selectedTab = ref('upcoming')
 
 const forCharacter = (applications: V2HomeApplication[] | undefined) => (
 	applications?.filter(application => application.selected_character_id === props.character?.id).slice(0, applicationLimit.value) ?? []
@@ -55,7 +57,8 @@ const fullStart = (application: V2HomeApplication) => formatDateTime(application
 <template>
 	<UTabs
 		:items="tabs"
-		default-value="upcoming"
+        :model-value="tourTab ?? selectedTab"
+        @update:model-value="selectedTab = String($event)"
 		:unmount-on-hide="false"
 		variant="link"
 		class="panel-shape panel-style"

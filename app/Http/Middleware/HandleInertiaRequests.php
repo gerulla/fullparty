@@ -17,10 +17,15 @@ use App\Services\Notifications\NotificationInboxService;
 use App\Services\Notifications\NotificationPreferenceSettingsService;
 use App\Services\SystemBannerService;
 use App\Support\Groups\GroupDiscoveryBadgePalette;
+use Closure;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HtmlResponse;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -45,6 +50,33 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $response = parent::handle($request, $next);
+
+        // Only redirect page visits. Leave callbacks, downloads, JSON and deferred data alone.
+        if (! $request->isMethod('GET') || $request->routeIs('dashboard') || $request->hasHeader('X-Inertia-Partial-Component')) {
+            return $response;
+        }
+
+        if ($response instanceof JsonResponse && $response->headers->has('X-Inertia')) {
+            $page = $response->getOriginalContent();
+        } elseif ($response instanceof HtmlResponse && $response->original instanceof View
+            && ($request->header('Sec-Fetch-Dest') === 'document' || in_array('text/html', $request->getAcceptableContentTypes(), true))) {
+            $page = $response->original->getData()['page'] ?? [];
+        } else {
+            return $response;
+        }
+
+        $user = $page['props']['auth']['user'] ?? null;
+        if (! empty($user['email_verified_at']) && ! str_starts_with($page['component'] ?? '', 'auth/')
+            && (! empty($user['medas_tour_pending']) || ! empty($page['props']['onboarding']['required']))) {
+            return to_route('dashboard');
+        }
+
+        return $response;
+    }
 
     /**
      * Determines the current asset version.
@@ -298,7 +330,8 @@ class HandleInertiaRequests extends Middleware
             'platforms' => $user->platforms ?? [],
             'public_profile' => (bool) $user->public_profile,
             'profile_visibility' => $user->profile_visibility,
-            ...$user->only(['show_profile_achievements', 'show_profile_groups', 'show_profile_activity']),
+            ...$user->only(['show_profile_groups', 'show_profile_activity']),
+            ...(config('app.profile_achievements_enabled') ? $user->only(['show_profile_achievements']) : []),
             'public_characters' => (bool) $user->public_characters,
             'application_notifications' => (bool) $user->application_notifications,
             'run_and_reminder_notifications' => (bool) $user->run_and_reminder_notifications,
@@ -311,6 +344,7 @@ class HandleInertiaRequests extends Middleware
             'notification_preferences' => $this->notificationPreferenceSettingsService->serializeUserPreferences($user),
             'time_display_mode' => $user->time_display_mode ?: User::TIME_DISPLAY_LOCAL,
             'page_transition_enabled' => $user->page_transition_enabled ?? true,
+            'seasonal_theme' => $user->seasonal_theme ?? true,
             'medas_tour_pending' => (bool) $user->medas_tour_pending,
             'discord_link_token_expires_at' => $user->discord_link_token_expires_at?->toIso8601String(),
             'discord_user_integration' => $user->discordUserIntegration ? [
@@ -347,6 +381,10 @@ class HandleInertiaRequests extends Middleware
      */
     private function serializeOnboardingState(User $user): array
     {
+        if ($user->medas_tour_pending) {
+            return ['required' => false];
+        }
+
         $state = $user->onboardingState()->firstOrCreate([
             'user_id' => $user->id,
         ], [

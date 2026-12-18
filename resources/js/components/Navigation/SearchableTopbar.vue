@@ -7,6 +7,7 @@ import FinderNavigation from '@/components/Navigation/FinderNavigation.vue'
 import RunSearchBar from '@/components/Runs/RunSearchBar.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useGlobalRunSearch } from '@/composables/useGlobalRunSearch'
+import { useMedasTour } from '@/composables/useMedasTour'
 import { usePersistentLocale } from '@/composables/usePersistentLocale'
 
 withDefaults(defineProps<{ desktopLogo?: boolean }>(), { desktopLogo: true })
@@ -17,6 +18,11 @@ const { currentLocale } = usePersistentLocale()
 const { isDark } = useAppearance()
 const { onFindRuns, draft, appliedSearch, lookups, optionsLoading, optionsFailed, loadOptions, submit, backToBrowse } = useGlobalRunSearch()
 const desktopPickerOpen = ref(false)
+const { step: tourStep } = useMedasTour()
+const tourField = computed(() => {
+    const step = tourStep.value
+    return step === 'activity' || step === 'when' || step === 'group' ? step : undefined
+})
 const searchBar = ref<InstanceType<typeof RunSearchBar> | null>(null)
 watch(() => page.url, () => searchBar.value?.close())
 </script>
@@ -43,7 +49,8 @@ watch(() => page.url, () => searchBar.value?.close())
                 </div>
             </div>
             <div class="topbar-search flex min-w-0 items-center gap-1.5 sm:gap-2.5">
-                <RunSearchBar ref="searchBar" v-model="draft" :pinned="onFindRuns" :applied-search="appliedSearch" :lookups="lookups"
+                <RunSearchBar ref="searchBar" v-model="draft" data-home-tour="search" :tour-field="tourField"
+                    :pinned="onFindRuns" :applied-search="appliedSearch" :lookups="lookups"
                     :options-loading="optionsLoading" :options-failed="optionsFailed" class="min-w-0 flex-1" :class="{ 'max-w-[850px]': onFindRuns }"
                     @open="loadOptions" @retry-options="loadOptions" @search="submit" @update:expanded="desktopPickerOpen = $event" />
                 <div id="run-search-filters-trigger" class="shrink-0 empty:hidden" />

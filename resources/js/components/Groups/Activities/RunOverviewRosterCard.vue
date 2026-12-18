@@ -92,7 +92,7 @@ function progressStatus(slot: ActivitySlot) {
 </script>
 
 <template>
-    <section aria-labelledby="run-overview-roster-title" :class="cardClass">
+    <section aria-labelledby="run-overview-roster-title" class="run-overview-roster" :class="cardClass">
         <header class="space-y-3 border-b border-default px-4 py-3 sm:px-6">
             <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 xl:flex xl:flex-wrap xl:justify-between xl:gap-x-6">
                 <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">

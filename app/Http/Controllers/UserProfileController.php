@@ -81,7 +81,7 @@ class UserProfileController extends Controller
     {
         $owner = $viewer?->is($user);
         $sections = [];
-        if ($owner || $user->show_profile_achievements) {
+        if (config('app.profile_achievements_enabled') && ($owner || $user->show_profile_achievements)) {
             $sections['achievements'] = fn () => ProfileAchievementPreview::forProfile($user->homeProfile);
         }
         if ($owner || $user->show_profile_groups) {
@@ -127,7 +127,7 @@ class UserProfileController extends Controller
 
     public function updateShowcase(Request $request, User $user): RedirectResponse
     {
-        abort_unless($request->user()->is($user), 404);
+        abort_unless(config('app.profile_achievements_enabled') && $request->user()->is($user), 404);
         $data = $request->validate([
             'showcase' => ['present', 'array', 'list', 'max:'.ProfileAchievementPreview::SHOWCASE_LIMIT],
             'showcase.*' => ['required', 'string', 'distinct', Rule::in(array_keys(ProfileAchievementPreview::CATALOG))],

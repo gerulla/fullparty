@@ -29,7 +29,7 @@ class UpdateOnboardingRequest extends FormRequest
         if ($this->input('from_step') === 'platforms' && $this->input('current_step') === 'email') {
             $rules += PlayerPlatformsRequest::platformRules();
         }
-        if ($this->input('from_step') === 'email' && $this->input('current_step') === 'overview') {
+        if ($this->input('from_step') === 'email' && $this->input('current_step') === 'next') {
             $rules['email_notifications'] = ['required', 'boolean'];
         }
 

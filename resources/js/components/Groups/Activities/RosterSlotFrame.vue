@@ -50,7 +50,7 @@ onBeforeUnmount(() => { if (bounds.value) collapse() })
             @focusin="expand" @focusout="event => { if (!cell?.contains(event.relatedTarget as Node)) collapse() }"
             @keydown.esc="collapse" @click="tap">
             <div v-bind="$attrs" :data-text-expanded="bounds ? '' : undefined"
-                class="group/roster-slot relative min-w-0 rounded-md border transition-colors">
+                class="run-overview-slot group/roster-slot relative min-w-0 rounded-md border transition-colors">
                 <slot />
             </div>
         </div>

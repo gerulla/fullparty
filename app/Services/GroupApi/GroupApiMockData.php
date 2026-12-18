@@ -5,6 +5,7 @@ namespace App\Services\GroupApi;
 use App\Models\Activity;
 use App\Models\GroupIntegration;
 use App\Support\Activities\ActivityDisplayName;
+use App\Support\Activities\ApplicationWillingnessCopy;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -113,7 +114,7 @@ final class GroupApiMockData implements GroupApiDataset
             $character = $members[$memberIndex]['characters'][0];
             [$classId, $className, $shorthand, $role] = $jobs[$memberIndex];
             $answers = [[
-                'key' => 'preferred_character_classes', 'label' => ['en' => 'Preferred classes'], 'type' => 'multi_select',
+                'key' => 'preferred_character_classes', 'label' => ApplicationWillingnessCopy::localized('character_classes', 'label'), 'type' => 'multi_select',
                 'source' => 'character_classes', 'value' => [(string) $classId],
             ]];
             $fields = [[
@@ -122,7 +123,7 @@ final class GroupApiMockData implements GroupApiDataset
             ]];
             if ($activity['phantom_jobs']) {
                 $answers[] = [
-                    'key' => 'preferred_phantom_jobs', 'label' => ['en' => 'Phantom jobs'], 'type' => 'multi_select',
+                    'key' => 'preferred_phantom_jobs', 'label' => ApplicationWillingnessCopy::localized('phantom_jobs', 'label'), 'type' => 'multi_select',
                     'source' => 'phantom_jobs', 'value' => ['1'],
                 ];
                 $fields[] = [

@@ -119,7 +119,7 @@ it('rolls back the whole batch and removes snapshot copies if publishing fails m
     expect(fn () => $this->post(route('admin.activity-types.publish-all')))->toThrow(RuntimeException::class, 'Simulated audit failure');
 
     expect(ActivityTypeVersion::count())->toBe(2)
-        ->and(ActivityType::pluck('current_published_version_id', 'id')->all())->toBe($originalVersions)
+        ->and(ActivityType::orderBy('id')->pluck('current_published_version_id', 'id')->all())->toBe($originalVersions)
         ->and(Storage::disk('public')->allFiles('activity-types'))->toBe(['activity-types/original.png'])
         ->and(AuditLog::where('action', 'admin.activity_type.published')->count())->toBe(0);
 });

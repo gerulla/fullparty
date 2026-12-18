@@ -12,9 +12,8 @@ import type { ActivitySlotFieldSelection, HolsterPairValue } from '@/Types/Activ
 import HolsterPairSelector from '@/components/Groups/Activities/HolsterPairSelector.vue'
 import RosterAssignmentDialog from './RosterAssignmentDialog.vue'
 import RosterAssignmentField from './RosterAssignmentField.vue'
-import { assignmentOption, assignmentPickerSource, type AssignmentFieldOption } from './rosterAssignmentPicker'
+import { assignmentFieldLabel, assignmentOption, assignmentOptionLabel, assignmentPickerSource, type AssignmentFieldOption } from './rosterAssignmentPicker'
 import { availableHolsterPairs, holsterPairKey, isAnyHolsterSelection, normalizeHolsterPairs } from '@/utils/holsterPlanner'
-import { translateCharacterClassName, translatePhantomJobName, translateRaidPositionName } from "@/utils/characterJobTranslations";
 
 const props = defineProps<{
 	open: boolean
@@ -98,27 +97,6 @@ const fillInPartyItems = computed(() => props.fillInPartyOptions.map((option) =>
 	value: option.key,
 })));
 const hasFilledPartySelection = computed(() => !isFillInSlot.value || Boolean(selectedFilledGroupKey.value));
-
-const optionLabel = (field: QueueFilterField, option: QueueFilterField["options"][number]) => {
-	const fallback = localizedText(option.label, option.key);
-
-	if (field.source === 'character_classes') {
-		return translateCharacterClassName(t, {
-			shorthand: option.meta?.shorthand ?? null,
-			name: fallback,
-		}, fallback);
-	}
-
-	if (field.source === 'phantom_jobs') {
-		return translatePhantomJobName(t, { name: fallback }, fallback);
-	}
-
-	if (field.source === 'raid_positions' || field.application_key.toLowerCase().includes('position')) {
-		return translateRaidPositionName(t, { key: option.key, name: fallback }, fallback);
-	}
-
-	return fallback;
-};
 
 const isHolsterPairField = (field: QueueFilterField) => field.source === 'bozja_holsters'
 	&& field.type === 'holster_pair';
@@ -224,7 +202,7 @@ const compatibleOptionsByField = computed(() => {
 
 		map[field.key] = compatibleOptions
 			.map((option) => {
-				let label = optionLabel(field, option);
+				let label = assignmentOptionLabel(t, field, option, localizedText(option.label, option.key));
 
 				if (ignoresChoicesForField && !usesFieldFallback && field.source === 'character_classes') {
 					label = `${label} - ${t('groups.activities.management.queue.character_level', {
@@ -454,12 +432,13 @@ const submit = () => {
         <div v-else-if="targetFieldDefinitions.length" :class="slideover ? 'divide-y divide-default border-y border-default' : 'space-y-4'">
             <RosterAssignmentField v-for="field in targetFieldDefinitions" :key="field.key" :slideover="slideover"
                 :allow-tentative="allowTentativeJobs && field.source === 'phantom_jobs' && field.type === 'single_select'"
-                :label="localizedText(field.label, field.key)" :source="assignmentPickerSource(field)"
+                :label="assignmentFieldLabel(t, field, localizedText(field.label, field.key))"
+                :source="assignmentPickerSource(field)"
                 :items="compatibleOptionsByField[field.key]" :model-value="selections[field.key]" :multiple="field.type === 'multi_select'" :disabled="isSubmitting"
                 @update:model-value="value => updateFieldSelection(field.key, value)">
-                <template v-if="isHolsterPairField(field)" #default>
+                <template v-if="isHolsterPairField(field)" #default="{ rowLabel }">
                     <HolsterPairSelector :model-value="selections[field.key]" :options="field.options" :allowed-pairs="compatibleHolsterPairs(field)"
-                        :row-label="slideover ? localizedText(field.label, field.key) : undefined"
+                        :row-label="rowLabel"
                         :disabled="isSubmitting" @update:model-value="value => updateFieldSelection(field.key, value)" />
                 </template>
             </RosterAssignmentField>

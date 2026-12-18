@@ -1,15 +1,19 @@
 {
   "willingness": {
     "character_classes": {
-      "label": "Spielbare Klassen",
+      "label": "Verfügbare Klassen",
       "hint": "Wähle alle Klassen, die du bei Bedarf spielen würdest."
     },
     "phantom_jobs": {
-      "label": "Spielbare Phantom-Jobs",
+      "label": "Verfügbare Phantom-Jobs",
       "hint": "Wähle alle Phantom-Jobs, die du bei Bedarf spielen würdest."
     },
+    "bozja_holsters": {
+      "label": "Verfügbare Holster-Zusammenstellungen",
+      "hint": "Wähle alle Holster-Zusammenstellungen, die du verwenden würdest."
+    },
     "raid_positions": {
-      "label": "Mögliche Raid-Positionen",
+      "label": "Verfügbare Raid-Positionen",
       "hint": "Wähle alle Raid-Positionen, die du bei Bedarf übernehmen würdest."
     }
   },
@@ -78,6 +82,7 @@
     "slot": "Platz",
     "class": "Klasse",
     "phantom_job": "Phantom-Job",
+    "holster": "Holster-Zusammenstellung",
     "raid_position": "Raid-Position"
   },
   "history": {

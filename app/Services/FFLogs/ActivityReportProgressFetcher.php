@@ -23,22 +23,20 @@ class ActivityReportProgressFetcher
         $activity->loadMissing('activityTypeVersion');
 
         $report = $this->queryReportFights($reportCode);
-        $progPointKeys = collect($activity->activityTypeVersion?->prog_points ?? [])
-            ->pluck('key')
-            ->filter()
-            ->map(fn ($key) => (string) $key)
+        $points = collect($activity->activityTypeVersion?->prog_points ?? [])
+            ->filter(fn (array $point) => filled($point['key'] ?? null))
+            ->values()
             ->all();
 
         $milestones = collect($activity->activityTypeVersion?->progress_schema['milestones'] ?? [])
-            ->map(function (array $milestone, int $index) use ($report) {
+            ->map(function (array $milestone) use ($report) {
                 $matcher = is_array($milestone['fflogs_matcher'] ?? null) ? $milestone['fflogs_matcher'] : [];
                 $encounterId = isset($matcher['encounter_id']) ? (int) $matcher['encounter_id'] : 0;
                 $matcherType = (string) ($matcher['type'] ?? 'encounter');
                 $phaseId = isset($matcher['phase_id']) ? (int) $matcher['phase_id'] : null;
 
                 $matchingFights = collect($report['fights'])
-                    ->filter(fn (array $fight) => $encounterId > 0 && (int) ($fight['encounterID'] ?? 0) === $encounterId)
-                    ->values();
+                    ->filter(fn (array $fight) => $encounterId > 0 && (int) ($fight['encounterID'] ?? 0) === $encounterId);
 
                 $fightProgress = $matchingFights->map(fn (array $fight) => $matcherType === 'phase'
                     ? $this->resolvePhaseProgress($fight, $phaseId, $report['phases'][$encounterId] ?? [])
@@ -49,7 +47,6 @@ class ActivityReportProgressFetcher
                     ]);
 
                 return [
-                    'id' => $index + 1,
                     'milestone_key' => (string) ($milestone['key'] ?? ''),
                     'milestone_label' => is_array($milestone['label'] ?? null)
                         ? $milestone['label']
@@ -59,29 +56,90 @@ class ActivityReportProgressFetcher
                     'phase_id' => $matcherType === 'phase' ? $phaseId : null,
                     'kills' => $fightProgress->where('completed', true)->count(),
                     'best_progress_percent' => round((float) ($fightProgress->max('progress') ?? 0), 2),
-                    'reached' => $fightProgress->contains('reached', true),
+                    'pulls' => $fightProgress->where('reached', true)->map(fn (array $pull) => $pull['completed'])->all(),
                 ];
             })
             ->filter(fn (array $milestone) => $milestone['milestone_key'] !== '')
-            ->values();
+            ->keyBy('milestone_key')
+            ->all();
 
-        $suggestedFurthestProgressKey = $milestones
-            ->filter(fn (array $milestone) => $milestone['reached'])
-            ->map(fn (array $milestone) => $milestone['milestone_key'])
-            ->reverse()
-            ->first(fn (string $key) => in_array($key, $progPointKeys, true));
+        $clears = $this->countProgressClears($points, $milestones, $report['fights']);
+        $suggestedFurthestProgressKey = null;
+        $results = [];
+        foreach ($points as $index => $point) {
+            $key = (string) $point['key'];
+            if (! empty($milestones[$key]['pulls'])) {
+                $suggestedFurthestProgressKey = $key;
+            }
+            if (! isset($milestones[$key]) && $clears[$index] === 0) {
+                continue;
+            }
+
+            $result = $milestones[$key] ?? [
+                'milestone_key' => $key,
+                'milestone_label' => $point['label'] ?? ['en' => $key],
+                'matcher_type' => 'checkpoint',
+                'encounter_id' => null,
+                'phase_id' => null,
+                'kills' => 0,
+                'best_progress_percent' => 0.0,
+            ];
+            if ($clears[$index] > $result['kills']) {
+                $result['kills'] = $clears[$index];
+                $result['best_progress_percent'] = 100.0;
+            }
+            $results[$key] = $result;
+        }
 
         return [
             'report_code' => $reportCode,
             'report_title' => $report['title'],
             'progress_link_url' => $reportInput,
             'suggested_furthest_progress_key' => $suggestedFurthestProgressKey,
-            'milestones' => $milestones->map(function (array $milestone) {
-                unset($milestone['reached']);
+            'milestones' => collect($results + $milestones)->values()->map(function (array $milestone, int $index) {
+                unset($milestone['pulls']);
+                $milestone['id'] = $index + 1;
 
                 return $milestone;
             })->all(),
         ];
+    }
+
+    /**
+     * @return list<int> Clear counts in the activity's progression order.
+     */
+    private function countProgressClears(array $points, array $milestones, array $fights): array
+    {
+        // A pull clears everything before the wipe, or through the last completed phase.
+        $pulls = [];
+        foreach ($points as $index => $point) {
+            foreach ($milestones[$point['key']]['pulls'] ?? [] as $fightIndex => $completed) {
+                $pulls[$fightIndex]['start'] ??= $index;
+                $pulls[$fightIndex]['end'] = $index + (int) $completed;
+            }
+        }
+
+        $clears = array_fill(0, count($points), 0);
+        $cleared = 0;
+        $retryFrom = null;
+        foreach (collect($fights)->sortBy('startTime') as $fightIndex => $fight) {
+            $pull = $pulls[$fightIndex] ?? null;
+            if ($pull === null) {
+                continue;
+            }
+
+            // A retry replays this boss's phases. Returning to an earlier boss starts a new trip.
+            if ($pull['start'] < $cleared) {
+                $cleared = $pull['start'] === $retryFrom ? $pull['start'] : 0;
+            }
+            $retryFrom = ($fight['kill'] ?? false) ? null : $pull['start'];
+            while ($cleared < $pull['end']) {
+                $clears[$cleared]++;
+                $cleared++;
+            }
+        }
+
+        return $clears;
     }
 
     /**

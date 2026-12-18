@@ -101,18 +101,9 @@ class GroupActivitySlotAssignmentController extends Controller
         ];
 
         if (! empty($validated['character_id'])) {
-            $groupMemberUserIds = $group->memberships()
-                ->pluck('user_id')
-                ->push($group->owner_id)
-                ->filter()
-                ->unique()
-                ->values();
-
             /** @var Character|null $character */
-            $character = Character::query()
+            $character = $group->verifiedMemberCharacters()
                 ->with(['user', 'classes', 'phantomJobs'])
-                ->whereNotNull('verified_at')
-                ->whereIn('user_id', $groupMemberUserIds)
                 ->find((int) $validated['character_id']);
 
             if (! $character) {

@@ -5,13 +5,15 @@ import { usePage } from "@inertiajs/vue3";
 import { localizedValue } from "@/utils/localizedValue";
 import { displayActivityPartyLabel, displayActivitySlotLabel } from "@/utils/activityPartyLabels";
 import type { LocalizedText } from "@/Types/Common";
-import type { ManualAssignmentCharacter, QueueFilterField } from "@/Types/ActivityQueue";
+import type { ManualAssignmentOption, QueueFilterField } from "@/Types/ActivityQueue";
+import { route } from "ziggy-js";
+import { useManualAssignmentCharacters } from "@/composables/useManualAssignmentCharacters";
 import type { ActivityFillInPartyOption, ActivitySlot } from "@/Types/ActivityRoster";
 import type { ActivitySlotFieldSelection, HolsterPairValue } from "@/Types/ActivityHolsters";
 import HolsterPairSelector from "@/components/Groups/Activities/HolsterPairSelector.vue";
 import RosterAssignmentDialog from './RosterAssignmentDialog.vue'
 import RosterAssignmentField from './RosterAssignmentField.vue'
-import { assignmentOption, assignmentPickerSource, type AssignmentFieldOption } from './rosterAssignmentPicker'
+import { assignmentFieldLabel, assignmentOption, assignmentOptionLabel, assignmentPickerSource, type AssignmentFieldOption } from './rosterAssignmentPicker'
 import { availableHolsterPairs, holsterPairKey } from '@/utils/holsterPlanner';
 
 const props = defineProps<{
@@ -19,7 +21,9 @@ const props = defineProps<{
 	allowTentativeJobs?: boolean
 	slideover?: boolean
 	slot: ActivitySlot | null
-	characters: ManualAssignmentCharacter[]
+	groupSlug: string
+	activityId: number
+	sourceSlotId?: number | null
 	slotFieldDefinitions: QueueFilterField[]
 	fillInPartyOptions: ActivityFillInPartyOption[]
 	numberedSecondaryParties: boolean
@@ -36,7 +40,21 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const page = usePage()
 const fallbackLocale = computed(() => String(page.props.locale?.fallback ?? "en"))
-const selectedCharacterId = ref<number | null>(null)
+const optionsUrl = computed(() => props.open && props.slot
+    ? route('groups.dashboard.activities.slot-manual-assignment-options.show', {
+        group: props.groupSlug,
+        activity: props.activityId,
+        slot: props.slot.id,
+        source_slot_id: props.sourceSlotId ?? undefined,
+    })
+    : null)
+const { search, query, characters, selectedCharacter, loading, failed, hasMore, load } = useManualAssignmentCharacters(
+    () => optionsUrl.value,
+    () => props.initialCharacterId,
+)
+const selectedCharacterId = computed(() => selectedCharacter.value?.id ?? null)
+const initialLoading = computed(() => !query.value && loading.value)
+const initialFailed = computed(() => !query.value && failed.value)
 const selections = ref<Record<string, ActivitySlotFieldSelection>>({})
 const selectedFilledGroupKey = ref<string | null>(null)
 
@@ -78,17 +96,16 @@ const fillInPartyItems = computed(() => props.fillInPartyOptions.map((option) =>
 })))
 const hasFilledPartySelection = computed(() => !isFillInSlot.value || Boolean(selectedFilledGroupKey.value))
 
-const selectedCharacter = computed(() => (
-	props.characters.find((character) => character.id === selectedCharacterId.value) ?? null
-))
-
-const characterItems = computed(() => props.characters.map((character) => ({
-	label: `${character.name}${character.world ? ` (${character.world})` : ""}${character.user?.name ? ` - ${character.user.name}` : ""}`,
-	value: character.id,
-	avatar: props.slideover ? { src: character.avatar_url || undefined, alt: character.name } : undefined,
+const characterLabel = (character: ManualAssignmentOption) => (
+    `${character.name}${character.world ? ` (${character.world})` : ""}${character.user_name ? ` - ${character.user_name}` : ""}`
+)
+const characterItems = computed(() => characters.value.map((character) => ({
+    label: characterLabel(character),
+    value: character.id,
+    avatar: props.slideover ? { src: character.avatar_url || undefined, alt: character.name } : undefined,
 })))
 const characterName = computed(() => selectedCharacter.value?.name || t('groups.activities.management.roster.empty_slot'))
-const characterDetails = computed(() => [selectedCharacter.value?.world, selectedCharacter.value?.datacenter, selectedCharacter.value?.user?.name].filter(Boolean).join(' · '))
+const characterDetails = computed(() => [selectedCharacter.value?.world, selectedCharacter.value?.datacenter, selectedCharacter.value?.user_name].filter(Boolean).join(' · '))
 
 const targetFieldDefinitions = computed(() => {
 	if (!props.slot || props.slot.is_bench) {
@@ -108,7 +125,10 @@ const compatibleOptionsByField = computed(() => {
 			continue
 		}
 
-		map[field.key] = field.options.map(option => assignmentOption(field, option, localizedTextValue(option.label, option.key)))
+        map[field.key] = field.options.map(option => {
+            const label = assignmentOptionLabel(t, field, option, localizedTextValue(option.label, option.key))
+            return assignmentOption(field, option, label)
+        })
 	}
 
 	return map
@@ -189,17 +209,6 @@ const normalizeCurrentSlotValue = (
 
 	return ""
 }
-
-watch(
-	() => props.open,
-	(value) => {
-		if (!value) {
-			return
-		}
-
-		selectedCharacterId.value = props.initialCharacterId ?? null
-	},
-)
 
 watch(
 	() => [props.open, props.slot?.id, props.fillInPartyOptions.length] as const,
@@ -285,12 +294,7 @@ const updateFieldSelection = (fieldKey: string, value: ActivitySlotFieldSelectio
 }
 
 const updateSelectedCharacter = (value: string | number | null | undefined) => {
-	if (value === null || value === undefined || value === "") {
-		selectedCharacterId.value = null
-		return
-	}
-
-	selectedCharacterId.value = typeof value === "number" ? value : Number(value)
+    selectedCharacter.value = characters.value.find(character => character.id === Number(value)) ?? null
 }
 
 const updateSelectedFilledGroupKey = (value: string | string[] | undefined) => {
@@ -319,20 +323,26 @@ const submit = () => {
         :title="t(slideover && lockCharacter ? 'groups.activities.management.assignment_sheet.edit' : 'groups.activities.management.manual_assignment.title')"
         :group-label="displayedSlotGroupLabel" :slot-label="displayedSlotLabel" :position="slot?.position_in_group"
         :person-label="t('groups.activities.management.manual_assignment.member_character')" :name="characterName"
-        :avatar="selectedCharacter?.avatar_url" :details="characterDetails" :legacy-details="selectedCharacter?.user?.name || '—'"
-        :locked="lockCharacter" :editing="slideover && lockCharacter" :can-submit="canSubmit" :submitting="isSubmitting"
+        :avatar="selectedCharacter?.avatar_url" :details="characterDetails" :legacy-details="selectedCharacter?.user_name || '—'"
+        :locked="lockCharacter && !initialLoading && !initialFailed" :editing="slideover && lockCharacter" :can-submit="canSubmit" :submitting="isSubmitting"
         :submit-label="t(slideover && lockCharacter ? 'groups.activities.management.assignment_sheet.save' : 'groups.activities.management.manual_assignment.confirm')"
         @confirm="submit">
         <template v-if="slideover && lockCharacter" #identityNote>
             {{ t('groups.activities.management.manual_assignment.editing_assignment_body') }}
         </template>
         <template #picker>
-            <UFormField :label="t('groups.activities.management.manual_assignment.member_character')"
+            <USkeleton v-if="initialLoading" class="w-full" :class="slideover ? 'h-20 rounded-xl' : 'h-10'" />
+            <UAlert v-else-if="initialFailed" color="error" variant="soft" icon="i-lucide-circle-alert"
+                :title="t('groups.activities.management.messages.load_manual_assignment_failed')"
+                :actions="[{ label: t('groups.activities.management.messages.retry'), onClick: load }]" />
+            <UFormField v-else :label="t('groups.activities.management.manual_assignment.member_character')"
                 :ui="slideover ? { label: 'sr-only', container: 'mt-0' } : undefined">
-                <USelectMenu :model-value="selectedCharacterId" :items="characterItems" value-key="value" label-key="label"
-                    size="lg" class="w-full" :disabled="lockCharacter || isSubmitting"
+                <USelectMenu v-model:search-term="search" :model-value="selectedCharacterId" :items="characterItems"
+                    value-key="value" label-key="label" ignore-filter :loading="loading"
+                    :search-input="{ placeholder: t('navigation.topbar.global_search.min_chars'), maxlength: 100 }"
+                    size="lg" class="w-full" :disabled="lockCharacter || !!sourceSlotId || isSubmitting"
                     :aria-label="t('groups.activities.management.manual_assignment.member_character')"
-                    :placeholder="t('groups.activities.management.manual_assignment.select_character')"
+                    :placeholder="selectedCharacter ? characterLabel(selectedCharacter) : t('groups.activities.management.manual_assignment.select_character')"
                     :ui="slideover ? { base: 'rounded-xl bg-elevated/60 p-4 pe-10 text-start', content: 'rounded-xl shadow-xl', trailing: 'pe-3' } : undefined"
                     @update:model-value="updateSelectedCharacter">
                     <template v-if="slideover" #default>
@@ -349,6 +359,14 @@ const submit = () => {
                             </span>
                         </span>
                     </template>
+                    <template #empty>
+                        {{ t(loading ? 'general.loading' : failed ? 'party_finder.picker.failed' : query ? 'party_finder.picker.empty' : 'navigation.topbar.global_search.min_chars') }}
+                    </template>
+                    <template #content-bottom>
+                        <UButton v-if="failed || hasMore" variant="ghost" color="neutral" class="justify-center"
+                            :loading="loading" :label="t(failed ? 'groups.activities.management.messages.retry' : 'party_finder.picker.more')"
+                            @click="load" />
+                    </template>
                 </USelectMenu>
             </UFormField>
         </template>
@@ -361,20 +379,21 @@ const submit = () => {
             :color="slideover ? 'info' : 'warning'" variant="soft" icon="i-lucide-info"
             :title="t('groups.activities.management.manual_assignment.editing_assignment_title')"
             :description="t('groups.activities.management.manual_assignment.editing_assignment_body')" />
-        <UAlert v-if="!selectedCharacter" color="warning" variant="soft" icon="i-lucide-info" :class="{ 'rounded-xl': slideover }"
+        <UAlert v-if="!selectedCharacter && !initialLoading && !initialFailed" color="warning" variant="soft" icon="i-lucide-info" :class="{ 'rounded-xl': slideover }"
             :title="t('groups.activities.management.messages.warning_title')"
             :description="t('groups.activities.management.manual_assignment.select_character_warning')" />
-        <UAlert v-else-if="!hasCompatibleOptions" color="error" variant="soft" icon="i-lucide-circle-alert" :class="{ 'rounded-xl': slideover }"
+        <UAlert v-else-if="selectedCharacter && !hasCompatibleOptions" color="error" variant="soft" icon="i-lucide-circle-alert" :class="{ 'rounded-xl': slideover }"
             :title="t('general.error')" :description="t('groups.activities.management.manual_assignment.incompatible_fields')" />
-        <div v-else-if="targetFieldDefinitions.length" :class="slideover ? 'divide-y divide-default border-y border-default' : 'space-y-4'">
+        <div v-else-if="selectedCharacter && targetFieldDefinitions.length" :class="slideover ? 'divide-y divide-default border-y border-default' : 'space-y-4'">
             <RosterAssignmentField v-for="field in targetFieldDefinitions" :key="field.key" :slideover="slideover"
                 :allow-tentative="allowTentativeJobs && field.source === 'phantom_jobs' && field.type === 'single_select'"
-                :label="localizedTextValue(field.label, field.key)" :source="assignmentPickerSource(field)" :items="compatibleOptionsByField[field.key]"
+                :label="assignmentFieldLabel(t, field, localizedTextValue(field.label, field.key))"
+                :source="assignmentPickerSource(field)" :items="compatibleOptionsByField[field.key]"
                 :model-value="selections[field.key]" :multiple="field.type === 'multi_select'" :disabled="isSubmitting"
                 @update:model-value="value => updateFieldSelection(field.key, value)">
-                <template v-if="field.type === 'holster_pair'" #default>
+                <template v-if="field.type === 'holster_pair'" #default="{ rowLabel }">
                     <HolsterPairSelector :model-value="selections[field.key]" :options="field.options" :disabled="isSubmitting"
-                        :row-label="slideover ? localizedTextValue(field.label, field.key) : undefined"
+                        :row-label="rowLabel"
                         @update:model-value="value => updateFieldSelection(field.key, value)" />
                 </template>
             </RosterAssignmentField>

@@ -29,43 +29,45 @@ class GroupActivityManualSlotAssignmentOptionsController extends Controller
 
         $validated = $request->validate([
             'source_slot_id' => ['sometimes', 'nullable', 'integer'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        $sourceSlotId = isset($validated['source_slot_id']) ? (int) $validated['source_slot_id'] : null;
+        $search = trim($validated['search'] ?? '');
+        $source = isset($validated['source_slot_id'])
+            ? $activity->slots()->findOrFail($validated['source_slot_id'], ['id', 'assigned_character_id'])
+            : $slot;
 
-        $activity->loadMissing([
-            'slots',
-            'group.memberships',
-        ]);
+        $searching = $source->assigned_character_id === null && mb_strlen($search) >= 2;
 
-        $groupMemberUserIds = $group->memberships
-            ->pluck('user_id')
-            ->push($group->owner_id)
-            ->filter()
-            ->unique()
-            ->values();
+        if ($source->assigned_character_id !== null) {
+            // Edits and moves can only use the character already in the source slot.
+            $query = $group->verifiedMemberCharacters()->whereKey($source->assigned_character_id);
+        } elseif ($searching) {
+            $pattern = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+            $query = $group->verifiedMemberCharacters()
+                ->where(fn ($match) => $match
+                    ->whereRaw("lower(name) like lower(?) escape '!'", [$pattern])
+                    ->orWhereRaw("lower(world) like lower(?) escape '!'", [$pattern])
+                    ->orWhereHas('user', fn ($user) => $user->whereRaw("lower(name) like lower(?) escape '!'", [$pattern])));
+        } else {
+            $query = $request->user()->characters();
+        }
 
-        $reservedCharacterIds = $activity->slots
-            ->filter(fn (ActivitySlot $activitySlot) => $activitySlot->assigned_character_id !== null)
-            ->reject(fn (ActivitySlot $activitySlot) => (int) $activitySlot->id === (int) $slot->id)
-            ->reject(fn (ActivitySlot $activitySlot) => $sourceSlotId !== null && (int) $activitySlot->id === $sourceSlotId)
-            ->pluck('assigned_character_id')
-            ->filter()
-            ->unique()
-            ->values();
+        $reserved = $activity->slots()->reorder()
+            ->whereNotNull('assigned_character_id')
+            ->whereKeyNot($source->id)
+            ->select('assigned_character_id');
 
-        $characters = Character::query()
-            ->with([
-                'user:id,name,avatar_url',
-                'classes:id,name,shorthand,role,icon_url,flaticon_url',
-                'phantomJobs:id,name,icon_url,transparent_icon_url,sprite_url',
-            ])
-            ->whereIn('user_id', $groupMemberUserIds)
-            ->whereNotNull('verified_at')
-            ->when($reservedCharacterIds->isNotEmpty(), fn ($query) => $query->whereNotIn('id', $reservedCharacterIds))
+        $query->select(['id', 'user_id', 'name', 'avatar_url', 'world', 'datacenter'])
+            ->with('user:id,name')
+            ->whereNotIn('id', $reserved)
             ->orderByDesc('is_primary')
             ->orderBy('name')
-            ->get();
+            ->orderBy('id');
+
+        $page = $searching ? $query->simplePaginate(30, page: $validated['page'] ?? 1) : null;
+        $characters = $page?->getCollection() ?? $query->get();
 
         return response()->json([
             'characters' => $characters->map(fn (Character $character) => [
@@ -74,22 +76,9 @@ class GroupActivityManualSlotAssignmentOptionsController extends Controller
                 'avatar_url' => $character->avatar_url,
                 'world' => $character->world,
                 'datacenter' => $character->datacenter,
-                'user' => $character->user ? [
-                    'id' => $character->user->id,
-                    'name' => $character->user->name,
-                    'avatar_url' => $character->user->avatar_url,
-                ] : null,
-                'character_class_ids' => $character->classes
-                    ->pluck('id')
-                    ->map(fn ($id) => (string) $id)
-                    ->values()
-                    ->all(),
-                'phantom_job_ids' => $character->phantomJobs
-                    ->pluck('id')
-                    ->map(fn ($id) => (string) $id)
-                    ->values()
-                    ->all(),
-            ])->values(),
+                'user_name' => $character->user?->name,
+            ]),
+            'has_more' => $page?->hasMorePages() ?? false,
         ]);
     }
 }

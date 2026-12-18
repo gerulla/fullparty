@@ -8,7 +8,7 @@ import { useRosterWallTone } from '@/composables/useRosterWallComposition'
 import { useRosterSquads } from '@/composables/useRosterSquads'
 import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences'
 import { emptyCompositionSlotToneClass } from '@/utils/activityCompositionHints'
-import { localizedValue } from '@/utils/localizedValue'
+import { useRunOverviewSlotFields } from '@/composables/useRunOverviewSlotFields'
 import { runOverviewSlotTone } from '@/utils/runOverviewSlotTone'
 
 const props = defineProps<{
@@ -21,7 +21,8 @@ const props = defineProps<{
     draggable?: boolean
     targeted?: boolean
 }>()
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { fields } = useRunOverviewSlotFields(() => props.slot)
 const compositionTone = useRosterWallTone()
 const squads = useRosterSquads()
 const { plainDpsEnabled } = useRunOverviewPreferences()
@@ -35,7 +36,7 @@ const tentativeJobs = computed(() => occupied.value ? phantomField.value?.tentat
 const classIcon = computed(() => classField.value?.display_meta?.icon_url || classField.value?.display_meta?.flaticon_url)
 const phantomIcon = computed(() => phantomField.value?.display_meta?.transparent_icon_url || phantomField.value?.display_meta?.icon_url || phantomField.value?.display_meta?.sprite_url)
 function fieldName(field?: ActivitySlotFieldValue) {
-    return typeof field?.display_value === 'string' ? field.display_value : localizedValue(field?.display_value, locale.value)
+    return fields.value.find(entry => entry.id === field?.id)?.value
 }
 const label = computed(() => [props.party + ' ' + props.slot.position_in_group, name.value,
     ...(tentativeJobs.value.length ? [t('groups.activities.management.tentative_jobs.status'), ...tentativeJobs.value.map(job => translatePhantomJobName(t, job, job.name))] : []),

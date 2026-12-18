@@ -175,3 +175,7 @@ export type ManualAssignmentCharacter = {
 	character_class_ids: string[]
 	phantom_job_ids: string[]
 }
+
+export type ManualAssignmentOption = Pick<ManualAssignmentCharacter, 'id' | 'name' | 'avatar_url' | 'world' | 'datacenter'> & {
+    user_name: string | null
+}

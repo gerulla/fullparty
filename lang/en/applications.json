@@ -8,6 +8,10 @@
       "label": "Available Phantom Jobs",
       "hint": "Select every Phantom Job you’re willing to play if needed."
     },
+    "bozja_holsters": {
+      "label": "Available holster loadouts",
+      "hint": "Select every holster loadout you’re willing to use."
+    },
     "raid_positions": {
       "label": "Available raid positions",
       "hint": "Select every raid position you’re willing to fill if needed."
@@ -78,6 +82,7 @@
     "slot": "Slot",
     "class": "Class",
     "phantom_job": "Phantom Job",
+    "holster": "Holster loadout",
     "raid_position": "Raid Position"
   },
   "history": {

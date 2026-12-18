@@ -15,12 +15,11 @@ import ApplicantQueueDetailsModal from "@/components/Groups/Activities/Applicant
 import { getRosterSlotDragData, isRosterSlotDrag } from "@/components/Groups/Activities/rosterDragData";
 import MembersNotesModal from "@/components/Shared/Notes/MembersNotesModal.vue";
 import { useMemberNotes } from "@/composables/useMemberNotes";
-import { translateCharacterClassName, translatePhantomJobName, translateRaidPositionName } from "@/utils/characterJobTranslations";
+import { assignmentFieldLabel, assignmentOptionLabel } from './rosterAssignmentPicker'
 import type { LocalizedText } from "@/Types/Common";
 import type { ApplicantSlotPickerRoster } from "@/Types/ActivityRoster";
 import type {
 	QueueApplication,
-	QueueFilterField,
 	QueueFilters,
 } from "@/Types/ActivityQueue";
 
@@ -149,34 +148,13 @@ const localizedText = (value: LocalizedText, fallback: string) => (
 	localizedValue(value, locale.value, fallbackLocale.value) || fallback
 );
 
-const slotFieldOptionLabel = (field: QueueFilterField, option: QueueFilterField["options"][number]) => {
-	const fallback = localizedText(option.label, option.key);
-
-	if (field.source === 'character_classes') {
-		return translateCharacterClassName(t, {
-			shorthand: option.meta?.shorthand ?? null,
-			name: fallback,
-		}, fallback);
-	}
-
-	if (field.source === 'phantom_jobs') {
-		return translatePhantomJobName(t, { name: fallback }, fallback);
-	}
-
-	if (field.source === 'raid_positions' || field.application_key.toLowerCase().includes('position')) {
-		return translateRaidPositionName(t, { key: option.key, name: fallback }, fallback);
-	}
-
-	return fallback;
-};
-
 const slotFieldFilterItems = computed(() => queueFilters.value.slot_fields
 	.filter((field) => field.type !== 'holster_pair')
 	.map((field) => ({
 		...field,
-		labelText: localizedText(field.label, field.key),
+		labelText: assignmentFieldLabel(t, field, localizedText(field.label, field.key)),
 		items: (field.filter_options?.length ? field.filter_options : field.options).map((option) => ({
-			label: slotFieldOptionLabel(field, option),
+			label: assignmentOptionLabel(t, field, option, localizedText(option.label, option.key)),
 			value: option.key,
 		})),
 	})));

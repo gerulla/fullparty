@@ -690,7 +690,7 @@
             "self_badge": "Your Character",
             "application_review_required_badge": "Application edited; review needed",
             "application_match": {
-                "title": "Application Preferences",
+                "title": "Application choices",
                 "matched": "Matched",
                 "not_matched": "Not matched",
                 "squad_waiting": "Waiting for another squad member to be placed.",

@@ -16,9 +16,12 @@ final class ActivityLocalizationCatalog
     }
 
     /** Replace only known seed values, keeping custom wording and structural identifiers intact. */
-    public function localize(array $value, bool $freshSeed = false): array
+    public function localize(array $value, bool $freshSeed = false, ?string $only = null): array
     {
         $english = $value['en'] ?? null;
+        if ($only !== null && is_string($english) && strcasecmp($english, $only) !== 0) {
+            return $value;
+        }
         if (is_string($english) && preg_match('/^Fill in ([1-9][0-9]*)$/', $english, $match)) {
             foreach (['en', 'de', 'fr', 'ja'] as $locale) {
                 if (blank($value[$locale] ?? null) || $value[$locale] === $english) {
@@ -43,7 +46,7 @@ final class ActivityLocalizationCatalog
 
         foreach ($value as $key => $child) {
             if (is_array($child)) {
-                $value[$key] = $this->localize($child, $freshSeed);
+                $value[$key] = $this->localize($child, $freshSeed, $only);
             }
         }
 

@@ -28,7 +28,7 @@ function open(trigger: HTMLElement) {
 </script>
 
 <template>
-    <slot v-if="slideover && $slots.default" />
+    <slot v-if="slideover && $slots.default" :rowLabel="label" />
     <RosterAssignmentFieldRow v-else-if="slideover" :icon="icon" :label="label" :value="summary" :disabled="disabled" @open="open" />
     <UFormField v-else :label="label">
         <slot>

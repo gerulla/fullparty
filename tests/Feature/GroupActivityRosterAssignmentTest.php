@@ -1606,6 +1606,30 @@ it('rejects source slot reassignments when the source slot does not contain the 
     expect($benchSlot->fresh()->assigned_character_id)->toBe($benchOccupant['character']->id);
 });
 
+it('only lists the host’s own characters until a two-character search for eligible group members', function () {
+    extract(createRosterAssignmentSetup());
+    ['user' => $host, 'character' => $own] = createGroupMemberCharacterForManualAssignment($group);
+    ['user' => $member, 'character' => $match] = createGroupMemberCharacterForManualAssignment($group);
+    $group->memberships()->where('user_id', $host->id)->update(['role' => 'moderator']);
+    $own->update(['name' => 'Host Main']);
+    $host->update(['name' => 'Host']);
+    $owner->update(['name' => 'Owner']);
+    $owner->characters()->update(['name' => 'Owner Main']);
+    $match->update(['name' => 'Xq Member']);
+    Character::factory()->create(['name' => 'Xq Outsider']);
+    Character::factory()->unverified()->create(['user_id' => $member->id, 'name' => 'Xq Unverified']);
+    $reserved = Character::factory()->create(['user_id' => $member->id, 'name' => 'Xq Reserved']);
+    $benchSlot->update(['assigned_character_id' => $reserved->id]);
+
+    $url = route('groups.dashboard.activities.slot-manual-assignment-options.show', [$group, $activity, $mainSlot]);
+    $this->actingAs($member)->getJson($url.'?search=xq')->assertForbidden();
+    $this->actingAs($host);
+    $this->getJson($url)->assertOk()->assertJsonCount(1, 'characters')->assertJsonPath('characters.0.id', $own->id);
+    $this->getJson($url.'?search=x%20')->assertOk()->assertJsonCount(1, 'characters')->assertJsonPath('characters.0.id', $own->id);
+    $this->getJson($url.'?search=xq')->assertOk()->assertJsonCount(1, 'characters')->assertJsonPath('characters.0.id', $match->id);
+    $this->getJson($url.'?search=%25%25')->assertOk()->assertJsonCount(0, 'characters');
+});
+
 it('manually assigns a group member character to an empty slot without creating an application link', function () {
     extract(createRosterAssignmentSetup());
     extract(createGroupMemberCharacterForManualAssignment($group));
@@ -2187,6 +2211,7 @@ it('keeps manually assigned bench moves manual even when the character has a wit
         'slot' => $mainSlot->id,
     ], false).'?source_slot_id='.$benchSlot->id)
         ->assertOk()
+        ->assertJsonCount(1, 'characters')
         ->assertJsonFragment([
             'id' => $character->id,
             'name' => $character->name,

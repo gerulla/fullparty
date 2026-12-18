@@ -7,6 +7,7 @@ import RosterSummarySeat from './RosterSummarySeat.vue';
 import { useRosterWallTone } from '@/composables/useRosterWallComposition';
 import { useRosterSquads } from '@/composables/useRosterSquads';
 import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences';
+import { useRunOverviewSlotFields } from '@/composables/useRunOverviewSlotFields';
 import { primaryCompositionHintRole } from '@/utils/activityCompositionHints';
 import type { ContextMenuItem } from "@nuxt/ui";
 import { computed, onBeforeUnmount, ref } from "vue";
@@ -129,14 +130,7 @@ const isCheckedIn = computed(() => (
 const classField = computed(() => props.slot.field_values.find((field) => field.source === 'character_classes') ?? null);
 const phantomField = computed(() => props.slot.field_values.find((field) => field.source === 'phantom_jobs') ?? null);
 const roleField = computed(() => classField.value?.display_meta?.role ?? null);
-const fieldEntries = computed(() => props.slot.field_values.map((field) => ({
-	id: field.id,
-	label: localizedText(field.field_label, field.field_key),
-	value: typeof field.display_value === 'string'
-		? field.display_value
-		: localizedText(field.display_value, ''),
-	source: field.source,
-})));
+const { fields: fieldEntries } = useRunOverviewSlotFields(() => props.slot);
 const visibleFieldEntries = computed(() => (
 	props.slot.assigned_character_id
 		? fieldEntries.value.filter((field) => field.value && field.source !== 'character_classes' && field.source !== 'phantom_jobs')
@@ -241,12 +235,8 @@ const assignedCharacterNameClass = computed(() => {
 });
 const classIconUrl = computed(() => classField.value?.display_meta?.flaticon_url || classField.value?.display_meta?.icon_url || null);
 const phantomIconUrl = computed(() => phantomField.value?.display_meta?.transparent_icon_url || phantomField.value?.display_meta?.icon_url || phantomField.value?.display_meta?.sprite_url || null);
-const classDisplayValue = computed(() => classField.value
-	? (typeof classField.value.display_value === 'string' ? classField.value.display_value : localizedText(classField.value.display_value, ''))
-	: null);
-const phantomDisplayValue = computed(() => phantomField.value
-	? (typeof phantomField.value.display_value === 'string' ? phantomField.value.display_value : localizedText(phantomField.value.display_value, ''))
-	: null);
+const classDisplayValue = computed(() => fieldEntries.value.find(field => field.source === 'character_classes')?.value);
+const phantomDisplayValue = computed(() => fieldEntries.value.find(field => field.source === 'phantom_jobs')?.value);
 const tentativeJobs = computed(() => wallTone && props.slot.assigned_character_id ? phantomField.value?.tentative_phantom_jobs ?? [] : []);
 const jobs = computed(() => [
     { label: classDisplayValue.value, icon: classIconUrl.value, tentative: false },

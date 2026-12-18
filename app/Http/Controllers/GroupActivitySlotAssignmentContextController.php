@@ -7,11 +7,32 @@ use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
 use App\Models\Group;
+use App\Services\Groups\ActivitySlotApplicationMatchService;
 use App\Services\Groups\ActivitySlotStateTokenService;
 use App\Services\Groups\ApplicantQueue\ApplicantQueuePayloadBuilder;
+use Illuminate\Http\JsonResponse;
 
 class GroupActivitySlotAssignmentContextController extends Controller
 {
+    public function classProgress(
+        Group $group,
+        Activity $activity,
+        ActivitySlot $slot,
+        ActivitySlotStateTokenService $slotState,
+        ActivitySlotApplicationMatchService $applicationMatches,
+    ): JsonResponse {
+        $this->authorize('manageDashboard', [$activity, $group]);
+        abort_unless((int) $slot->activity_id === (int) $activity->id && $slot->assigned_character_id, 404);
+
+        $character = $slot->assignedCharacter()->firstOrFail();
+
+        return response()->json([
+            'character_id' => $character->id,
+            'classes' => (object) $character->rosterClassProgress(),
+            'application_choices' => $applicationMatches->reselectionAnswers($slotState->resolveActiveAssignment($slot), $activity->activityTypeVersion),
+        ]);
+    }
+
     public function show(
         Group $group,
         Activity $activity,
@@ -33,7 +54,7 @@ class GroupActivitySlotAssignmentContextController extends Controller
         $applicationQuery = $activity->applications()
             ->with(['answers', 'selectedCharacter.occultProgress', 'selectedCharacter.classes', 'selectedCharacter.phantomJobs', 'user'])
             ->whereIn('status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
                 ActivityApplication::STATUS_PENDING,
             ]);

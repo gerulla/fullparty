@@ -1,7 +1,145 @@
 {
   "title": "Home",
+  "preview": {
+    "onboarding": "Preview onboarding",
+    "onboarding_local": "Changes apply only to this preview.",
+    "title": "Development preview controls",
+    "refresh": "Inertia refresh",
+    "refresh_help": "Reload homepage data and replay skeletons without reloading the browser page.",
+    "empty": "Simulate empty account",
+    "restore": "Restore account data",
+    "empty_help": "Preview an empty account without saving changes. Your login stays unchanged."
+  },
+  "empty_states": {
+    "find_runs": "Find runs",
+    "explore_groups": "Explore groups",
+    "upcoming": {
+      "title": "Looks like you're free",
+      "description": "No runs lined up yet. Find your next adventure."
+    },
+    "history": {
+      "title": "Your adventures start here",
+      "description": "Your past runs will appear here. Find a run to get started."
+    },
+    "groups": {
+      "guest": "Sign in to join a group",
+      "title": "Looking for your people?",
+      "description": "Join a group that plays the content you love."
+    },
+    "group_runs": {
+      "title": "Your groups are quiet for now",
+      "description": "Nothing scheduled in the next 7 days. Explore other runs while you wait."
+    }
+  },
+  "character_selector": {
+    "add_your_character": "Add Your Character",
+    "options": "Character options. Selected: {name}",
+    "primary_character": "Primary character",
+    "loading": "Loading your characters…",
+    "change": "Change character. Selected: {name}",
+    "select": "Select {name}"
+  },
+  "runs_tabs": {
+    "upcoming": "Upcoming",
+    "history": "History"
+  },
+  "find_more_runs": "Find More Runs",
+  "upcoming_runs": {
+    "title": "Your Upcoming Runs",
+    "loading": "Loading your upcoming runs…",
+    "empty": "You have no upcoming runs yet."
+  },
+  "hosted_runs": {
+    "title": "Runs You Host"
+  },
+  "recommended_runs": {
+    "hosted_by": "Hosted by {name}",
+    "applicants": "{count} Applicants | {count} Applicant | {count} Applicants"
+  },
+  "from_your_groups": {
+    "title": "From Your Groups",
+    "period": "Next 7 days",
+    "loading": "Loading your groups' runs…",
+    "empty": "Your groups have no runs scheduled in the next 7 days."
+  },
+  "group_panel": {
+    "view_all": "View All",
+    "loading": "Loading groups…",
+    "activity": "Updated {time}",
+    "no_activity": "No recent activity",
+    "open_homepage": "Open {name} in a new tab",
+    "open_runs": "View {name}'s runs",
+    "open_settings": "Open {name}'s settings"
+  },
+  "character_applications": {
+    "view_all": "View All Applications",
+    "loading": "Loading runs…",
+    "empty_upcoming": "No upcoming runs for this character.",
+    "empty_history": "No past runs for this character.",
+    "host": "Host: {name}",
+    "starts": "Starts {time}",
+    "now": "now",
+    "statuses": {
+      "pending": "In queue",
+      "on_bench": "On bench",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn",
+      "cancelled": "Cancelled",
+      "assigned": "Assigned",
+      "checked_in": "Checked in",
+      "late": "Late",
+      "missing": "Missing",
+      "filled_in": "Filled in"
+    }
+  },
   "welcome": "Welcome back, {name}",
   "welcome_subtitle": "Good to see you again.",
+  "onboarding_v2": {
+    "welcome": {
+      "title": "Welcome to FullParty!",
+      "hint": "Pull up a chair. Find a group for your first trip into large-scale content or a familiar party for your weekly reclear.",
+      "start": "Get started"
+    },
+    "profile": {
+      "title": "Customize your profile",
+      "hint": "Choose your display name, profile picture and banner. You can come back to these later."
+    },
+    "platforms": {
+      "title": "Your platforms",
+      "hint": "Select every platform you play on."
+    },
+    "email": {
+      "title": "Notifications",
+      "hint": "Choose how to get updates about your runs and groups. Push notifications are off by default and follow your on-site notification settings."
+    },
+    "next": {
+      "title": "Next steps",
+      "hint": "Choose where to go next, or complete setup and stay here."
+    },
+    "actions": {
+      "discord": {
+        "label": "Connect Discord App",
+        "hint": "Get a nudge in Discord when it’s time to gear up for a run."
+      },
+      "character": {
+        "label": "Add a Character",
+        "hint": "Sign up with the character your party will meet in-game."
+      },
+      "groups": {
+        "label": "Find Groups",
+        "hint": "Find a crew that runs your favourite fights on the nights you play."
+      }
+    },
+    "receive_email": "Receive email notifications",
+    "email_detail": "You can adjust delivery and topics in Settings.",
+    "change_photo": "Change photo",
+    "change_cover": "Change banner",
+    "skip": "Skip",
+    "complete": "Complete",
+    "name_required": "Enter a display name or skip this step.",
+    "stale": "Your setup has changed. Refresh the page to continue.",
+    "retry": "Couldn’t save this step. Please try again."
+  },
   "onboarding": {
     "title": "Welcome to FullParty",
     "eyebrow": "Get set up",
@@ -197,6 +335,10 @@
         "title": "Connect Discord App",
         "description": "Get reminders and group updates in Discord."
       },
+      "platforms": {
+        "title": "Choose your platforms",
+        "description": "Select the platforms you use to play."
+      },
       "notification_preferences_reviewed": {
         "title": "Review notification preferences",
         "description": "Check how FullParty should notify you about runs, groups, and applications."
@@ -230,9 +372,8 @@
       "run_started": "Run has started",
       "statuses": {
         "assigned": "Assigned",
-        "pending": "Pending",
-        "waitlist": "Waitlist",
-        "accepted": "Accepted",
+        "pending": "In queue",
+        "on_bench": "On Bench",
         "declined": "Declined",
         "cancelled": "Cancelled",
         "withdrawn": "Withdrawn",
@@ -310,7 +451,7 @@
     "active_applications": "Active Applications",
     "active_applications_hint": "{count} still pending review",
     "confirmed_runs": "Confirmed Runs",
-    "confirmed_runs_hint": "Approved or benched runs still ahead",
+    "confirmed_runs_hint": "Upcoming runs where you have a roster or bench slot",
     "groups": "Groups",
     "groups_hint": "{count} owned directly"
   },

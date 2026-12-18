@@ -28,7 +28,7 @@ class GroupActivitySlotCheckInController extends Controller
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
-        if ($activity->isArchived()) {
+        if ($activity->status === Activity::STATUS_CANCELLED) {
             throw ValidationException::withMessages([
                 'activity' => __('errors.archived_activities_cannot_be_updated_for_attendance'),
             ]);
@@ -61,7 +61,7 @@ class GroupActivitySlotCheckInController extends Controller
             ],
         );
 
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
         $activityManagementRealtimeService->broadcastPatch($activity, [
             'updated_slots' => [$serializedSlot],
         ]);
@@ -83,7 +83,7 @@ class GroupActivitySlotCheckInController extends Controller
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
-        if ($activity->isArchived()) {
+        if ($activity->status === Activity::STATUS_CANCELLED) {
             throw ValidationException::withMessages([
                 'activity' => __('errors.archived_activities_cannot_be_updated_for_attendance'),
             ]);
@@ -116,7 +116,7 @@ class GroupActivitySlotCheckInController extends Controller
             ],
         );
 
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
         $activityManagementRealtimeService->broadcastPatch($activity, [
             'updated_slots' => [$serializedSlot],
         ]);
@@ -138,7 +138,7 @@ class GroupActivitySlotCheckInController extends Controller
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
-        if ($activity->isArchived()) {
+        if ($activity->status === Activity::STATUS_CANCELLED) {
             throw ValidationException::withMessages([
                 'activity' => __('errors.archived_activities_cannot_be_updated_for_attendance'),
             ]);
@@ -175,7 +175,7 @@ class GroupActivitySlotCheckInController extends Controller
             auth()->user(),
         );
 
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
         $activityManagementRealtimeService->broadcastPatch($activity, [
             'updated_slots' => [$serializedSlot],
         ]);
@@ -196,7 +196,7 @@ class GroupActivitySlotCheckInController extends Controller
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
-        if ($activity->isArchived()) {
+        if ($activity->status === Activity::STATUS_CANCELLED) {
             throw ValidationException::withMessages([
                 'activity' => __('errors.archived_activities_cannot_be_updated_for_attendance'),
             ]);
@@ -228,7 +228,7 @@ class GroupActivitySlotCheckInController extends Controller
         }
 
         $serializedSlots = $slots
-            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot))
+            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot, forEditor: true))
             ->values()
             ->all();
 

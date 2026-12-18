@@ -17,5 +17,8 @@ return [
     'privacy' => [
         'profile_visibility' => 'Profilsichtbarkeit',
         'show_character_data' => 'Charakterdaten anzeigen',
+        'achievement_showcase' => 'Erfolgsschaukasten',
+        'featured_groups' => 'Ausgewählte Gruppen',
+        'recent_activity' => 'Letzte Aktivitäten',
     ],
 ];

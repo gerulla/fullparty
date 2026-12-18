@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import axios from "axios";
-import type { ActivityDetails, ActivityManagementPatch, ActivityManagementWarning, SlotDesignation } from "@/Types/ActivityManagement";
+import type { ActivityDetails, ActivityManagementPatch, ActivityManagementWarning, DuplicateActivityPayload, SlotDesignation } from "@/Types/ActivityManagement";
 import type { ManualAssignmentCharacter, QueueApplication } from "@/Types/ActivityQueue";
 import type { ActivitySlotFieldSelection } from "@/Types/ActivityHolsters";
 import type { ActivityFillInPartyOption, ActivitySlot } from "@/Types/ActivityRoster";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import type { RunCompletionPayload } from "@/Types/ActivityManagement";
 import { useI18n } from "vue-i18n";
 import { router, useForm, usePage } from "@inertiajs/vue3";
 import { localizedValue } from "@/utils/localizedValue";
@@ -27,11 +28,15 @@ import ApplicantQueueDetailsModal from "@/components/Groups/Activities/Applicant
 import AssignApplicantToSlotModal from "@/components/Groups/Activities/AssignApplicantToSlotModal.vue";
 import ManualAssignCharacterToSlotModal from "@/components/Groups/Activities/ManualAssignCharacterToSlotModal.vue";
 import CompleteActivityModal from "@/components/Groups/Activities/CompleteActivityModal.vue";
+import RunStageConfirmationModal from "@/components/Groups/Activities/RunStageConfirmationModal.vue";
 import PartyFinderInfoModal from "@/components/Groups/Activities/PartyFinderInfoModal.vue";
+import RecurringRunOptionsModal from "@/components/Groups/Activities/RecurringRunOptionsModal.vue";
 import DuplicateActivityModal from "@/components/Groups/Activities/DuplicateActivityModal.vue";
 import ConfirmationModal from "@/components/Shared/Modals/ConfirmationModal.vue";
 import { activityTextLimits } from "@/utils/activityTextLimits";
 import { createDateTimeFormatter } from "@/utils/dateTimeFormat";
+import { useRosterApplicationDetails } from "@/composables/useRosterApplicationDetails";
+import RunRemovalScope from "@/components/Groups/Activities/RunRemovalScope.vue";
 
 const props = defineProps<{
 	group: {
@@ -63,14 +68,15 @@ const isFillInPending = ref(false);
 const cutSlotId = ref<number | null>(null);
 const isCompleteModalOpen = ref(false);
 const isCompletingActivity = ref(false);
-const isScheduleConfirmOpen = ref(false);
+const stageAction = ref<'schedule' | 'publish'>('schedule');
+const isStageConfirmOpen = ref(false);
 const isSchedulingActivity = ref(false);
-const isPublishRosterConfirmOpen = ref(false);
 const isPublishingRoster = ref(false);
 const isDeleteConfirmOpen = ref(false);
 const isDeletingActivity = ref(false);
 const isCancelConfirmOpen = ref(false);
 const isPartyFinderInfoModalOpen = ref(false);
+const seriesOptionsOpen = ref(false);
 const isDuplicateModalOpen = ref(false);
 const isPublishingPartyFinderInfo = ref(false);
 const isMarkingRaidLeaders = ref(false);
@@ -83,8 +89,7 @@ const assignmentModalApplication = ref<QueueApplication | null>(null);
 const assignmentModalSlotId = ref<number | null>(null);
 const assignmentModalSourceSlotId = ref<number | null>(null);
 const assignmentModalMode = ref<'assign' | 'edit'>('assign');
-const applicationDetailsModalOpen = ref(false);
-const applicationDetailsApplication = ref<QueueApplication | null>(null);
+const applicationDetails = useRosterApplicationDetails(() => props.group.slug, () => props.activity.id);
 const manualAssignmentModalOpen = ref(false);
 const manualAssignmentSlotId = ref<number | null>(null);
 const manualAssignmentSourceSlotId = ref<number | null>(null);
@@ -94,11 +99,14 @@ const activityData = ref<ActivityDetails | null>(null);
 const subscribedManagementChannelName = ref<string | null>(null);
 const cancelForm = useForm({
 	reason: '',
+    include_following: false,
 });
-const duplicateForm = useForm({
+const deleteFollowing = ref(false);
+const duplicateForm = useForm<DuplicateActivityPayload>({
 	title: '',
 	starts_at: '',
-	status: 'draft' as 'draft' | 'scheduled',
+	status: 'draft',
+	copy_roster: false,
 	copy_bench: true,
 	copy_fill_ins: false,
 });
@@ -116,6 +124,7 @@ const activityTypeName = computed(() => {
 
 const activityTitle = computed(() => currentActivity.value?.title || activityTypeName.value);
 const isActivityArchived = computed(() => isArchivedActivityStatus(currentActivity.value?.status));
+const canCorrectAttendance = computed(() => Boolean(currentActivity.value) && currentActivity.value?.status !== 'cancelled');
 const canOpenApplicationPage = computed(() => Boolean(
 	currentActivity.value?.needs_application
 	&& !isActivityArchived.value
@@ -199,22 +208,12 @@ const openDuplicateModal = () => {
 	isDuplicateModalOpen.value = true;
 };
 
-const duplicateActivity = (payload: {
-	title: string
-	starts_at: string
-	status: 'draft' | 'scheduled'
-	copy_bench: boolean
-	copy_fill_ins: boolean
-}) => {
+const duplicateActivity = (payload: DuplicateActivityPayload) => {
 	if (!currentActivity.value || duplicateForm.processing) {
 		return;
 	}
 
-	duplicateForm.title = payload.title;
-	duplicateForm.starts_at = payload.starts_at;
-	duplicateForm.status = payload.status;
-	duplicateForm.copy_bench = payload.copy_bench;
-	duplicateForm.copy_fill_ins = payload.copy_fill_ins;
+	Object.assign(duplicateForm, payload);
 
 	duplicateForm.post(route('groups.dashboard.activities.duplicate', {
 		group: props.group.slug,
@@ -247,7 +246,7 @@ const publishPartyFinderInfo = async (payload: { character_name: string, world: 
 			activity: currentActivity.value.id,
 		}), payload);
 
-		currentActivity.value = {
+		activityData.value = {
 			...currentActivity.value,
 			party_finder_info: response.data?.data ?? null,
 		};
@@ -338,6 +337,7 @@ const cancelActivity = () => {
 		return;
 	}
 
+    cancelForm.include_following = false;
 	isCancelConfirmOpen.value = true;
 };
 
@@ -346,6 +346,7 @@ const deleteActivity = () => {
 		return;
 	}
 
+    deleteFollowing.value = false;
 	isDeleteConfirmOpen.value = true;
 };
 
@@ -354,7 +355,8 @@ const scheduleActivity = () => {
 		return;
 	}
 
-	isScheduleConfirmOpen.value = true;
+	stageAction.value = 'schedule';
+	isStageConfirmOpen.value = true;
 };
 
 const confirmScheduleActivity = () => {
@@ -368,7 +370,7 @@ const confirmScheduleActivity = () => {
 		activity: props.activity.id,
 	}), {}, {
 		onSuccess: () => {
-			isScheduleConfirmOpen.value = false;
+			isStageConfirmOpen.value = false;
 			void fetchManagementData();
 		},
 		onFinish: () => {
@@ -411,6 +413,7 @@ const confirmDeleteActivity = () => {
 		group: props.group.slug,
 		activity: props.activity.id,
 	}), {
+        data: { include_following: deleteFollowing.value },
 		onFinish: () => {
 			isDeletingActivity.value = false;
 		},
@@ -426,17 +429,7 @@ const completeActivity = () => {
 	isCompleteModalOpen.value = true;
 };
 
-const confirmCompleteActivity = async (payload: {
-	progress_entry_mode: 'manual' | 'fflogs' | null
-	progress_link_url: string | null
-	progress_notes: string | null
-	furthest_progress_key: string | null
-	milestones: Array<{
-		milestone_key: string
-		kills: number
-		best_progress_percent: number | null
-	}>
-}) => {
+const confirmCompleteActivity = async (payload: RunCompletionPayload) => {
 	if (!currentActivity.value || isCompletingActivity.value) {
 		return;
 	}
@@ -453,9 +446,8 @@ const confirmCompleteActivity = async (payload: {
 		isCompleteModalOpen.value = false;
 		void fetchManagementData();
 	} catch (error: any) {
-		console.error(error);
-
 		completionErrors.value = error?.response?.data?.errors ?? {};
+		if (completionErrors.value.attendance?.length) await fetchManagementData();
 
 		toast.add({
 			title: t('general.error'),
@@ -473,7 +465,8 @@ const publishRoster = () => {
 		return;
 	}
 
-	isPublishRosterConfirmOpen.value = true;
+	stageAction.value = 'publish';
+	isStageConfirmOpen.value = true;
 };
 
 const confirmPublishRoster = () => {
@@ -487,7 +480,7 @@ const confirmPublishRoster = () => {
 		activity: props.activity.id,
 	}), {}, {
 		onSuccess: () => {
-			isPublishRosterConfirmOpen.value = false;
+			isStageConfirmOpen.value = false;
 			void fetchManagementData();
 		},
 		onFinish: () => {
@@ -1016,8 +1009,7 @@ const openSlotApplicationDetails = async (slotId: number) => {
 			await clearApplicationWarning(slotId);
 		}
 
-		applicationDetailsApplication.value = await fetchSlotAssignmentContext(slotId);
-		applicationDetailsModalOpen.value = applicationDetailsApplication.value !== null;
+		applicationDetails.show(await fetchSlotAssignmentContext(slotId));
 	} catch (error) {
 		console.error(error);
 		toast.add({
@@ -1027,10 +1019,6 @@ const openSlotApplicationDetails = async (slotId: number) => {
 			icon: 'i-lucide-octagon-alert',
 		});
 	}
-};
-
-const handleApplicationDetailsRefreshed = (application: QueueApplication) => {
-	applicationDetailsApplication.value = application;
 };
 
 const fetchManualAssignmentOptions = async (slotId: number, sourceSlotId?: number | null) => {
@@ -1439,7 +1427,7 @@ const markGroupStaffRaidLeaders = async () => {
 };
 
 const updateSlotAttendance = async (slotId: number, mode: 'check_in' | 'late') => {
-	if (!currentActivity.value || isActivityArchived.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
+	if (!currentActivity.value || !canCorrectAttendance.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
 		return;
 	}
 
@@ -1506,7 +1494,7 @@ const updateSlotDesignation = async (slotId: number, designation: SlotDesignatio
 
 	const slot = currentActivity.value.slots.find((entry) => entry.id === slotId);
 
-	if (!slot || !slot.assigned_character_id || slot.is_bench || slot.is_fill_in) {
+	if (!slot || !slot.assigned_character_id || slot.is_bench || (slot.is_fill_in && designation !== 'raid_leader')) {
 		return;
 	}
 
@@ -1553,7 +1541,7 @@ const updateSlotDesignation = async (slotId: number, designation: SlotDesignatio
 };
 
 const checkInGroup = async (groupKey: string) => {
-	if (!currentActivity.value || isActivityArchived.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
+	if (!currentActivity.value || !canCorrectAttendance.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
 		return;
 	}
 
@@ -1613,7 +1601,7 @@ const checkInGroup = async (groupKey: string) => {
 };
 
 const markSlotMissing = async (slotId: number) => {
-	if (!currentActivity.value || isActivityArchived.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
+	if (!currentActivity.value || !canCorrectAttendance.value || isSlotAssignmentPending.value || isSlotSwapPending.value) {
 		return;
 	}
 
@@ -1667,7 +1655,7 @@ const markSlotMissing = async (slotId: number) => {
 };
 
 const undoMissingAssignment = async (assignmentId: number) => {
-	if (!currentActivity.value || isActivityArchived.value || pendingMissingUndoIds.value.includes(assignmentId)) {
+	if (!currentActivity.value || !canCorrectAttendance.value || pendingMissingUndoIds.value.includes(assignmentId)) {
 		return;
 	}
 
@@ -1970,7 +1958,7 @@ onBeforeUnmount(() => {
 				v-if="currentActivity"
 				:title="activityTitle"
 				:status="currentActivity.status"
-				:can-edit="canEditActivity"
+				:can-edit="canEditActivity" :can-manage-series="currentActivity.can_manage_series" @recurring="seriesOptionsOpen = true"
 				:can-schedule="canScheduleActivityAction"
 				:can-complete="canCompleteActivityAction"
 				:can-publish-roster="canPublishRoster"
@@ -2103,8 +2091,8 @@ onBeforeUnmount(() => {
 					:pending-swap-slot-ids="pendingSwapSlotIds"
 					:cut-slot-id="cutSlotId"
 					:can-return-to-queue="!isActivityArchived"
-					:can-mark-missing="!isActivityArchived"
-					:can-check-in="!isActivityArchived"
+					:can-mark-missing="canCorrectAttendance"
+					:can-check-in="canCorrectAttendance"
 					@swap-slots="handleSlotSwap"
 					@cut-slot="cutSlot"
 					@paste-cut-slot="pasteCutSlotToSlot"
@@ -2191,7 +2179,7 @@ onBeforeUnmount(() => {
 									color="neutral"
 									size="sm"
 									:loading="pendingMissingUndoIds.includes(entry.id)"
-									:disabled="isActivityArchived"
+									:disabled="!canCorrectAttendance"
 									@click="undoMissingAssignment(entry.id)"
 								/>
 							</div>
@@ -2246,12 +2234,14 @@ onBeforeUnmount(() => {
 		/>
 
 		<ApplicantQueueDetailsModal
-			v-model:open="applicationDetailsModalOpen"
+			:open="applicationDetails.open.value"
 			:group-slug="group.slug"
 			:activity-id="activity.id"
 			:fflogs-zone-id="currentActivity?.fflogs_zone_id ?? null"
-			:application="applicationDetailsApplication"
-			@refreshed="handleApplicationDetailsRefreshed"
+			:application="applicationDetails.application.value"
+			@update:open="value => { if (!value) applicationDetails.close() }"
+			@refreshed="applicationDetails.show"
+			@declined="id => dispatchQueueSyncEvent([], [id])"
 		/>
 
 		<ManualAssignCharacterToSlotModal
@@ -2268,9 +2258,12 @@ onBeforeUnmount(() => {
 		/>
 
 		<CompleteActivityModal
+			:activity-name="activityTypeName"
+			v-if="currentActivity"
 			v-model:open="isCompleteModalOpen"
-			:group-slug="group.slug"
-			:activity-id="activity.id"
+			:slots="currentActivity.slots"
+			:reload-roster="fetchManagementData"
+			:report-source="{ group: group.slug, activity: activity.id }"
 			:is-submitting="isCompletingActivity"
 			:can-use-fflogs-completion="currentActivity?.can_use_fflogs_completion ?? false"
 			:prog-points="currentActivity?.prog_points ?? []"
@@ -2279,79 +2272,29 @@ onBeforeUnmount(() => {
 			@confirm="confirmCompleteActivity"
 		/>
 
-		<UModal
-			v-model:open="isScheduleConfirmOpen"
-			:title="t('groups.activities.management.schedule_activity_modal.title')"
-			:description="t('groups.activities.management.schedule_activity_confirm')"
-		>
-			<template #body>
-				<p class="text-sm text-muted">
-					{{ t('groups.activities.management.schedule_activity_modal.body') }}
-				</p>
-			</template>
-
-			<template #footer>
-				<div class="flex w-full items-center justify-end gap-3">
-					<UButton
-						color="neutral"
-						variant="ghost"
-						:label="t('general.cancel')"
-						@click="isScheduleConfirmOpen = false"
-					/>
-					<UButton
-						color="primary"
-						icon="i-lucide-calendar-check-2"
-						:label="t('groups.activities.management.schedule_activity_modal.confirm')"
-						:loading="isSchedulingActivity"
-						@click="confirmScheduleActivity"
-					/>
-				</div>
-			</template>
-		</UModal>
-
-		<UModal
-			v-model:open="isPublishRosterConfirmOpen"
-			:title="t('groups.activities.management.publish_roster_modal.title')"
-			:description="t('groups.activities.management.publish_roster_confirm')"
-		>
-			<template #body>
-				<UAlert
-					color="warning"
-					variant="subtle"
-					icon="i-lucide-triangle-alert"
-					:title="t('groups.activities.management.publish_roster_modal.warning_title')"
-					:description="t('groups.activities.management.publish_roster_modal.body')"
-				/>
-			</template>
-
-			<template #footer>
-				<div class="flex w-full items-center justify-end gap-3">
-					<UButton
-						color="neutral"
-						variant="ghost"
-						:label="t('general.cancel')"
-						@click="isPublishRosterConfirmOpen = false"
-					/>
-					<UButton
-						color="primary"
-						icon="i-lucide-send"
-						:label="t('groups.activities.management.publish_roster_modal.confirm')"
-						:loading="isPublishingRoster"
-						@click="confirmPublishRoster"
-					/>
-				</div>
-			</template>
-		</UModal>
+		<RunStageConfirmationModal
+			v-if="currentActivity"
+			v-model:open="isStageConfirmOpen"
+			:action="stageAction"
+			:run="currentActivity"
+			:pending="isSchedulingActivity || isPublishingRoster"
+			@confirm="stageAction === 'schedule' ? confirmScheduleActivity() : confirmPublishRoster()"
+		/>
 
 		<PartyFinderInfoModal
+			v-if="currentActivity"
 			v-model:open="isPartyFinderInfoModalOpen"
+			:group-slug="group.slug"
+			:activity-id="currentActivity.id"
 			:info="currentActivity?.party_finder_info ?? null"
 			:pending="isPublishingPartyFinderInfo"
 			:errors="partyFinderInfoErrors"
 			@submit="publishPartyFinderInfo"
 		/>
 
-		<DuplicateActivityModal
+        <RecurringRunOptionsModal v-if="seriesOptionsOpen && currentActivity" v-model:open="seriesOptionsOpen"
+            :group-slug="group.slug" :activity-id="currentActivity.id" @saved="fetchManagementData()" />
+        <DuplicateActivityModal
 			v-if="currentActivity"
 			v-model:open="isDuplicateModalOpen"
 			:source-title="activityTitle"
@@ -2376,7 +2319,11 @@ onBeforeUnmount(() => {
 			:on-confirm="() => {
 				confirmDeleteActivity();
 			}"
-		/>
+        >
+            <template v-if="currentActivity?.can_stop_series" #options>
+                <RunRemovalScope v-model="deleteFollowing" deleting />
+            </template>
+        </ConfirmationModal>
 
 		<ConfirmationModal
 			v-model:open="isCancelConfirmOpen"
@@ -2406,6 +2353,10 @@ onBeforeUnmount(() => {
 					cancelForm.clearErrors();
 				}
 			}"
-		/>
+        >
+            <template v-if="currentActivity?.can_stop_series" #options>
+                <RunRemovalScope v-model="cancelForm.include_following" />
+            </template>
+        </ConfirmationModal>
 	</div>
 </template>

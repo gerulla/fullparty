@@ -1,6 +1,13 @@
 {
     "title": "グループメンバー",
     "subtitle": "グループのメンバー一覧、連携済みキャラクター、メンバー操作をまとめて確認できます。",
+    "past_participants": {
+      "subtitle": "このグループの完了済みの活動に参加した、現在メンバーではないプレイヤーです。",
+      "count": "参加者 {count} 人",
+      "search_placeholder": "過去の参加者を検索",
+      "last_attended": "最終参加：{date}",
+      "empty": "過去の参加者はまだいません。"
+    },
     "roster": {
         "title": "メンバー一覧",
         "subtitle": "グループ内のメンバー、連携済みキャラクター、利用可能な操作を確認できます。",
@@ -86,6 +93,16 @@
         "unknown_group": "不明なグループ",
         "shared_badge": "共有",
         "shared_from": "{author} が {date} に共有",
+        "deletion": {
+            "note": {
+                "title": "このメモを削除しますか？",
+                "warning": "このメモとすべてのコメントが完全に削除されます。"
+            },
+            "comment": {
+                "title": "このコメントを削除しますか？",
+                "warning": "このコメントは完全に削除されます。"
+            }
+        },
         "actions": {
             "add_context": "補足を追加",
             "save_context": "補足を保存"

@@ -6,8 +6,8 @@ import { useI18n } from "vue-i18n";
 import { localizedValue } from "@/utils/localizedValue";
 import { formatRelativeTime } from "@/utils/formatRelativeTime";
 import { getActivityStatusMeta } from "@/utils/activityStatusMeta";
-import { createDateTimeFormatter } from "@/utils/dateTimeFormat";
-import { useTimeDisplayMode } from "@/composables/useTimeDisplayMode";
+import { useDateTimeFormat } from "@/composables/useDateTimeFormat";
+import RunTitleIndicators from "@/components/Runs/RunTitleIndicators.vue";
 
 const props = defineProps<{
 	activity: GroupDashboardActivity
@@ -16,7 +16,7 @@ const props = defineProps<{
 const page = usePage();
 const { t, locale } = useI18n();
 const fallbackLocale = computed(() => String(page.props.locale?.fallback ?? "en"));
-const { withDisplayTimeZone } = useTimeDisplayMode();
+const { formatDateTime } = useDateTimeFormat();
 
 const activityTypeName = computed(() => localizedValue(
 	props.activity.activity_type?.draft_name,
@@ -40,13 +40,13 @@ const startsAtLabel = computed(() => {
 		return t("groups.activities.cards.no_time");
 	}
 
-	return createDateTimeFormatter(locale.value, withDisplayTimeZone({
+	return formatDateTime(startsAtDate.value, {
 		weekday: "short",
 		day: "numeric",
 		month: "short",
 		hour: "2-digit",
 		minute: "2-digit",
-	})).format(startsAtDate.value);
+	});
 });
 
 const relativeStartsAtLabel = computed(() => formatRelativeTime(
@@ -121,8 +121,9 @@ const goToApply = () => {
 				<p class="text-[11px] uppercase tracking-[0.18em] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.42)]">
 					{{ t("groups.dashboard.upcoming_runs.starts", { time: startsAtLabel }) }}
 				</p>
-				<h3 class="truncate text-xl font-semibold leading-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.42)] break-words [overflow-wrap:anywhere]">
-					{{ activityTitle }}
+				<h3 class="flex items-center text-xl font-semibold leading-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.42)]">
+					<span class="truncate">{{ activityTitle }}</span>
+					<RunTitleIndicators :beginner-friendly="activity.beginner_friendly" :recurring="activity.is_recurring" />
 				</h3>
 				<p
 					v-if="activitySubtitle"
@@ -141,6 +142,7 @@ const goToApply = () => {
 				</div>
 
 				<div class="flex flex-wrap gap-2">
+					<UBadge v-if="activity.is_external" :label="t('external_runs.badge')" icon="i-lucide-external-link" color="info" variant="soft" />
 					<UBadge
 						v-if="activity.can_apply"
 						:label="t('groups.dashboard.upcoming_runs.accepting_applications')"

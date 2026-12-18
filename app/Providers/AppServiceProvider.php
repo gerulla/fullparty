@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\Group;
 use App\Models\IntegrationClient;
 use App\Models\User;
+use App\Models\WebPushSubscription;
 use App\Policies\GroupActivityPolicy;
 use App\Services\Groups\Resources\ResourceHolsterContent;
 use App\Services\Moderation\GuestReportIdentity;
@@ -14,14 +15,19 @@ use App\Support\Localization\JsonGroupTranslationLoader;
 use App\Support\Passport\XivPluginAuthorizationServerFactory;
 use App\Support\SeedData\ActivityLocalizationCatalog;
 use DateInterval;
+use GuzzleHttp\Client;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -30,9 +36,11 @@ use Laravel\Passport\Contracts\DeniedDeviceAuthorizationResponse as DeniedDevice
 use Laravel\Passport\Http\Responses\ApprovedDeviceAuthorizationResponse;
 use Laravel\Passport\Http\Responses\DeniedDeviceAuthorizationResponse;
 use Laravel\Passport\Passport;
+use Minishlink\WebPush\WebPush;
 use League\OAuth2\Server\AuthorizationServer;
 use SocialiteProviders\Discord\Provider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
+use Symfony\Component\HttpFoundation\Response;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -45,6 +53,13 @@ class AppServiceProvider extends ServiceProvider
             $loader, $app['files'], $app->langPath(),
         ));
         $this->app->scoped(ResourceHolsterContent::class);
+        $this->app->bind(WebPush::class, fn () => new WebPush([
+            'VAPID' => [
+                'subject' => config('services.web_push.subject'),
+                'publicKey' => config('services.web_push.public_key'),
+                'privateKey' => config('services.web_push.private_key'),
+            ],
+        ], ['TTL' => 3600, 'urgency' => 'normal'], new Client(['timeout' => 10, 'allow_redirects' => false])));
         $this->app->scoped(ActivityLocalizationCatalog::class);
         $this->app->when(XivPluginDeviceAuthorizationController::class)
             ->needs(StatefulGuard::class)
@@ -59,7 +74,7 @@ class AppServiceProvider extends ServiceProvider
             {
                 public function toResponse($request)
                 {
-                    return redirect()->route('dashboard')
+                    return redirect()->route('xivplugin.device')
                         ->with('status', 'authorization-approved');
                 }
             }
@@ -83,6 +98,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->environment('local') && config('app.lan_preview')) {
+            $secure = str_starts_with(config('app.url'), 'https://');
+            Vite::useHotFile(storage_path($secure ? 'framework/vite-lan-secure.hot' : 'framework/vite-lan.hot'));
+            if ($secure) {
+                TrustProxies::at(['127.0.0.1']);
+                TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_PROTO);
+            }
+        }
+
         Auth::viaRequest('integration-member', fn (Request $request) => $request->attributes->get('integration_member'));
         URL::defaults(['locale' => app()->getLocale()]);
 
@@ -162,10 +186,18 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by($actor);
         });
 
-        RateLimiter::for('group.create', fn (Request $request) => [
-            Limit::perHour(2)->by('hour:user:'.$request->user()->id),
-            Limit::perDay(5)->by('day:user:'.$request->user()->id),
-        ]);
+        RateLimiter::for('group.create', function (Request $request) {
+            $actor = 'user:'.$request->user()->id;
+            // Validation redirects carry their exception; only completed creations use the longer limits.
+            $created = static fn (Response $response): bool => $response->isRedirect()
+                && ($response->exception ?? null) === null;
+
+            return [
+                Limit::perMinute(20)->by('attempts:'.$actor),
+                Limit::perHour(2)->by('created:hour:'.$actor)->after($created),
+                Limit::perDay(5)->by('created:day:'.$actor)->after($created),
+            ];
+        });
 
         RateLimiter::for('run.create', function (Request $request) {
             $group = $request->route('group');
@@ -246,6 +278,16 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('admin.write', fn (Request $request) => Limit::perMinute(30)
             ->by('user:'.$request->user()->id));
+
+        Event::listen([Login::class, Logout::class], function (Login|Logout $event) {
+            if ($event->guard === 'web' && $id = request()->cookie(WebPushSubscription::COOKIE)) {
+                $device = WebPushSubscription::whereKey($id);
+                if ($event instanceof Login) {
+                    $device->where('user_id', '!=', $event->user->getAuthIdentifier());
+                }
+                $device->delete();
+            }
+        });
 
         Event::listen(function (SocialiteWasCalled $event) {
             $event->extendSocialite('discord', Provider::class);

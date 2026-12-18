@@ -4,6 +4,8 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import ActivityFillInSlotsSection from "@/components/Groups/Activities/ActivityFillInSlotsSection.vue";
 import ActivityRosterSlotCard from "@/components/Groups/Activities/ActivityRosterSlotCard.vue";
+import RosterSectionCard from "./RosterSectionCard.vue";
+import { useRosterWallTone } from "@/composables/useRosterWallComposition";
 import type { QueueApplication } from "@/Types/ActivityQueue";
 import type { ActivitySlot, ActivitySlotCompositionHintInput } from "@/Types/ActivityRoster";
 import { primaryCompositionHintRole } from "@/utils/activityCompositionHints";
@@ -31,7 +33,7 @@ const emit = defineEmits<{
 	dragEnd: []
 	dragEnter: [slotId: number]
 	dragLeave: [slotId: number]
-	dropSlot: [slotId: number]
+	dropSlot: [slotId: number, event: DragEvent]
 	dropApplication: [payload: { slotId: number, application: QueueApplication }]
 	clickSlot: [slotId: number]
 	viewApplication: [slotId: number]
@@ -132,6 +134,7 @@ const roleGroups = computed(() => {
 
 	return rosterGroups;
 });
+const wall = useRosterWallTone();
 const benchGroup = computed(() => {
 	const benchSlots = [...props.slots]
 		.filter((slot) => slot.is_bench)
@@ -199,7 +202,7 @@ const canShowFillIns = computed(() => (props.fillInSlots?.length ?? 0) > 0 || Bo
 					@drag-end="emit('dragEnd')"
 					@drag-enter="emit('dragEnter', $event)"
 					@drag-leave="emit('dragLeave', $event)"
-					@drop-slot="emit('dropSlot', $event)"
+					@drop-slot="(slotId, event) => emit('dropSlot', slotId, event)"
 					@drop-application="emit('dropApplication', $event)"
 					@cut-slot="emit('cutSlot', $event)"
 					@paste-cut-slot="emit('pasteCutSlot', $event)"
@@ -243,7 +246,7 @@ const canShowFillIns = computed(() => (props.fillInSlots?.length ?? 0) > 0 || Bo
 			@drag-end="emit('dragEnd')"
 			@drag-enter="emit('dragEnter', $event)"
 			@drag-leave="emit('dragLeave', $event)"
-			@drop-slot="emit('dropSlot', $event)"
+			@drop-slot="(slotId, event) => emit('dropSlot', slotId, event)"
 			@drop-application="emit('dropApplication', $event)"
 			@cut-slot="emit('cutSlot', $event)"
 			@paste-cut-slot="emit('pasteCutSlot', $event)"
@@ -264,34 +267,9 @@ const canShowFillIns = computed(() => (props.fillInSlots?.length ?? 0) > 0 || Bo
 			@customize-composition-hints="emit('customizeCompositionHints', $event)"
 		/>
 
-		<section
-			v-if="benchGroup"
-			:key="benchGroup.key"
-			class="border border-default bg-muted shadow-sm transition-all duration-300 ease-in-out dark:bg-elevated/50"
-		>
-			<header class="border-b border-default px-5 py-4">
-				<div class="flex items-center justify-between gap-3">
-					<div class="flex items-center gap-3">
-						<div class="flex h-9 w-9 items-center justify-center rounded-sm bg-primary text-inverted">
-							<UIcon :name="benchGroup.icon" class="size-4" />
-						</div>
-
-						<div class="flex items-center gap-3">
-							<h3 class="font-semibold text-lg text-toned">
-								{{ benchGroup.label }}
-							</h3>
-
-							<UBadge
-								color="neutral"
-								variant="outline"
-								:label="`${benchGroup.slots.filter((slot) => slot.assigned_character_id !== null).length}/${benchGroup.slots.length}`"
-							/>
-						</div>
-					</div>
-				</div>
-			</header>
-
-			<div class="grid grid-cols-1 gap-3 px-5 py-5 transition-all duration-300 ease-in-out md:grid-cols-2 xl:grid-cols-4">
+		<RosterSectionCard v-if="benchGroup" kind="bench" :legacy="!wall"
+			:count="benchGroup.slots.filter(slot => slot.assigned_character_id !== null).length" :total="benchGroup.slots.length">
+			<div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
 				<ActivityRosterSlotCard
 					v-for="slot in benchGroup.slots"
 					:key="slot.id"
@@ -312,7 +290,7 @@ const canShowFillIns = computed(() => (props.fillInSlots?.length ?? 0) > 0 || Bo
 					@drag-end="emit('dragEnd')"
 					@drag-enter="emit('dragEnter', $event)"
 					@drag-leave="emit('dragLeave', $event)"
-					@drop-slot="emit('dropSlot', $event)"
+					@drop-slot="(slotId, event) => emit('dropSlot', slotId, event)"
 					@drop-application="emit('dropApplication', $event)"
 					@cut-slot="emit('cutSlot', $event)"
 					@paste-cut-slot="emit('pasteCutSlot', $event)"
@@ -333,6 +311,6 @@ const canShowFillIns = computed(() => (props.fillInSlots?.length ?? 0) > 0 || Bo
 					@customize-composition-hints="emit('customizeCompositionHints', $event)"
 				/>
 			</div>
-		</section>
+		</RosterSectionCard>
 	</div>
 </template>

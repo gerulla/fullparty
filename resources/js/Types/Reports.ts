@@ -1,9 +1,21 @@
+import type { ProfileVisibility } from './Settings'
+
 export type ReportTargetType = 'resource' | 'upload' | 'holster' | 'group' | 'run' | 'profile' | 'application' | 'membership_application' | 'member_note'
 export type ReportTarget = { type: ReportTargetType; id: number; label?: string }
 export type ReportModalOptions = { guestSubmitUrl?: string }
 export type ReportNoticeAudience = 'reporter' | 'owner'
 export type ReportFeedback = { id: number; audience: ReportNoticeAudience; template: string; message: string | null; item_title: string; created_at: string }
 export type ReportStatus = 'new' | 'in_review' | 'awaiting_feedback' | 'resolved'
+export type PersonalReport = {
+    id: number
+    title: string
+    type: ReportTargetType
+    reason: string
+    details: string | null
+    status: ReportStatus
+    submitted_at: string
+    decision: (Pick<ReportFeedback, 'template' | 'message' | 'item_title'> & { sent_at: string }) | null
+}
 export type ModerationAction = 'claim' | 'hide' | 'restore' | 'ban' | 'unban' | 'dismiss' | 'reopen'
 export type CaseSummary = {
     id: number; title: string; target_type: ReportTargetType; target_id: number; status: ReportStatus;
@@ -25,7 +37,7 @@ export type ReportCasePage = { data: CaseSummary[]; meta: { current_page: number
 
 export type ReportProfile = {
     id: number; name: string; avatar_url: string | null; is_admin: boolean; banned_at: string | null;
-    public_profile: boolean; created_at: string | null; description: string | null;
+    profile_visibility: ProfileVisibility; created_at: string | null; description: string | null;
     characters: { id: number; name: string; world: string; datacenter: string; avatar_url: string | null; is_primary: boolean }[];
 }
 export type ReportContentPreview = {

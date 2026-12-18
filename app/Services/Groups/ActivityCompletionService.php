@@ -5,7 +5,10 @@ namespace App\Services\Groups;
 use App\Models\Activity;
 use App\Models\ActivityProgressMilestone;
 use App\Models\ActivityTypeVersion;
+use App\Models\User;
+use App\Services\Characters\ParticipationVerification;
 use App\Services\Integrations\DiscordGuildRunsChangedService;
+use App\Services\Notifications\RunNotificationService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +21,11 @@ class ActivityCompletionService
 
     public function __construct(
         private readonly DiscordGuildRunsChangedService $discordRunsChanged,
+        private readonly ActivityGroupFollowUpService $groupFollowUps,
+        private readonly ParticipationVerification $verification,
+        private readonly GroupActivityAuditService $activityAuditService,
+        private readonly RunNotificationService $runNotificationService,
+        private readonly ActivitySlotAttendanceService $attendance,
     ) {}
 
     /**
@@ -26,12 +34,51 @@ class ActivityCompletionService
      */
     public function complete(Activity $activity, array $payload, int $recordedByUserId): array
     {
+        return DB::transaction(function () use ($activity, $payload, $recordedByUserId): array {
+            // Share the roster lock so attendance cannot change halfway through completion.
+            $current = Activity::query()->lockForUpdate()->findOrFail($activity->id);
+            if ($current->status === Activity::STATUS_COMPLETE) {
+                return [];
+            }
+
+            return $this->recordCompletion($current, $payload, $recordedByUserId);
+        });
+    }
+
+    /** @param array<string, mixed> $payload */
+    public function completeAndNotify(Activity $activity, array $payload, User $actor): void
+    {
+        DB::transaction(function () use ($activity, $payload, $actor): void {
+            $current = Activity::query()->lockForUpdate()->findOrFail($activity->id);
+            if ($current->status === Activity::STATUS_COMPLETE) {
+                return;
+            }
+            abort_unless($current->canBeCompleted(), 403);
+            if (! $current->isExternal() && ($payload['attendance_reviewed'] ?? false) && $this->attendance->unconfirmedRoster($current)->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'attendance' => __('groups.activities.management.complete_activity_modal.attendance.changed'),
+                ]);
+            }
+
+            $changes = $this->recordCompletion($current, $payload, $actor->id);
+            $completed = $current->fresh(['group', 'applications.user', 'applications.selectedCharacter']);
+            $this->activityAuditService->logActivityUpdated($completed, $actor, $changes);
+            $this->runNotificationService->notifyCompleted($completed, $actor);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function recordCompletion(Activity $activity, array $payload, int $recordedByUserId): array
+    {
         $activity->loadMissing(['activityTypeVersion', 'progressMilestones']);
 
-        $hasMilestones = $activity->progressMilestones->isNotEmpty();
+        $milestones = $this->completionMilestones($activity);
         $supportsFflogs = $this->supportsFflogsCompletion($activity->activityTypeVersion);
 
-        if (! $hasMilestones) {
+        if ($milestones->isEmpty()) {
             return DB::transaction(function () use ($activity, $payload, $recordedByUserId) {
                 $previousStatus = $activity->status;
                 $previousProgressNotes = $activity->progress_notes;
@@ -49,6 +96,7 @@ class ActivityCompletionService
                     'progress_recorded_at' => now(),
                 ]);
 
+                $this->finalizeParticipation($activity, $recordedByUserId);
                 $this->discordRunsChanged->notifyChanged($activity);
 
                 return [
@@ -86,7 +134,7 @@ class ActivityCompletionService
 
         $normalizedMilestones = $this->normalizeMilestonePayload(
             $payload['milestones'] ?? [],
-            $activity->progressMilestones
+            $milestones
         );
 
         $furthestProgressKey = $this->normalizeFurthestProgressKey(
@@ -99,6 +147,7 @@ class ActivityCompletionService
             $entryMode,
             $payload,
             $normalizedMilestones,
+            $milestones,
             $furthestProgressKey,
             $recordedByUserId,
         ) {
@@ -108,18 +157,19 @@ class ActivityCompletionService
             $previousProgressNotes = $activity->progress_notes;
             $previousFurthestProgressKey = $activity->furthest_progress_key;
 
-            foreach ($activity->progressMilestones as $milestone) {
+            foreach ($milestones as $index => $milestone) {
                 $values = $normalizedMilestones->get($milestone->milestone_key, [
                     'kills' => 0,
-                    'best_progress_percent' => null,
+                    'best_progress_percent' => 0,
                 ]);
 
-                $milestone->update([
+                $milestone->fill([
+                    'sort_order' => $index + 1,
                     'kills' => $values['kills'],
                     'best_progress_percent' => $values['best_progress_percent'],
                     'source' => $entryMode,
                     'notes' => null,
-                ]);
+                ])->save();
             }
 
             $activity->update([
@@ -128,13 +178,14 @@ class ActivityCompletionService
                 'progress_link_url' => blank($payload['progress_link_url'] ?? null) ? null : $payload['progress_link_url'],
                 'progress_notes' => blank($payload['progress_notes'] ?? null) ? null : $payload['progress_notes'],
                 'furthest_progress_key' => $furthestProgressKey,
-                'furthest_progress_percent' => $this->resolveFurthestProgressPercent($activity->progressMilestones, $furthestProgressKey),
+                'furthest_progress_percent' => $this->resolveFurthestProgressPercent($milestones, $furthestProgressKey),
                 'is_completed' => true,
                 'completed_at' => now(),
                 'progress_recorded_by_user_id' => $recordedByUserId,
                 'progress_recorded_at' => now(),
             ]);
 
+            $this->finalizeParticipation($activity, $recordedByUserId);
             $this->discordRunsChanged->notifyChanged($activity);
 
             return [
@@ -163,6 +214,36 @@ class ActivityCompletionService
         });
     }
 
+    private function finalizeParticipation(Activity $activity, int $actorId): void
+    {
+        if (! $activity->isExternal()) {
+            $this->verification->complete($activity);
+            $this->groupFollowUps->prepare($activity, $actorId);
+        }
+    }
+
+    /** @return Collection<int, ActivityProgressMilestone> */
+    private function completionMilestones(Activity $activity): Collection
+    {
+        $existing = $activity->progressMilestones->keyBy('milestone_key');
+        $ordered = collect();
+
+        foreach ($activity->activityTypeVersion?->prog_points ?? [] as $point) {
+            $key = (string) ($point['key'] ?? '');
+            if ($key === '' || $ordered->has($key)) {
+                continue;
+            }
+
+            // Some points, such as Bridges, have no encounter milestone when the run is created.
+            $ordered->put($key, $existing->pull($key) ?? $activity->progressMilestones()->make([
+                'milestone_key' => $key,
+                'milestone_label' => is_array($point['label'] ?? null) ? $point['label'] : ['en' => $key],
+            ]));
+        }
+
+        return $ordered->union($existing)->values();
+    }
+
     public function supportsFflogsCompletion(?ActivityTypeVersion $activityTypeVersion): bool
     {
         if ((int) ($activityTypeVersion?->fflogs_zone_id ?? 0) <= 0) {
@@ -175,7 +256,7 @@ class ActivityCompletionService
 
     /**
      * @param  Collection<int, ActivityProgressMilestone>  $activityMilestones
-     * @return Collection<string, array{milestone_key: string, kills: int, best_progress_percent: float|null}>
+     * @return Collection<string, array{milestone_key: string, kills: int, best_progress_percent: float}>
      */
     private function normalizeMilestonePayload(mixed $milestones, Collection $activityMilestones): Collection
     {
@@ -209,9 +290,7 @@ class ActivityCompletionService
                 }
 
                 $kills = max(0, (int) ($entry['kills'] ?? 0));
-                $bestProgressPercent = blank($entry['best_progress_percent'] ?? null)
-                    ? null
-                    : round(min(100, max(0, (float) $entry['best_progress_percent'])), 2);
+                $bestProgressPercent = round(min(100, max(0, (float) ($entry['best_progress_percent'] ?? 0))), 2);
 
                 return [
                     $milestoneKey => [

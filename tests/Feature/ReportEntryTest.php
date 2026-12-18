@@ -43,6 +43,8 @@ it('allows reporting shared notes only from an existing authorized review contex
     $url = route('reports.create', ['type' => 'member_note', 'id' => $note->id]);
     $this->actingAs($viewer)->get($url)->assertNotFound();
     $reviewGroup->memberships()->create(['user_id' => $subject->id, 'role' => 'member', 'joined_at' => now()]);
+    $this->get($url)->assertNotFound();
+    config(['group_notes.sharing_enabled' => true]);
     $this->get($url)->assertOk();
     $note->update(['is_shared_with_groups' => false]);
     $this->get($url)->assertNotFound();
@@ -52,6 +54,7 @@ it('allows reporting shared notes only from an existing authorized review contex
 });
 
 it('allows shared note reports while reviewing an applicant who is not a group member', function () {
+    config(['group_notes.sharing_enabled' => true]);
     $subject = User::factory()->create();
     $viewer = User::factory()->create();
     $source = Group::factory()->create();

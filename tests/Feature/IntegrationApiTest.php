@@ -12,7 +12,6 @@ use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\IntegrationClient;
 use App\Models\User;
-use App\Models\UserOnboardingState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 
@@ -237,7 +236,7 @@ it('returns only ongoing applications for a linked discord user', function () {
         'status' => ActivityApplication::STATUS_PENDING,
         'submitted_at' => now()->subMinutes(3),
     ]);
-    ActivityApplication::factory()->approved()->create([
+    ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activities[1]->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
@@ -376,7 +375,7 @@ it('returns discoverable upcoming runs for a linked discord guild', function () 
         'activity_id' => $first->id,
         'status' => ActivityApplication::STATUS_PENDING,
     ]);
-    ActivityApplication::factory()->approved()->create([
+    ActivityApplication::factory()->assigned()->create([
         'activity_id' => $first->id,
     ]);
     ActivityApplication::factory()->create([
@@ -575,7 +574,7 @@ it('returns role assignment participants with discord ids and an unlinked count 
         'slot_label' => ['en' => 'Party A 1'],
         'sort_order' => 1,
     ]);
-    ActivityApplication::factory()->approved()->create([
+    ActivityApplication::factory()->assigned()->create([
         'activity_id' => $activity->id,
         'user_id' => $linkedUser->id,
         'selected_character_id' => $linkedCharacter->id,
@@ -829,7 +828,7 @@ it('links a discord user to the account matching a generated token', function ()
         ]);
 
     $linkToken = 'FULLPARTY-LINK';
-    $user = User::factory()->create([
+    $user = User::factory()->pendingOnboarding()->create([
         'discord_link_token_hash' => hash('sha256', $linkToken),
         'discord_link_token_expires_at' => now()->addMinutes(10),
     ]);
@@ -858,7 +857,7 @@ it('links a discord user to the account matching a generated token', function ()
         ->and($user->fresh()->discord_link_token_hash)->toBeNull()
         ->and($user->fresh()->discord_link_token_expires_at)->toBeNull()
         ->and(AuditLog::query()->where('action', 'user.discord_app.user_installed')->exists())->toBeTrue()
-        ->and($user->onboardingState()->sole()->current_step)->toBe(UserOnboardingState::STEP_NOTIFICATIONS);
+        ->and($user->onboardingState()->exists())->toBeFalse();
 });
 
 it('rejects expired or unknown discord user link tokens', function () {

@@ -1,17 +1,19 @@
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import { createSharedComposable } from '@vueuse/core'
 import { usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import { route } from 'ziggy-js'
 import type { ChangelogArticle, ChangelogSummary } from '@/Types/Changelog'
 
-export function useChangelog() {
+export const useChangelog = createSharedComposable(() => {
     const page = usePage()
     const { t } = useI18n()
     const isOpen = ref(false)
     const loading = ref(false)
     const historyLoading = ref(false)
     const error = ref('')
+    const historyError = ref('')
     const article = ref<ChangelogArticle | null>(null)
     const history = ref<ChangelogSummary[]>([])
     const historyOpen = ref(false)
@@ -27,18 +29,21 @@ export function useChangelog() {
     let request: AbortController | null = null
     let historyRequest: AbortController | null = null
     let historyPage = 0
+    let requestedArticleId: number | undefined
 
     async function acknowledge(entry: ChangelogArticle) {
         if (entry.id !== latestId.value) return
+        const reader = userId.value
         try {
             if (userId.value) await axios.post(route('changelog.read', { changelogEntry: entry.id }))
             else localStorage.setItem('fullparty-changelog-read', String(entry.id))
-            acknowledged.value = entry.id
+            if (userId.value === reader) acknowledged.value = entry.id
         } catch { /* Leave it unread so a later visit can retry. */ }
     }
 
     async function load(id?: number) {
         request?.abort()
+        requestedArticleId = id
         const active = new AbortController()
         request = active
         loading.value = true
@@ -59,6 +64,7 @@ export function useChangelog() {
     function open() {
         isOpen.value = true
         historyOpen.value = false
+        historyError.value = ''
         history.value = []
         historyPage = 0
         hasMore.value = false
@@ -72,7 +78,7 @@ export function useChangelog() {
         const active = new AbortController()
         historyRequest = active
         historyLoading.value = true
-        error.value = ''
+        historyError.value = ''
         try {
             const { data } = await axios.get(route('changelog.index'), { params: { page: historyPage + 1 }, signal: active.signal })
             if (active.signal.aborted) return
@@ -80,7 +86,7 @@ export function useChangelog() {
             historyPage++
             hasMore.value = Boolean(data.next_page_url)
         } catch (e) {
-            if (!axios.isCancel(e)) error.value = t('changelog.load_error')
+            if (!axios.isCancel(e)) historyError.value = t('changelog.load_error')
         } finally {
             if (historyRequest === active) historyLoading.value = false
         }
@@ -92,6 +98,10 @@ export function useChangelog() {
         historyRequest?.abort()
         historyLoading.value = false
     }
-    onBeforeUnmount(close)
-    return { isOpen, loading, error, article, history, historyOpen, historyLoading, hasMore, unread, open, close, load, older }
-}
+    watch(userId, () => {
+        close()
+        acknowledged.value = null
+    })
+    onScopeDispose(close)
+    return { isOpen, loading, error, article, history, historyOpen, historyLoading, historyError, hasMore, latestId, unread, open, close, load, older, retryArticle: () => load(requestedArticleId) }
+})

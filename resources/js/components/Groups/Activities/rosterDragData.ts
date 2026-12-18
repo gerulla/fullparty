@@ -4,6 +4,12 @@ import type { ActivitySlot } from "@/Types/ActivityRoster";
 export const QUEUE_APPLICATION_DRAG_MIME = 'application/x-fullparty-queue-application';
 export const ROSTER_SLOT_DRAG_MIME = 'application/x-fullparty-roster-slot';
 
+export function rosterReassignmentMode(keys: Pick<MouseEvent, 'ctrlKey' | 'shiftKey'>) {
+	if (keys.ctrlKey) return 'unrestricted'
+	if (keys.shiftKey) return 'slot'
+	return null
+}
+
 export const isQueueApplicationDrag = (event: DragEvent) => (
 	event.dataTransfer?.types?.includes(QUEUE_APPLICATION_DRAG_MIME) ?? false
 );

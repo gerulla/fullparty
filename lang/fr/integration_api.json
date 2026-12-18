@@ -1,7 +1,7 @@
 {
     "docs": {
-        "title": "Référence API",
-        "description": "Référence de l’API d’intégration FullParty, actions des membres et webhooks Discord.",
+        "title": "API de groupe",
+        "description": "Créez une intégration pour votre groupe FullParty. Testez une sortie fictive, configurez les droits de lecture et consultez la documentation des groupes, sorties, membres et candidatures.",
         "navigation": "Navigation de la documentation",
         "download": "Spécification OpenAPI",
         "website": "Retour à FullParty",

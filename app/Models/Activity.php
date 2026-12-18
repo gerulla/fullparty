@@ -141,6 +141,8 @@ class Activity extends Model
 
     protected $fillable = [
         'group_id',
+        'activity_series_id',
+        'occurrence_number',
         'activity_type_id',
         'activity_type_version_id',
         'organized_by_user_id',
@@ -155,10 +157,15 @@ class Activity extends Model
         'intensity',
         'min_item_level',
         'beginner_friendly',
+        'joining_instructions',
         'run_style',
         'target_prog_point_key',
         'is_public',
         'needs_application',
+        'external_signup_url',
+        'external_roster_url',
+        'external_roster_message',
+        'external_roster_image_path',
         'allow_guest_applications',
         'secret_key',
         'settings',
@@ -173,7 +180,10 @@ class Activity extends Model
         'progress_recorded_at',
     ];
 
+    protected $hidden = ['joining_instructions', 'external_roster_image_path'];
+
     protected $casts = [
+        'joining_instructions' => 'array',
         'starts_at' => 'datetime',
         'duration_hours' => 'float',
         'min_item_level' => 'integer',
@@ -185,12 +195,18 @@ class Activity extends Model
         'furthest_progress_percent' => 'decimal:2',
         'is_completed' => 'boolean',
         'completed_at' => 'datetime',
+        'group_follow_up_prepared_at' => 'datetime',
         'progress_recorded_at' => 'datetime',
     ];
 
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);
+    }
+
+    public function series(): BelongsTo
+    {
+        return $this->belongsTo(ActivitySeries::class, 'activity_series_id');
     }
 
     public function activityType(): BelongsTo
@@ -201,6 +217,38 @@ class Activity extends Model
     public function activityTypeVersion(): BelongsTo
     {
         return $this->belongsTo(ActivityTypeVersion::class);
+    }
+
+    public function targetProgPoint(): ?array
+    {
+        if (blank($this->target_prog_point_key)) {
+            return null;
+        }
+
+        return collect($this->activityTypeVersion?->prog_points)
+            ->firstWhere('key', '===', $this->target_prog_point_key);
+    }
+
+    public function targetProgPointBannerUrl(): ?string
+    {
+        $url = $this->targetProgPoint()['banner_image_url'] ?? null;
+
+        return is_string($url) && filled($url) ? $url : null;
+    }
+
+    public function bannerImageUrl(): ?string
+    {
+        return $this->targetProgPointBannerUrl() ?? $this->activityTypeVersion?->banner_image_url;
+    }
+
+    /** @return list<string> */
+    public function cardImageUrls(): array
+    {
+        return array_values(array_unique(array_filter([
+            $this->targetProgPointBannerUrl(),
+            $this->activityTypeVersion?->banner_image_url,
+            $this->activityTypeVersion?->small_image_url,
+        ], filled(...))));
     }
 
     public function organizer(): BelongsTo
@@ -228,6 +276,21 @@ class Activity extends Model
         return $this->hasMany(ActivityApplication::class);
     }
 
+    public function squads(): HasMany
+    {
+        return $this->hasMany(ActivitySquad::class);
+    }
+
+    /** Prefer the current application over earlier withdrawals, even after the run closes. */
+    public function latestApplicationForUser(int $userId): ?ActivityApplication
+    {
+        return $this->applications()
+            ->where('user_id', $userId)
+            ->orderByRaw('CASE WHEN status = ? THEN 1 ELSE 0 END', [ActivityApplication::STATUS_WITHDRAWN])
+            ->orderByDesc('id')
+            ->first();
+    }
+
     public function managementWarnings(): HasMany
     {
         return $this->hasMany(ActivityManagementWarning::class)->latest('occurred_at');
@@ -246,6 +309,16 @@ class Activity extends Model
     public function slotAssignments(): HasMany
     {
         return $this->hasMany(ActivitySlotAssignment::class)->latest('assigned_at');
+    }
+
+    public function isExternal(): bool
+    {
+        return $this->external_signup_url !== null;
+    }
+
+    public function followers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'activity_followers');
     }
 
     public function savedByUsers(): BelongsToMany
@@ -271,7 +344,7 @@ class Activity extends Model
 
     public function acceptsApplications(): bool
     {
-        if (! self::isAcceptingApplicationsStatus($this->status)) {
+        if ($this->isExternal() || ! self::isAcceptingApplicationsStatus($this->status)) {
             return false;
         }
 

@@ -31,7 +31,7 @@
             },
             "rosters": {
                 "title": "Construction de roster",
-                "description": "Assignez les joueurs acceptés à des emplacements clairs, remplaçants, hôtes et chefs de raid pour chaque run."
+                "description": "Placez les candidats dans le roster ou sur le banc et désignez les hôtes et les chefs de raid."
             },
             "groups": {
                 "title": "Gestion de groupe",

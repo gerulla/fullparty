@@ -2,12 +2,13 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePage } from "@inertiajs/vue3";
-import { useRosterSlotTextExpansion } from "@/composables/useRosterSlotTextExpansion";
+import RosterSlotFrame from "./RosterSlotFrame.vue";
 import RosterSlotShine from "@/components/Groups/Activities/RosterSlotShine.vue";
+import AssignedHolsterTrigger from "./AssignedHolsterTrigger.vue";
+import { runOverviewSlotTone } from "@/utils/runOverviewSlotTone";
+import type { RosterCompositionTone } from "@/Types/ActivityRoster";
 import { localizedValue } from "@/utils/localizedValue";
-import { emptyCompositionSlotToneClass } from "@/utils/activityCompositionHints";
 import { specialistDesignationMarkers } from "@/utils/specialistDesignations";
-import { allianceProgressTones } from "@/utils/allianceProgress";
 import type { AllianceProgressStatus } from "@/Types/AllianceProgress";
 import type { ActivityApplicationFieldGroup, ActivitySlot, ActivitySlotFieldValue } from "@/Types/ActivityRoster";
 import type { LocalizedText } from "@/Types/Common";
@@ -24,9 +25,11 @@ type SlotMarker = {
 const props = defineProps<{
 	slot: ActivitySlot
 	roleHighlights: boolean
+	compositionTone?: RosterCompositionTone
 	progressStatus?: AllianceProgressStatus | null
 	canSelfAssign: boolean
-	hasVerifiedCharacters: boolean
+	previewOnly: boolean
+	hasCharacters: boolean
 	viewerAssignedSlotId: number | null
 	isPending?: boolean
 }>()
@@ -37,7 +40,6 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n();
-const { isTextExpanded, handleSlotTap } = useRosterSlotTextExpansion();
 const page = usePage();
 const fallbackLocale = computed(() => String(page.props.locale?.fallback ?? "en"));
 const viewerUserId = computed<number | null>(() => {
@@ -49,13 +51,6 @@ const viewerUserId = computed<number | null>(() => {
 const localizedTextValue = (value: LocalizedText, fallback: string) => (
 	localizedValue(value, locale.value, fallbackLocale.value) || fallback
 );
-
-const classField = computed(() => props.slot.field_values.find((field) => field.source === "character_classes") ?? null);
-const roleField = computed(() => {
-	const role = classField.value?.display_meta?.role;
-
-	return typeof role === "string" ? role.trim().toLowerCase() : null;
-});
 
 const isViewerAssignedCharacter = computed(() => (
 	props.slot.assigned_character !== null
@@ -79,54 +74,7 @@ const benchApplicationFieldGroups = computed<ActivityApplicationFieldGroup[]>(()
 		: []
 ));
 
-const slotToneClass = computed(() => {
-	if (props.progressStatus && props.slot.assigned_character_id !== null) {
-		return allianceProgressTones[props.progressStatus].slot;
-	}
-	if (props.roleHighlights) {
-		if (roleField.value === "melee dps") {
-			return "border-rose-400/70 bg-rose-400/10";
-		}
-
-		if (roleField.value === "physical ranged dps") {
-			return "border-yellow-400/70 bg-yellow-400/10";
-		}
-
-		if (roleField.value === "magic ranged dps") {
-			return "border-violet-400/70 bg-violet-400/10";
-		}
-	}
-
-	if (roleField.value === "tank") {
-		return "border-blue-500/70 bg-blue-500/10";
-	}
-
-	if (roleField.value === "healer") {
-		return "border-emerald-500/70 bg-emerald-500/10";
-	}
-
-	if (roleField.value === "melee dps") {
-		return "border-red-900/70 bg-red-950/20";
-	}
-
-	if (roleField.value === "physical ranged dps" || roleField.value === "magic ranged dps") {
-		return "border-rose-400/70 bg-rose-400/10";
-	}
-
-	if (props.slot.assigned_character_id !== null) {
-		return "border-primary/40 bg-primary/10";
-	}
-
-	const emptyHintToneClass = !props.slot.is_bench && props.slot.assigned_character_id === null
-		? emptyCompositionSlotToneClass(props.slot)
-		: null;
-
-	if (emptyHintToneClass) {
-		return emptyHintToneClass;
-	}
-
-	return "border-dashed border-default bg-elevated/50";
-});
+const slotToneClass = computed(() => runOverviewSlotTone(props));
 
 const assignedCharacterNameClass = computed(() => {
 	if (isViewerAssignedCharacter.value) {
@@ -134,11 +82,11 @@ const assignedCharacterNameClass = computed(() => {
 	}
 
 	if (props.slot.is_raid_leader) {
-		return "text-amber-300";
+		return "text-amber-900 dark:text-amber-300";
 	}
 
 	if (props.slot.is_host) {
-		return "text-sky-300";
+		return "text-sky-900 dark:text-sky-300";
 	}
 
 	if (props.slot.attendance_status === "checked_in") {
@@ -146,7 +94,7 @@ const assignedCharacterNameClass = computed(() => {
 	}
 
 	if (props.slot.attendance_status === "late") {
-		return "text-orange-300";
+		return "text-orange-900 dark:text-orange-300";
 	}
 
 	return "";
@@ -237,7 +185,7 @@ const canAssignToSlot = computed(() => (
 	props.slot.assigned_character_id === null
 	&& props.canSelfAssign
 	&& props.viewerAssignedSlotId === null
-	&& props.hasVerifiedCharacters
+	&& props.hasCharacters
 ));
 
 const canRemoveFromSlot = computed(() => (
@@ -255,7 +203,7 @@ const showAlreadyAssignedState = computed(() => (
 const showNoCharacterState = computed(() => (
 	props.slot.assigned_character_id === null
 	&& props.canSelfAssign
-	&& !props.hasVerifiedCharacters
+	&& !props.hasCharacters
 ));
 
 const designationMarkers = computed(() => {
@@ -298,12 +246,10 @@ const designationMarkers = computed(() => {
 </script>
 
 <template>
-	<div
-		class="group/roster-slot relative min-h-26 min-w-0 border transition-colors"
+	<RosterSlotFrame
+		class="min-h-26"
 		:class="slotToneClass"
-		:data-text-expanded="isTextExpanded || undefined"
-		:title="progressStatus ? t(`groups.activities.overview.board.progression.${progressStatus}`) : undefined"
-		@click="handleSlotTap"
+		:title="compositionTone ? t(`groups.activities.overview.board.composition.${compositionTone}`) : progressStatus ? t(`groups.activities.overview.board.progression.${progressStatus}`) : undefined"
 	>
 		<RosterSlotShine v-if="isViewerAssignedCharacter" />
 		<UTooltip
@@ -312,7 +258,7 @@ const designationMarkers = computed(() => {
 			:text="marker.label"
 		>
 			<div
-				class="pointer-events-auto absolute z-20 flex h-8 w-8 items-center justify-center bg-transparent shadow-lg"
+				class="pointer-events-auto absolute z-20 mx-2 flex h-8 w-8 items-center justify-center bg-transparent shadow-lg"
 				:class="marker.wrapperClass"
 				:aria-label="marker.label"
 				:title="marker.label"
@@ -325,7 +271,7 @@ const designationMarkers = computed(() => {
 			</div>
 		</UTooltip>
 
-		<div class="flex h-full min-h-0 flex-col justify-center overflow-hidden">
+		<div class="flex h-full min-h-0 flex-col justify-center overflow-hidden rounded-[inherit]">
 			<div v-if="slot.assigned_character" class="flex p-4">
 				<div
 					v-if="showsBenchApplicationRows"
@@ -420,10 +366,12 @@ const designationMarkers = computed(() => {
 						<span
 							v-for="field in visibleFieldEntries"
 							:key="field.id"
-							class="inline-flex min-w-0 max-w-full items-center gap-1 group-hover/roster-slot:items-start group-focus-within/roster-slot:items-start group-data-[text-expanded]/roster-slot:items-start"
+							class="inline-flex min-w-0 max-w-full items-center gap-1 group-data-[text-expanded]/roster-slot:items-start"
 						>
 							<span class="shrink-0 text-muted">{{ field.label }}</span>
-							<span class="min-w-0 truncate font-medium text-toned group-hover/roster-slot:whitespace-normal group-hover/roster-slot:wrap-anywhere group-focus-within/roster-slot:whitespace-normal group-focus-within/roster-slot:wrap-anywhere group-data-[text-expanded]/roster-slot:whitespace-normal group-data-[text-expanded]/roster-slot:wrap-anywhere">{{ field.value }}</span>
+							<AssignedHolsterTrigger v-if="field.source === 'bozja_holsters'" data-slot-detail :field-id="field.id" :label="field.value"
+								class="truncate font-medium group-data-[text-expanded]/roster-slot:whitespace-normal group-data-[text-expanded]/roster-slot:wrap-anywhere" />
+							<span v-else data-slot-detail class="min-w-0 truncate font-medium text-toned group-data-[text-expanded]/roster-slot:whitespace-normal group-data-[text-expanded]/roster-slot:wrap-anywhere">{{ field.value }}</span>
 						</span>
 					</div>
 				</div>
@@ -438,6 +386,7 @@ const designationMarkers = computed(() => {
 					color="primary"
 					variant="ghost"
 					icon="i-lucide-user-plus"
+					:disabled="previewOnly"
 					:loading="isPending"
 					:label="t('groups.activities.overview.self_signup.actions.claim')"
 					@click="emit('assign', slot)"
@@ -449,6 +398,7 @@ const designationMarkers = computed(() => {
 					color="error"
 					variant="soft"
 					icon="i-lucide-user-minus"
+					:disabled="previewOnly"
 					:loading="isPending"
 					:label="t('groups.activities.overview.self_signup.actions.remove')"
 					@click="emit('remove', slot)"
@@ -459,10 +409,10 @@ const designationMarkers = computed(() => {
 					color="neutral"
 					variant="outline"
 					icon="i-lucide-user-round-x"
-					:label="t('groups.activities.overview.self_signup.actions.no_verified_characters')"
+				:label="t('groups.activities.overview.self_signup.actions.no_characters')"
 					disabled
 				/>
 			</div>
 		</div>
-	</div>
+	</RosterSlotFrame>
 </template>

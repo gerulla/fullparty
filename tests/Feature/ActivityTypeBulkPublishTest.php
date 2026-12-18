@@ -131,3 +131,42 @@ it('handles an empty activity type list', function () {
 
     expect(ActivityTypeVersion::count())->toBe(0);
 });
+
+it('upgrades application wording once without publishing unrelated draft changes or rewriting run history', function () {
+    $questions = [
+        ['key' => 'preferred-class', 'source' => 'character_classes', 'type' => 'multi_select', 'label' => ['en' => 'Preferred Class']],
+        ['key' => 'preferred_phantom_jobs', 'source' => 'phantom_jobs', 'type' => 'multi_select', 'label' => ['en' => 'Preferred Phantom Jobs']],
+        ['key' => 'preferred_raid_positions', 'source' => 'raid_positions', 'type' => 'multi_select', 'label' => ['en' => 'Preferred Raid Positions'], 'accepts_any' => true],
+        ['key' => 'preferred_languages', 'source' => 'static', 'type' => 'multi_select', 'label' => ['en' => 'Preferred Languages']],
+    ];
+    $type = ActivityType::factory()->withPublishedVersion()->create(['draft_application_schema' => $questions]);
+    $original = $type->currentPublishedVersion;
+    $run = Activity::factory()->create(['activity_type_id' => $type->id, 'activity_type_version_id' => $original->id]);
+    $type->update(['draft_name' => ['en' => 'Work in progress'], 'draft_application_schema' => [$questions[2]]]);
+    $unpublished = ActivityType::factory()->create(['draft_application_schema' => ['questions' => [$questions[0]]]]);
+    $command = 'activity-types:upgrade-application-wording';
+
+    $this->artisan($command, ['--dry-run' => true])->assertSuccessful();
+    expect($type->fresh()->draft_application_schema[0]['label']['en'])->toBe('Preferred Raid Positions')
+        ->and(ActivityTypeVersion::count())->toBe(1);
+
+    $this->artisan($command)->assertSuccessful();
+    $this->artisan($command)->expectsOutput('Publications: 0. Draft-only updates: 0.')->assertSuccessful();
+    $current = $type->fresh()->currentPublishedVersion;
+    $updated = $current->application_schema;
+    expect($current->version)->toBe(2)
+        ->and($current->name)->toBe($original->name)
+        ->and(array_column($updated, 'key'))->toBe(array_column($questions, 'key'))
+        ->and(array_column(array_column($updated, 'label'), 'en'))->toBe(['Available classes', 'Available Phantom Jobs', 'Available raid positions', 'Preferred Languages'])
+        ->and($updated[2]['accepts_any'])->toBeTrue()
+        ->and($type->fresh()->draft_application_schema)->toBe([$updated[2]])
+        ->and($unpublished->fresh()->current_published_version_id)->toBeNull()
+        ->and($unpublished->fresh()->draft_application_schema['questions'][0])->toBe($updated[0])
+        ->and($run->fresh()->activity_type_version_id)->toBe($original->id)
+        ->and($original->fresh()->application_schema[0]['label']['en'])->toBe('Preferred Class')
+        ->and(AuditLog::where('action', 'admin.activity_type.published')->count())->toBe(1);
+
+    foreach (['en', 'de', 'fr', 'ja'] as $locale) {
+        expect($updated[0]['help_text'][$locale])->toBe(__('applications.willingness.character_classes.hint', [], $locale));
+    }
+});

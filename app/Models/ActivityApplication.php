@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class ActivityApplication extends Model
@@ -14,7 +15,7 @@ class ActivityApplication extends Model
 
     public const STATUS_PENDING = 'pending';
 
-    public const STATUS_APPROVED = 'approved';
+    public const STATUS_ASSIGNED = 'assigned';
 
     public const STATUS_ON_BENCH = 'on_bench';
 
@@ -26,7 +27,7 @@ class ActivityApplication extends Model
 
     public const STATUSES = [
         self::STATUS_PENDING,
-        self::STATUS_APPROVED,
+        self::STATUS_ASSIGNED,
         self::STATUS_ON_BENCH,
         self::STATUS_DECLINED,
         self::STATUS_CANCELLED,
@@ -35,13 +36,13 @@ class ActivityApplication extends Model
 
     public const ACTIVE_STATUSES = [
         self::STATUS_PENDING,
-        self::STATUS_APPROVED,
+        self::STATUS_ASSIGNED,
         self::STATUS_ON_BENCH,
     ];
 
     public const WITHDRAWABLE_STATUSES = [
         self::STATUS_PENDING,
-        self::STATUS_APPROVED,
+        self::STATUS_ASSIGNED,
         self::STATUS_ON_BENCH,
     ];
 
@@ -51,6 +52,7 @@ class ActivityApplication extends Model
 
     protected $fillable = [
         'activity_id',
+        'squad_id',
         'user_id',
         'selected_character_id',
         'applicant_lodestone_id',
@@ -59,6 +61,8 @@ class ActivityApplication extends Model
         'applicant_datacenter',
         'applicant_avatar_url',
         'guest_access_token',
+        'guest_account_id',
+        'is_self_assignment',
         'status',
         'notes',
         'reviewed_by_user_id',
@@ -69,6 +73,7 @@ class ActivityApplication extends Model
     ];
 
     protected $casts = [
+        'is_self_assignment' => 'boolean',
         'submitted_at' => 'datetime',
         'edited_at' => 'datetime',
         'reviewed_at' => 'datetime',
@@ -84,9 +89,19 @@ class ActivityApplication extends Model
         return $this->review_reason;
     }
 
+    public function isEditableFor(Activity $activity): bool
+    {
+        return $activity->acceptsApplications() && in_array($this->status, self::ACTIVE_STATUSES, true);
+    }
+
     public function activity(): BelongsTo
     {
         return $this->belongsTo(Activity::class);
+    }
+
+    public function squad(): BelongsTo
+    {
+        return $this->belongsTo(ActivitySquad::class, 'squad_id');
     }
 
     public function user(): BelongsTo
@@ -107,6 +122,11 @@ class ActivityApplication extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(ActivityApplicationAnswer::class);
+    }
+
+    public function latestPlacement(): HasOne
+    {
+        return $this->hasOne(ActivitySlotAssignment::class, 'application_id')->ofMany(['assigned_at' => 'max', 'id' => 'max']);
     }
 
     public static function generateGuestAccessToken(): string

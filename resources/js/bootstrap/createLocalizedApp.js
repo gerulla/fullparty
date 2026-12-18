@@ -5,6 +5,7 @@ import { createI18n } from 'vue-i18n'
 import ui from '@nuxt/ui/vue-plugin'
 import { createPageResolver } from '../i18n/createPageResolver.js'
 import { normalizeLocale, supportedLocales } from '../i18n/createTranslationLoader.js'
+import { initializeScrollbars } from '../utils/browserScrollbars'
 import enLoading from '../../../lang/en/loading.json'
 import deLoading from '../../../lang/de/loading.json'
 import frLoading from '../../../lang/fr/loading.json'
@@ -13,7 +14,7 @@ import jaLoading from '../../../lang/ja/loading.json'
 // These two tiny messages must remain available when network requests for page dictionaries fail.
 const loadingMessages = { en: enLoading, de: deLoading, fr: frLoading, ja: jaLoading }
 
-export async function createLocalizedApp({ pages, translations, application = 'main', loadDefaultLayout, plugins = [], rootComponents = [], title, progress }) {
+export async function createLocalizedApp({ pages, translations, application = 'main', loadDefaultLayout, plugins = [], rootComponents = [], title, progress, beforePageSwap }) {
     const initialPage = getInitialPageFromDOM('app', false)
     const initialLocale = normalizeLocale(initialPage.props.locale?.current)
     const i18n = createI18n({ legacy: false, locale: initialLocale, fallbackLocale: 'en', messages: {} })
@@ -31,10 +32,17 @@ export async function createLocalizedApp({ pages, translations, application = 'm
 
     try {
         return await createInertiaApp({
-            page: initialPage, resolve, title, progress,
+            page: initialPage,
+            resolve: async name => {
+                const component = await resolve(name)
+                await beforePageSwap?.()
+                return component
+            },
+            title, progress,
             setup({ el, App, props, plugin }) {
                 const app = createApp({ render: () => [h(App, props), ...rootComponents.map(component => h(component))] }).use(plugin).use(ui).use(i18n)
                 for (const extra of plugins) app.use(extra)
+                app.onUnmount(initializeScrollbars())
                 app.mount(el)
             },
         })

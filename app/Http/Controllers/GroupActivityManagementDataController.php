@@ -18,10 +18,21 @@ use App\Services\Groups\ActivitySlotBench;
 use App\Services\Groups\ActivitySlotFieldDefinitionBuilder;
 use App\Services\Groups\ActivitySlotKind;
 use App\Services\Groups\ActivitySlotSerializer;
+use App\Services\Groups\ApplicationSquads;
+use App\Services\Groups\RunNonMembers;
 use Illuminate\Http\JsonResponse;
 
 class GroupActivityManagementDataController extends Controller
 {
+    public function nonMembers(Group $group, Activity $activity, RunNonMembers $nonMembers): JsonResponse
+    {
+        $this->authorize('manageDashboard', [$activity, $group]);
+        abort_if($activity->isArchived() || $activity->isExternal(), 404);
+
+        return response()->json(['players' => $nonMembers->forRun($group, $activity)])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function show(
         Group $group,
         Activity $activity,
@@ -34,6 +45,7 @@ class GroupActivityManagementDataController extends Controller
         ActivitySlotBench $slotBench,
         ActivitySlotKind $slotKind,
         ActivityDiscordParticipantSyncService $discordParticipantSync,
+        ApplicationSquads $squads,
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
@@ -76,9 +88,16 @@ class GroupActivityManagementDataController extends Controller
                 'title' => $activity->title,
                 'description' => $activity->description,
                 'small_image_url' => $activity->activityTypeVersion?->small_image_url,
-                'banner_image_url' => $activity->activityTypeVersion?->banner_image_url,
+                'banner_image_url' => $activity->bannerImageUrl(),
                 'notes' => $activity->notes,
                 'status' => $activity->status,
+                'can_manage_series' => $activity->activity_series_id !== null && ! $activity->isArchived()
+                    && $activity->series()->whereNull('stop_from')->exists(),
+                'can_invite_attendees' => $activity->status === Activity::STATUS_COMPLETE
+                    && $activity->group_follow_up_prepared_at !== null && $group->join_mode === Group::JOIN_MODE_INVITE_ONLY,
+                'can_stop_series' => $activity->activity_series_id !== null
+                    && $activity->starts_at?->isFuture()
+                    && $activity->series()->whereNull('total_occurrences')->exists(),
                 'discord_participant_sync_available_from' => $discordParticipantSync->availableFrom($group, $activity)?->toIso8601String(),
                 'cancellation_reason' => $activity->resolvedCancellationReason(),
                 'starts_at' => $activity->starts_at?->toIso8601String(),
@@ -93,6 +112,8 @@ class GroupActivityManagementDataController extends Controller
                 'furthest_progress_percent' => $activity->furthest_progress_percent,
                 'is_public' => $activity->is_public,
                 'needs_application' => $activity->needs_application,
+                'external_signup_url' => $activity->external_signup_url,
+                'external_roster' => \App\Services\Groups\ExternalRunRoster::present($activity),
                 'allow_guest_applications' => $activity->allow_guest_applications,
                 'secret_key' => null,
                 'progress_entry_mode' => $activity->progress_entry_mode,
@@ -119,6 +140,7 @@ class GroupActivityManagementDataController extends Controller
                 'application_count' => $activity->applications
                     ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)
                     ->count(),
+                'squad_members' => $squads->rosterMembers($activity),
                 'pending_application_count' => $activity->applications
                     ->where('status', ActivityApplication::STATUS_PENDING)
                     ->count(),
@@ -129,6 +151,7 @@ class GroupActivityManagementDataController extends Controller
                 'prog_points' => collect($activity->activityTypeVersion?->prog_points ?? [])
                     ->map(fn (array $progPoint) => [
                         'key' => (string) ($progPoint['key'] ?? ''),
+                        'banner_image_url' => $progPoint['banner_image_url'] ?? null,
                         'label' => is_array($progPoint['label'] ?? null)
                             ? $progPoint['label']
                             : ['en' => (string) ($progPoint['key'] ?? '')],
@@ -136,6 +159,7 @@ class GroupActivityManagementDataController extends Controller
                     ->filter(fn (array $progPoint) => $progPoint['key'] !== '')
                     ->values()
                     ->all(),
+                'uses_group_phantom_compositions' => $rosterSummaryPresetBuilder->usesGroupPhantomCompositions($activity),
                 'roster_summary_presets' => $rosterSummaryPresetBuilder->buildForActivity($activity),
                 'can_use_fflogs_completion' => $completionService->supportsFflogsCompletion($activity->activityTypeVersion),
                 'slot_field_definitions' => $fieldDefinitionBuilder->build($activity->activityTypeVersion, $group->id),
@@ -153,7 +177,7 @@ class GroupActivityManagementDataController extends Controller
                     ])
                     ->values()
                     ->all(),
-                'slots' => $activity->slots->map(fn ($slot) => $slotSerializer->serialize($slot))->values(),
+                'slots' => $activity->slots->map(fn ($slot) => $slotSerializer->serialize($slot, forEditor: true))->values(),
                 'missing_assignments' => $activity->slotAssignments
                     ->where('attendance_status', ActivitySlotAssignment::STATUS_MISSING)
                     ->filter(fn (ActivitySlotAssignment $assignment) => ! $assignment->application

@@ -1,4 +1,49 @@
 {
+  "navigation": {
+    "overview": "Übersicht",
+    "planning": "Planung",
+    "community": "Community",
+    "insights": "Auswertung",
+    "manage": "Verwaltung",
+    "run_calendar": "Kalender",
+    "create_run": "Run erstellen",
+    "content_customization": "Inhalte anpassen",
+    "staff_only": "Nur Gruppenleitung",
+    "descriptions": {
+      "activities": "Geplante Runs und den Gruppenkalender ansehen",
+      "members": "Gruppenmitglieder und ihre Rollen ansehen",
+      "past_participants": "Spieler ansehen, die an einem Gruppenrun teilgenommen haben",
+      "availability": "Sehen, wann Mitglieder Zeit zum Spielen haben",
+      "statistics": "Run-Verlauf und Gruppenaktivität auswerten",
+      "leaderboard": "Ranglisten und Beiträge der Mitglieder ansehen",
+      "legacy_leaderboard": "Frühere Gruppenranglisten durchsuchen",
+      "create_run": "Einen neuen Gruppen-Run planen",
+      "manage_resources": "Anleitungen und Sammlungen erstellen und ordnen",
+      "content_customization": "Holster, Zusammenstellungen und Vorlagen",
+      "audit_log": "Änderungen und Aktionen der Gruppenleitung prüfen",
+      "settings": "Gruppendetails, Funktionen und Integrationen",
+      "membership_applications": "Beitrittsanfragen für die Gruppe prüfen",
+      "application_form": "Das Bewerbungsformular der Gruppe anpassen",
+      "resources": "Anleitungen und Sammlungen durchstöbern"
+    }
+  },
+  "quick_links": {
+    "title": "Schnellzugriff",
+    "runs": "Runs",
+    "staff_workspace": "Gruppenverwaltung",
+    "explore": "Entdecken"
+  },
+  "staff_home": {
+    "hosted_runs": "Von dir organisierte Runs",
+    "run_updates": "Run-Updates",
+    "no_updates": "Noch keine Updates zu deinen organisierten Runs."
+  },
+  "user_home": {
+    "hide_participating": "Runs mit eigener Teilnahme ausblenden",
+    "no_matching_runs": "Keine Runs entsprechen deinen Filtern.",
+    "your_upcoming_runs": "Deine nächsten Runs",
+    "view_run": "Run ansehen"
+  },
     "actions": {
         "view_runs": "Runs ansehen",
         "view_members": "Mitglieder ansehen",
@@ -74,6 +119,9 @@
         "empty": "In den nächsten 7 Tagen sind keine Runs geplant."
     },
     "content": {
+    "runs_done": "{count} Runs abgeschlossen | {count} Run abgeschlossen | {count} Runs abgeschlossen",
+    "find_runs": "Runs finden",
+    "find_type_runs": "Runs für {name} finden",
         "title": "Was diese Gruppe laeuft",
         "subtitle": "Sieh dir an, zu welchen Inhalten diese Gruppe immer wieder zurückkehrt, zusammen mit ihrer Historie pro Inhalt.",
         "total_runs": "{count} sichtbare Runs",

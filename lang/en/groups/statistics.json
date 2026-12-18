@@ -1,4 +1,10 @@
 {
+  "loading": {
+    "label": "Loading statistics…",
+    "error_title": "Statistics could not be loaded",
+    "error_description": "Please try loading the statistics again.",
+    "retry": "Try again"
+  },
   "title": "Statistics",
   "subtitle": "{group} activity, attendance, applications, and loadout trends.",
   "common": {
@@ -56,8 +62,8 @@
     "empty_title": "No applications yet",
     "empty_description": "Application activity will appear here once players apply to runs.",
     "statuses": {
-      "pending": "Pending",
-      "approved": "Approved",
+      "pending": "In queue",
+      "assigned": "Assigned",
       "declined": "Denied",
       "cancelled": "Cancelled",
       "withdrawn": "Withdrawn"

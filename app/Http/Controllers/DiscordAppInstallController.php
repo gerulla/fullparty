@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Events\DiscordUserAppInstalled;
 use App\Models\DiscordGuildIntegration;
 use App\Models\DiscordUserIntegration;
-use App\Models\UserOnboardingState;
 use App\Services\AuditLogger;
 use App\Support\Audit\AuditScope;
 use App\Support\Audit\AuditSeverity;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -31,10 +31,6 @@ class DiscordAppInstallController extends Controller
         $state = Str::random(40);
 
         $request->session()->put('discord_app_user_install_state', $state);
-        $request->session()->put(
-            'discord_app_user_install_return_to',
-            $this->safeReturnUrl($request) ?? route('dashboard')
-        );
 
         return redirect()->away($this->authorizeUrl([
             'redirect_uri' => config('services.discord_app.user_redirect'),
@@ -46,12 +42,16 @@ class DiscordAppInstallController extends Controller
 
     public function callbackUserInstall(Request $request): RedirectResponse
     {
-        $returnTo = $request->session()->pull('discord_app_user_install_return_to', route('dashboard'));
+        $returnTo = route('settings', ['section' => 'discord']);
 
         if (! $this->stateMatches($request, 'discord_app_user_install_state')) {
             return redirect()
                 ->to($returnTo)
                 ->withErrors(['error' => 'discord_app_oauth_invalid_state']);
+        }
+
+        if ($request->query('error') === 'access_denied') {
+            return redirect()->to($returnTo)->with('flash_data', ['discord_install_cancelled' => true]);
         }
 
         $discordUser = $this->fetchDiscordUser(
@@ -104,14 +104,6 @@ class DiscordAppInstallController extends Controller
             ],
         );
 
-        $user->onboardingState()->firstOrCreate([
-            'user_id' => $user->id,
-        ], [
-            'current_step' => UserOnboardingState::STEP_WELCOME,
-        ])->update([
-            'current_step' => UserOnboardingState::STEP_NOTIFICATIONS,
-        ]);
-
         return redirect()
             ->to($returnTo)
             ->with('success', ['discord_app_user_installed']);
@@ -144,6 +136,10 @@ class DiscordAppInstallController extends Controller
             return redirect()
                 ->to($returnTo)
                 ->withErrors(['error' => 'discord_app_oauth_invalid_state']);
+        }
+
+        if ($request->query('error') === 'access_denied') {
+            return redirect()->to($returnTo)->with('flash_data', ['discord_install_cancelled' => true]);
         }
 
         $discordUser = $this->fetchDiscordUser(
@@ -209,25 +205,26 @@ class DiscordAppInstallController extends Controller
             return null;
         }
 
-        $tokenResponse = Http::asForm()->post(self::DISCORD_TOKEN_URL, [
-            'client_id' => config('services.discord_app.client_id'),
-            'client_secret' => config('services.discord_app.client_secret'),
-            'grant_type' => 'authorization_code',
-            'code' => $code,
-            'redirect_uri' => $redirectUri,
-        ]);
+        try {
+            $tokenResponse = Http::asForm()->post(self::DISCORD_TOKEN_URL, [
+                'client_id' => config('services.discord_app.client_id'),
+                'client_secret' => config('services.discord_app.client_secret'),
+                'grant_type' => 'authorization_code',
+                'code' => $code,
+                'redirect_uri' => $redirectUri,
+            ]);
 
-        if (! $tokenResponse->successful()) {
+            $accessToken = $tokenResponse->json('access_token');
+            if (! $tokenResponse->successful() || ! is_string($accessToken) || blank($accessToken)) {
+                return null;
+            }
+
+            $userResponse = Http::withToken($accessToken)->get(self::DISCORD_USER_URL);
+        } catch (ConnectionException $exception) {
+            report($exception);
+
             return null;
         }
-
-        $accessToken = $tokenResponse->json('access_token');
-
-        if (! is_string($accessToken) || blank($accessToken)) {
-            return null;
-        }
-
-        $userResponse = Http::withToken($accessToken)->get(self::DISCORD_USER_URL);
 
         if (! $userResponse->successful()) {
             return null;

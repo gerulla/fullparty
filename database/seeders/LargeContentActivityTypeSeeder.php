@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\ActivityType;
 use App\Models\User;
+use App\Support\Activities\ApplicationWillingnessCopy;
 use App\Support\ActivityCompositionPresets;
 use App\Support\SeedData\ActivityLocalizationCatalog;
 use Illuminate\Database\Seeder;
@@ -136,13 +137,15 @@ class LargeContentActivityTypeSeeder extends Seeder
                 'draft_application_schema' => [
                     $this->schemaField(
                         key: 'preferred_character_classes',
-                        label: ['en' => 'Preferred Character Classes', 'de' => 'Bevorzugte Klassen', 'fr' => 'Classes preferees', 'ja' => '希望ジョブ'],
+                        label: ApplicationWillingnessCopy::localized('character_classes', 'label'),
+                        helpText: ApplicationWillingnessCopy::localized('character_classes', 'hint'),
                         type: 'multi_select',
                         source: 'character_classes',
                     ),
                     $this->schemaField(
                         key: 'preferred_raid_positions',
-                        label: ['en' => 'Preferred Raid Positions', 'de' => 'Bevorzugte Raid-Positionen', 'fr' => 'Positions de raid preferees', 'ja' => '希望ポジション'],
+                        label: ApplicationWillingnessCopy::localized('raid_positions', 'label'),
+                        helpText: ApplicationWillingnessCopy::localized('raid_positions', 'hint'),
                         type: 'multi_select',
                         source: 'raid_positions',
                         acceptsAny: true,
@@ -150,7 +153,8 @@ class LargeContentActivityTypeSeeder extends Seeder
                     ),
                     $this->schemaField(
                         key: 'preferred_phantom_jobs',
-                        label: ['en' => 'Preferred Phantom Jobs', 'de' => 'Bevorzugte Phantomjobs', 'fr' => 'Jobs fantomes preferes', 'ja' => '希望ファントムジョブ'],
+                        label: ApplicationWillingnessCopy::localized('phantom_jobs', 'label'),
+                        helpText: ApplicationWillingnessCopy::localized('phantom_jobs', 'hint'),
                         type: 'multi_select',
                         source: 'phantom_jobs',
                     ),
@@ -272,13 +276,15 @@ class LargeContentActivityTypeSeeder extends Seeder
                 'draft_application_schema' => [
                     $this->schemaField(
                         key: 'preferred_character_classes',
-                        label: ['en' => 'Preferred Character Classes', 'de' => 'Bevorzugte Klassen', 'fr' => 'Classes preferees', 'ja' => '希望ジョブ'],
+                        label: ApplicationWillingnessCopy::localized('character_classes', 'label'),
+                        helpText: ApplicationWillingnessCopy::localized('character_classes', 'hint'),
                         type: 'multi_select',
                         source: 'character_classes',
                     ),
                     $this->schemaField(
                         key: 'preferred_raid_positions',
-                        label: ['en' => 'Preferred Raid Positions', 'de' => 'Bevorzugte Raid-Positionen', 'fr' => 'Positions de raid preferees', 'ja' => '希望ポジション'],
+                        label: ApplicationWillingnessCopy::localized('raid_positions', 'label'),
+                        helpText: ApplicationWillingnessCopy::localized('raid_positions', 'hint'),
                         type: 'multi_select',
                         source: 'raid_positions',
                         acceptsAny: true,

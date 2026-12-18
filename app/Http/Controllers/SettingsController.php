@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Group;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -13,36 +13,21 @@ use Laravel\Passport\Token;
 
 class SettingsController extends Controller
 {
-    /**
-     * Display the user's settings page.
-     *
-     * @return Response
-     */
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
-        $user = $request->user();
-
-        if ($user->notification_preferences_reviewed_at === null) {
-            $user->forceFill([
-                'notification_preferences_reviewed_at' => now(),
-            ])->save();
-
-            $request->session()->flash('success', ['notification_preferences_reviewed']);
-        }
-
         return Inertia::render('Dashboard/Settings/Index', [
-            'activeLinkedSessions' => $this->activeLinkedSessions($user),
-            'homepageGroups' => Group::query()
-                ->whereHas('memberships', fn ($query) => $query->where('user_id', $user->id))
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->map(fn (Group $group) => [
-                    'id' => $group->id,
-                    'name' => $group->name,
-                ])
-                ->values()
-                ->all(),
+            'activeLinkedSessions' => $this->activeLinkedSessions($request->user()),
         ]);
+    }
+
+    public function reviewNotifications(Request $request): JsonResponse
+    {
+        $updated = User::query()
+            ->whereKey($request->user()->getKey())
+            ->whereNull('notification_preferences_reviewed_at')
+            ->update(['notification_preferences_reviewed_at' => now()]);
+
+        return response()->json(['first_review' => $updated === 1]);
     }
 
     private function activeLinkedSessions(User $user): array

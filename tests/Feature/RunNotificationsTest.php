@@ -124,7 +124,7 @@ it('notifies signed in active applicants when a run is cancelled', function () {
         'applicant_character_name' => $pendingCharacter->name,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $approvedUser->id,
         'selected_character_id' => $approvedCharacter->id,
@@ -132,7 +132,7 @@ it('notifies signed in active applicants when a run is cancelled', function () {
         'applicant_character_name' => $approvedCharacter->name,
     ]);
 
-    ActivityApplication::factory()->guest()->approved($owner)->create([
+    ActivityApplication::factory()->guest()->assigned($owner)->create([
         'activity_id' => $activity->id,
     ]);
 
@@ -259,7 +259,7 @@ it('notifies placed applicants when a run is completed', function () {
         createRunNotificationDiscordIntegration($user, 'discord-complete-'.$index, 'Completion User '.$index);
     }
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $approvedUser->id,
         'selected_character_id' => $approvedCharacter->id,
@@ -387,7 +387,7 @@ it('dispatches a guild discord run completed event for placed participants', fun
     ]);
 
     foreach ([[$removeRoleUser, $removeRoleCharacter], [$keepRoleUser, $keepRoleCharacter]] as [$user, $character]) {
-        ActivityApplication::factory()->approved($owner)->create([
+        ActivityApplication::factory()->assigned($owner)->create([
             'activity_id' => $completedActivity->id,
             'user_id' => $user->id,
             'selected_character_id' => $character->id,
@@ -535,7 +535,7 @@ it('dispatches a guild discord run cancelled event for placed participants', fun
         'applicant_character_name' => $pendingCharacter->name,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $approvedUser->id,
         'selected_character_id' => $approvedCharacter->id,
@@ -653,7 +653,7 @@ it('uses the activity type name in run notifications when no custom title is set
         'lodestone_id' => '62626262',
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $approvedUser->id,
         'selected_character_id' => $approvedCharacter->id,
@@ -750,7 +750,7 @@ it('stores manually recorded completion progress', function () {
         'lodestone_id' => '61616161',
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $recipient->id,
         'selected_character_id' => $recipientCharacter->id,
@@ -767,8 +767,7 @@ it('stores manually recorded completion progress', function () {
             'furthest_progress_key' => 'boss-4',
             'milestones' => [
                 ['milestone_key' => 'boss-1', 'kills' => 1, 'best_progress_percent' => 100],
-                ['milestone_key' => 'boss-2', 'kills' => 1, 'best_progress_percent' => 100],
-                ['milestone_key' => 'boss-3', 'kills' => 1, 'best_progress_percent' => 100],
+                ['milestone_key' => 'boss-2', 'kills' => null, 'best_progress_percent' => null],
                 ['milestone_key' => 'boss-4', 'kills' => 0, 'best_progress_percent' => 50],
             ],
         ])
@@ -785,8 +784,10 @@ it('stores manually recorded completion progress', function () {
         ->and($milestones)->toHaveCount(4)
         ->and($milestones->get('boss-1')->kills)->toBe(1)
         ->and($milestones->get('boss-1')->best_progress_percent)->toBe('100.00')
-        ->and($milestones->get('boss-2')->best_progress_percent)->toBe('100.00')
-        ->and($milestones->get('boss-3')->best_progress_percent)->toBe('100.00')
+        ->and($milestones->get('boss-2')->kills)->toBe(0)
+        ->and($milestones->get('boss-2')->best_progress_percent)->toBe('0.00')
+        ->and($milestones->get('boss-3')->kills)->toBe(0)
+        ->and($milestones->get('boss-3')->best_progress_percent)->toBe('0.00')
         ->and($milestones->get('boss-4')->best_progress_percent)->toBe('50.00')
         ->and($event->payload['completion']['progress_entry_mode'])->toBe('manual')
         ->and($event->payload['completion']['progress_recorded_by_user_id'])->toBe($owner->id)
@@ -868,7 +869,7 @@ it('dispatches starting soon and starting now reminders only once', function () 
         createRunNotificationDiscordIntegration($user, 'discord-reminder-'.$index, 'Reminder User '.$index);
     }
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $soonActivity->id,
         'user_id' => $soonUser->id,
         'selected_character_id' => $soonCharacter->id,
@@ -876,7 +877,7 @@ it('dispatches starting soon and starting now reminders only once', function () 
         'applicant_character_name' => $soonCharacter->name,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $nowActivity->id,
         'user_id' => $nowUser->id,
         'selected_character_id' => $nowCharacter->id,
@@ -889,6 +890,7 @@ it('dispatches starting soon and starting now reminders only once', function () 
 
     expect(NotificationEvent::query()->where('type', 'runs.starting_soon')->count())->toBe(1)
         ->and(NotificationEvent::query()->where('type', 'runs.starting_now')->count())->toBe(1)
+        ->and(NotificationEvent::where('type', 'runs.starting_soon')->sole()->payload)->not->toHaveKey('joining_instructions')
         ->and(filled($soonActivity->fresh()->settings['run_notification_starting_soon_sent_at'] ?? null))->toBeTrue()
         ->and(filled($nowActivity->fresh()->settings['run_notification_starting_now_sent_at'] ?? null))->toBeTrue()
         ->and(NotificationDelivery::query()->count())->toBe(4);
@@ -967,7 +969,7 @@ it('dispatches a guild discord run reminder event for linked group runs', functi
         ]);
         $characters[$index] = $character;
 
-        ActivityApplication::factory()->approved($owner)->create([
+        ActivityApplication::factory()->assigned($owner)->create([
             'activity_id' => $activity->id,
             'user_id' => $user->id,
             'selected_character_id' => $character->id,
@@ -990,6 +992,7 @@ it('dispatches a guild discord run reminder event for linked group runs', functi
         expect($payload['event'])->toBe(IntegrationClient::EVENT_DISCORD_GUILD_RUN_REMINDER)
             ->and($payload['data']['type'])->toBe('runs.starting_soon')
             ->and($payload['data']['reminder_type'])->toBe('starting_soon')
+            ->and($payload['data']['run'])->not->toHaveKey('joining_instructions')
             ->and($payload['data']['run_id'])->toBe($activity->id)
             ->and($payload['data']['activity_id'])->toBe($activity->activity_type_id)
             ->and($payload['data']['activity_type_id'])->toBe($activity->activity_type_id)

@@ -1,0 +1,16 @@
+{
+  "audit": "Partage des informations Discord modifié pour une intégration de groupe",
+  "prompt": "Partager vos informations Discord avec {name} ?",
+  "purpose": "{group} utilise cet outil pour retrouver ses membres sur son serveur Discord.",
+  "fields": "L’autorisez-vous à lire votre identifiant Discord, votre nom d’utilisateur et votre nom d’affichage ? Votre e-mail reste privé.",
+  "control": "Vous restez membre du groupe quel que soit votre choix. Vous pouvez le modifier dans les paramètres du groupe. Un retrait interrompt les futurs accès ; l’outil peut conserver ses exportations précédentes.",
+  "privacy": "Lire la politique de confidentialité",
+  "decline": "Refuser",
+  "share": "Partager mes informations Discord",
+  "withdraw": "Retirer mon autorisation",
+  "retry": "Impossible d’enregistrer ou de charger votre choix. Veuillez réessayer.",
+  "settings_help": "Choisissez les outils de {group} autorisés à lire votre identifiant, votre nom d’utilisateur et votre nom d’affichage Discord pour identifier votre compte sur Discord.",
+  "none": "Aucun outil ne demande vos informations Discord dans ce groupe.",
+  "allowed": "Autorisation accordée",
+  "private": "Non partagé"
+}

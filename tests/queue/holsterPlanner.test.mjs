@@ -37,6 +37,16 @@ test('groups localize complete loadouts and enforce exact allowed pairs', () => 
     assert.deepEqual(utils.holsterPlannerGroups(options, 'en', 'en', []), [])
 })
 
+test('submitted loadouts retain saved pairs, legacy refill choices and missing selections', () => {
+    const saved = utils.submittedHolsterLoadouts([pair(), pair('1', '99')], true, options, 'ja', 'en')
+    assert.equal(saved[0].refill.items[0].name, 'リレイザー')
+    assert.equal(saved[1].prepop.id, '1')
+    assert.equal(saved[1].available, false)
+    const [legacy] = utils.submittedHolsterLoadouts(3, false, options, 'en', 'en')
+    assert.equal(legacy.refill.name, 'Recovery')
+    assert.equal(legacy.prepop, undefined)
+})
+
 test('search keeps the parent visible while matching refill names notes or items', () => {
     const groups = utils.holsterPlannerGroups(options, 'en', 'en')
     assert.equal(utils.filterHolsterPlannerGroups(groups, 'burst')[0].prepop.id, '1')

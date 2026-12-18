@@ -97,12 +97,14 @@ const handleConfirm = async () => {
 		<template #body>
 			<div class="flex flex-col gap-4">
 				<UAlert
+					v-if="warningText.trim()"
 					:color="severity"
 					variant="subtle"
 					:icon="alertIcon"
 					:title="warningText"
 				/>
 
+                <slot name="options" />
 				<UFormField
 					v-if="showInput"
 					:label="input?.label"
@@ -136,7 +138,7 @@ const handleConfirm = async () => {
 						variant="ghost"
 						:label="t('general.cancel')"
 						:disabled="confirmLoading"
-						@click="emit('close', false)"
+						@click="handleOpenChange(false)"
 					/>
 					<UButton
 						:color="confirmColor"

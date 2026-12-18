@@ -4,12 +4,24 @@
         "empty": "まだ通知はありません。",
         "view_all": "すべての通知を見る",
         "mark_all_as_read": "すべて既読にする",
+        "mark_as_read": "既読にする",
         "new_badge": "新着",
         "important_badge": "重要",
         "fallback_title": "通知",
         "just_now": "たった今"
     },
     "page": {
+        "search": "通知を検索",
+        "all_categories": "すべてのカテゴリ",
+        "category": "カテゴリ",
+        "read_status": "既読状態",
+        "all": "すべて",
+        "read": "既読",
+        "unread": "未読",
+        "matches": "該当する通知 · {count}件",
+        "no_matches": "条件に一致する通知はありません",
+        "clear_filters": "絞り込みを解除",
+        "load_error": "通知を読み込めませんでした。もう一度お試しください。",
         "title": "通知",
         "subtitle": "アカウント、募集、グループの更新を新しい順に確認できます。",
         "empty_title": "まだ通知はありません",
@@ -144,6 +156,21 @@
         }
     },
     "runs": {
+        "external_roster": {
+            "published": "編成が公開されました",
+            "updated": "編成が更新されました",
+            "body": "{group} の {activity} の公開編成を確認してください。"
+        },
+        "joining": {
+            "at_start": "開始時刻に集合",
+            "early": "開始{count}分前に集合",
+            "discord_required": "Discord参加必須",
+            "discord_optional": "Discord参加は任意",
+            "none": "ボイスチャットは任意",
+            "listen": "ボイスチャットで聞き専参加",
+            "mic": "マイク必須",
+            "join_discord": "Discordに参加"
+        },
         "cancelled": {
             "title": "ランがキャンセルされました",
             "body": "{activity} はキャンセルされました。",

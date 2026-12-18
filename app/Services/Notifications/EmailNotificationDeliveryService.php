@@ -54,6 +54,7 @@ class EmailNotificationDeliveryService
                     subjectLine: $message['subject'],
                     bodyText: $message['body'],
                     actionUrl: $message['action_url'],
+                    joiningInstructions: $event->payload['joining_instructions'] ?? null,
                 )
             );
 

@@ -21,6 +21,7 @@ class NotificationService
         private readonly NotificationDeliveryDispatcher $deliveryDispatcher,
         private readonly NotificationRealtimeService $notificationRealtimeService,
         private readonly NotificationPreferenceResolver $preferenceResolver,
+        private readonly WebPushDispatcher $webPush,
     ) {}
 
     public function createEvent(
@@ -77,6 +78,7 @@ class NotificationService
                 ]);
 
                 if ($notification->wasRecentlyCreated) {
+                    $this->webPush->inbox($notification);
                     $this->broadcastInboxUpdated($recipient);
                 }
 
@@ -121,6 +123,7 @@ class NotificationService
                         'aggregate_count' => $incrementBy,
                     ]);
 
+                    $this->webPush->inbox($notification);
                     $this->broadcastInboxUpdated($recipient);
 
                     return $notification;
@@ -137,6 +140,7 @@ class NotificationService
                     'updated_at' => now(),
                 ])->save();
 
+                $this->webPush->inbox($existingNotification);
                 $this->broadcastInboxUpdated($recipient);
 
                 return $existingNotification->fresh();

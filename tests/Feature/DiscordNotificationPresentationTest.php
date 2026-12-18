@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\DeliverAssignmentNotification;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivityPartyFinderInfo;
@@ -27,7 +28,7 @@ use Tests\Support\OpenApiContract;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
     Http::preventStrayRequests();
     Http::fake(['https://integration.fullparty.test/events' => Http::response(['ok' => true])]);
     IntegrationClient::factory()->create();
@@ -60,7 +61,7 @@ beforeEach(function () {
         'avatar_url' => 'https://img2.finalfantasyxiv.com/f/ari.jpg',
     ]);
     Character::factory()->primary()->create(['user_id' => $this->member->id, 'world' => 'Gilgamesh']);
-    $this->application = ActivityApplication::factory()->approved($this->owner)->create([
+    $this->application = ActivityApplication::factory()->assigned($this->owner)->create([
         'activity_id' => $this->activity->id, 'user_id' => $this->member->id,
         'selected_character_id' => $this->character->id,
         'applicant_lodestone_id' => $this->character->lodestone_id,
@@ -93,6 +94,9 @@ it('includes applicant identity rather than reviewer identity and preserves exis
             ->and($event->payload['character_world'])->toBe('Twintania');
         $hostNotification = in_array($event->type, ['applications.new_for_review', 'applications.updated', 'applications.withdrawn_for_review'], true);
         expect($event->payload['application_url'])->toContain($hostNotification ? '/groups/'.$this->group->slug.'/dashboard/activities/' : '/account/applications');
+        if (in_array($event->type, ['applications.updated', 'applications.withdrawn_for_review'], true)) {
+            expect(parse_url($event->payload['application_url'], PHP_URL_QUERY))->toBe('application='.$this->application->id);
+        }
     }
     $types = Http::recorded()->map(fn ($entry) => $entry[0]->data()['data']['type'])->all();
     expect($types)->toBe(['applications.submitted', 'applications.updated', 'applications.withdrawn_for_review', 'applications.withdrawal_confirmed']);

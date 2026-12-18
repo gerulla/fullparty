@@ -56,7 +56,7 @@ defineExpose<FormPageNavigation>({ prepareSubmit, revealErrors, reset })
             <p class="text-sm font-medium text-muted">{{ t('forms.page_of', { page: index + 1, total: pages.length }) }}</p>
             <UProgress :model-value="index + 1" :max="pages.length" :aria-label="t('forms.pages')" />
         </div>
-        <header v-if="pages.length > 1 || localizedValue(current.title, displayLocale) || localizedValue(current.description, displayLocale)" class="space-y-2 border-l-4 border-primary bg-default p-5">
+        <header v-if="pages.length > 1 || localizedValue(current.title, displayLocale) || localizedValue(current.description, displayLocale)" class="space-y-2 border-l-4 border-primary bg-default p-5 in-[.respondent-form]:rounded-xl">
             <h2 class="text-xl font-semibold">{{ localizedValue(current.title, displayLocale) || t('forms.page_number', { number: index + 1 }) }}</h2>
             <p v-if="localizedValue(current.description, displayLocale)" class="whitespace-pre-wrap text-sm text-muted">{{ localizedValue(current.description, displayLocale) }}</p>
         </header>

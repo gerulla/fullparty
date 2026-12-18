@@ -1,0 +1,86 @@
+{
+  "dev": {
+    "replay_setup": "Einrichtungsanimation erneut abspielen",
+    "label": "Profilansicht",
+    "owner": "Mein Profil (Eigentümer)",
+    "private": "Privates Profil (Besucher)",
+    "unavailable": "Profil nicht gefunden (404)"
+  },
+  "private": {
+    "title": "Dieses Profil ist privat",
+    "description": "Nur der Profilinhaber darf hinter die Absperrung, kupo.",
+    "home": "Zur Startseite"
+  },
+  "add_bio": "Profilbeschreibung hinzufügen",
+  "actions": {
+    "verify": "Bestätigen",
+    "add": "Hinzufügen",
+    "choose": "Auswählen",
+    "browse": "Gruppen finden",
+    "connect": "Verbinden",
+    "review": "Überprüfen"
+  },
+  "edit": "Profil bearbeiten",
+  "edit_hint": "Bearbeite dein Foto, Titelbild, deinen angezeigten Job und deine Profilbeschreibung.",
+  "setup": "Einrichtung abschließen",
+  "of": "{count} von {total}",
+  "done": "{count} erledigt",
+  "add_character": "Charakter hinzufügen",
+  "achievements": "Erfolge",
+  "preview": "Vorschau",
+  "earned": "Erhalten am {date}",
+  "groups": "Meine Gruppen",
+  "choose": "Gruppen auswählen",
+  "empty_groups": "Wähle bis zu zwei deiner Gruppen für dein Profil aus.",
+  "no_featured_groups": "Noch keine Gruppen ausgewählt.",
+  "no_memberships": "Tritt einer Gruppe bei, um sie hier zu zeigen.",
+  "calendar": "Kalender",
+  "resources": "Ressourcen",
+  "weekly": "Wöchentliche Teilnahme",
+  "weekly_hint": "Mit Platz im Kader oder auf der Ersatzbank in den letzten 14 Wochen.",
+  "history": "Bisherige Runs",
+  "no_runs": "Noch keine vergangenen Runs.",
+  "history_error": "Weitere Runs konnten nicht geladen werden. Bitte versuche es erneut.",
+  "awards": {
+    "reliable-raider": {
+      "title": "Verlässlich dabei",
+      "goal": "Schließe 25 Gruppenruns ab"
+    },
+    "party-starter": {
+      "title": "Wegbereiter",
+      "goal": "Leite 10 Runs für Forked Tower Enjoyers"
+    },
+    "helping-hand": {
+      "title": "Helfende Hand",
+      "goal": "Hilf 10 Spielern bei ihrem ersten Clear"
+    },
+    "tower-regular": {
+      "title": "Stammgast im Turm",
+      "goal": "Nimm an 15 Runs in The Forked Tower: Blood teil"
+    },
+    "delubrum-veteran": {
+      "title": "Delubrum-Veteran",
+      "goal": "Schließe Delubrum Reginae (Savage) 5-mal ab"
+    },
+    "familiar-faces": {
+      "title": "Bekannte Gesichter",
+      "goal": "Spiele 12 Runs mit Forked Tower Enjoyers"
+    }
+  },
+  "change_photo": "Foto ändern",
+  "change_cover": "Titelbild ändern",
+  "edit_showcase": "Auswahl bearbeiten",
+  "view_achievements": "Alle Erfolge ansehen",
+  "sample_progress": "Beispielerfolge mit simuliertem Fortschritt.",
+  "pick_showcase": "Wähle bis zu {count} Erfolge für dein Profil.",
+  "empty_showcase": "Noch keine Erfolge ausgewählt.",
+  "search_achievements": "Erfolge suchen",
+  "achievement_type": "Erfolgstyp",
+  "all_types": "Alle Typen",
+  "no_achievements": "Keine passenden Erfolge.",
+  "types": {
+    "activity": "Aktivitätserfolg",
+    "group": "Gruppenerfolg",
+    "personal": "Persönlicher Erfolg"
+  }
+}

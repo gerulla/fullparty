@@ -237,9 +237,10 @@ it('notifies the run host and applicant when an authenticated user submits an ap
         'answers' => [
             'experience' => 'Ready to prog.',
         ],
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     $event = NotificationEvent::query()->where('type', 'applications.new_for_review')->sole();
@@ -321,9 +322,10 @@ it('aggregates moderator new-application notifications per activity until they a
         'answers' => [
             'experience' => 'Fresh applicant.',
         ],
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     $this->actingAs($secondApplicant);
@@ -336,9 +338,10 @@ it('aggregates moderator new-application notifications per activity until they a
         'answers' => [
             'experience' => 'Second applicant.',
         ],
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     expect(NotificationEvent::query()->where('type', 'applications.new_for_review')->count())->toBe(2)
@@ -375,9 +378,10 @@ it('aggregates moderator new-application notifications per activity until they a
         'answers' => [
             'experience' => 'Third applicant.',
         ],
-    ])->assertRedirect(route('groups.activities.application.confirmation', [
+    ])->assertRedirect(route('groups.activities.overview', [
         'group' => $group->slug,
         'activity' => $activity->id,
+        'view' => 'application',
     ]));
 
     expect(NotificationEvent::query()->where('type', 'applications.new_for_review')->count())->toBe(3)
@@ -439,6 +443,7 @@ it('notifies the run host when an application is updated', function () {
         ->and($event->action_url)->toBe(route('groups.dashboard.activities.show', [
             'group' => $group,
             'activity' => $activity,
+            'application' => $application->id,
         ]));
 
     expect(UserNotification::query()->where('notification_event_id', $event->id)->pluck('user_id')->all())
@@ -505,6 +510,7 @@ it('notifies the run host and applicant when an application is withdrawn', funct
     expect($hostEvent->action_url)->toBe(route('groups.dashboard.activities.show', [
         'group' => $group,
         'activity' => $activity,
+        'application' => $application->id,
     ]))
         ->and($applicantEvent->action_url)->toBe(route('account.applications'))
         ->and($hostEvent->message_params['character'])->toBe('Iris Sol')
@@ -734,7 +740,7 @@ it('does not create a separate application-category cancellation notification wh
         'applicant_datacenter' => $signedInCharacter->datacenter,
     ]);
 
-    ActivityApplication::factory()->guest()->approved($owner)->create([
+    ActivityApplication::factory()->guest()->assigned($owner)->create([
         'activity_id' => $activity->id,
     ]);
 

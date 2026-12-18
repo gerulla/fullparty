@@ -1,5 +1,22 @@
 {
+  "willingness": {
+    "character_classes": {
+      "label": "Classes disponibles",
+      "hint": "Sélectionnez toutes les classes que vous accepteriez de jouer si nécessaire."
+    },
+    "phantom_jobs": {
+      "label": "Jobs fantômes disponibles",
+      "hint": "Sélectionnez tous les jobs fantômes que vous accepteriez de jouer si nécessaire."
+    },
+    "raid_positions": {
+      "label": "Positions de raid possibles",
+      "hint": "Sélectionnez toutes les positions que vous accepteriez d’occuper si nécessaire."
+    }
+  },
   "title": "Mes candidatures",
+  "search": "Rechercher une candidature",
+  "load_more": "Charger plus",
+  "load_error": "Impossible de charger les candidatures.",
   "subtitle": "Suivez les runs auxquels vous avez postulé et ce qui arrive ensuite.",
   "empty_title": "Aucune candidature pour le moment",
   "empty_description": "Une fois que vous postulerez à des runs, ils apparaîtront ici du plus récent au plus ancien.",
@@ -16,13 +33,13 @@
   "unknown_character": "Personnage inconnu",
   "editable": "Toujours en attente de revue",
   "locked": "Modifications verrouillées",
-  "locked_help": "Les candidatures ne peuvent être modifiées que tant qu'elles sont encore en attente de revue. Les candidatures approuvées ou placées en remplacement peuvent toujours être retirées tant que le run est actif.",
+  "locked_help": "Vous pouvez modifier votre candidature tant que les inscriptions sont ouvertes. Vous pouvez vous retirer d’un run actif même si vous avez une place dans le roster ou sur le banc.",
   "statuses": {
     "withdrawn": "Retirée"
   },
   "sections": {
     "active_title": "Candidatures actives",
-    "active_description": "Les runs pour lesquels vous attendez encore une réponse ou êtes déjà accepté.",
+    "active_description": "Les runs pour lesquels vous êtes en file d’attente, dans le roster ou sur le banc.",
     "active_empty_title": "Aucune candidature active",
     "active_empty_description": "Tout ce qui est encore en cours apparaîtra ici.",
     "history_title": "Historique",

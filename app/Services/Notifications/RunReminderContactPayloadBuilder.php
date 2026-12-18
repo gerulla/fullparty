@@ -24,19 +24,14 @@ class RunReminderContactPayloadBuilder
 
         $partyKeys = $activity->slots
             ->filter(fn (ActivitySlot $slot): bool => $slot->assignedCharacter?->user_id === $userId)
-            ->map(fn (ActivitySlot $slot): ?string => match (true) {
-                $this->slotKind->isBench($slot) => null,
-                $this->slotKind->isFillIn($slot) => $slot->filled_group_key,
-                default => $slot->group_key,
-            })
+            ->map(fn (ActivitySlot $slot): ?string => $this->partyKey($slot))
             ->filter(fn (?string $key): bool => filled($key))
             ->unique();
 
         $partyLeads = $activity->slots
-            ->filter(fn (ActivitySlot $slot): bool => $this->slotKind->isMainRoster($slot)
-                && ($slot->is_raid_leader || $slot->is_host)
+            ->filter(fn (ActivitySlot $slot): bool => ($slot->is_raid_leader || $slot->is_host)
                 && $slot->assignedCharacter !== null
-                && $partyKeys->contains($slot->group_key))
+                && $partyKeys->containsStrict($this->partyKey($slot)))
             ->map(fn (ActivitySlot $slot): array => $this->contact($slot->assignedCharacter->user, $slot->assignedCharacter))
             ->unique(fn (array $contact): string => $contact['user_id'] !== null
                 ? 'user:'.$contact['user_id']
@@ -50,6 +45,15 @@ class RunReminderContactPayloadBuilder
                 ? $this->contact($activity->organizer, $activity->organizerCharacter ?? $activity->organizer->primaryCharacter)
                 : null,
         ];
+    }
+
+    private function partyKey(ActivitySlot $slot): ?string
+    {
+        return match (true) {
+            $this->slotKind->isBench($slot) => null,
+            $this->slotKind->isFillIn($slot) => $slot->filled_group_key,
+            default => $slot->group_key,
+        };
     }
 
     /** @return array{user_id: ?int, discord_user_id: ?string, character_id: ?int, character_name: ?string, character_world: ?string} */

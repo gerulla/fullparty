@@ -28,18 +28,19 @@ class ResourceReaderService
         abort_if($public && $manage, 403);
         if ($public) {
             abort_unless($this->libraries->isPublic($group), 404);
-            $levels = ['everyone'];
         } else {
             abort_unless($this->policy->library($user, $group), 403);
             abort_if($manage && ! $this->policy->manageLibrary($user, $group), 403);
-            $levels = $this->policy->levels($user, $group);
         }
 
         $this->holsters->synchronize($group);
 
-        return GroupResource::where('group_id', $group->id)->withAvailableSource(includeHidden: $manage)->with('holster')
-            ->whereIn($manage ? 'management_access_level' : 'access_level', $levels)
-            ->when(! $manage, fn ($q) => $q->where('status', 'published')->whereNotNull('published_revision_id'));
+        $resources = $manage
+            ? GroupResource::query()->withAvailableSource(includeHidden: true)
+                ->whereIn('management_access_level', $this->policy->levels($user, $group))
+            : $this->policy->readablePublications($public ? null : $user?->id);
+
+        return $resources->where('group_id', $group->id)->with('holster');
     }
 
     public function index(Group $group, Request $request, bool $public = false, bool $manage = false, ?string $collectionSlug = null): array
@@ -117,6 +118,9 @@ class ResourceReaderService
         $recentItems = ResourceSummaryResource::collection($recent)->resolve($request);
 
         return [
+            'create_url' => ! $public && $request->user() && $this->policy->manageLibrary($request->user(), $group)
+                ? route('groups.dashboard.resources.create', ['group' => $group], false)
+                : null,
             'activities' => $activities,
             'recent_resources' => $recentItems,
             'pinned_resources' => ResourceSummaryResource::collection($pinned)->resolve($request),
@@ -205,6 +209,9 @@ class ResourceReaderService
             + ($resource->holster_id ? $this->holsters->presentation($resource, $request->user(), $public) : []) + [
                 'body' => $snapshot['body'], 'body_html' => $this->documents->html($snapshot['body'], resourceBlocks: true), 'images' => $images, 'editors' => $editors,
                 'report_url' => ReportUrl::for($resource->holster_id ? 'holster' : 'resource', $resource->holster_id ?? $resource->id),
+                'edit_url' => ! $public && $request->user() && $this->policy->manage($request->user(), $resource)
+                    ? route('groups.dashboard.resources.edit', ['group' => $resource->group, 'resource' => $resource], false)
+                    : null,
                 'linked_resources' => ResourceSummaryResource::collection($linked)->resolve($request),
                 'related_resources' => $this->related($resource->group, $resource->collection_id, $request, $public, $resource->id), 'public_url' => $this->libraries->publicUrl($resource),
                 'history' => $this->history->preview($resource, $request),
@@ -221,6 +228,26 @@ class ResourceReaderService
             ->whereNotNull('holster_id')->where('holster_id', $holsterId)->with('publishedRevision')->firstOrFail();
 
         return $this->detail($resource, $request);
+    }
+
+    public function holsterGuideUrl(Group $group, BozjaHolster $holster, ?User $user): ?string
+    {
+        $guide = $holster->guide;
+        $hasContent = is_array($guide)
+            ? filled($this->documents->text($guide)) || $this->documents->imageUrls($guide) !== []
+            : filled($guide);
+        if (! $hasContent) {
+            return null;
+        }
+
+        $public = ! $this->policy->library($user, $group);
+        if (($public && ! $this->libraries->isPublic($group)) || ! $this->query($group, $user, $public)->where('holster_id', $holster->id)->exists()) {
+            return null;
+        }
+
+        return route($public ? 'public-resources.holsters.show' : 'groups.dashboard.resources.holsters.show', [
+            'group' => $group, 'holster' => $holster,
+        ], absolute: $public);
     }
 
     private function related(Group $group, ?int $collectionId, Request $request, bool $public, ?int $resourceId = null): array

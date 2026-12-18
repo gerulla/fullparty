@@ -3,15 +3,16 @@ import { useI18n } from 'vue-i18n'
 import RichTextReader from '@/components/Shared/RichText/RichTextReader.vue'
 import type { ChangelogArticle, ChangelogSummary } from '@/Types/Changelog'
 
-defineProps<{ open: boolean; loading: boolean; error: string; article: ChangelogArticle | null; history: ChangelogSummary[]; historyOpen: boolean; historyLoading: boolean; hasMore: boolean }>()
-const emit = defineEmits<{ close: []; load: [id?: number]; older: [] }>()
+defineProps<{ open: boolean; loading: boolean; error: string; article: ChangelogArticle | null; history: ChangelogSummary[]; historyOpen: boolean; historyLoading: boolean; historyError: string; hasMore: boolean }>()
+const emit = defineEmits<{ close: []; closed: []; load: [id: number]; retryArticle: []; older: [] }>()
 const { t, locale } = useI18n()
 const date = (value: string) => new Intl.DateTimeFormat(locale.value, { dateStyle: 'long' }).format(new Date(value))
 const range = (entry: ChangelogSummary) => entry.version_from ? t('changelog.range', { from: entry.version_from, to: entry.version_to }) : t('changelog.version', { version: entry.version_to })
 </script>
 
 <template>
-    <UModal :open="open" :title="t('changelog.title')" :ui="{ content: 'sm:max-w-4xl', body: 'max-h-[75dvh] overflow-y-auto' }" @update:open="!$event && emit('close')">
+    <UModal :open="open" :title="t('changelog.title')" :ui="{ content: 'sm:max-w-4xl', body: 'max-h-[75dvh] overflow-y-auto' }"
+        @update:open="!$event && emit('close')" @after:leave="emit('closed')">
         <template #body>
             <div class="space-y-6">
                 <UAlert v-if="error" :title="error" color="error" variant="soft" />
@@ -25,7 +26,7 @@ const range = (entry: ChangelogSummary) => entry.version_from ? t('changelog.ran
                     <RichTextReader :document="article.body" />
                 </article>
                 <p v-else-if="!error" class="py-8 text-center text-muted">{{ t('changelog.empty') }}</p>
-                <UButton v-if="error && !loading" color="neutral" variant="outline" :label="t('changelog.retry')" @click="emit('load')" />
+                <UButton v-if="error && !loading" color="neutral" variant="outline" :label="t('changelog.retry')" @click="emit('retryArticle')" />
                 <section v-if="historyOpen" class="border-t border-default pt-5">
                     <h3 class="mb-3 font-semibold">{{ t('changelog.older') }}</h3>
                     <div class="divide-y divide-default">
@@ -34,7 +35,9 @@ const range = (entry: ChangelogSummary) => entry.version_from ? t('changelog.ran
                             <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0" />
                         </button>
                     </div>
-                    <UButton v-if="hasMore || historyLoading" class="mt-3" :loading="historyLoading" color="neutral" variant="outline" :label="t('changelog.load_more')" @click="emit('older')" />
+                    <UAlert v-if="historyError" class="mt-3" :title="historyError" color="error" variant="soft" />
+                    <UButton v-if="historyError || hasMore || historyLoading" class="mt-3" :loading="historyLoading" color="neutral" variant="outline"
+                        :label="t(historyError ? 'changelog.retry' : 'changelog.load_more')" @click="emit('older')" />
                 </section>
             </div>
         </template>

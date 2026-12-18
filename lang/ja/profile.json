@@ -1,0 +1,86 @@
+{
+  "dev": {
+    "replay_setup": "設定完了のアニメーションをもう一度見る",
+    "label": "プロフィール表示",
+    "owner": "自分のプロフィール",
+    "private": "非公開プロフィール（閲覧者）",
+    "unavailable": "プロフィールが見つかりません（404）"
+  },
+  "private": {
+    "title": "このプロフィールは非公開です",
+    "description": "このロープの先に入れるのは、プロフィールの持ち主だけクポ。",
+    "home": "ホームに戻る"
+  },
+  "add_bio": "自己紹介を追加",
+  "actions": {
+    "verify": "確認",
+    "add": "追加",
+    "choose": "選択",
+    "browse": "グループを探す",
+    "connect": "連携",
+    "review": "確認"
+  },
+  "edit": "プロフィールを編集",
+  "edit_hint": "写真、カバー画像、表示ジョブ、自己紹介を編集します。",
+  "setup": "初期設定を完了する",
+  "of": "{total} 件中 {count} 件",
+  "done": "{count} 件完了",
+  "add_character": "キャラクターを追加",
+  "achievements": "アチーブメント",
+  "preview": "プレビュー",
+  "earned": "{date} に獲得",
+  "groups": "マイグループ",
+  "choose": "紹介するグループを選択",
+  "empty_groups": "所属グループから最大2つを選んで紹介できます。",
+  "no_featured_groups": "紹介するグループはまだありません。",
+  "no_memberships": "グループに参加すると、プロフィールで紹介できます。",
+  "calendar": "カレンダー",
+  "resources": "資料",
+  "weekly": "週ごとの参加状況",
+  "weekly_hint": "過去14週間にメンバーまたは補欠として割り当てられた募集。",
+  "history": "参加履歴",
+  "no_runs": "過去の募集はまだありません。",
+  "history_error": "続きを読み込めませんでした。もう一度お試しください。",
+  "awards": {
+    "reliable-raider": {
+      "title": "頼れるメンバー",
+      "goal": "グループの活動を25回完了する"
+    },
+    "party-starter": {
+      "title": "主催者の第一歩",
+      "goal": "Forked Tower Enjoyers で活動を10回主催する"
+    },
+    "helping-hand": {
+      "title": "助っ人",
+      "goal": "10人の初クリアを手伝う"
+    },
+    "tower-regular": {
+      "title": "フォークタワーの常連",
+      "goal": "フォークタワー：力の塔の活動に15回参加する"
+    },
+    "delubrum-veteran": {
+      "title": "グンヒルドの古参",
+      "goal": "グンヒルド・ディルーブラム零式を5回クリアする"
+    },
+    "familiar-faces": {
+      "title": "おなじみの顔",
+      "goal": "Forked Tower Enjoyers の活動に12回参加する"
+    }
+  },
+  "change_photo": "写真を変更",
+  "change_cover": "カバーを変更",
+  "edit_showcase": "ショーケースを編集",
+  "view_achievements": "すべての実績を見る",
+  "sample_progress": "実績と進捗はサンプルです。",
+  "pick_showcase": "プロフィールに表示する実績を{count}個まで選べます。",
+  "empty_showcase": "紹介する実績はまだありません。",
+  "search_achievements": "実績を検索",
+  "achievement_type": "実績の種類",
+  "all_types": "すべての種類",
+  "no_achievements": "該当する実績がありません。",
+  "types": {
+    "activity": "コンテンツ実績",
+    "group": "グループ実績",
+    "personal": "個人実績"
+  }
+}

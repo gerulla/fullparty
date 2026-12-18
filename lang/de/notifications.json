@@ -4,12 +4,24 @@
         "empty": "Noch keine Benachrichtigungen.",
         "view_all": "Alle Benachrichtigungen anzeigen",
         "mark_all_as_read": "Alle als gelesen markieren",
+        "mark_as_read": "Als gelesen markieren",
         "new_badge": "Neu",
         "important_badge": "Wichtig",
         "fallback_title": "Benachrichtigung",
         "just_now": "Gerade eben"
     },
     "page": {
+        "search": "Benachrichtigungen durchsuchen",
+        "all_categories": "Alle Kategorien",
+        "category": "Kategorie",
+        "read_status": "Lesestatus",
+        "all": "Alle",
+        "read": "Gelesen",
+        "unread": "Ungelesen",
+        "matches": "Passende Benachrichtigungen · {count}",
+        "no_matches": "Keine passenden Benachrichtigungen",
+        "clear_filters": "Filter zurücksetzen",
+        "load_error": "Benachrichtigungen konnten nicht geladen werden. Versuche es erneut.",
         "title": "Benachrichtigungen",
         "subtitle": "Behalte Konto-, Run- und Gruppen-Updates vom neuesten bis zum ältesten im Blick.",
         "empty_title": "Noch keine Benachrichtigungen",
@@ -144,6 +156,21 @@
         }
     },
     "runs": {
+        "external_roster": {
+            "published": "Aufstellung veröffentlicht",
+            "updated": "Aufstellung aktualisiert",
+            "body": "Sieh dir die veröffentlichte Aufstellung für {activity} in {group} an."
+        },
+        "joining": {
+            "at_start": "Treffen zu Beginn des Runs",
+            "early": "Treffen {count} Min. vor Beginn",
+            "discord_required": "Discord erforderlich",
+            "discord_optional": "Discord optional",
+            "none": "Sprachchat optional",
+            "listen": "Im Sprachchat zuhören",
+            "mic": "Mikrofon erforderlich",
+            "join_discord": "Discord beitreten"
+        },
         "cancelled": {
             "title": "Run abgesagt",
             "body": "{activity} wurde abgesagt.",

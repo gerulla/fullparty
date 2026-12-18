@@ -1,6 +1,13 @@
 {
   "title": "Group Members",
   "subtitle": "Review your group roster, linked characters, and membership actions in one place.",
+  "past_participants": {
+    "subtitle": "Non-members who attended a completed run with this group.",
+    "count": "{count} participants",
+    "search_placeholder": "Search past participants",
+    "last_attended": "Last attended {date}",
+    "empty": "No past participants yet."
+  },
   "roster": {
     "title": "Member Roster",
     "subtitle": "See who is in the group, what characters they have linked, and what actions are available to you.",
@@ -86,6 +93,16 @@
     "unknown_group": "Unknown group",
     "shared_badge": "Shared",
     "shared_from": "Shared by {author} on {date}",
+    "deletion": {
+      "note": {
+        "title": "Delete this note?",
+        "warning": "This will permanently delete the note and all its comments."
+      },
+      "comment": {
+        "title": "Delete this comment?",
+        "warning": "This will permanently delete this comment."
+      }
+    },
     "actions": {
       "add_context": "Add Context",
       "save_context": "Save Context"

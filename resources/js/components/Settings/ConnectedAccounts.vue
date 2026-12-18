@@ -71,7 +71,7 @@ const providerDisplayName = computed(() => {
 </script>
 
 <template>
-	<UCard class="h-full w-full dark:bg-elevated/25">
+	<UCard class="h-full w-full bg-elevation-1 dark:bg-elevated/25">
 		<template #header>
 			<div class="flex flex-row items-center font-semibold text-md">
 				<UIcon name="i-lucide-globe" class="mr-2" size="22" />
@@ -137,8 +137,8 @@ const providerDisplayName = computed(() => {
 			</div>
 
 			<div class="social-block">
-				<div class="social-icon bg-blue-500/10">
-					<UIcon name="i-lucide-globe" size="28" class="text-blue-500" />
+				<div class="social-icon bg-[#00A8E8]/10">
+					<img :src="'/logos/providers/xivauth-key-45.svg'" class="size-8" alt="" width="32" height="32" />
 				</div>
 				<div class="social-info">
 					<p class="font-semibold">XIVAuth</p>
@@ -185,7 +185,7 @@ const providerDisplayName = computed(() => {
 @reference "../../../css/app.css";
 
 .social-block {
-	@apply w-full grid items-center p-4 border border-neutral-200 dark:border-neutral-700 rounded-sm gap-4;
+	@apply w-full grid items-center p-4 bg-elevation-1 border border-default shadow-lg rounded-sm gap-4 dark:bg-elevation-3 dark:border-0 dark:shadow-none;
 	grid-template-columns: auto minmax(0, 1fr) auto;
 }
 

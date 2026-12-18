@@ -15,7 +15,7 @@ const errorFor = (id: string) => Object.entries(props.errors ?? {}).find(([key])
 
 <template>
     <div class="space-y-5">
-        <section v-for="(question, index) in questions" :key="question.id" class="border border-default bg-default p-5">
+        <section v-for="(question, index) in questions" :key="question.id" class="border border-default bg-default p-5 in-[.respondent-form]:rounded-xl">
             <UFormField :label="`${(startIndex ?? 0) + index + 1}. ${localizedValue(question.label, displayLocale)}`" :description="localizedValue(question.description, displayLocale)" :required="question.required" :error="errorFor(question.id)">
                 <UInput v-if="question.type === 'short_text'" :model-value="modelValue[question.id] as string ?? ''" :disabled="disabled" :maxlength="500" class="w-full" @update:model-value="update(question.id, $event)" />
                 <UTextarea v-else-if="question.type === 'long_text'" :model-value="modelValue[question.id] as string ?? ''" :disabled="disabled" :rows="5" :maxlength="5000" class="w-full" @update:model-value="update(question.id, $event)" />

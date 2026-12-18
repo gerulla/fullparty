@@ -1,4 +1,23 @@
 {
+  "acknowledge": "Zur Kenntnis genommen",
+  "mine": {
+    "details": "Deine Erläuterung",
+    "title": "Meine Meldungen",
+    "description": "Verfolge deine Meldungen und lies die Entscheidungen der Moderation.",
+    "pending": "Offen",
+    "resolved": "Abgeschlossen",
+    "load_more": "Weitere Meldungen laden",
+    "empty_pending": "Du hast keine offenen Meldungen.",
+    "empty_resolved": "Du hast keine abgeschlossenen Meldungen.",
+    "submitted": "Eingereicht am {date}",
+    "decision": "Entscheidung vom {date}",
+    "stage": {
+      "new": "Eingegangen",
+      "in_review": "In Prüfung",
+      "awaiting_feedback": "Antwort in Vorbereitung",
+      "resolved": "Abgeschlossen"
+    }
+  },
   "owner_notice_title": "Eine Mitteilung zu deinen Inhalten",
   "owner_notice_description": "Ein Administrator hat die Sichtbarkeit von Inhalten geändert, die du verwaltest.",
   "hidden_editor_notice": "Diese Ressource wurde von einem Administrator ausgeblendet. Du kannst Korrekturen speichern und veröffentlichen, aber nur ein Administrator kann sie wieder sichtbar machen.",
@@ -87,7 +106,7 @@
     "feedback_mismatch": "Wähle eine Rückmeldung, die zur dokumentierten Moderationsmaßnahme passt.",
     "rate_limit": "Zu viele Meldungen. Bitte versuche es später erneut.",
     "submit": "Deine Meldung konnte nicht gesendet werden. Prüfe, ob der Inhalt noch verfügbar ist, und versuche es erneut.",
-    "acknowledge": "Deine Bestätigung konnte nicht gespeichert werden. Bitte versuche erneut, diese Nachricht zu schließen.",
+    "acknowledge": "Deine Bestätigung konnte nicht gespeichert werden. Bitte versuche es erneut.",
     "load": "Dieser Fall konnte nicht geladen werden. Bitte versuche es erneut.",
     "action": "Die Aktion konnte nicht abgeschlossen werden. Lade den Fall neu und prüfe deine Auswahl.",
     "session_expired": "Deine Sitzung ist abgelaufen. Lade die Seite neu und versuche es erneut."

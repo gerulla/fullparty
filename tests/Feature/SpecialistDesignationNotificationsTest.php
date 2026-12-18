@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\DeliverAssignmentNotification;
 use App\Jobs\DispatchRosterPublishedAssignmentNotificationJob;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
@@ -31,7 +32,7 @@ dataset('specialist notification designations', [
 ]);
 
 beforeEach(function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
     Http::preventStrayRequests();
     Http::fake(['https://integration.fullparty.test/events' => Http::response(['ok' => true])]);
     IntegrationClient::factory()->create([
@@ -105,7 +106,7 @@ it('delivers preselected specialist designations when the roster is published', 
     $this->type->update(['slug' => $slug]);
     $this->activity->update(['status' => Activity::STATUS_SCHEDULED]);
     if ($hasApplication) {
-        ActivityApplication::factory()->approved($this->owner)->create([
+        ActivityApplication::factory()->assigned($this->owner)->create([
             'activity_id' => $this->activity->id,
             'user_id' => $this->member->id,
             'selected_character_id' => $this->character->id,
@@ -146,7 +147,7 @@ it('respects the Discord designation notification preference', function () {
 });
 
 it('does not send a queued publication notification after its applicant has been replaced', function () {
-    $application = ActivityApplication::factory()->approved($this->owner)->create([
+    $application = ActivityApplication::factory()->assigned($this->owner)->create([
         'activity_id' => $this->activity->id,
         'user_id' => $this->member->id,
         'selected_character_id' => $this->character->id,

@@ -25,8 +25,10 @@ function referencedNamespaces(file, seen = new Set()) {
     const source = fs.readFileSync(file, 'utf8');
     const found = new Set();
     // Include literal keys, template prefixes and keys stored in helper objects.
-    // Only actual dictionary paths count, so named Laravel routes are excluded.
-    const translationSource = source.replace(/\broute\(\s*['"][^'"]+['"]/g, 'route(');
+    // Routes and object property names (e.g. notification event IDs) can also look like message keys.
+    const translationSource = source
+        .replace(/\broute\(\s*['"][^'"]+['"]/g, 'route(')
+        .replace(/([,{]\s*)['"][\w.-]+['"]\s*:/g, '$1:');
     for (const match of translationSource.matchAll(/['"`]([a-z][\w]*(?:\.[\w-]+)+(?:\.)?)(?:['"`]|\$\{)/g)) {
         const key = match[1];
         for (const ns of namespaces) if (key.startsWith(ns.replaceAll('/', '.') + '.')) {
@@ -50,7 +52,9 @@ test('every page declares the dictionaries used by its components, helpers and l
             const actual = new Set(pageNamespaces(name, application));
             const expected = referencedNamespaces(file);
             if (application === 'main' && !/layout\s*:/.test(fs.readFileSync(file, 'utf8'))) {
-                for (const ns of referencedNamespaces(path.join(root, 'resources/js/Layouts/DefaultLayout.vue'))) expected.add(ns);
+                const layout = name.startsWith('Admin/') ? 'AdminLayout'
+                    : name.startsWith('Dashboard/Groups/') ? 'GroupDashboardLayout' : 'DefaultLayout';
+                for (const ns of referencedNamespaces(path.join(root, `resources/js/Layouts/${layout}.vue`))) expected.add(ns);
             }
             for (const ns of expected) assert.ok(actual.has(ns), `${application}:${name} needs ${ns}`);
             for (const ns of actual) assert.ok(namespaces.includes(ns), `Unknown dictionary ${ns}`);

@@ -7,16 +7,25 @@ use App\Models\GroupMembership;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\UserOnboardingState;
+use App\Services\AccountFlagService;
+use App\Services\Auth\GuestAccountSession;
 use App\Services\Changelog\ChangelogReader;
 use App\Services\DeploymentVersion;
+use App\Services\GroupApi\MemberIntegrationSharing;
+use App\Services\Groups\GroupDashboardHeaderPresenter;
 use App\Services\Notifications\NotificationInboxService;
 use App\Services\Notifications\NotificationPreferenceSettingsService;
 use App\Services\SystemBannerService;
 use App\Support\Groups\GroupDiscoveryBadgePalette;
+use Closure;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HtmlResponse;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -27,6 +36,10 @@ class HandleInertiaRequests extends Middleware
         private readonly GroupDiscoveryBadgePalette $groupDiscoveryBadgePalette,
         private readonly DeploymentVersion $deploymentVersion,
         private readonly ChangelogReader $changelogReader,
+        private readonly AccountFlagService $accountFlagService,
+        private readonly GroupDashboardHeaderPresenter $groupDashboardHeader,
+        private readonly GuestAccountSession $guestSessions,
+        private readonly MemberIntegrationSharing $integrationSharing,
     ) {}
 
     /**
@@ -37,6 +50,33 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $response = parent::handle($request, $next);
+
+        // Only redirect page visits. Leave callbacks, downloads, JSON and deferred data alone.
+        if (! $request->isMethod('GET') || $request->routeIs('dashboard') || $request->hasHeader('X-Inertia-Partial-Component')) {
+            return $response;
+        }
+
+        if ($response instanceof JsonResponse && $response->headers->has('X-Inertia')) {
+            $page = $response->getOriginalContent();
+        } elseif ($response instanceof HtmlResponse && $response->original instanceof View
+            && ($request->header('Sec-Fetch-Dest') === 'document' || in_array('text/html', $request->getAcceptableContentTypes(), true))) {
+            $page = $response->original->getData()['page'] ?? [];
+        } else {
+            return $response;
+        }
+
+        $user = $page['props']['auth']['user'] ?? null;
+        if (! empty($user['email_verified_at']) && ! str_starts_with($page['component'] ?? '', 'auth/')
+            && (! empty($user['medas_tour_pending']) || ! empty($page['props']['onboarding']['required']))) {
+            return to_route('dashboard');
+        }
+
+        return $response;
+    }
 
     /**
      * Determines the current asset version.
@@ -142,6 +182,16 @@ class HandleInertiaRequests extends Middleware
         }
 
         return array_merge(parent::share($request), [
+            'theme_preview_enabled' => app()->environment(['local', 'development']),
+            'integrationConsent' => Inertia::always(fn () => $request->user() ? $this->integrationSharing->next($request->user()) : null),
+            'guestAccount' => Inertia::always(fn () => $this->guestSessions->current($request)?->name),
+            'group_dashboard' => fn () => $request->routeIs('groups.dashboard', 'groups.dashboard.*')
+                && $request->route('group') instanceof Group
+                    ? $this->groupDashboardHeader->forUser($request->route('group'), $request->user())
+                    : null,
+            'account_flags' => Inertia::always(fn () => $request->user()
+                ? $this->accountFlagService->forUser($request->user())
+                : []),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
@@ -161,10 +211,10 @@ class HandleInertiaRequests extends Middleware
                                     GroupMembership::ROLE_ADMIN,
                                     GroupMembership::ROLE_MODERATOR,
                                 ])
-                                ->get(['groups.id', 'groups.name', 'groups.slug'])
+                                ->get(['groups.id', 'groups.name', 'groups.slug', 'groups.profile_picture_url'])
                         ),
                         'joined' => $this->serializeGroupQuickLinks(
-                            $request->user()->memberGroups()->get(['groups.id', 'groups.name', 'groups.slug'])
+                            $request->user()->memberGroups()->get(['groups.id', 'groups.name', 'groups.slug', 'groups.profile_picture_url'])
                         ),
                     ]
                     : [
@@ -223,7 +273,7 @@ class HandleInertiaRequests extends Middleware
 
     /**
      * @param  Collection<int, Group>  $groups
-     * @return array<int, array<string, string|int>>
+     * @return array<int, array<string, string|int|null>>
      */
     private function serializeGroupQuickLinks($groups): array
     {
@@ -234,6 +284,8 @@ class HandleInertiaRequests extends Middleware
                 'id' => $group->id,
                 'name' => $group->name,
                 'slug' => $group->slug,
+                'profile_picture_url' => $group->profile_picture_url,
+                'role' => $group->pivot?->role,
                 'href' => route('groups.dashboard', $group, false),
             ])
             ->all();
@@ -275,7 +327,11 @@ class HandleInertiaRequests extends Middleware
             'avatar_url' => $user->avatar_url,
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'is_admin' => (bool) $user->is_admin,
+            'platforms' => $user->platforms ?? [],
             'public_profile' => (bool) $user->public_profile,
+            'profile_visibility' => $user->profile_visibility,
+            ...$user->only(['show_profile_groups', 'show_profile_activity']),
+            ...(config('app.profile_achievements_enabled') ? $user->only(['show_profile_achievements']) : []),
             'public_characters' => (bool) $user->public_characters,
             'application_notifications' => (bool) $user->application_notifications,
             'run_and_reminder_notifications' => (bool) $user->run_and_reminder_notifications,
@@ -287,7 +343,9 @@ class HandleInertiaRequests extends Middleware
             'discord_notifications' => (bool) $user->discord_notifications,
             'notification_preferences' => $this->notificationPreferenceSettingsService->serializeUserPreferences($user),
             'time_display_mode' => $user->time_display_mode ?: User::TIME_DISPLAY_LOCAL,
-            'homepage_group_id' => $user->homepage_group_id,
+            'page_transition_enabled' => $user->page_transition_enabled ?? true,
+            'seasonal_theme' => $user->seasonal_theme ?? true,
+            'medas_tour_pending' => (bool) $user->medas_tour_pending,
             'discord_link_token_expires_at' => $user->discord_link_token_expires_at?->toIso8601String(),
             'discord_user_integration' => $user->discordUserIntegration ? [
                 'id' => $user->discordUserIntegration->id,
@@ -323,12 +381,18 @@ class HandleInertiaRequests extends Middleware
      */
     private function serializeOnboardingState(User $user): array
     {
+        if ($user->medas_tour_pending) {
+            return ['required' => false];
+        }
+
         $state = $user->onboardingState()->firstOrCreate([
             'user_id' => $user->id,
         ], [
             'current_step' => UserOnboardingState::STEP_WELCOME,
         ]);
 
-        return $state->toSharedPayload();
+        return $state->toSharedPayload() + ($state->completed_at === null
+            ? ['cover_url' => $user->homeProfile?->background_image_url]
+            : []);
     }
 }

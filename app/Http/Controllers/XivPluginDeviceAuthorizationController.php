@@ -24,18 +24,19 @@ class XivPluginDeviceAuthorizationController extends Controller
 
     public function __invoke(Request $request, DeviceAuthorizationViewResponse $viewResponse): RedirectResponse|DeviceAuthorizationViewResponse
     {
-        if (! $userCode = $request->query('user_code')) {
+        $userCode = $request->query('user_code');
+        if ($userCode === null || $userCode === '') {
             return redirect()->route('xivplugin.device');
         }
 
-        $deviceCode = $this->deviceCodes->getDeviceCodeEntityByUserCode(
-            str_replace('-', '', $userCode)
-        );
+        $deviceCode = is_string($userCode)
+            ? $this->deviceCodes->getDeviceCodeEntityByUserCode(str_replace('-', '', $userCode))
+            : null;
 
         if (! $deviceCode) {
             return redirect()
                 ->route('xivplugin.device')
-                ->withInput(['user_code' => $userCode])
+                ->withInput(['user_code' => is_string($userCode) ? $userCode : ''])
                 ->withErrors([
                     'user_code' => __('xivplugin.device.invalid_code'),
                 ]);

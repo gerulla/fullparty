@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,11 +12,15 @@ class ActivitySlotAssignment extends Model
     use HasFactory;
 
     public const SOURCE_APPLICATION = 'application';
+
     public const SOURCE_MANUAL = 'manual';
 
     public const STATUS_ASSIGNED = 'assigned';
+
     public const STATUS_CHECKED_IN = 'checked_in';
+
     public const STATUS_LATE = 'late';
+
     public const STATUS_MISSING = 'missing';
 
     public const STATUSES = [
@@ -54,7 +59,7 @@ class ActivitySlotAssignment extends Model
     protected static function booted(): void
     {
         static::creating(function (self $assignment) {
-            if (!filled($assignment->assignment_source)) {
+            if (! filled($assignment->assignment_source)) {
                 $assignment->assignment_source = $assignment->application_id
                     ? self::SOURCE_APPLICATION
                     : self::SOURCE_MANUAL;
@@ -65,6 +70,14 @@ class ActivitySlotAssignment extends Model
     public function activity(): BelongsTo
     {
         return $this->belongsTo(Activity::class);
+    }
+
+    /** A released placement with no attendance recorded is only roster history. */
+    public function scopeWithoutReleasedPlacements(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $assignment) => $assignment
+            ->whereNull('activity_slot_assignments.ended_at')
+            ->orWhere('activity_slot_assignments.attendance_status', '!=', self::STATUS_ASSIGNED));
     }
 
     public function group(): BelongsTo

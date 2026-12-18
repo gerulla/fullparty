@@ -96,7 +96,8 @@ class UserAccountDeletionService
                 'email_verified_at' => null,
                 'avatar_url' => null,
                 'is_admin' => false,
-                'public_profile' => false,
+                'platforms' => null,
+                'profile_visibility' => User::PROFILE_PRIVATE,
                 'public_characters' => false,
                 'application_notifications' => false,
                 'run_and_reminder_notifications' => false,
@@ -198,6 +199,7 @@ class UserAccountDeletionService
                 'user_id' => null,
                 'is_primary' => false,
                 'verified_at' => null,
+                'claimed_at' => null,
                 'token' => null,
                 'expires_at' => null,
             ]);

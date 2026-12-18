@@ -1,5 +1,22 @@
 {
+  "willingness": {
+    "character_classes": {
+      "label": "Spielbare Klassen",
+      "hint": "Wähle alle Klassen, die du bei Bedarf spielen würdest."
+    },
+    "phantom_jobs": {
+      "label": "Spielbare Phantom-Jobs",
+      "hint": "Wähle alle Phantom-Jobs, die du bei Bedarf spielen würdest."
+    },
+    "raid_positions": {
+      "label": "Mögliche Raid-Positionen",
+      "hint": "Wähle alle Raid-Positionen, die du bei Bedarf übernehmen würdest."
+    }
+  },
   "title": "Meine Bewerbungen",
+  "search": "Bewerbungen suchen",
+  "load_more": "Mehr laden",
+  "load_error": "Bewerbungen konnten nicht geladen werden.",
   "subtitle": "Behalte im Blick, für welche Runs du dich beworben hast und was als Nächstes ansteht.",
   "empty_title": "Noch keine Bewerbungen",
   "empty_description": "Sobald du dich für Runs bewirbst, erscheinen sie hier von neu nach alt.",
@@ -16,13 +33,13 @@
   "unknown_character": "Unbekannter Charakter",
   "editable": "Wartet noch auf Prüfung",
   "locked": "Nicht mehr änderbar",
-  "locked_help": "Bewerbungen können nur bearbeitet werden, solange sie noch auf Prüfung warten. Angenommene Bewerbungen oder Bankplätze können weiterhin zurückgezogen werden, solange der Run aktiv ist.",
+  "locked_help": "Du kannst deine Bewerbung bearbeiten, solange die Anmeldung offen ist. Bei einem aktiven Run kannst du dich auch mit einem Platz im Roster oder auf der Ersatzbank abmelden.",
   "statuses": {
     "withdrawn": "Zurückgezogen"
   },
   "sections": {
     "active_title": "Aktive Bewerbungen",
-    "active_description": "Runs, bei denen du noch wartest oder schon bestätigt bist.",
+    "active_description": "Runs, bei denen du in der Warteschlange, im Roster oder auf der Ersatzbank stehst.",
     "active_empty_title": "Keine aktiven Bewerbungen",
     "active_empty_description": "Alles, was noch im Gange ist, erscheint hier.",
     "history_title": "Verlauf",

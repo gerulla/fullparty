@@ -30,6 +30,7 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'avatar_url' => fake()->imageUrl(256, 256, 'people'),
+            'platforms' => ['pc'],
             'is_admin' => false,
             'public_profile' => true,
             'public_characters' => true,
@@ -44,6 +45,26 @@ class UserFactory extends Factory
             'time_display_mode' => User::TIME_DISPLAY_LOCAL,
             'remember_token' => Str::random(10),
         ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (User $user) {
+            if (! $user->hasVerifiedEmail() || $user->medas_tour_pending) {
+                return;
+            }
+
+            $user->onboardingState()->create([
+                'current_step' => 'next',
+                'notification_preferences_completed_at' => now(),
+                'completed_at' => now(),
+            ]);
+        });
+    }
+
+    public function pendingOnboarding(): static
+    {
+        return $this->withoutAfterCreating()->state(['platforms' => []]);
     }
 
     /**

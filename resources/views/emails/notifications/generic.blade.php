@@ -28,6 +28,27 @@
                         </td>
                     </tr>
                 @endif
+                @if (isset($joiningInstructions))
+                    <tr>
+                        <td style="padding:0 32px 24px;font-size:15px;line-height:1.6;color:#404040;">
+                            <ul style="margin:0;padding-left:20px;">
+                                @if (isset($joiningInstructions['gather_minutes']))
+                                    <li>{{ $joiningInstructions['gather_minutes'] === 0 ? __('notifications.runs.joining.at_start') : __('notifications.runs.joining.early', ['count' => $joiningInstructions['gather_minutes']]) }}</li>
+                                @endif
+                                <li>
+                                    {{ __('notifications.runs.joining.'.($joiningInstructions['discord_required'] ? 'discord_required' : 'discord_optional')) }}
+                                    @if (!empty($joiningInstructions['invite_url']))
+                                        · <a href="{{ $joiningInstructions['invite_url'] }}">{{ __('notifications.runs.joining.join_discord') }}</a>
+                                    @endif
+                                </li>
+                                <li>{{ __('notifications.runs.joining.'.$joiningInstructions['voice']) }}@if (filled($joiningInstructions['channel'] ?? null)) ({{ $joiningInstructions['channel'] }})@endif</li>
+                            </ul>
+                            @if (filled($joiningInstructions['extra_steps'] ?? null))
+                                <p style="margin:12px 0 0;">{!! nl2br(e($joiningInstructions['extra_steps'])) !!}</p>
+                            @endif
+                        </td>
+                    </tr>
+                @endif
                 @if (filled($actionUrl))
                     <tr>
                         <td style="padding:0 32px 32px 32px;">

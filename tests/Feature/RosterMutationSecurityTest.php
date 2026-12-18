@@ -116,7 +116,7 @@ it('withdraws the current application character without clearing its former slot
     $application = ActivityApplication::factory()->create([
         'activity_id' => $activity->id,
         'selected_character_id' => $formerCharacter->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $firstSlot->update(['assigned_character_id' => $formerCharacter->id]);
     $secondSlot->update(['assigned_character_id' => $currentCharacter->id]);

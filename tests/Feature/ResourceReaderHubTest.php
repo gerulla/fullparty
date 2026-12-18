@@ -6,6 +6,7 @@ use App\Models\GroupResource;
 use App\Models\GroupResourceCollection;
 use App\Models\GroupResourceLibrary;
 use App\Models\User;
+use App\Services\Groups\GroupRecentActivityService;
 use App\Services\RichText\RichTextDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -35,6 +36,37 @@ function hub_resource(Group $group, string $title, string $access = 'everyone', 
 beforeEach(function () {
     $this->group = Group::factory()->create();
     $this->group->features()->update(['resource_hub_enabled' => true]);
+});
+
+it('uses publication time only for resources this viewer can read', function () {
+    $this->travelTo(now()->startOfSecond());
+    $baseline = now()->subMonths(2);
+    $group = $this->group;
+    $group->forceFill(['created_at' => $baseline, 'updated_at' => $baseline])->save();
+    $group->memberships()->update(['joined_at' => $baseline]);
+    $member = User::factory()->create();
+    $group->memberships()->create(['user_id' => $member->id, 'role' => 'member', 'joined_at' => $baseline]);
+    $moderator = User::factory()->create();
+    $group->memberships()->create(['user_id' => $moderator->id, 'role' => 'moderator', 'joined_at' => $baseline]);
+    $public = hub_resource($group, 'Guide');
+    $public->update(['published_at' => now()->subDays(3), 'working_copy' => ['title' => 'Unpublished edit']]);
+    hub_resource($group, 'Staff guide', 'moderator')->update(['published_at' => now()->subDays(2)]);
+    hub_resource($group, 'Admin guide', 'admin')->update(['published_at' => now()->subDay()]);
+    hub_resource($group, 'Draft', status: 'draft');
+    hub_resource($group, 'Archived', status: 'archived');
+    hub_resource($group, 'Hidden')->update(['moderation_hidden_at' => now()]);
+    $activity = app(GroupRecentActivityService::class);
+    expect($activity->forGroup($group, null))->toEqual(now()->subDays(3))
+        ->and($activity->forGroup($group, $moderator->id))->toEqual(now()->subDays(2))
+        ->and($activity->forGroup($group, $group->owner_id))->toEqual(now()->subDay());
+
+    GroupResourceLibrary::updateOrCreate(['group_id' => $group->id], ['visibility' => 'private']);
+    expect($activity->forGroup($group, null))->toEqual($baseline)
+        ->and($activity->forGroup($group, $member->id))->toEqual(now()->subDays(3));
+    $group->bans()->create(['user_id' => $moderator->id, 'banned_by_user_id' => $group->owner_id]);
+    expect($activity->forGroup($group, $moderator->id))->toEqual($baseline);
+    $group->features()->update(['resource_hub_enabled' => false]);
+    expect($activity->forGroup($group, $group->owner_id))->toEqual($baseline);
 });
 
 it('scopes sidebar resources and activity filters to published resources the reader can access', function (string $audience, array $visible) {
@@ -68,13 +100,33 @@ it('includes the complete public hub context when opening an article directly', 
     $folder = GroupResourceCollection::create(['group_id' => $this->group->id, 'name' => 'Guides', 'slug' => 'guides']);
     $resource = hub_resource($this->group, 'Published title', collectionId: $folder->id);
     $resource->update(['working_copy' => ['title' => 'Unpublished secret'], 'updated_at' => now()->addDay()]);
-    $this->withSession(['locale' => 'fr'])->get(route('public-resources.show', ['group' => $this->group, 'slug' => $resource->uuid]))
+    $this->actingAs($this->group->owner)->withSession(['locale' => 'fr'])->get(route('public-resources.show', ['group' => $this->group, 'slug' => $resource->uuid]))
         ->assertOk()->assertInertia(fn (Assert $page) => $page->component('Resources/Show')
         ->where('locale.current', 'fr')->where('resource.title', 'Published title')
         ->where('library.visibility', 'public')->where('collections.0.id', $folder->id)
         ->where('reader.recent_resources.0.title', 'Published title')
+        ->where('reader.create_url', null)->where('resource.edit_url', null)
         ->where('group.description', $this->group->description)->where('group.datacenter', $this->group->datacenter)
         ->missing('auth')->missing('resource.working_copy'));
+});
+
+it('offers the edit link only when the reader can manage the working copy', function () {
+    $resource = hub_resource($this->group, 'Published guide');
+    $moderator = User::factory()->create();
+    $this->group->memberships()->create(['user_id' => $moderator->id, 'role' => 'moderator', 'joined_at' => now()]);
+    $view = route('groups.dashboard.resources.show', ['group' => $this->group, 'slug' => $resource->uuid]);
+    $edit = route('groups.dashboard.resources.edit', ['group' => $this->group, 'resource' => $resource], false);
+
+    $this->actingAs($moderator)->get($view)->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('resource.edit_url', $edit));
+    $resource->update(['management_access_level' => 'admin']);
+    $this->get($view)->assertOk()->assertInertia(fn (Assert $page) => $page->where('resource.edit_url', null));
+    $this->get($edit)->assertForbidden();
+
+    $this->actingAs($this->group->owner)->get($view)->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('resource.edit_url', $edit));
+    $this->get($edit)->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Groups/Resources/Manage')->where('resource.id', $resource->id));
 });
 
 it('renders public article sharing metadata from published content with the library image as fallback', function (bool $cover) {

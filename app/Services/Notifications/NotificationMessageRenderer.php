@@ -20,6 +20,9 @@ class NotificationMessageRenderer
         'settings.notifications.email_notifications' => 'email/labels.notifications.email_notifications',
         'settings.notifications.discord_notifications' => 'email/labels.notifications.discord_notifications',
         'settings.privacy.profile_visibility' => 'email/labels.privacy.profile_visibility',
+        'settings.privacy.achievement_showcase' => 'email/labels.privacy.achievement_showcase',
+        'settings.privacy.featured_groups' => 'email/labels.privacy.featured_groups',
+        'settings.privacy.recent_activity' => 'email/labels.privacy.recent_activity',
         'settings.privacy.show_character_data' => 'email/labels.privacy.show_character_data',
     ];
 

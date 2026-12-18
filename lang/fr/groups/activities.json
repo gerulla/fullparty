@@ -1,4 +1,59 @@
 {
+    "joining": {
+        "comms": "Discord et vocal",
+        "visibility": "Les prérequis sont visibles avant la candidature. Les joueurs ayant une place voient aussi l’invitation, le salon et les consignes.",
+        "require_discord": "Exiger Discord",
+        "invite": "Invitation Discord",
+        "invite_help": "Utilisez l’invitation du groupe ou indiquez-en une autre pour cette sortie.",
+        "require_voice": "Exiger le vocal",
+        "channel": "Nom du salon vocal",
+        "voice": "Vocal",
+        "listen": "Écoute seule",
+        "mic": "Micro requis",
+        "gather": "Rassemblement",
+        "unset": "Non précisé",
+        "at_start": "Au début de la sortie",
+        "early": "{count} min avant",
+        "custom": "Personnalisé",
+        "minutes": "Minutes avant le début",
+        "extra": "Consignes supplémentaires",
+        "extra_help": "Indiquez les démarches à suivre avant la sortie pour les joueurs ayant une place.",
+        "save_defaults": "Enregistrer ces consignes par défaut pour le groupe",
+        "defaults_help": "Elles seront proposées pour les prochaines sorties. Les sorties existantes conservent leurs consignes.",
+        "required": "Requis",
+        "none": "Facultatif",
+        "join_discord": "Rejoindre le Discord"
+    },
+    "repeats": {
+        "scheduled_runs": "{count} planifiée | {count} planifiées",
+        "draft_runs": "{count} brouillon | {count} brouillons",
+        "calendar_window": "Les {count} premières sorties apparaissent dès maintenant. Les dates suivantes sont ajoutées automatiquement au fil de la série.",
+        "title": "Sortie récurrente",
+        "frequency": "Fréquence",
+        "daily": "Tous les jours",
+        "weekly": "Toutes les semaines",
+        "fortnightly": "Toutes les deux semaines",
+        "monthly": "Tous les mois",
+        "ends": "Fin de la série",
+        "count": "Après un nombre de sorties",
+        "ongoing": "Jusqu’à l’arrêt de la série",
+        "number": "Nombre de sorties",
+        "count_help": "Choisissez de 2 à {max} sorties, première sortie comprise. Au-delà, choisissez « Jusqu’à l’arrêt de la série ».",
+        "schedule_ahead": "Sorties à planifier maintenant",
+        "auto_disabled_help": "Planifiez au moins une sortie pour activer la planification automatique.",
+        "all_drafts": "Tout en brouillon",
+        "scheduled_count": "{count} sur {total} planifiées",
+        "auto_schedule": "Planifier automatiquement le prochain brouillon",
+        "auto_help": "Une fois par jour, si une sortie a commencé, le prochain brouillon à venir est planifié pour maintenir le nombre choisi.",
+        "daily_scheduling": "Planification quotidienne automatique",
+        "manual_scheduling": "Planification manuelle",
+        "monthly_help": "Pour les mois plus courts, la sortie a lieu le dernier jour. Elle reprend ensuite à la date habituelle.",
+        "total": "{count} sorties",
+        "scope": "Appliquer à",
+        "single": "Cette sortie uniquement",
+        "following": "Cette sortie et toutes les suivantes",
+        "delete_help": "Les brouillons et les sorties planifiées à venir seront supprimés. Les sorties publiées seront annulées."
+    },
     "activity_type_filter": {
         "label": "Type d’activité",
         "all": "Tous les types d’activité"
@@ -10,8 +65,8 @@
     "statuses": {
         "draft": "Brouillon",
         "scheduled": "Planifiés",
-        "assigned": "Assigné",
-        "upcoming": "À venir",
+        "assigned": "Roster publié",
+        "upcoming": "Commence bientôt",
         "ongoing": "En cours",
         "complete": "Terminé",
         "cancelled": "Annulés"
@@ -52,11 +107,12 @@
         "title": "Jour sélectionné",
         "subtitle": "Runs planifiés pour le {date}.",
         "mobile_title": "Runs le {date}",
-        "mobile_count": "Il y a {count} runs ce jour-là.",
+        "mobile_count": "Aucun run ce jour-là. | 1 run ce jour-là. | {count} runs ce jour-là.",
         "count": "{count} ce jour-là",
         "empty": "Aucun run n'est planifié pour ce jour."
     },
     "calendar": {
+        "search_placeholder": "Rechercher des runs...",
         "title": "Calendrier mensuel",
         "subtitle": "Une vue mensuelle du planning des runs du groupe.",
         "month_count": "{count} ce mois-ci",
@@ -65,6 +121,11 @@
         "day_count": "{count} éléments",
         "more": "+{count} de plus",
         "member_count": "Membres {assigned}/{total}",
+        "assigned_count": "{assigned} sur {total}",
+        "applied_count": "{count} candidatures",
+        "preview": {
+            "applicants": "{count} candidats"
+        },
         "context_menu": {
             "create_run_18": "Créer un run à 18 h HS",
             "create_run_20": "Créer un run à 20 h HS",
@@ -115,7 +176,8 @@
         }
     },
     "legend": {
-        "title": "Légende des statuts"
+        "title": "Légende des statuts",
+        "bookmarked": "Enregistré"
     },
     "cards": {
         "unknown_type": "Type d'activité inconnu",
@@ -129,6 +191,161 @@
         "milestones": "{count} étapes"
     },
     "management": {
+        "slot_picker": {
+            "assign": "Assigner",
+            "choose_party": "Choisir une équipe"
+        },
+        "tentative_jobs": {
+            "status": "Provisoire",
+            "count": "Jobs provisoires · {count}/3",
+            "shortlist": "Choisir des jobs provisoires",
+            "final": "Choisir le job définitif",
+            "confirm": "Utiliser cette sélection"
+        },
+        "assignment_sheet": {
+            "done": "Terminé",
+            "edit": "Modifier l’affectation",
+            "save": "Enregistrer les modifications",
+            "slot_number": "Place {number}",
+            "override_hint": "Permet de choisir des options que le joueur n’a pas sélectionnées dans sa candidature."
+        },
+        "wall": {
+            "title": "Formation de l’alliance",
+            "party_options": "Options de l’équipe",
+            "roster_display": "Affichage de l’effectif",
+            "run_actions": "Actions du run",
+            "view_as": "Mode d’affichage",
+            "dps_colors": "Couleurs des DPS",
+            "dps_hint": "Distingue les DPS de mêlée, à distance physiques et à distance magiques par couleur."
+        },
+        "confirmation_preview": {
+            "numbered_encounter": "Combat {n}",
+            "title": "Aperçu des confirmations de run",
+            "help": "Choisissez un dialogue pour commencer. Confirmez pour passer au suivant. Ce run de démonstration reste dans votre navigateur et n’envoie aucune notification.",
+            "schedule": "Brouillon → Planifié",
+            "publish": "Planifié → Composition publiée",
+            "complete": "Avec des jalons de progression",
+            "archive": "Sans jalons de progression",
+            "encounter": "Premier combat",
+            "report": "Rapport de démonstration",
+            "finished": "Aperçu du run terminé"
+        },
+        "confirmation": {
+            "access_locks": "La planification ajoute le run au calendrier du groupe et verrouille les réglages de visibilité et d’accès des invités.",
+            "placement_notices": "Notifications d’affectation",
+            "empty_roster": "La composition est vide. Vous pouvez la publier maintenant, mais personne ne recevra de notification d’affectation.",
+            "after_publish": "Modifications après publication",
+            "pending_queue": "Les candidatures en attente restent dans la file pour examen.",
+            "attendance": "Vérifiez les présences",
+            "attendance_help": "Signalez les absences avant de terminer le run. Les présences confirmées peuvent compter pour la vérification du personnage.",
+            "archive": "Quels éléments seront verrouillés ?",
+            "archive_progress": "Vous vérifierez la progression avant de terminer. La clôture enregistre le résultat dans la vue d’ensemble et verrouille les détails du run, les candidatures et la composition.",
+            "archive_only": "Cette activité ne comporte aucun jalon de progression. Si vous la terminez maintenant, les détails du run, les candidatures et la composition seront verrouillés."
+        },
+        "stages": {
+            "guest_access": {
+                "allowed": "Invités acceptés",
+                "sign_in": "Connexion pour participer"
+            },
+            "no_start": "Modifiez le run pour définir une heure de début et activer les étapes automatiques. Vous pouvez aussi terminer le run pour vérifier et archiver le résultat.",
+            "title": "Étapes du run",
+            "current": "Étape actuelle",
+            "previous": "Étape terminée",
+            "preview": "Détails de l’étape",
+            "live": "En cours",
+            "automatic": "Automatique",
+            "draft": {
+                "caption": "Run créé",
+                "host": "Avant de planifier la sortie, choisissez qui peut la voir et si les invités peuvent y participer.",
+                "notice": "La création du brouillon envoie une notification dans l’application aux autres responsables du groupe.",
+                "next_public": "La planification rend la sortie publique et verrouille les réglages de visibilité et d’accès des invités.",
+                "next_members": "La planification ouvre la sortie aux membres du groupe et verrouille les réglages de visibilité et d’accès des invités."
+            },
+            "scheduled": {
+                "caption": "Au calendrier",
+                "host": "Vérifiez les candidatures en attente et les places libres. Vous pouvez publier une composition incomplète.",
+                "notice": "La planification envoie une annonce dans l’application aux autres membres du groupe.",
+                "next": "La publication prévient les joueurs qui ont une place. Les candidatures en attente restent dans la file.",
+                "host_slots": "Vérifiez les places libres et celles déjà prises. Vous pouvez publier une composition incomplète.",
+                "next_slots": "La publication prévient les joueurs qui ont une place. Les autres joueurs éligibles peuvent encore prendre une place libre."
+            },
+            "assigned": {
+                "caption": "Roster annoncé",
+                "host": "Vous pouvez encore remplir les places libres ou déplacer des joueurs. Une nouvelle affectation peut déclencher une notification.",
+                "notice": "La publication prévient les titulaires et les remplaçants, banc et renforts compris. Les candidats en attente ne reçoivent pas d’avis d’affectation.",
+                "next": "La phase « Départ imminent » commence automatiquement une heure avant la sortie. Terminez la sortie lorsque vous êtes prêt à enregistrer le résultat."
+            },
+            "upcoming": {
+                "host": "Vérifiez les présences et partagez les informations de recherche d’équipe dès que l’annonce est prête.",
+                "notice": "Les joueurs ayant une place, banc et renforts compris, peuvent recevoir un rappel dans l’heure précédant le départ.",
+                "next": "La sortie passe automatiquement en cours à l’heure prévue. Vous devrez la terminer après le départ."
+            },
+            "ongoing": {
+                "host": "Marquez les absents et vérifiez la composition finale avant d’enregistrer le résultat.",
+                "notice": "À l’heure prévue, les joueurs ayant une place, banc et renforts compris, peuvent recevoir un rappel de départ.",
+                "next": "Terminer la sortie enregistre le résultat, verrouille la composition et prévient les joueurs ayant une place."
+            },
+            "complete": {
+                "caption": "Run archivé",
+                "host": "La page de la sortie présente la composition finale et la progression enregistrée. Une présence confirmée peut compter pour la vérification du personnage.",
+                "notice": "Les joueurs ayant une place, banc et renforts compris, reçoivent le résultat de la sortie."
+            },
+            "cancelled": {
+                "caption": "Run annulé",
+                "host": "Le motif d’annulation reste consultable sur la page de la sortie.",
+                "notice": "Les candidats en attente et les joueurs ayant une place, banc et renforts compris, reçoivent l’avis d’annulation avec le motif indiqué."
+            },
+            "labels": {
+                "visibility": "Qui peut voir la sortie ?",
+                "joining": "Qui peut participer ?",
+                "notifications": "Qui est prévenu ?"
+            },
+            "visibility": {
+                "draft": "Seuls l’organisateur, le propriétaire du groupe, les administrateurs et les modérateurs peuvent ouvrir la sortie.",
+                "public": "Tout le monde peut consulter la sortie, même sans se connecter.",
+                "members": "L’organisateur et les membres connectés du groupe peuvent consulter la sortie."
+            },
+            "audience": {
+                "staff": "L’organisateur et l’équipe de modération",
+                "members": "Les membres du groupe et l’organisateur",
+                "guests": "Les joueurs connectés et les invités",
+                "accounts": "Les joueurs connectés"
+            },
+            "joining": {
+                "slot": "{who} peuvent prendre une place libre, même après le début de la sortie.",
+                "apply_until_start": "{who} peuvent postuler jusqu’à l’heure de début prévue.",
+                "apply": "{who} peuvent déposer une candidature.",
+                "closed_at_start": "Les candidatures ferment à l’heure de début prévue. L’organisateur peut encore modifier les affectations.",
+                "complete": "Les inscriptions sont closes. La composition finale reste consultable en lecture seule.",
+                "cancelled": "Les inscriptions sont closes. Les candidatures en attente ou associées à une place sont annulées.",
+                "cancelled_slots": "Les places ne peuvent plus être réservées. Les affectations en cours prennent fin."
+            }
+        },
+        "operations": {
+            "unavailable": "Indisponible",
+            "edit": "Modifier l’horaire, l’organisateur ou les détails du run.",
+            "duplicate": "Reprendre les paramètres pour créer un nouveau run.",
+            "recurring": "Gérer la série récurrente.",
+            "overview": "Ouvrir la page du run destinée aux joueurs.",
+            "copy": "Copier le lien de candidature pour le partager.",
+            "application": "Ouvrir le formulaire de candidature du run.",
+            "pf": "Envoyer les détails de la recherche d’équipe aux joueurs affectés.",
+            "leaders": "Désigner les responsables du groupe affectés comme chefs de raid.",
+            "export": "Télécharger le roster au format tableur.",
+            "delete": "Supprimer définitivement ce run non publié.",
+            "cancel": "Annuler le run et prévenir les participants."
+        },
+        "action_groups": {
+            "sharing": "Partage et liens",
+            "run_settings": "Paramètres du run",
+            "players_and_roster": "Joueurs et roster"
+        },
+        "editor_tabs": {
+            "roster": "Roster",
+            "assignments": "Affectations",
+            "operations": "Opérations",
+            "navigation": "Rubriques de l’éditeur de roster"
+        },
         "discord_sync": {
             "title": "Attribuer un ID Discord",
             "description": "Synchroniser {character} avec Discord pour cette sortie.",
@@ -149,21 +366,23 @@
         "summary_subtitle": "Un aperçu rapide de l'essentiel avant l'arrivée des outils de gestion complets.",
         "edit": "Modifier le run",
         "duplicate_run": "Dupliquer le run",
+        "recurring_options": "Options de récurrence",
         "mark_raid_leaders": "Marquer les chefs de raid",
         "duplicate": {
             "title": "Dupliquer le run",
-            "description": "Créez un nouveau run avec la même configuration et la même composition.",
+            "description": "La copie reprend le public et l’accès des invités de ce run. Vous pouvez les modifier tant qu’elle reste un brouillon.",
             "name": "Nom du run",
             "date": "Nouvelle date",
             "time": "Nouvelle heure de début",
-            "server_time_hint": "Les horaires utilisent l'heure du serveur (ST).",
             "create_as_planned": "Créer comme planifié",
             "draft_help": "La copie reste visible uniquement par les modérateurs jusqu'à sa planification.",
             "planned_help": "La copie rejoint le planning du groupe, mais sa composition reste non publiée.",
+            "copy_roster": "Copier les titulaires",
             "copy_bench": "Copier les remplaçants",
             "copy_fill_ins": "Copier les renforts",
             "assignment_count": "{count} assigné(s)",
-            "roster_summary": "{count} assignation(s) de la composition principale seront copiées",
+            "roster_summary": "Une affectation sera copiée | {count} affectations seront copiées",
+            "empty_roster": "Tous les emplacements du nouveau run seront libres",
             "reset_notice": "Les candidatures, la présence, les informations de recherche d'équipe, la progression et les anciennes notifications ne sont pas copiées.",
             "action": "Dupliquer le run",
             "success_title": "Run dupliqué",
@@ -208,10 +427,25 @@
             "retry": "Réessayer",
             "complete_failed": "Impossible de terminer ce run.",
             "swap_failed": "Impossible d'échanger les emplacements de la composition.",
+            "choose_class_role": "Choisir un rôle",
+            "ctrl_key": "Ctrl",
+            "shift_key": "Maj",
+            "reassignment": "Réaffectation",
+            "filtered_reassignment": "Réaffectation filtrée",
+            "valid_parties_only": "Équipes compatibles uniquement",
+            "squad_info": "Infos escouade",
+            "filter_by_squad": "Filtrer par escouade",
+            "no_reselection_options": "Aucune option compatible avec cet emplacement.",
+            "on_application": "Ce choix figure dans la candidature",
+            "outside_application": "Ce choix ne figure pas dans la candidature",
+            "choice_warning_class": "Vous avez choisi une classe qui ne figure pas dans la candidature.",
+            "choice_warning_position": "Vous avez choisi une position de raid qui ne figure pas dans la candidature.",
+            "choice_warning_both": "Vous avez choisi une classe et une position de raid qui ne figurent pas dans la candidature.",
             "prepare_move_failed": "Impossible de préparer ce déplacement dans la composition.",
             "fill_in_create_failed": "Impossible d'ajouter un emplacement de renfort.",
             "fill_in_party_update_failed": "Impossible de mettre à jour la party de renfort.",
             "load_slot_assignment_failed": "Impossible de charger les détails d'affectation du emplacement.",
+            "load_application_failed": "Impossible d’ouvrir cette candidature pour cette sortie.",
             "load_manual_assignment_failed": "Impossible de charger les options d'affectation des membres du groupe.",
             "return_to_queue_failed": "Impossible de remettre ce emplacement dans la file.",
             "clear_application_warning_failed": "Impossible d'effacer cet avertissement de candidature.",
@@ -235,6 +469,8 @@
             "missing_application_cancelled": "Ce joueur a annulé son inscription, l'entrée manquante a donc été retirée.",
             "manual_assign_failed": "Impossible d'assigner ce membre du groupe au emplacement sélectionné.",
             "missing_title": "Manquant",
+            "absent_players": "Joueurs absents",
+            "no_absent_players": "Aucun joueur n’est marqué absent.",
             "undo_missing": "Annuler manquant",
             "unknown_character": "Personnage inconnu",
             "unknown_world": "Monde inconnu",
@@ -252,9 +488,38 @@
             "incompatible_fields": "Le personnage sélectionné n'a pas d'options compatibles avec les champs de cet emplacement.",
             "editing_assignment_title": "Modification de l'affectation manuelle",
             "editing_assignment_body": "Ce emplacement a été assigné manuellement, vous pouvez donc mettre à jour les valeurs de ses champs ici. La remise dans la file reste désactivée.",
-            "confirm": "Assigner au emplacement"
+            "confirm": "Assigner à l’emplacement"
         },
         "complete_activity_modal": {
+            "timeline": {
+                "title": "Consigner la progression",
+                "notes": "Notes de la sortie (facultatif)",
+                "choose": "Jusqu’où le groupe est-il allé ?",
+                "choose_help": "Choisissez le point le plus avancé atteint. Les combats précédents seront préremplis avec 1 victoire et 100 % de progression.",
+                "passes": "Passages",
+                "pass_count": "0 passage | 1 passage | {count} passages",
+                "add_pass": "Ajouter un passage pour {name}",
+                "subtract_pass": "Retirer un passage pour {name}",
+                "unrecorded": "Aucun résultat enregistré",
+                "kill_count": "0 victoire | 1 victoire | {count} victoires",
+                "furthest": "Point le plus avancé",
+                "set_point": "Définir comme point le plus avancé",
+                "rewind_to": "Revenir à {name} comme point le plus avancé",
+                "add": "Ajouter une victoire pour {name}",
+                "subtract": "Retirer une victoire pour {name}",
+                "review": "Vérifier les résultats"
+            },
+            "attendance": {
+                "count": "Toutes les présences sont renseignées | La présence d’un joueur reste à renseigner | La présence de {count} joueurs reste à renseigner",
+                "review": "Indiquez les retards et les absences dans la composition avant de continuer.",
+                "continue_help": "Si vous continuez, les joueurs affectés dont la présence reste à renseigner seront immédiatement marqués présents. Les remplaçants sur le banc sont exclus.",
+                "review_roster": "Vérifier la composition",
+                "check_in_continue": "Marquer présents et continuer",
+                "check_in_complete": "Marquer présents et terminer",
+                "changed": "La composition a changé. Vérifiez les présences mises à jour avant de continuer.",
+                "failed": "Impossible d’enregistrer les présences. Réessayez.",
+                "gif_alt": "Un modérateur ouvre le menu d’un emplacement et choisit un statut de présence."
+            },
             "title": "Terminer le run",
             "description": "Enregistrez le résultat final du run avant qu'il ne soit archivé.",
             "progress": "Étape {current} sur {total}",
@@ -266,7 +531,7 @@
             },
             "no_milestones": "Ce type d'activité n'a aucun jalon de progression configuré, cette finalisation se contentera donc d'archiver le run.",
             "method_label": "Méthode de saisie de la progression",
-            "method_help": "Choisissez de coller un rapport FF Logs pour le remplissage automatique ou de saisir le résultat normalisé manuellement.",
+            "method_help": "Choisissez comment enregistrer la progression de ce run.",
             "fflogs_link": "Lien FF Logs",
             "fflogs_link_placeholder": "Collez le lien du rapport ou du combat FF Logs",
             "fflogs_step_help": "Collez le lien du rapport FF Logs pour ce run. L'étape suivante le traitera et pré-remplira le résultat de progression pour vérification.",
@@ -276,9 +541,9 @@
             "furthest_progress": "Point le plus avancé atteint",
             "furthest_progress_placeholder": "Sélectionnez le point le plus avancé réellement atteint",
             "milestones": "Jalons de progression",
-            "milestones_hint": "Saisissez le résultat final normalisé à enregistrer pour ce run.",
+            "milestones_hint": "Indiquez les éliminations et la meilleure progression pour chaque jalon.",
             "milestones_autofilled_hint": "Vérifiez le résultat pré-rempli et corrigez ce qui doit l'être.",
-            "manual_step_help": "Saisissez le résultat de progression final normalisé pour ce run.",
+            "manual_step_help": "Indiquez jusqu’où le groupe est allé et ajoutez les notes utiles aux joueurs.",
             "empty_progress_warning_title": "Certains champs de progression sont vides",
             "empty_progress_warning_body": "Si vous voulez les laisser vides, cliquez à nouveau sur Continuer.",
             "kills": "Éliminations",
@@ -290,8 +555,8 @@
             },
             "notes": "Notes",
             "notes_placeholder": "Notes optionnelles sur le résultat ou les preuves.",
-            "confirm_title": "Confirmation finale",
-            "confirm_body": "Vérifiez bien ce résultat de progression avant de terminer l'activité.",
+            "confirm_title": "Vérifiez le résultat du run",
+            "confirm_body": "Terminer le run enregistre le résultat ci-dessous et verrouille la composition. Utilisez le bouton de retour pour apporter une correction.",
             "none_selected": "Aucune sélection",
             "confirm": "Terminer le run",
             "methods": {
@@ -301,7 +566,8 @@
                 "manual_help": "Saisissez le résultat de progression final directement à partir du résultat du run."
             },
             "steps": {
-                "warning": "Avertissement",
+                "warning": "Avant de terminer",
+                "attendance": "Vérifier les présences",
                 "method": "Méthode",
                 "fflogs_link": "Lien FF Logs",
                 "fflogs_review": "Vérifier le remplissage",
@@ -341,7 +607,7 @@
                 }
             },
             "progression": {
-                "title": "Progression enregistrée",
+                "title": "Résultats du run",
                 "subtitle": "Le résultat de progression final enregistré pour ce run terminé.",
                 "completed_at": "Terminé le",
                 "source": "Enregistré via",
@@ -355,6 +621,10 @@
             }
         },
         "roster": {
+            "alliance_roster": "Composition de l’alliance",
+            "job_icons": "Icônes des emplacements",
+            "icons_class": "Classes",
+            "icons_phantom": "Jobs fantômes",
             "title": "Affectations de la composition",
             "subtitle": "Les parties et les emplacements sont générés à partir de la disposition de l'activité et prêts à être remplis.",
             "slots_count": "{count} emplacements",
@@ -402,8 +672,8 @@
             "paste_assignment_action": "Coller l'affectation ici",
             "mark_host_action": "Marquer comme hôte",
             "unmark_host_action": "Retirer l’hôte",
-            "mark_raid_leader_action": "Marquer comme raid leader",
-            "unmark_raid_leader_action": "Retirer le raid leader",
+            "mark_raid_leader_action": "Désigner comme chef de groupe",
+            "unmark_raid_leader_action": "Retirer le rôle de chef de groupe",
             "undo_check_in": "Annuler le pointage",
             "unmark_late_action": "Retirer le retard",
             "host_badge": "Hôte",
@@ -416,13 +686,17 @@
             "darter_badge": "Darter",
             "mark_darter_action": "Marquer comme Darter",
             "unmark_darter_action": "Retirer le rôle de Darter",
-            "raid_leader_badge": "Raid leader",
+            "raid_leader_badge": "Chef de groupe",
             "self_badge": "Votre personnage",
             "application_review_required_badge": "Candidature modifiée ; vérification requise",
             "application_match": {
                 "title": "Préférences de candidature",
                 "matched": "Correspond",
-                "not_matched": "Ne correspond pas"
+                "not_matched": "Ne correspond pas",
+                "squad_waiting": "En attente de l’affectation d’un autre membre de l’escouade.",
+                "squad_partial": "Membres de l’escouade encore en file d’attente",
+                "squad_together": "Toute l’escouade est dans la même équipe.",
+                "squad_split": "Les membres de l’escouade sont répartis entre plusieurs équipes."
             },
             "marker_tooltips": {
                 "party_lead": "Chef de groupe",
@@ -528,6 +802,7 @@
             "modal": {
                 "applicant": "Candidat",
                 "account": "Compte",
+                "platforms": "Plateformes",
                     "submitted": "Envoyée le",
                     "edited": "Modifiée le",
                 "world": "Monde",
@@ -587,6 +862,8 @@
                     "details": "Détails",
                     "application": "Candidature",
                     "record": "Historique",
+                    "squad": "Escouade",
+                    "squad_members": "Membres de l’escouade",
                     "application_note": "Note de candidature",
                     "retry": "Réessayer",
                     "kills": "{count} victoires",
@@ -621,12 +898,29 @@
         }
     },
     "overview": {
+        "host_note": "Note de l’organisateur",
+        "roster_capacity": "{assigned} / {total} pourvus",
+        "hide_roster": "Masquer la composition",
+        "participation": {
+            "your_application": "Votre candidature",
+            "your_slot": "Votre place dans la composition",
+            "pending_count": "{count} candidature en attente | {count} candidatures en attente",
+            "guest_welcome": "Candidatures invitées acceptées",
+            "choose_slot": "Choisir une place",
+            "view_application": "Voir la candidature"
+        },
         "title": "Aperçu du run",
         "subtitle": "{group} a partagé ce run {type}.",
         "description": "Voici l'aperçu destiné aux participants pour le run et son processus de candidature.",
         "cancelled_alert": {
             "title": "Ce run a été annulé",
             "description": "Ce run est archivé et n'accepte plus de candidatures."
+        },
+        "complete_alert": {
+            "title": "Ce run est terminé",
+            "description": "Le bilan du run se trouve ci-dessous.",
+            "no_results": "Aucun résultat n’a été enregistré pour ce run.",
+            "preview_note": "Gardons les mêmes marqueurs pour le prochain run. Les derniers essais se sont bien mieux passés avec eux."
         },
         "open_application": "Postuler ici",
         "go_to_management": "Aller à la gestion",
@@ -654,12 +948,30 @@
             "no_min_item_level": "Aucun minimum"
         },
         "board": {
+            "view_options": "Options d’affichage",
+            "view_hints": {
+                "half_party": "Indiquer à quelle équipe correspondent les places 5 à 8 des trois premières équipes.",
+                "progress": "Colorer les places selon la progression de chaque joueur.",
+                "dps": "Simplifier les couleurs des DPS de mêlée et à distance.",
+                "parties": "Numéroter les équipes D, E et F de 1 à 3.",
+                "composition": "Mettre en évidence les jobs requis et voir ceux qui manquent."
+            },
+            "composition": {
+                "label": "Composition",
+                "none": "Aucune",
+                "matched": "Place requise pourvue",
+                "extra": "En surnombre",
+                "neutral": "Hors composition",
+                "missing": "Prérequis manquants"
+            },
             "designation_legend": "Icônes de la formation",
             "title": "Tableau de composition",
             "subtitle": "Les parties sont présentées côte à côte pour que les membres puissent parcourir rapidement l'alignement actuel.",
             "party_label": "Party",
             "plain_dps": "DPS simplifiés",
             "party_label_mode": "ABC/123",
+            "half_party": "Demi-équipe",
+            "acting_party": "En rôle de {party}",
             "progression": {
                 "toggle": "Progression de l’alliance",
                 "cleared": "Entièrement terminé",
@@ -680,20 +992,33 @@
             "no_slot": "Aucun emplacement sur cette ligne",
             "bench_title": "Remplaçants",
             "bench_subtitle": "Les positions de surplus, d'attente et de réserve restent visibles ici.",
-            "bench_count": "{count} emplacements de remplaçants"
+            "bench_count": "{count} emplacements de remplaçants",
+            "no_bench_slots": "Cette sortie ne prévoit aucune place de remplaçant.",
+            "no_fill_in_slots": "Aucune place de renfort pour le moment."
         },
         "self_signup": {
+            "guest": {
+                "change": "Changer de personnage",
+                "search_hint": "L’inscription en tant qu’invité est réservée aux personnages sans compte FullParty associé.",
+                "loading_jobs": "Vérification des jobs sur The Lodestone…",
+                "manual_jobs": "Choisissez vos jobs manuellement",
+                "character_classes": "The Lodestone n’a pas permis de vérifier vos classes. Vous pouvez choisir dans la liste complète des classes.",
+                "phantom_jobs": "The Lodestone n’a pas permis de vérifier vos jobs fantômes. Vous pouvez choisir dans la liste complète des jobs fantômes.",
+                "manage_title": "Votre place en tant qu’invité",
+                "manage_description": "Conservez ce lien privé pour consulter ou annuler votre inscription depuis un autre navigateur.",
+                "copy": "Copier le lien privé"
+            },
             "alerts": {
                 "assigned_title": "Vous êtes déjà inscrit",
                 "assigned_description": "Vous occupez actuellement un emplacement dans ce run en tant que {character}. Retirez-vous de ce emplacement avant d'en prendre un autre.",
-                "no_characters_title": "Aucun personnage vérifié disponible",
-                "no_characters_description": "Vérifiez au moins un personnage sur votre compte avant de vous inscrire à un emplacement."
+                "no_characters_title": "Aucun personnage disponible",
+                "no_characters_description": "Ajoutez un personnage à votre compte avant de vous inscrire."
             },
             "actions": {
                 "claim": "Prendre le emplacement",
                 "remove": "Me retirer",
                 "already_assigned": "Déjà assigné",
-                "no_verified_characters": "Aucun personnage vérifié"
+                "no_characters": "Aucun personnage disponible"
             },
             "messages": {
                 "assign_success": "Vous avez été assigné au emplacement sélectionné.",
@@ -704,8 +1029,8 @@
             "modal": {
                 "title": "Vous assigner",
                 "character": "Votre personnage",
-                "select_character": "Sélectionnez un de vos personnages vérifiés",
-                "select_character_warning": "Choisissez un de vos personnages vérifiés pour continuer.",
+                "select_character": "Choisissez un de vos personnages",
+                "select_character_warning": "Choisissez un de vos personnages pour continuer.",
                 "incompatible_fields": "Le personnage sélectionné n'a pas d'options compatibles avec cet emplacement.",
                 "confirm": "Prendre le emplacement"
             }
@@ -730,6 +1055,7 @@
                 "melee": "Mêlée",
                 "phys": "Distance physique",
                 "magic": "Distance magique",
+                "ranged": "À distance",
                 "other": "Autre"
             }
         },
@@ -764,6 +1090,7 @@
             "character_description": "Les candidats pourront choisir avec lequel de leurs personnages ils souhaitent postuler.",
             "character_field": "Personnage",
             "character_placeholder": "Sélectionnez un personnage",
+            "load_failed": "Impossible de charger le formulaire de candidature.",
             "guest_mode_title": "Un compte FullParty vous apporte plus",
             "guest_mode_description": "Vous pouvez quand même postuler en tant qu'invité, mais avec un compte vous conservez vos personnages liés, modifiez plus facilement vos candidatures et construisez votre historique de runs entre plusieurs groupes.",
             "guest_name_field": "Nom du personnage",
@@ -788,6 +1115,13 @@
             "answers_description": "Le formulaire affichera ici {count} champs de questions propres au type d'activité.",
             "notes_title": "Notes supplémentaires",
             "notes_description": "Un espace de notes libre sera disponible ici pour tout contexte supplémentaire que le candidat souhaite partager.",
+            "squad_label": "Escouade (facultatif)",
+            "squad_description": "Vous vous inscrivez entre amis ? Choisissez la même escouade pour indiquer à l’organisateur que vous aimeriez jouer ensemble.",
+            "squad_placeholder": "Choisir ou créer une escouade",
+            "squad_search": "Rechercher ou saisir un nom d’escouade",
+            "squad_create": "Créer « {name} »",
+            "squad_empty": "Saisissez un nom pour créer une escouade pour cette sortie.",
+            "squad_clear": "Effacer la sélection",
             "notes_field": "Notes",
             "notes_placeholder": "Autre chose que les modérateurs devraient savoir ?",
             "remember_defaults_label": "Mémoriser mes choix pour ce type d'activité",
@@ -804,9 +1138,11 @@
             "closed_title": "Candidatures fermées",
             "closed_description": "Ce run n'accepte plus de candidatures car la composition a déjà été publiée ou le run est terminé.",
             "no_characters_title": "Aucun personnage disponible",
-            "no_characters_description": "Ajoutez ou vérifiez un personnage sur votre compte avant de postuler.",
+            "no_characters_description": "Ajoutez un personnage à votre compte avant de postuler.",
             "locked_title": "Candidature verrouillée",
-            "locked_description": "Cette candidature ne peut plus être modifiée car elle n'est plus en attente d'examen."
+            "locked_description": "Vous pouvez toujours consulter vos réponses. Cette candidature est désormais en lecture seule.",
+            "submit_failed": "Impossible d’envoyer votre candidature",
+            "update_failed": "Impossible de mettre à jour votre candidature"
         },
         "confirmation": {
             "submitted_title": "Candidature envoyée",
@@ -819,8 +1155,8 @@
             "character": "Personnage",
             "status": "Statut",
             "statuses": {
-                "pending": "En attente d'examen",
-                "approved": "Approuvée",
+                "pending": "En file d’attente",
+                "assigned": "Assigné",
                 "on_bench": "En remplacement",
                 "declined": "Refusée",
                 "cancelled": "Annulée",
@@ -848,6 +1184,31 @@
         }
     },
     "create": {
+        "choices": {
+            "audience": "Qui peut participer ?",
+            "everyone": "Tout le monde",
+            "everyone_help": "Les joueurs extérieurs au groupe peuvent aussi participer.",
+            "members_help": "Seuls les membres de votre groupe peuvent participer.",
+            "guests": "Autoriser les inscriptions des invités",
+            "method": "Comment les joueurs s’inscrivent-ils ?",
+            "apply": "Postuler pour une place",
+            "apply_help": "Examinez les candidatures avant d’attribuer les places.",
+            "choose": "Choisir une place",
+            "choose_help": "Les joueurs choisissent eux-mêmes une place libre dans l’effectif.",
+            "draft_help": "Seuls les responsables du groupe voient la sortie pendant sa préparation.",
+            "scheduled_help": "Ajoutez la sortie au calendrier et ouvrez les inscriptions aux joueurs autorisés.",
+            "style_help": "Indiquez aux joueurs ce que vous prévoyez de faire pendant la sortie.",
+            "intensity_help": "Précisez le niveau de concentration et de préparation attendu.",
+            "duration_help": "Choisissez une durée de 1 à 24 heures par tranches de 30 minutes."
+        },
+        "library": {
+            "choose": "Choisir une activité",
+            "selected": "Activité sélectionnée",
+            "summary": "Récapitulatif du run",
+            "previous_form": "Ancien formulaire",
+            "all_difficulties": "Toutes les difficultés",
+            "organizer_hint": "Choisissez le personnage d’un modérateur, d’un administrateur ou du propriétaire du groupe pour organiser ce run."
+        },
         "cta": "Créer un run",
         "title": "Créer un run",
         "subtitle": "Configurez un nouveau run pour votre groupe.",
@@ -857,9 +1218,22 @@
         "no_types_title": "Aucun type d'activité disponible",
         "no_types_description": "Créez et publiez un type d'activité depuis l'espace d'administration avant de créer des activités pour les groupes.",
         "validation": {
+            "clock_change": "Cette heure est sautée ou se produit deux fois lors du changement d’heure. Choisissez une autre heure ou passez à l’heure du serveur.",
             "starts_at_not_past": "Les runs ne peuvent pas être planifiés dans le passé."
         },
         "steps": {
+            "info": {
+                "title": "Infos"
+            },
+            "access": {
+                "title": "Visibilité et accès"
+            },
+            "joining": {
+                "title": "Comment participer"
+            },
+            "miscellaneous": {
+                "title": "Divers"
+            },
             "schedule": {
                 "title": "Planning",
                 "description": "Quand est-ce qu'on se lance ?"
@@ -878,6 +1252,7 @@
             }
         },
         "navigation": {
+            "previous_step": "Étape précédente",
             "back": "Retour",
             "next": "Suivant",
             "review": "Vérifier le run"
@@ -975,6 +1350,7 @@
                 "label": "Date de début"
             },
             "start_time": {
+                "hint": "Vous choisissez l’heure de début dans le fuseau {zone} ({offset}). Le départ est prévu le {utc} UTC.",
                 "label": "Heure de début",
                 "hour_placeholder": "Heure",
                 "minute_placeholder": "Minute"
@@ -1002,8 +1378,8 @@
                 "help": "Activez ceci si les membres doivent postuler au lieu de s'inscrire eux-mêmes."
             },
             "allow_guest_applications": {
-                "label": "Autoriser les candidatures invitées",
-                "help": "Permettez aux gens de postuler sans compte FullParty. Ils utiliseront le flux de candidature invité à une étape ultérieure."
+                "label": "Autoriser les invités",
+                "help": "Permettez aux invités de postuler ou de choisir une place libre sans compte FullParty."
             }
         },
         "summary": {
@@ -1046,6 +1422,7 @@
         }
     },
     "edit": {
+        "occurrence_only": "Les modifications s’appliquent uniquement à cette sortie de la série.",
         "title": "Modifier le run",
         "subtitle": "Mettez à jour les détails du run que les modérateurs sont autorisés à changer.",
         "back": "Retour à la gestion du run",

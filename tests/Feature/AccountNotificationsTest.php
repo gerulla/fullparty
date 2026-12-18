@@ -75,6 +75,40 @@ it('returns later notification pages through the feed endpoint', function () {
         ->assertJsonPath('pagination.total', 55);
 });
 
+it('searches localized history across personal and visible broadcast notifications before paginating', function () {
+    $user = User::factory()->create(['system_notice_notifications' => false]);
+    $other = User::factory()->create();
+    $read = createNotificationForUser($user, readAt: now());
+    $unread = createNotificationForUser($user);
+    $foreign = createNotificationForUser($other, readAt: now());
+    foreach ([$read, $unread, $foreign] as $entry) {
+        $entry->notificationEvent->forceFill([
+            'category' => 'runs_and_reminders',
+            'title_key' => 'notifications.runs.completed.title',
+            'body_key' => 'notifications.runs.completed.body',
+            'message_params' => ['activity' => 'Eorzea 50%'],
+        ])->save();
+    }
+
+    $this->actingAs($user);
+    $filters = ['locale' => 'de', 'q' => 'ABGESCHLOSSEN 50%', 'category' => 'runs_and_reminders', 'status' => 'read'];
+    $this->get(route('account.notifications.index', $filters))
+        ->assertInertia(fn (Assert $page) => $page->where('notificationsPage.pagination.total', 1)
+            ->where('notificationsPage.items.0.id', "user:{$read->id}")
+            ->where('unreadCount', 1));
+    $this->getJson(route('account.notifications.feed', [...$filters, 'status' => 'unread']))
+        ->assertJsonPath('pagination.total', 1)->assertJsonPath('items.0.id', "user:{$unread->id}");
+
+    $visible = createSystemBroadcast();
+    createSystemBroadcast(isMandatory: false);
+    $broadcastFilters = ['q' => 'Heads up', 'category' => 'system_notices', 'status' => 'unread'];
+    $this->getJson(route('account.notifications.feed', $broadcastFilters))
+        ->assertJsonPath('pagination.total', 1)->assertJsonPath('items.0.id', "broadcast:{$visible->id}");
+    $this->get(route('account.notifications.broadcasts.open', $visible));
+    $this->getJson(route('account.notifications.feed', $broadcastFilters))->assertJsonPath('pagination.total', 0);
+    $this->getJson(route('account.notifications.feed', ['q' => '_']))->assertJsonPath('pagination.total', 0);
+});
+
 it('returns the unread count and latest notifications for the bell summary endpoint', function () {
     $user = User::factory()->create();
 
@@ -186,6 +220,29 @@ it('marks all of the users notifications as read', function () {
     Event::assertDispatched(UserNotificationsUpdated::class, function (UserNotificationsUpdated $event) use ($user) {
         return $event->userId === $user->id;
     });
+});
+
+it('marks a single inbox item as read in place for the current viewer', function () {
+    Event::fake([UserNotificationsUpdated::class]);
+    $user = User::factory()->create(['system_notice_notifications' => false]);
+    $other = User::factory()->create();
+    $personal = createNotificationForUser($user);
+    $foreign = createNotificationForUser($other);
+    $broadcast = createSystemBroadcast();
+    $hidden = createSystemBroadcast(isMandatory: false);
+    $history = route('account.notifications.index', ['status' => 'unread']);
+
+    $this->actingAs($user)->from($history);
+    $items = collect($this->getJson(route('account.notifications.feed'))->json('items'))->keyBy('id');
+    $this->post($items["user:{$personal->id}"]['read_url'])->assertRedirect($history);
+    $this->getJson(route('account.notifications.summary'))->assertJsonPath('unread_count', 1);
+    $this->post($items["broadcast:{$broadcast->id}"]['read_url'])->assertRedirect($history);
+    $this->getJson(route('account.notifications.feed', ['status' => 'unread']))->assertJsonCount(0, 'items');
+    $this->post(route('account.notifications.read', $foreign))->assertNotFound();
+    $this->post(route('account.notifications.broadcasts.read', $hidden))->assertNotFound();
+    expect($foreign->fresh()->read_at)->toBeNull();
+    expect($broadcast->reads()->where('user_id', $other->id)->exists())->toBeFalse();
+    Event::assertDispatchedTimes(UserNotificationsUpdated::class, 2);
 });
 
 it('marks visible broadcast notifications as read when marking all notifications as read', function () {

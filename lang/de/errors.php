@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'invalid_tentative_phantom_jobs' => 'Wähle bis zu drei verfügbare Phantom-Jobs für einen unveröffentlichten Gabelturm-Kader.',
+    'resolve_tentative_phantom_jobs' => 'Lege vor der Veröffentlichung für jede vorläufige Zuweisung einen endgültigen Phantom-Job fest. (:slots)',
+    'guest_already_registered' => 'Für dieses Gastkonto gibt es bereits eine Anmeldung zu diesem Run.',
+    'guest_identity_taken' => 'Diese Zugangsdaten gehören bereits zu einem FullParty-Konto. Dein Gastkonto bleibt verfügbar.',
+    'guest_session_expired' => 'Diese Gastsitzung ist beendet. Öffne die Seite in dem Browser, den du für die Anmeldung verwendet hast.',
+    'guest_character_now_linked' => 'Ein Charakter dieses Gastkontos wurde inzwischen mit einem FullParty-Konto verknüpft. Die Übernahme konnte nicht abgeschlossen werden.',
+    'guest_character_linked' => 'Dieser Charakter ist mit einem FullParty-Konto verknüpft. Melde dich an, um ihn zu verwenden.',
+    'run_access_settings_locked' => 'Zielgruppe und Gastzugang lassen sich nur ändern, solange der Run ein Entwurf ist.',
     'image_dimensions_exceeded' => 'Bilder dürfen pro Seite höchstens :dimension Pixel und insgesamt höchstens :megapixels Megapixel groß sein.',
     'this_application_cannot_be_withdrawn' => 'Diese Bewerbung kann nicht zurückgezogen werden.',
     'an_english_activity_type_name_is_required' => 'Ein englischer Name für den Aktivitätstyp ist erforderlich.',
@@ -87,7 +95,7 @@ return [
     'archived_activities_cannot_accept_self_assigned_roster_changes' => 'Bei archivierten Aktivitäten sind keine Selbstzuweisungen möglich.',
     'only_free_slots_can_be_self_assigned' => 'Du kannst dich nur freien Plätzen selbst zuweisen.',
     'you_are_already_assigned_to_this_run' => 'Du bist diesem Run bereits zugewiesen.',
-    'please_choose_one_of_your_verified_characters' => 'Bitte wähle einen deiner verifizierten Charaktere.',
+    'please_choose_one_of_your_characters' => 'Wähle einen deiner Charaktere, um fortzufahren.',
     'only_filled_roster_slots_can_be_removed' => 'Nur besetzte Aufstellungsplätze können entfernt werden.',
     'only_self_assigned_roster_slots_can_be_removed_from_this_page' => 'Auf dieser Seite können nur selbst zugewiesene Plätze entfernt werden.',
     'archived_activities_cannot_review_roster_warnings' => 'Bei archivierten Aktivitäten können keine Aufstellungswarnungen geprüft werden.',
@@ -166,7 +174,7 @@ return [
     'the_original_slot_for_this_missing_assignment_could_not_be_found' => 'Der ursprüngliche Platz dieser fehlenden Zuweisung wurde nicht gefunden.',
     'no_space_is_available_to_undo_this_missing_assignment_free_a_bench_slot_first' => 'Für die Wiederherstellung dieser fehlenden Zuweisung ist kein Platz frei. Gib zuerst einen Ersatzplatz frei.',
     'only_assigned_roster_slots_can_be_marked_with_run_designations' => 'Nur besetzte Aufstellungsplätze können Run-Funktionen erhalten.',
-    'only_main_roster_slots_can_be_marked_with_run_designations' => 'Nur Plätze der Hauptaufstellung können Run-Funktionen erhalten.',
+    'slot_designation_unavailable' => 'Diese Funktion ist für diesen Platz nicht verfügbar.',
     'this_slot_changed_while_you_were_editing_it_refresh_and_try_again' => 'Dieser Platz wurde während deiner Bearbeitung geändert. Aktualisiere die Seite und versuche es erneut.',
     'unable_to_create_the_destination_directory_for_the_downloaded_image' => 'Das Zielverzeichnis für das heruntergeladene Bild konnte nicht erstellt werden.',
     'unable_to_save_the_downloaded_image' => 'Das heruntergeladene Bild konnte nicht gespeichert werden.',

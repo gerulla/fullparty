@@ -1,0 +1,82 @@
+{
+  "release": "Medas-Update",
+  "preview": "Medas-Tour ansehen",
+  "start": "Tour starten",
+  "skip": "Überspringen",
+  "finish": "Tour beenden",
+  "retry": "Dein Fortschritt konnte nicht gespeichert werden. Versuche es erneut.",
+  "welcome": {
+    "title": "Willkommen zurück bei FullParty",
+    "intro": "FullParty hat einen neuen Look. Auf der Startseite findest du deine Runs, Bewerbungen und Gruppen auf einen Blick. Du kannst jetzt von jeder Seite aus nach Runs suchen.",
+    "preferences": "Bevor du loslegst, wähle deine Plattformen und entscheide, wie du über deine Runs informiert werden möchtest."
+  },
+  "platforms": {
+    "title": "Wähle deine Plattformen",
+    "intro": "Wähle alle Plattformen aus, auf denen du FFXIV spielst. Sie erscheinen in deinem Profil und deinen Bewerbungen. So können Hosts deine Plattformen bei der Planung berücksichtigen."
+  },
+  "push": {
+    "title": "Neu bei FullParty: Push-Benachrichtigungen",
+    "intro": "Erhalte Änderungen an der Aufstellung und Erinnerungen an Runs, auch wenn FullParty geschlossen ist. Push ist standardmäßig aus. Es gelten deine Benachrichtigungseinstellungen auf der Website, einschließlich wichtiger Systemmeldungen."
+  },
+  "tour": {
+    "title": "Bereit für eine kurze Tour?",
+    "intro": "Entdecke deine neue Startseite. Hier erfährst du, wie du den Charakter wechselst, deine Bewerbungen im Blick behältst und den nächsten Run findest."
+  },
+  "steps": {
+    "character": {
+      "title": "Deine Charaktere",
+      "body": "Öffne die Liste, um den Charakter zu wechseln oder einen weiteren hinzuzufügen. Darunter siehst du die Bewerbungen des ausgewählten Charakters.",
+      "empty": "Füge hier deinen ersten Charakter hinzu. Wenn du mehrere hast, kannst du zwischen ihnen wechseln und ihre Bewerbungen ansehen."
+    },
+    "upcoming": {
+      "title": "Bewerbungen für anstehende Runs",
+      "body": "Hier siehst du den Status der Bewerbungen dieses Charakters für anstehende Runs. Wähle einen Run für weitere Details aus.",
+      "empty": "Sobald du dich für einen Run bewirbst, siehst du hier, ob du noch in der Warteschlange bist oder schon einen Platz hast."
+    },
+    "history": {
+      "title": "Bewerbungsverlauf",
+      "body": "Hier findest du frühere Bewerbungen dieses Charakters. Wähle einen Eintrag, um den Run erneut aufzurufen.",
+      "empty": "Nach dem Start eines Runs findest du deine Bewerbung hier. Wechsle den Charakter, um seinen Verlauf zu sehen."
+    },
+    "groups": {
+      "title": "Direkt zu deinen Gruppen",
+      "body": "Wähle eine Gruppe, um ihre Seite zu öffnen. Über das Kalendersymbol daneben gelangst du direkt zu ihren Runs.",
+      "empty": "Wenn du einer Gruppe beitrittst, findest du hier Verknüpfungen zu ihrer Seite und ihrem Kalender."
+    },
+    "runs": {
+      "title": "Anstehende Runs",
+      "body": "Hier siehst du die anstehenden Runs aller deiner Charaktere, den nächsten zuerst. Öffne einen Run, um die Startzeit und die Aufstellung zu prüfen.",
+      "empty": "Sobald du dich bewirbst oder einen Platz erhältst, erscheint der Run hier zusammen mit den anstehenden Runs deiner anderen Charaktere."
+    },
+    "hosting": {
+      "title": "Deine eigenen Runs",
+      "body": "Arbeite an einem Entwurf weiter oder öffne einen deiner Runs, um Bewerbungen zu verwalten, die Aufstellung anzupassen oder Änderungen zu veröffentlichen."
+    },
+    "groupRuns": {
+      "title": "Aus deinen Gruppen",
+      "body": "Hier siehst du die Runs der nächsten sieben Tage nach Gruppen sortiert. Wähle den Gruppennamen, um den gesamten Zeitplan zu sehen.",
+      "empty": "Wenn deine Gruppen in den nächsten sieben Tagen Runs anbieten, findest du sie hier nach Gruppen sortiert."
+    },
+    "search": {
+      "title": "Runs auf jeder Seite finden",
+      "body": "Grenze die Suche nach Aktivität, Datum und Gruppe ein. Du kannst mit jedem der drei Filter beginnen.",
+      "mobile": "Tippe auf die Suchleiste, um Aktivität, Zeitraum und Gruppe zu wählen. Lass Filter offen, um mehr Ergebnisse zu sehen."
+    },
+    "activity": {
+      "title": "Aktivität wählen",
+      "body": "Gib einen Teil des Namens ein, um eine Aktivität zu finden. Lass die Auswahl offen, um alle Aktivitäten zu sehen."
+    },
+    "when": {
+      "title": "Zeitraum festlegen",
+      "body": "Wähle ein Datum oder einen Zeitraum. Wenn du flexibel bist, kannst du auch die Tage davor und danach einbeziehen."
+    },
+    "group": {
+      "title": "Nach Gruppe suchen",
+      "body": "Gib den Gruppennamen ein, um nur ihre Runs zu sehen, oder lass das Feld für alle Gruppen frei. Wähle „Suchen“, um die Ergebnisse zu öffnen."
+    },
+    "menu": {
+      "title": "Dein Kontomenü",
+      "body": "Hier öffnest du dein Profil und verwaltest Charaktere und Gruppen. In den Einstellungen legst du fest, wie du Benachrichtigungen erhältst."
+    }
+  }
+}

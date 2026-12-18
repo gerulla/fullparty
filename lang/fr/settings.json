@@ -1,6 +1,46 @@
 {
+  "push": {
+    "test": "Envoyer une notification de test",
+    "test_queued": "La notification de test est en file d’attente pour cet appareil.",
+    "test_limit": "Patientez une minute avant d’envoyer un autre test.",
+    "test_failed": "Impossible de mettre le test en file d’attente. Réessayez.",
+    "test_title": "Notification de test FullParty",
+    "test_body": "Les notifications push fonctionnent sur cet appareil. Touchez pour ouvrir les paramètres de notification.",
+    "title": "Notifications push sur cet appareil",
+    "on": "Activées. Ce navigateur reçoit vos notifications du site même lorsque FullParty est fermé.",
+    "off": "Recevez vos notifications du site sur cet appareil même lorsque FullParty est fermé.",
+    "loading": "Vérification du navigateur…",
+    "enable": "Activer les notifications push",
+    "disable": "Désactiver sur cet appareil",
+    "retry": "Réessayer",
+    "error": "Impossible de vérifier les paramètres de cet appareil.",
+    "blocked": "Les notifications sont bloquées. Autorisez-les dans les paramètres du site de votre navigateur.",
+    "install": "Ajoutez FullParty à votre écran d’accueil, ouvrez-le depuis son icône puis activez les notifications dans les paramètres.",
+    "unsupported": "Ce navigateur ne prend pas en charge les notifications push ici. Utilisez un navigateur compatible en HTTPS.",
+    "unavailable": "Les notifications push sont actuellement indisponibles.",
+    "dismissed": "Les notifications push restent désactivées.",
+    "failed": "La mise à jour a échoué. Veuillez réessayer."
+  },
     "title": "Paramètres",
     "subtitle": "Gérez les préférences de votre compte et vos notifications.",
+    "navigation": {
+        "back": "Tous les paramètres",
+        "groups": {
+            "account": "Compte",
+            "preferences": "Préférences",
+            "external": "Services externes",
+            "danger": "Zone de danger"
+        },
+        "sections": {
+            "general": { "title": "Général", "description": "Votre photo, votre nom d’utilisateur et vos préférences d’affichage." },
+            "socials": { "title": "Comptes liés", "description": "Gérez les comptes utilisés pour vous connecter." },
+            "notifications": { "title": "Notifications", "description": "Choisissez vos notifications et leurs canaux." },
+            "privacy": { "title": "Confidentialité et sécurité", "description": "Gérez votre visibilité et votre mot de passe." },
+            "discord": { "title": "Intégration Discord", "description": "Connectez FullParty à votre compte Discord." },
+            "plugin": { "title": "Plugin FFXIV", "description": "Gérez l’accès des applications et plugins liés." },
+            "delete": { "title": "Supprimer le compte", "description": "Supprimez définitivement votre compte FullParty." }
+        }
+    },
     "account": {
         "title": "Paramètres du compte",
         "save": "Enregistrer les modifications",
@@ -18,14 +58,18 @@
         "profile_picture_too_large": "Les photos de profil doivent faire 5 Mo ou moins.",
         "update_profile_picture": "Mettre à jour la photo de profil"
     },
-    "homepage": {
-        "title": "Remplacer la page d’accueil",
-        "label": "Choisissez la destination de l’accueil",
-        "description": "Choisissez où le bouton Accueil de la barre latérale vous mène. Si vous quittez le groupe sélectionné, votre page de profil sera de nouveau utilisée.",
-        "destination": "Page d’accueil",
-        "profile_page": "Page de profil",
-        "saved": "La page d’accueil a été mise à jour.",
-        "save_failed": "Impossible de mettre à jour votre page d’accueil. Veuillez réessayer."
+    "appearance": {
+        "title": "Apparence",
+        "seasonal_theme": "Thème saisonnier",
+        "seasonal_theme_description": "Afficher des décorations de saison comme les guirlandes de Noël sous la barre de navigation.",
+        "enabled": "Thème saisonnier activé.",
+        "disabled": "Thème saisonnier désactivé.",
+        "saved": "Préférence d’affichage enregistrée.",
+        "save_failed": "Impossible d’enregistrer votre préférence. Veuillez réessayer."
+    },
+    "page_transition": {
+        "label": "Activer l’animation de transition",
+        "description": "Affiche une ondulation lors des changements de page. Le réglage de réduction des animations de votre appareil reste respecté."
     },
     "connect": "Connecter",
     "unlink": "Dissocier",
@@ -37,6 +81,32 @@
     "unlink_social_account_warning": "Vous pourrez le reconnecter plus tard si nécessaire.",
     "unlink_social_account_confirm": "Dissocier le compte",
     "unlink_social_account_cancel": "Le laisser connecté",
+    "ffxiv_plugin": {
+        "title": "FullParty dans FFXIV",
+        "description": "Consultez votre composition FullParty et confirmez la présence des membres de votre équipe directement en jeu.",
+        "audience_title": "Principalement pour les organisateurs et chefs d’équipe",
+        "audience_description": "Le plugin aide actuellement surtout les organisateurs à gérer leurs sorties et à coordonner leur équipe.",
+        "install_title": "Installer avec Dalamud",
+        "requirement": "Vous aurez besoin de XIVLauncher avec Dalamud activé.",
+        "copy_repository": "Copier l’URL",
+        "copied": "Copié",
+        "copy_failed": "Impossible de copier l’URL du dépôt",
+        "copy_manually": "Sélectionnez l’URL et copiez-la manuellement.",
+        "steps": {
+            "repository": {
+                "title": "Ajouter le dépôt",
+                "description": "Ouvrez les paramètres Dalamud (/xlsettings), puis Experimental → Custom Plugin Repositories. Collez cette URL, cliquez sur + et enregistrez."
+            },
+            "install": {
+                "title": "Installer FullParty",
+                "description": "Ouvrez l’installateur de plugins (/xlplugins), recherchez FullParty et choisissez Installer."
+            },
+            "connect": {
+                "title": "Connecter votre compte",
+                "description": "Ouvrez le plugin et suivez ses instructions de connexion pour associer votre compte FullParty dans votre navigateur. Vous pouvez gérer ou révoquer cette connexion ci-dessous."
+            }
+        }
+    },
     "active_sessions": {
         "title": "Sessions d'apps connectées",
         "subtitle": "Apps et plugins connectés à votre compte.",
@@ -71,7 +141,7 @@
         "discord_app_connected_title": "Application Discord connectée",
         "discord_app_connected_description": "FullParty peut envoyer les notifications Discord prises en charge à ce compte.",
         "discord_app_not_connected_title": "Application Discord non connectée",
-        "discord_app_not_connected_description": "Connectez l'application Discord pour activer l'envoi Discord et les fonctions de groupe du bot.",
+        "discord_app_not_connected_description": "Connectez l’application FullParty pour activer les notifications Discord prises en charge pour votre compte.",
         "channels": {
             "inApp": "Sur le site",
             "email": "E-mail",
@@ -174,7 +244,7 @@
                 "description": "Mises à jour produit, nouveautés et annonces de projet optionnelles."
             }
         },
-        "install_discord_app": "Installer l'application Discord",
+        "connect_discord_app": "Connecter l’application Discord",
         "generate_discord_link_token": "Générer un jeton de liaison",
         "discord_link_token_title": "Jeton de liaison Discord",
         "discord_link_token_expires": "Transmettez ce jeton au bot Discord FullParty. Il expire le {date}.",
@@ -190,10 +260,93 @@
             "confirm": "Déconnecter Discord"
         }
     },
+    "discord_integration": {
+        "feedback": {
+            "discord_app_user_installed": "Votre compte Discord est maintenant connecté à FullParty.",
+            "discord_app_guild_installed": "FullParty a été ajouté à votre serveur Discord.",
+            "cancelled": "L’autorisation Discord a été annulée. Vous pouvez réessayer ici.",
+            "discord_app_oauth_invalid_state": "Cette demande d’autorisation Discord a expiré ou n’est plus valide. Recommencez depuis cette page.",
+            "discord_app_oauth_failed": "FullParty n’a pas pu terminer l’autorisation Discord. Veuillez réessayer.",
+            "discord_app_already_linked": "Ce compte Discord est déjà associé à un autre compte FullParty. Réessayez avec un autre compte Discord."
+        },
+        "title": "Suivez vos runs depuis Discord",
+        "description": "Connectez l’application FullParty pour recevoir des informations utiles là où vous discutez déjà avec votre groupe.",
+        "benefits": {
+            "reminders": {
+                "title": "Rappels de run",
+                "description": "Recevez une notification lorsqu’un run va commencer ou commence, avec un lien vers le run."
+            },
+            "applications": {
+                "title": "Candidatures et compositions",
+                "description": "Suivez les décisions concernant vos candidatures et les changements publiés de composition ou de banc."
+            },
+            "identity": {
+                "title": "Le bot vous reconnaît",
+                "description": "Associez votre identité FullParty et votre personnage principal pour que le bot puisse vous identifier."
+            }
+        },
+        "difference_title": "Quelle différence avec la connexion via Discord ?",
+        "login_title": "Se connecter avec Discord",
+        "login_description": "Cette option permet de se connecter au site FullParty. Elle ne connecte pas l’application FullParty et n’active pas les notifications Discord.",
+        "manage_login": "Gérer les comptes de connexion",
+        "app_title": "Connecter l’application Discord",
+        "app_description": "Cette liaison associe votre compte au bot FullParty pour les notifications et fonctions prises en charge. Elle fonctionne aussi si vous vous connectez par e-mail, Google ou XIVAuth.",
+        "personal_connection": "Il s’agit de votre connexion personnelle. Les serveurs Discord des groupes sont liés séparément par leurs organisateurs. Un outil de groupe ne peut lire votre identifiant et vos noms Discord que si vous acceptez séparément de les partager avec lui.",
+        "how_title": "Comment établir la connexion",
+        "steps": {
+            "connect": "Choisissez « Connecter l’application Discord » pour ouvrir l’écran d’autorisation de Discord.",
+            "authorize": "Vérifiez que vous utilisez le bon compte Discord, consultez les permissions et autorisez FullParty.",
+            "preferences": "Ouvrez Notifications et choisissez les informations prises en charge que vous souhaitez recevoir via Discord."
+        },
+        "manage_notifications": "Gérer les notifications",
+        "token_title": "Vous passez plutôt par le bot ?",
+        "token_description": "Si le bot FullParty demande un jeton de liaison, générez-le ici. Partagez-le uniquement avec le bot FullParty : il expire et ne peut être utilisé qu’une seule fois.",
+        "disconnect_description": "Déconnecter l’application ici coupe sa liaison et les notifications Discord, sans modifier vos méthodes de connexion au site. Pour retirer aussi l’application de Discord, supprimez FullParty dans « Applications autorisées » des paramètres Discord."
+    },
     "privacy": {
+        "deletion_details": {
+            "warning_title": "La suppression de votre compte est définitive",
+            "warning_description": "Votre compte FullParty sera fermé et vous serez immédiatement déconnecté. Vous ne pourrez plus vous connecter à ce compte.",
+            "effects_title": "Ce qui arrive à votre compte",
+            "effects": {
+                "account": {
+                    "title": "Informations et accès au compte",
+                    "description": "Votre nom de compte et votre e-mail sont remplacés par des informations de compte supprimé, et votre photo de profil est retirée. Les sessions du site et les accès des applications ou plugins liés sont révoqués."
+                },
+                "connections": {
+                    "title": "Groupes et connexions",
+                    "description": "Vos adhésions aux groupes, comptes de connexion liés, liaison à l’application Discord et notifications sont supprimés."
+                },
+                "characters": {
+                    "title": "Vos personnages sont libérés",
+                    "description": "Vos personnages sont dissociés de votre compte. Leurs statuts Principal, Vérifié et Revendiqué sont réinitialisés."
+                },
+                "runs": {
+                    "title": "Engagements dans les runs",
+                    "description": "Les candidatures actives sont retirées et vos personnages sont retirés des compositions à venir. Les organisateurs concernés sont informés des affectations supprimées."
+                }
+            },
+            "history_title": "L’historique partagé est conservé",
+            "history_description": "Les anciennes candidatures, historiques de runs et de présence, fiches de personnages et journaux d’audit sont conservés pour préserver les archives communes des groupes. La suppression du compte n’efface pas toutes les références à vos participations passées.",
+            "external_accounts": "Seul votre compte FullParty est fermé. Vos personnages FFXIV en jeu et vos comptes Discord, Google ou XIVAuth ne sont pas supprimés.",
+            "groups_title": "Vous possédez un groupe ?",
+            "confirmation_hint": "Une confirmation vous sera demandée avant toute suppression."
+        },
         "title": "Confidentialité et sécurité",
         "profile_visibility": "Visibilité du profil",
-        "profile_visibility_description": "Rendre votre profil visible aux autres utilisateurs",
+        "profile_visibility_description": "Choisissez qui peut voir votre profil.",
+        "audience": {
+            "everyone": "Tout le monde",
+            "signed_in": "Utilisateurs connectés uniquement",
+            "private": "Privé"
+        },
+        "visible_sections": "Afficher sur mon profil",
+        "achievement_showcase": "Vitrine des succès",
+        "achievement_showcase_description": "Partagez vos succès à la une et votre progression vers d’autres récompenses.",
+        "featured_groups": "Groupes à la une",
+        "featured_groups_description": "Affichez les groupes que vous avez choisis et votre rôle dans chacun.",
+        "recent_activity": "Activité récente",
+        "recent_activity_description": "Affichez votre participation hebdomadaire et vos sorties passées, y compris celles dont les visiteurs ne peuvent pas consulter les détails.",
         "show_character_data": "Afficher les données du personnage",
         "show_character_data_description": "Afficher les niveaux de job et la progression sur votre profil",
         "save": "Enregistrer les préférences",
@@ -213,6 +366,7 @@
         "password_updated": "Mot de passe mis à jour avec succès",
         "notification_updated": "Préférences de notification mises à jour avec succès",
         "notification_preferences_reviewed": "Préférences de notification vérifiées. Configuration du compte mise à jour.",
+        "platforms_saved": "Vos plateformes ont été enregistrées.",
         "discord_integration_disconnected": "Discord déconnecté avec succès.",
         "discord_user_link_token_generated": "Jeton de liaison Discord généré.",
         "profile_picture_updated": "Photo de profil mise à jour avec succès",

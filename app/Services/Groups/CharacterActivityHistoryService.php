@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
 use App\Models\ActivityType;
+use App\Models\CharacterTransferRun;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -19,6 +20,9 @@ class CharacterActivityHistoryService
             ->where(fn (Builder $query) => $query->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN)->orWhereNotNull('filled_group_key'));
 
         return Activity::query()
+            ->whereNotIn('id', CharacterTransferRun::query()->select('activity_id')
+                ->where('character_id', $characterId)->where('category', 'history')
+                ->where(fn ($query) => $query->whereNull('choice')->orWhere('choice', 'discard')))
             ->where('activity_type_id', $activity->activity_type_id)
             ->where('status', Activity::STATUS_COMPLETE)
             ->whereHas('activityTypeVersion', function (Builder $query) use ($activity) {
@@ -36,6 +40,7 @@ class CharacterActivityHistoryService
                             ->where('character_id', $characterId)->where('attendance_status', ActivitySlotAssignment::STATUS_MISSING));
                 })->orWhereHas('slotAssignments', function (Builder $query) use ($characterId, $eligibleSlot) {
                     $query->where('character_id', $characterId)
+                        ->withoutReleasedPlacements()
                         ->whereIn('attendance_status', [ActivitySlotAssignment::STATUS_ASSIGNED, ActivitySlotAssignment::STATUS_CHECKED_IN, ActivitySlotAssignment::STATUS_LATE])
                         ->where(fn (Builder $query) => $query->whereNull('ended_at')->orWhereColumn('ended_at', '>=', 'activities.starts_at'))
                         ->whereHas('slot', $eligibleSlot);

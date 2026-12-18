@@ -1,4 +1,17 @@
 {
+  "dashboard_preview": {
+    "view": "Dashboard view",
+    "user": "User View",
+    "staff": "Staff View"
+  },
+  "your_groups": {
+    "title": "Your Groups",
+    "subtitle": "All the groups you're part of, in one place.",
+    "empty": "You haven't joined any groups yet. Explore the groups below to find your people.",
+    "last_active": "Last active {time}",
+    "view_all": "View all ({count})",
+    "show_less": "Show less"
+  },
   "title": "Groups",
   "subtitle": "Manage your raid groups and discover new communities",
   "tabs": {
@@ -25,6 +38,11 @@
     "discover": "Visible groups ordered by their latest activity"
   },
   "navigation": {
+    "switch_group": "Switch group: {group}",
+    "create_group": "Create Group",
+    "find_groups": "Find Groups",
+    "menu": "Group menu",
+    "back_to_groups": "Back to groups",
     "general": "General",
     "home": "Home",
     "info": "Info",
@@ -36,10 +54,11 @@
     "members": "Members",
     "resources": "Resources",
     "manage_resources": "Manage Resources",
+    "past_participants": "Past Participants",
     "availability": "Availability",
     "content": "Content",
     "delubrum_reginae_savage": "Delubrum Reginae (Savage)",
-    "forked_tower_blood": "The Forked Tower: Blood",
+    "forked_tower_blood": "Forked Tower",
     "moderation": "Moderation",
     "configuration": "Configuration",
     "membership_applications": "Requests",
@@ -48,13 +67,51 @@
     "discovery_settings": "Discovery Settings",
     "discord_integration": "Discord",
     "shortcuts": "Shortcuts",
-    "settings": "Settings"
+    "settings": "Settings",
+    "edit_run": "Edit Run",
+    "manage_run": "Manage Run"
   },
   "content": {
+    "overview": {
+      "drs_description": "Prepare your group's prepop and refill loadouts, with clear instructions for each role.",
+      "forked_tower_title": "Forked Tower",
+      "forked_tower_description": "Build reusable Phantom Job requirements for your parties and sides, shared across Blood and Magic.",
+      "open_holsters": "Open holsters",
+      "open_compositions": "Open compositions",
+      "holster_count": "0 holsters | 1 holster | {count} holsters",
+      "composition_count": "0 compositions | 1 composition | {count} compositions",
+      "active_count": "{count} active"
+    },
     "delubrum_reginae_savage": {
       "title": "Delubrum Reginae (Savage)",
       "subtitle": "Plan and manage your group's Delubrum Reginae (Savage) content.",
       "holsters": {
+          "workspace": {
+              "action_picker": "Action picker",
+              "back_to_details": "Back to details",
+              "library": "Holster library",
+              "count": "{total} holsters · {active} active",
+              "filter": "Filter holsters",
+              "default": "Default holster",
+              "no_matches": "No matching holsters",
+              "details": "Holster details",
+              "locale_hint": "Choose the language of the name you are editing.",
+              "unsaved": "Unsaved changes",
+              "save": "Save changes",
+              "loadout": "Loadout",
+              "inventory": "Inventory tray",
+              "add_action": "Add action",
+              "decrease": "Decrease quantity",
+              "increase": "Increase quantity",
+              "change_content": "Change content",
+              "linked_refills": "Linked refills",
+              "refills_hint": "Refill loadouts linked to this prepop holster.",
+              "add_refill": "Add refill",
+              "no_refills": "No refills linked yet.",
+              "unsaved_title": "Discard unsaved changes?",
+              "unsaved_description": "Your changes have not been saved. Leave and discard them?",
+              "discard": "Discard changes"
+          },
         "title": "Holsters",
         "create": "Create New Holster",
         "editor": "Holster Editor",
@@ -150,6 +207,13 @@
       "title": "The Forked Tower: Blood",
       "subtitle": "Plan and manage your group’s content for The Forked Tower: Blood.",
       "compositions": {
+        "workspace": {
+          "library": "Composition library",
+          "metadata_tab": "Metadata",
+          "count": "{total} compositions · {active} active",
+          "filter": "Filter compositions",
+          "details": "Composition details"
+        },
         "title": "Compositions",
         "create": "New Composition",
         "loading": "Loading compositions...",
@@ -175,6 +239,25 @@
         "empty_title": "No compositions found",
         "empty_description": "Adjust the search or create a new composition.",
         "editor": {
+          "inbox": {
+            "job_importance": "Job & importance",
+            "count_requirement": "Count requirement",
+            "where_applies": "Where it applies",
+            "edit_scope": "Edit side or party selection",
+            "edit_job": "Change Phantom Job",
+            "all_rules": "All rules",
+            "search": "Search rules...",
+            "filter": "Filter rules",
+            "no_results": "No rules match these filters.",
+            "select_rule": "Select a rule to edit its requirements.",
+            "edit_rule": "Edit {name}",
+            "move_up": "Move up",
+            "move_down": "Move down",
+            "previous": "Previous rule",
+            "next": "Next rule",
+            "actions": "Rule actions",
+            "position": "{current} of {total}"
+          },
           "title": "Composition Editor",
           "new_title": "New Composition",
           "untitled": "Untitled Composition",
@@ -435,6 +518,7 @@
       "size_placeholder": "Size",
       "sort_placeholder": "Sort By",
       "more_filters_open": "More Filters",
+      "toggle": "Filters",
       "more_filters_close": "Hide Extra Filters",
       "clear_filters": "Clear Filters",
       "recruiting_method_label": "Recruiting Method",
@@ -529,7 +613,186 @@
         "complete": "Completed",
         "cancelled": "Cancelled"
       }
+    },
+    "results": {
+      "management": "Management",
+      "statistics": "Statistics",
+      "active": "Active"
     }
+  },
+  "create_flow": {
+    "subtitle": "Start by choosing the kind of group you want to build.",
+    "back_to_groups": "Back to Groups",
+    "change_type": "Change group type",
+    "continue_with": "Continue with {type}",
+    "identity": {
+      "title": {
+        "community": "Tell us about your community",
+        "static": "Tell us about your static"
+      },
+      "subtitle": "Give your group a name and tell players what you're all about.",
+      "group_link": "Group link",
+      "optional": "Optional",
+      "edit_details": "Edit details"
+    },
+    "artwork": {
+      "title": {
+        "community": "Add images for your community",
+        "static": "Add images for your static"
+      },
+      "subtitle": "Choose a profile picture and banner. Both are optional, and you can change them later.",
+      "preview": "Group card preview",
+      "profile_picture_upload": "Drop a profile picture here or click to choose",
+      "banner_image_upload": "Drop a banner here or click to choose",
+      "file_requirements": "JPG, PNG or WebP · Up to {max} MB per image",
+      "profile_picture_help": "A square image works best. Your picture is cropped to the center, just like in the preview.",
+      "banner_image_help": "Use a wide image and keep the important details near the center. The crop varies with the card's width.",
+      "unreadable_image": "This image could not be opened. Try another JPG, PNG, or WebP file.",
+      "edit_images": "Edit images"
+    },
+    "choices": {
+      "single": "Choose one.",
+      "multiple": "Select one or more."
+    },
+    "fit": {
+      "title": {
+        "community": "Find the right fit for your community",
+        "static": "Find the right fit for your static"
+      },
+      "subtitle": "Let players know what to expect when they join you.",
+      "edit_fit": "Edit group fit"
+    },
+    "focus": {
+      "title": {
+        "community": "What is your community focused on?",
+        "static": "What is your static focused on?"
+      },
+      "subtitle": "Choose your main activities and add a few details that make your group yours.",
+      "tags_help": "Optional. Choose from popular tags or add your own. Up to {max} tags.",
+      "other_tag": "Other tags",
+      "tag_placeholder": "e.g. Late Night or Blind Prog",
+      "tag_count": "{count} / {max} selected",
+      "edit_focus": "Edit focus & tags"
+    },
+    "datacenter": {
+      "title": {
+        "community": "Where does your community play?",
+        "static": "Where does your static play?"
+      },
+      "subtitle": "Choose your region, then the data center where you run content.",
+      "region_label": "Select a region",
+      "regions": {
+        "NA": "North America",
+        "EU": "Europe",
+        "JP": "Japan",
+        "OCE": "Oceania"
+      },
+      "selected": "Selected: {datacenter}",
+      "select_prompt": "Choose a data center to continue.",
+      "change_datacenter": "Change data center"
+    },
+    "static_notice": {
+      "title": "Work in progress",
+      "info_label": "About unfinished Static features",
+      "description": "You can choose Static and use the shared group and run tools today. Dedicated static recruitment, roster tools, and further scheduling improvements are planned for a future update. These features are not available yet."
+    },
+    "types": {
+      "community": {
+        "description": "For FCs, Discord servers, and raid communities where different players come together for each event.",
+        "benefits": {
+          "roster": "A shared player pool for large raids and events",
+          "activities": "Several hosts organizing their own runs",
+          "coordination": "A home for newcomers, regulars, and learning groups"
+        }
+      },
+      "static": {
+        "description": "For a regular team tackling content together, with shared raid nights, roles, and expectations.",
+        "benefits": {
+          "roster": "The same core roster from one raid night to the next",
+          "activities": "Progression focused on your team's current fight",
+          "coordination": "Scheduling around the same players' availability"
+        }
+      }
+    },
+    "activity": {
+      "timezone": "Timezone",
+      "map_help": "Choose a location on the map, or search for your timezone.",
+      "search_timezone": "Search city or timezone…",
+      "timezone_help": "Days and hours use this timezone, including its daylight-saving changes. UTC offsets shown are current.",
+      "day_presets": {
+        "every_day": "Every Day",
+        "weekends": "Weekends",
+        "custom": "Custom"
+      },
+      "custom_days": "Choose your days",
+      "active_time": "Active Time",
+      "time_help": "Choose the window when you usually play. All times are local to your selected timezone.",
+      "next_day": "(next day)",
+      "overnight_help": "This window starts on each selected day and ends at {end} the following day.",
+      "edit_activity": "Edit activity window",
+      "time_presets": {
+        "all_day": "All day",
+        "morning": "Morning",
+        "evening": "Evening",
+        "late_night": "Late night",
+        "custom": "Custom"
+      },
+      "custom_time": "Custom active hours",
+      "start": "Start",
+      "end": "End",
+      "slider_help": "Drag the start and end markers in 15-minute steps. Move the end before the start for an overnight window.",
+      "same_time": "Choose different start and end times, or select All day."
+    },
+    "progress_label": "Group creation progress",
+    "progress_value": "{percent}% complete",
+    "joining": {
+      "title": "Joining and Discovery",
+      "subtitle": "Choose how players join and whether they can find your group.",
+      "join_label": "How players join",
+      "choices": {
+        "invite_only": {
+          "title": "Invite only",
+          "description": "Players need an invite link from your group to become members.",
+          "reason": "Keep membership to the people you invite."
+        },
+        "open": {
+          "title": "Open join",
+          "description": "Players can become members immediately, without an invitation or approval.",
+          "reason": "Make it easy for new players to join your group."
+        }
+      },
+      "discovery_label": "Visible in discovery?",
+      "discovery_help": "Let players find your group while browsing FullParty.",
+      "summary_title": "What does this mean?",
+      "summary": {
+        "invite_only_visible": "{name} can appear in the group finder, but players need an invite link to become members.",
+        "invite_only_hidden": "{name} stays out of the group finder. Members join through invitation links shared by your group.",
+        "open_visible": "{name} can appear in the group finder. Players can join immediately, without an invite or approval.",
+        "open_hidden": "{name} stays out of the group finder. Players with its invite link can still join immediately."
+      },
+      "run_access": "Runs have their own access settings. Whether someone must be a member to participate is decided per run.",
+      "edit_joining": "Edit joining & discovery"
+    },
+    "submission": {
+      "loading_title": "Creating your group",
+      "uploading": "Uploading your profile picture and banner…",
+      "creating": "Setting everything up. We’ll take you to your dashboard when it’s ready.",
+      "keep_open": "Please keep this page open while we finish.",
+      "error_title": "We couldn’t finish creating your group",
+      "validation_title": "Please check these details",
+      "server_error": "Something went wrong while creating your group. Your details are still here. Please try again in a moment.",
+      "network_error": "We couldn’t confirm that your group was created. Check your connection and try again. Your details are still here.",
+      "upload_too_large": "The upload was too large for the server. Choose smaller images and try again.",
+      "session_expired": "Your session has expired. Sign in again before trying to create your group.",
+      "forbidden": "You don’t have permission to create this group. Please check your account access.",
+      "too_many_requests": "There have been too many requests. Please wait a moment before trying again.",
+      "preview_loading": "Preview creation loading screen",
+      "preview_error": "Preview creation error",
+      "close_preview": "Close loading preview"
+    }
+  },
+  "create_preview": {
+    "help": "Preview the existing creation steps for reference. No groups will be created."
   },
   "create_modal": {
     "title": "Create Group",

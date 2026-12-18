@@ -9,7 +9,10 @@ export function formatApplicationAnswerSummary(
     if (value === null || value === undefined || value === '') return null;
 
     if (question.type === 'boolean') {
-        return { value: value ? t('general.yes') : t('general.no'), isLongText: false };
+        const stored = String(value).trim().toLowerCase();
+        if (['true', '1', 'yes', 'on'].includes(stored)) return { value: t('general.yes'), isLongText: false };
+        if (['false', '0', 'no', 'off'].includes(stored)) return { value: t('general.no'), isLongText: false };
+        return null;
     }
 
     if (question.type === 'holster_pair_list') {
@@ -42,8 +45,8 @@ export function formatApplicationAnswerSummary(
         return labels.length ? { value: labels.join(', '), isLongText: labels.length > 2 } : null;
     }
 
-    if (question.type === 'single_select' && typeof value === 'string') {
-        const label = optionLabel(question, value);
+    if (question.type === 'single_select' && (typeof value === 'string' || typeof value === 'number')) {
+        const label = optionLabel(question, String(value));
         return label ? { value: label, isLongText: false } : null;
     }
 

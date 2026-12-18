@@ -1,0 +1,86 @@
+{
+  "dev": {
+    "replay_setup": "Rejouer l’animation de fin de configuration",
+    "label": "Aperçu du profil",
+    "owner": "Mon profil (propriétaire)",
+    "private": "Profil privé (visiteur)",
+    "unavailable": "Profil introuvable (404)"
+  },
+  "private": {
+    "title": "Ce profil est privé",
+    "description": "Seul le propriétaire du profil peut passer le cordon, kupo.",
+    "home": "Retour à l’accueil"
+  },
+  "add_bio": "Ajouter une bio",
+  "actions": {
+    "verify": "Vérifier",
+    "add": "Ajouter",
+    "choose": "Choisir",
+    "browse": "Trouver un groupe",
+    "connect": "Connecter",
+    "review": "Consulter"
+  },
+  "edit": "Modifier le profil",
+  "edit_hint": "Modifiez votre photo, votre couverture, le job affiché et votre bio.",
+  "setup": "Terminer la configuration",
+  "of": "{count} sur {total}",
+  "done": "{count} étapes terminées",
+  "add_character": "Ajouter un personnage",
+  "achievements": "Hauts faits",
+  "preview": "Aperçu",
+  "earned": "Obtenu le {date}",
+  "groups": "Mes groupes",
+  "choose": "Choisir les groupes à afficher",
+  "empty_groups": "Choisissez jusqu’à deux de vos groupes à présenter ici.",
+  "no_featured_groups": "Aucun groupe à la une pour le moment.",
+  "no_memberships": "Rejoignez un groupe pour le présenter sur votre profil.",
+  "calendar": "Calendrier",
+  "resources": "Ressources",
+  "weekly": "Participation hebdomadaire",
+  "weekly_hint": "Places attribuées ou en réserve sur les 14 dernières semaines.",
+  "history": "Historique des sorties",
+  "no_runs": "Aucune sortie passée.",
+  "history_error": "Impossible de charger les sorties suivantes. Réessayez.",
+  "awards": {
+    "reliable-raider": {
+      "title": "Pilier du groupe",
+      "goal": "Terminer 25 sorties en groupe"
+    },
+    "party-starter": {
+      "title": "Chef de troupe",
+      "goal": "Organisez 10 sorties pour Forked Tower Enjoyers"
+    },
+    "helping-hand": {
+      "title": "Coup de main",
+      "goal": "Aider 10 joueurs à réussir leur premier clear"
+    },
+    "tower-regular": {
+      "title": "Habitué de la tour",
+      "goal": "Participez à 15 sorties dans The Forked Tower: Blood"
+    },
+    "delubrum-veteran": {
+      "title": "Vétéran de Delubrum",
+      "goal": "Terminez 5 fois Delubrum Reginae (sadique)"
+    },
+    "familiar-faces": {
+      "title": "Visages familiers",
+      "goal": "Participez à 12 sorties avec Forked Tower Enjoyers"
+    }
+  },
+  "change_photo": "Changer de photo",
+  "change_cover": "Changer la couverture",
+  "edit_showcase": "Modifier la vitrine",
+  "view_achievements": "Voir tous les succès",
+  "sample_progress": "Exemples de succès et de progression.",
+  "pick_showcase": "Choisissez jusqu’à {count} succès à afficher sur votre profil.",
+  "empty_showcase": "Aucun succès à la une pour le moment.",
+  "search_achievements": "Rechercher un succès",
+  "achievement_type": "Type de succès",
+  "all_types": "Tous les types",
+  "no_achievements": "Aucun succès correspondant.",
+  "types": {
+    "activity": "Succès d’activité",
+    "group": "Succès de groupe",
+    "personal": "Succès personnel"
+  }
+}

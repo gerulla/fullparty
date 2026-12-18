@@ -64,11 +64,14 @@ export const phantomJobTranslationKey = (phantomJob: { name?: string | null } | 
 	return key === "" ? null : `characters.jobs.phantom.${key}`;
 };
 
-export const raidPositionTranslationKey = (raidPosition: { key?: string | null, name?: string | null } | null | undefined): string | null => {
+export const raidPositionCode = (raidPosition: { key?: string | null, name?: string | null } | null | undefined): string => {
 	const storedKey = normalizeTranslationKey(raidPosition?.key);
 	const nameKey = normalizeTranslationKey(raidPosition?.name);
-	const key = raidPositionNameKeys[storedKey] || raidPositionNameKeys[nameKey] || storedKey || nameKey;
+	return raidPositionNameKeys[storedKey] || raidPositionNameKeys[nameKey] || storedKey || nameKey;
+};
 
+export const raidPositionTranslationKey = (raidPosition: { key?: string | null, name?: string | null } | null | undefined): string | null => {
+	const key = raidPositionCode(raidPosition);
 	return key === "" ? null : `characters.jobs.raid_positions.${key}`;
 };
 

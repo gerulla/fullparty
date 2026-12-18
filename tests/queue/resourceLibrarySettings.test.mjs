@@ -132,6 +132,7 @@ test('settings modal preserves edits when visibility changes and supplies its ow
         '@/composables/useResourceImages': imageApi,
         '@/composables/useResourceImageUpload': { resourceImageUploadKey: uploadKey },
         './ResourceLibraryCustomizationForm.vue': { default: {} },
+        './resourceWorkspaceTheme': { resourceWorkspaceUi: {}, resourceWorkspaceProps: {} },
     }).default
     const state = component.setup({ groupSlug: 'our-group', library: library({ title: 'Original' }), errors: {}, busy: false }, { expose() {}, emit: (...args) => emitted.push(args) })
     state.customization.value.title = 'Keep my edits'

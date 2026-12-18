@@ -156,12 +156,12 @@ it('does not count applications for historical runs as active quota usage', func
     ActivityApplication::factory()->create([
         'activity_id' => $upcoming->id,
         'user_id' => $user->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     ActivityApplication::factory()->create([
         'activity_id' => $completed->id,
         'user_id' => $user->id,
-        'status' => ActivityApplication::STATUS_APPROVED,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
 
     $status = app(QuotaService::class)->status(QuotaKey::ACTIVE_APPLICATIONS, $user);

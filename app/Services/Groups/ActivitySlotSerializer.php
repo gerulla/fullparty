@@ -26,6 +26,7 @@ class ActivitySlotSerializer
     public function __construct(
         private readonly ActivitySlotBench $slotBench,
         private readonly ActivitySlotKind $slotKind,
+        private readonly ActivitySlotRaidPositions $raidPositions,
         private readonly ActivitySlotStateTokenService $slotStateTokenService,
         private readonly ApplicationAnswerPresenter $applicationAnswerPresenter,
         private readonly ActivitySlotApplicationMatchService $applicationMatchService,
@@ -34,9 +35,12 @@ class ActivitySlotSerializer
     /**
      * @return array<string, mixed>
      */
-    public function serialize(ActivitySlot $slot): array
+    public function serialize(ActivitySlot $slot, bool $forEditor = false): array
     {
         $attendanceAssignment = $this->slotStateTokenService->resolveActiveAssignment($slot);
+        $positions = $this->raidPositions->choices($slot, $this->slotSchemaForSlot($slot));
+        $typeDesignations = $this->designationsByActivityId[$slot->activity_id]
+            ??= ActivitySlot::availableDesignationsForActivityType($slot->activity?->activityType?->slug);
 
         return [
             'id' => $slot->id,
@@ -52,8 +56,7 @@ class ActivitySlotSerializer
             'is_bench' => $this->slotBench->isBench($slot),
             'is_fill_in' => $this->slotKind->isFillIn($slot),
             ...$slot->designationState(),
-            'available_designations' => $this->designationsByActivityId[$slot->activity_id]
-                ??= ActivitySlot::availableDesignationsForActivityType($slot->activity?->activityType?->slug),
+            'available_designations' => array_values(array_intersect($typeDesignations, array_keys($this->slotKind->designationColumns($slot)))),
             'assigned_character_id' => $slot->assigned_character_id,
             'application_review_required' => $slot->application_review_required_at !== null,
             'application_review_required_at' => $slot->application_review_required_at?->toIso8601String(),
@@ -64,6 +67,11 @@ class ActivitySlotSerializer
             'attendance_status' => $attendanceAssignment?->attendance_status ?? ($slot->assigned_character_id ? 'assigned' : null),
             'checked_in_at' => $attendanceAssignment?->checked_in_at?->toIso8601String(),
             'state_token' => $this->slotStateTokenService->generate($slot),
+            'shift_drop_positions' => $positions ? [
+                'field' => $positions['field'],
+                'keys' => array_column($positions['options'], 'key'),
+            ] : null,
+            'shift_drop_class_roles' => $this->raidPositions->classRoles($slot, $positions),
             'composition_hints' => $slot->compositionHints->map(fn ($hint) => [
                 'id' => $hint->id,
                 'type' => $hint->hint_type,
@@ -89,7 +97,7 @@ class ActivitySlotSerializer
                 'datacenter' => $slot->assignedCharacter->datacenter,
             ] : null,
             'application_field_groups' => $this->serializeApplicationFieldGroups($slot, $attendanceAssignment),
-            'application_matches' => $this->applicationMatchService->build($slot, $attendanceAssignment),
+            'application_matches' => $this->applicationMatchService->build($slot, $attendanceAssignment, $forEditor),
             'field_values' => $this->orderedFieldValues($slot)->map(fn ($fieldValue) => [
                 'id' => $fieldValue->id,
                 'field_key' => $fieldValue->field_key,
@@ -97,6 +105,8 @@ class ActivitySlotSerializer
                 'field_type' => $fieldValue->field_type,
                 'source' => $fieldValue->source,
                 'value' => $fieldValue->value,
+                ...($forEditor && $slot->assigned_character_id && $fieldValue->tentative_phantom_jobs
+                    ? ['tentative_phantom_jobs' => $fieldValue->tentative_phantom_jobs] : []),
                 'display_value' => $this->resolveSlotFieldDisplayValue($fieldValue),
                 'display_meta' => $this->resolveSlotFieldDisplayMeta($fieldValue),
             ])->values(),

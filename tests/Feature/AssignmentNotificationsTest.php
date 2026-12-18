@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\DeliverAssignmentNotification;
 use App\Jobs\DispatchRosterPublishedAssignmentNotificationJob;
 use App\Jobs\SendNotificationEmailDeliveryJob;
 use App\Models\Activity;
@@ -12,6 +13,8 @@ use App\Models\Character;
 use App\Models\CharacterClass;
 use App\Models\DiscordUserIntegration;
 use App\Models\Group;
+use App\Models\GroupMembership;
+use App\Models\IntegrationClient;
 use App\Models\NotificationDelivery;
 use App\Models\NotificationEvent;
 use App\Models\PhantomJob;
@@ -22,6 +25,7 @@ use App\Services\Notifications\AssignmentNotificationService;
 use App\Support\Notifications\NotificationCategory;
 use App\Support\Notifications\NotificationChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
@@ -209,7 +213,7 @@ function createPublishedAssignmentFieldNotificationSetup(): array
 }
 
 it('notifies signed in applicants of their roster positions when the roster is published', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
@@ -260,7 +264,7 @@ it('notifies signed in applicants of their roster positions when the roster is p
     createAssignmentDiscordIntegration($rosterUser, 'discord-roster-user', 'Roster User');
     createAssignmentDiscordIntegration($benchUser, 'discord-bench-user', 'Bench User');
 
-    $rosterApplication = ActivityApplication::factory()->approved($owner)->create([
+    $rosterApplication = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $rosterUser->id,
         'selected_character_id' => $rosterCharacter->id,
@@ -283,7 +287,7 @@ it('notifies signed in applicants of their roster positions when the roster is p
         'applicant_datacenter' => $benchCharacter->datacenter,
     ]);
 
-    ActivityApplication::factory()->guest()->approved($owner)->create([
+    ActivityApplication::factory()->guest()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'selected_character_id' => $guestCharacter->id,
         'applicant_lodestone_id' => $guestCharacter->lodestone_id,
@@ -378,8 +382,10 @@ it('notifies signed in applicants of their roster positions when the roster is p
     Queue::assertPushed(SendNotificationEmailDeliveryJob::class, 2);
 });
 
-it('notifies a manually assigned member when they are added to a published roster slot', function () {
+it('saves a published assignment before delivery and keeps it when the Discord webhook fails', function () {
     Queue::fake();
+    Http::fake(['https://integration.fullparty.test/events' => Http::response([], 503)]);
+    IntegrationClient::factory()->create(['allowed_events' => [IntegrationClient::EVENT_DISCORD_NOTIFICATION_DELIVERY]]);
 
     extract(createPublishedAssignmentFieldNotificationSetup());
 
@@ -429,14 +435,23 @@ it('notifies a manually assigned member when they are added to a published roste
 
     $event = NotificationEvent::query()->where('type', 'assignments.assigned')->sole();
 
+    expect($mainSlot->fresh()->assigned_character_id)->toBe($character->id)
+        ->and(UserNotification::where('user_id', $member->id)->exists())->toBeFalse()
+        ->and(NotificationDelivery::where('user_id', $member->id)->exists())->toBeFalse();
+    $job = Queue::pushed(DeliverAssignmentNotification::class)->sole();
+    expect($job->eventId)->toBe($event->id)->and($job->afterCommit)->toBeTrue();
+    Http::assertNothingSent();
+    app()->call([$job, 'handle']);
+
     expect($event->message_params['character'])->toBe('Nyx Vireo')
+        ->and($mainSlot->fresh()->assigned_character_id)->toBe($character->id)
         ->and(UserNotification::query()->where('user_id', $member->id)->count())->toBe(1)
         ->and(NotificationDelivery::query()->where('user_id', $member->id)->where('channel', NotificationChannel::EMAIL)->count())->toBe(1)
-        ->and(NotificationDelivery::query()->where('user_id', $member->id)->where('channel', NotificationChannel::DISCORD)->count())->toBe(1);
+        ->and(NotificationDelivery::query()->where('user_id', $member->id)->where('channel', NotificationChannel::DISCORD)->sole()->status)->toBe(NotificationDelivery::STATUS_FAILED);
 });
 
 it('includes selected roster details in assignment notification payloads', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
@@ -469,6 +484,7 @@ it('includes selected roster details in assignment notification payloads', funct
         'lodestone_id' => '12121212',
         'verified_at' => now(),
     ]);
+    $group->memberships()->create(['user_id' => $member->id, 'role' => GroupMembership::ROLE_MEMBER]);
 
     $slot = $activity->slots()->where('group_key', 'party-a')->firstOrFail();
     $slot->update([
@@ -557,7 +573,7 @@ it('includes selected roster details in assignment notification payloads', funct
 });
 
 it('notifies manually assigned members when the roster is published', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
@@ -626,7 +642,7 @@ it('notifies manually assigned members when the roster is published', function (
 });
 
 it('does not inherit designations when replacing assignees in designated published slots', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     extract(createPublishedAssignmentFieldNotificationSetup());
 
@@ -755,7 +771,7 @@ it('does not create assignment notifications while the roster is still unpublish
 });
 
 it('notifies affected users when assignments change after the roster has been published', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
@@ -802,7 +818,7 @@ it('notifies affected users when assignments change after the roster has been pu
     createAssignmentDiscordIntegration($rosterUser, 'discord-roster-reassign', 'Roster User');
     createAssignmentDiscordIntegration($benchUser, 'discord-bench-reassign', 'Bench User');
 
-    $rosterApplication = ActivityApplication::factory()->approved($owner)->create([
+    $rosterApplication = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $rosterUser->id,
         'selected_character_id' => $rosterCharacter->id,
@@ -867,7 +883,7 @@ it('notifies affected users when assignments change after the roster has been pu
     );
 
     expect($rosterApplication->fresh()->status)->toBe(ActivityApplication::STATUS_ON_BENCH)
-        ->and($benchApplication->fresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+        ->and($benchApplication->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 
     expect(NotificationDelivery::query()->whereIn('notification_event_id', $events->pluck('id'))->count())->toBe(4);
 
@@ -875,7 +891,7 @@ it('notifies affected users when assignments change after the roster has been pu
 });
 
 it('notifies affected users when published filled slots are swapped', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
@@ -931,7 +947,7 @@ it('notifies affected users when published filled slots are swapped', function (
         'assigned_by_user_id' => $owner->id,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $firstUser->id,
         'selected_character_id' => $firstCharacter->id,
@@ -941,7 +957,7 @@ it('notifies affected users when published filled slots are swapped', function (
         'applicant_datacenter' => $firstCharacter->datacenter,
     ]);
 
-    ActivityApplication::factory()->approved($owner)->create([
+    ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $secondUser->id,
         'selected_character_id' => $secondCharacter->id,
@@ -984,7 +1000,7 @@ it('notifies affected users when published filled slots are swapped', function (
 });
 
 it('notifies the applicant when a published roster assignment is returned to the queue', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
@@ -1011,7 +1027,7 @@ it('notifies the applicant when a published roster assignment is returned to the
         'assigned_by_user_id' => $owner->id,
     ]);
 
-    $application = ActivityApplication::factory()->approved($owner)->create([
+    $application = ActivityApplication::factory()->assigned($owner)->create([
         'activity_id' => $activity->id,
         'user_id' => $applicant->id,
         'selected_character_id' => $character->id,
@@ -1063,7 +1079,7 @@ it('notifies the applicant when a published roster assignment is returned to the
 });
 
 it('notifies a manually assigned user when they are removed from a run', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
@@ -1127,7 +1143,7 @@ it('notifies a manually assigned user when they are removed from a run', functio
 });
 
 it('notifies an assigned user when they are marked missing and restored', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
@@ -1209,7 +1225,7 @@ it('notifies an assigned user when they are marked missing and restored', functi
 });
 
 it('notifies the applicant when published slot field assignments change, but not for identical re-saves', function () {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
 
     extract(createPublishedAssignmentFieldNotificationSetup());
 

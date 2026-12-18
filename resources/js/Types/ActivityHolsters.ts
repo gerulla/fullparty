@@ -1,4 +1,11 @@
 import type { LocalizedText } from '@/Types/Common'
+import type { HolsterLoadout } from '@/Types/HolsterPlanner'
+
+export type AssignedHolsterLoadout = {
+    prepop: HolsterLoadout
+    refills: HolsterLoadout[]
+    guide_url: string | null
+}
 
 export type HolsterPairValue = {
 	prepop_id: string
@@ -6,6 +13,13 @@ export type HolsterPairValue = {
 }
 
 export type HolsterPairSelection = HolsterPairValue | HolsterPairValue[] | ['any']
+
+export type SelectedHolsterLoadout = {
+    pair: HolsterPairValue
+    available: boolean
+    prepop?: HolsterLoadout
+    refill?: HolsterLoadout
+}
 
 export type ActivitySlotFieldSelection = string | string[] | HolsterPairValue
 

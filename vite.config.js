@@ -7,35 +7,42 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path'
 
 const scalarLicense = readFileSync(new URL('./public/licenses/scalar.txt', import.meta.url), 'utf8').trim();
+const lanHost = process.env.FULLPARTY_LAN_PREVIEW === 'true' ? process.env.FULLPARTY_LAN_HOST : undefined;
+const secureLan = !!lanHost && process.env.FULLPARTY_LAN_HTTPS === 'true';
+const lanPort = secureLan ? 8443 : 5174;
+const lanCertPath = `storage/app/private/lan-https/${lanHost}`;
 
 export default defineConfig({
     plugins: [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.js', 'resources/planner/app.js', 'resources/calculator/app.js', 'resources/api-docs/app.js'],
             refresh: true,
-            detectTls: 'fullparty.test',
+            detectTls: lanHost ? false : 'fullparty.test',
+            ...(lanHost ? { hotFile: secureLan ? 'storage/framework/vite-lan-secure.hot' : 'storage/framework/vite-lan.hot' } : {}),
         }),
         tailwindcss(),
         vue(),
         ui({
             router: 'inertia',
             theme: {
-                colors: ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral', 'brand']
+                colors: ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral', 'brand', 'imminent', 'bookmarked']
             },
             ui: {
                 colors: {
                     primary: 'brand',
                     brand: 'brand',
+                    imminent: 'orange',
+                    bookmarked: 'teal',
                     neutral: 'neutral'
                 },
                 card: {
                     slots: {
-                        root: 'rounded-none bg-elevated'
+                        root: 'bg-elevated'
                     }
                 },
                 input: {
                     slots: {
-                        base: 'rounded-none bg-neutral-950 placeholder:text-neutral-600 ring-neutral-800',
+                        base: ' bg-neutral-950 placeholder:text-neutral-600 ring-neutral-800',
                         leadingIcon: 'text-neutral-600'
                     },
                     // variants: {
@@ -47,7 +54,7 @@ export default defineConfig({
                 button: {
                   slots: {
                       base: [
-                          'rounded-none',
+                          'rounded-sm',
                           'cursor-pointer'
                       ]
                   }
@@ -55,19 +62,19 @@ export default defineConfig({
                 textarea: {
                     slots: {
                         base: [
-                            'rounded-none'
+                            ''
                         ]
                     }
                 },
                 selectMenu: {
                     slots: {
-                        base: 'rounded-none bg-neutral-950 placeholder:text-neutral-600 border-neutral-800',
+                        base: ' bg-neutral-950 placeholder:text-neutral-600 border-neutral-800',
                         leadingIcon: 'text-neutral-600',
                     }
                 },
                 select: {
                     slots: {
-                        base: 'rounded-none bg-neutral-950 placeholder:text-neutral-600 ring-neutral-800',
+                        base: ' bg-neutral-950 placeholder:text-neutral-600 ring-neutral-800',
                         leadingIcon: 'text-neutral-600'
                     }
                 },
@@ -93,14 +100,40 @@ export default defineConfig({
             },
         },
     },
+    ...(lanHost ? { cacheDir: secureLan ? 'node_modules/.vite-lan-secure' : 'node_modules/.vite-lan' } : {}),
     server: {
+        ...(lanHost ? {
+            host: lanHost,
+            port: lanPort,
+            strictPort: true,
+            https: secureLan ? {
+                cert: readFileSync(`${lanCertPath}/server.pem`),
+                key: readFileSync(`${lanCertPath}/server-key.pem`),
+            } : false,
+            origin: `${secureLan ? 'https' : 'http'}://${lanHost}:${lanPort}`,
+            hmr: { host: lanHost, protocol: secureLan ? 'wss' : 'ws', clientPort: lanPort },
+            proxy: {
+                '/app/': {
+                    target: process.env.FULLPARTY_LAN_REVERB_TARGET,
+                    ws: true,
+                    headers: { Origin: process.env.FULLPARTY_LAN_ORIGINAL_ORIGIN },
+                },
+                ...(secureLan ? {
+                    // Fan the single HTTPS origin out to Vite assets, Reverb and Laravel.
+                    '^/(?!@|__vite|resources/|node_modules/|lang/|vendor/tightenco/ziggy/dist/)': {
+                        target: 'http://127.0.0.1:8001',
+                        headers: { Host: `${lanHost}:${lanPort}`, 'X-Forwarded-Proto': 'https' },
+                    },
+                } : {}),
+            },
+        } : {}),
         allowedHosts: [
             'fullparty.test',
             'plan.fullparty.test',
             'math.fullparty.test',
             'api.fullparty.test',
         ],
-        cors: true,
+        cors: lanHost ? { origin: process.env.APP_URL } : true,
         watch: {
             ignored: [
                 '**/storage/framework/views/**',

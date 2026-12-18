@@ -16,10 +16,11 @@ final class SerializeActivityRosterMutation
 {
     public function __construct(private readonly ActivityRosterLock $rosterLock) {}
 
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string $operation = 'roster'): Response
     {
         $activity = $request->route('activity');
         abort_unless($activity instanceof Activity, 404);
+        abort_if($activity->isExternal() && $operation !== 'lifecycle', 404);
 
         try {
             return $this->rosterLock->run((int) $activity->id, function () use ($request, $next): Response {

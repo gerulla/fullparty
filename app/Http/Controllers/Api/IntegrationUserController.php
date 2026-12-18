@@ -9,7 +9,6 @@ use App\Models\ActivityApplication;
 use App\Models\ActivitySlotAssignment;
 use App\Models\DiscordUserIntegration;
 use App\Models\User;
-use App\Models\UserOnboardingState;
 use App\Services\AuditLogger;
 use App\Support\Activities\ActivityDisplayName;
 use App\Support\Audit\AuditScope;
@@ -129,14 +128,6 @@ class IntegrationUserController extends Controller
             ],
         );
 
-        $user->onboardingState()->firstOrCreate([
-            'user_id' => $user->id,
-        ], [
-            'current_step' => UserOnboardingState::STEP_WELCOME,
-        ])->update([
-            'current_step' => UserOnboardingState::STEP_NOTIFICATIONS,
-        ]);
-
         return response()->json([
             'data' => [
                 'linked' => true,
@@ -162,14 +153,14 @@ class IntegrationUserController extends Controller
         $activities = Activity::query()
             ->with([
                 'group:id,name,slug',
-                'activityTypeVersion:id,name,small_image_url,banner_image_url,difficulty',
+                'activityTypeVersion:id,name,small_image_url,banner_image_url,difficulty,prog_points',
                 'organizer:id,name',
                 'organizerCharacter:id,name,world,datacenter',
                 'slots.assignedCharacter:id,user_id,name,world,datacenter',
                 'applications' => fn ($query) => $query
                     ->where('user_id', $user->id)
                     ->whereIn('status', [
-                        ActivityApplication::STATUS_APPROVED,
+                        ActivityApplication::STATUS_ASSIGNED,
                         ActivityApplication::STATUS_ON_BENCH,
                     ])
                     ->with('selectedCharacter:id,name,world,datacenter'),
@@ -186,7 +177,7 @@ class IntegrationUserController extends Controller
                     ->orWhereHas('applications', fn ($applicationQuery) => $applicationQuery
                         ->where('user_id', $user->id)
                         ->whereIn('status', [
-                            ActivityApplication::STATUS_APPROVED,
+                            ActivityApplication::STATUS_ASSIGNED,
                             ActivityApplication::STATUS_ON_BENCH,
                         ]));
 
@@ -222,7 +213,7 @@ class IntegrationUserController extends Controller
         $applications = ActivityApplication::query()
             ->with([
                 'activity.group:id,name,slug',
-                'activity.activityTypeVersion:id,name,small_image_url,banner_image_url,difficulty',
+                'activity.activityTypeVersion:id,name,small_image_url,banner_image_url,difficulty,prog_points',
                 'selectedCharacter:id,name,world,datacenter,avatar_url',
             ])
             ->where('user_id', $user->id)
@@ -284,7 +275,7 @@ class IntegrationUserController extends Controller
                 'name' => $activity->activityTypeVersion?->name,
                 'difficulty' => $activity->activityTypeVersion?->difficulty,
                 'small_image_url' => $activity->activityTypeVersion?->small_image_url,
-                'banner_image_url' => $activity->activityTypeVersion?->banner_image_url,
+                'banner_image_url' => $activity->bannerImageUrl(),
             ],
             'organizer' => [
                 'id' => $activity->organizer?->id,
@@ -364,7 +355,7 @@ class IntegrationUserController extends Controller
                     'name' => $activity?->activityTypeVersion?->name,
                     'difficulty' => $activity?->activityTypeVersion?->difficulty,
                     'small_image_url' => $activity?->activityTypeVersion?->small_image_url,
-                    'banner_image_url' => $activity?->activityTypeVersion?->banner_image_url,
+                    'banner_image_url' => $activity?->bannerImageUrl(),
                 ],
             ],
             'urls' => [

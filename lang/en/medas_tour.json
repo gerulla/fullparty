@@ -1,0 +1,82 @@
+{
+  "release": "Medas update",
+  "preview": "Preview the Medas tour",
+  "start": "Start tour",
+  "skip": "Skip tour",
+  "finish": "Finish tour",
+  "retry": "Couldn’t save your progress. Please try again.",
+  "welcome": {
+    "title": "Welcome back to FullParty",
+    "intro": "FullParty has a new look. Your home page brings your runs, applications and groups together, and you can now search for a run from any page.",
+    "preferences": "Before you explore, tell us where you play and how you’d like to hear about your runs."
+  },
+  "platforms": {
+    "title": "Pick your platforms",
+    "intro": "Select every platform you use for FFXIV. Your choices appear on your profile and applications so hosts can plan for players on different systems."
+  },
+  "push": {
+    "title": "Push notifications are here",
+    "intro": "Your browser can alert you when your roster spot changes or a run is about to start. Push is off by default. Once enabled, it follows your on-site notification settings, including critical service notices."
+  },
+  "tour": {
+    "title": "Ready for a quick tour?",
+    "intro": "Take a look around your new home page. See how to switch characters, track applications and find your next run."
+  },
+  "steps": {
+    "character": {
+      "title": "Your characters",
+      "body": "Choose a character to see their applications and history below. You can also add another character from this list.",
+      "empty": "Add your first character here. If you play more than one, you’ll be able to switch between them here too."
+    },
+    "upcoming": {
+      "title": "Upcoming applications",
+      "body": "Check the status of this character’s applications for upcoming runs. Select a run to see the details.",
+      "empty": "Once you apply for a run, you’ll see your application here and can check whether you’re still in the queue or have a spot."
+    },
+    "history": {
+      "title": "Application history",
+      "body": "Look back at this character’s past applications. Select an entry to revisit the run.",
+      "empty": "After a run starts, you’ll find your application here. Switch characters to see each one’s history."
+    },
+    "groups": {
+      "title": "Group shortcuts",
+      "body": "Select a group to open its page, or use the calendar beside it to go straight to its runs.",
+      "empty": "When you join a group, you’ll get a shortcut here to its page and run calendar."
+    },
+    "runs": {
+      "title": "Upcoming runs",
+      "body": "See what’s coming up across all your characters, starting with the next run. Open a run to check the time and roster.",
+      "empty": "When you apply for a run or get a spot on a roster, the run will appear here. This list covers all your characters."
+    },
+    "hosting": {
+      "title": "Runs you host",
+      "body": "Pick up a draft or open a run you’re hosting to manage applications, update the roster or publish changes."
+    },
+    "groupRuns": {
+      "title": "From your groups",
+      "body": "Browse the next seven days of runs by group. Select a group’s name to see its full schedule.",
+      "empty": "When your groups have runs coming up in the next seven days, you’ll find them here, organized by group."
+    },
+    "search": {
+      "title": "Find a run from any page",
+      "body": "Use the search bar to narrow down runs by activity, date and group. Start with any of the three filters.",
+      "mobile": "Tap the search bar to choose an activity, dates and a group. Leave filters blank to see more results."
+    },
+    "activity": {
+      "title": "Choose an activity",
+      "body": "Type part of an activity’s name to find it quickly. Leave this set to Any activity to browse everything."
+    },
+    "when": {
+      "title": "Pick your dates",
+      "body": "Choose a date or a range. If your schedule is flexible, include nearby days to see more runs."
+    },
+    "group": {
+      "title": "Search by group",
+      "body": "Enter a group’s name to see just its runs, or leave this blank to include all groups. Select Search to see the results."
+    },
+    "menu": {
+      "title": "Your account menu",
+      "body": "Open your profile, manage characters and groups, or go to Settings to choose how you receive notifications."
+    }
+  }
+}

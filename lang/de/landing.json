@@ -31,7 +31,7 @@
             },
             "rosters": {
                 "title": "Roster-Aufbau",
-                "description": "Weise bestätigte Spieler klaren Slots, Backups, Hosts und Raid Leads für jeden Run zu."
+                "description": "Teile Bewerber dem Roster oder der Ersatzbank zu und bestimme Hosts und Raid-Leiter."
             },
             "groups": {
                 "title": "Gruppenverwaltung",

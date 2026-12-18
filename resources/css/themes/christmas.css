@@ -1,0 +1,175 @@
+.christmas > [data-run-search-header],
+.christmas > footer {
+    background-image: linear-gradient(110deg, #09704926, transparent 38% 62%, #d31b3921);
+}
+
+.christmas [data-run-search-header]::after {
+    content: "";
+    position: absolute;
+    inset: calc(100% - 6px) 0 auto;
+    height: 30px;
+    background: url("./christmas-lights.svg") center top / auto 100% repeat-x;
+    pointer-events: none;
+}
+
+.christmas :is(.home-panel, .profile-panel, .run-overview-roster) {
+    position: relative;
+}
+
+.christmas :is(.home-panel, .profile-panel, .run-participation, .run-overview-roster)::after {
+    content: "";
+    position: absolute;
+    inset: -15px -2px auto;
+    z-index: 11;
+    height: 24px;
+    background: url("./christmas-snowcap.svg") center / 100% 100% no-repeat;
+    pointer-events: none;
+}
+
+.christmas :is(.home-panel, .profile-panel):nth-child(2)::after {
+    transform: scaleX(-1);
+}
+
+.christmas .home-panel:nth-child(3)::after {
+    top: -11px;
+    height: 18px;
+}
+
+.christmas :is(.run-poster, .group-header-banner) {
+    --treeline-height: clamp(30px, 3.3vw, 46px);
+}
+
+.christmas .group-header-banner {
+    --treeline-inset: calc(var(--treeline-height) - .5rem);
+    padding-bottom: var(--treeline-inset);
+}
+
+.christmas .group-header-actions {
+    bottom: var(--treeline-inset);
+}
+
+.christmas .run-poster-heading {
+    padding-bottom: calc(var(--treeline-height) + 4px);
+}
+
+.christmas .run-status-line {
+    height: 3px;
+}
+
+.christmas .group-header-banner::after,
+.christmas .run-status-line::before,
+.christmas .run-status-line::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--treeline-height);
+    pointer-events: none;
+}
+
+.christmas .run-status-line::before,
+.christmas .run-status-line::after {
+    bottom: 100%;
+}
+
+.christmas .group-header-banner::after,
+.christmas .run-status-line::before {
+    background: url("./christmas-treeline.svg") left bottom / auto 100% repeat-x;
+}
+
+.christmas .run-status-line::after {
+    background-color: inherit;
+    mask: url("./christmas-tree-lights.svg") left bottom / auto 100% repeat-x;
+}
+
+/* Keep the frost above the artwork and below the positioned badges and labels. */
+.christmas :is(.run-card-art, .run-overview-slot)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: url("./christmas-frost.svg") center / 100% 100% no-repeat;
+    box-shadow: inset 0 0 0 1px #e2f8ff70, inset 0 0 14px #bdeaff66;
+    pointer-events: none;
+}
+
+.christmas .run-overview-slot::before {
+    opacity: .48;
+}
+
+.christmas .profile-cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    /* Keep the ice crystals proportional on wide banners. */
+    border-image: url("./christmas-frost.svg") 40% 30% / clamp(48px, 6vw, 96px) clamp(90px, 11vw, 180px) round;
+    box-shadow: inset 0 0 36px #bdeaff66;
+    pointer-events: none;
+}
+
+/* The transition canvas is teleported to the body. */
+:root canvas.page-ripple.christmas {
+    --ripple-fill: solid;
+    --ripple-1: #d51c39;
+    --ripple-2: #fffaf3;
+    --ripple-3: var(--ripple-1);
+    --ripple-4: var(--ripple-2);
+    --ripple-5: var(--ripple-1);
+}
+
+.christmas-snow {
+    display: none;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    .christmas-snow {
+        display: block;
+        position: fixed;
+        inset: -16px 0 auto;
+        height: 0;
+        z-index: 2;
+        pointer-events: none;
+        color: #6991b5;
+    }
+
+    .dark .christmas-snow {
+        color: #fff;
+    }
+
+    .christmas-snow > * {
+        --spin: 1.25turn;
+        position: absolute;
+        left: calc((var(--flake) - .5) * (100% - 16px) / 24);
+        width: 13px;
+        height: 13px;
+        opacity: .45;
+        animation: christmas-snowfall 23s linear infinite;
+        animation-delay: calc(var(--flake) * -8.7s);
+    }
+
+    .christmas-snow > :is(:nth-child(4n + 2), :nth-child(4n + 3)) {
+        --spin: -1.25turn;
+    }
+
+    .christmas-snow > :nth-child(3n) {
+        width: 10px;
+        height: 10px;
+        animation-duration: 31s;
+    }
+
+    .christmas-snow > :nth-child(4n + 1) {
+        width: 16px;
+        height: 16px;
+        animation-duration: 17s;
+    }
+
+    @media (width < 48rem) {
+        .christmas-snow > :nth-child(even) { display: none; }
+    }
+}
+
+@keyframes christmas-snowfall {
+    0% { transform: translate3d(0, 0, 0) rotate(0turn); }
+    30% { transform: translate3d(1.5vw, 31.5vh, 0) rotate(calc(var(--spin) * .3)); }
+    75% { transform: translate3d(-1.5vw, 78.75vh, 0) rotate(calc(var(--spin) * .75)); }
+    100% { transform: translate3d(0, 105vh, 0) rotate(var(--spin)); }
+}

@@ -1,9 +1,12 @@
+import type { RunParticipationStatus } from './RunParticipation'
+import type { NotificationRecord } from './Notifications'
 import type { LocalizedText } from "@/Types/Common"
 
 export type MemberNoteSeverity = "commendation" | "info" | "warning" | "critical"
 export type GroupType = "community" | "static"
 export type GroupJoinMode = "open" | "invite_only" | "application"
 export type GroupRole = "owner" | "admin" | "moderator" | "member"
+export type GroupDashboardView = "user" | "staff"
 export type GroupFeatureSettings = {
 	availability_scheduler_enabled: boolean
 	availability_minimum_role?: GroupAvailabilityMinimumRole
@@ -135,6 +138,53 @@ export type GroupCreateFormData = {
 	active_end_time: string
 }
 
+export type GroupCreateIdentity = Pick<GroupCreateFormData, 'name' | 'slug' | 'description'>
+
+export type GroupCreateFit = Pick<GroupCreateFormData, 'experience_expectation' | 'voice_expectation' | 'preferred_languages'>
+export type GroupCreateFocus = Pick<GroupCreateFormData, 'primary_focuses' | 'tags'>
+export type GroupCreateJoining = { join_mode: 'open' | 'invite_only'; is_visible: boolean }
+export type GroupCreateStep = 'type' | 'datacenter' | 'details' | 'artwork' | 'fit' | 'focus' | 'activity' | 'joining'
+export type GroupCreateDraft = {
+    groupType: GroupType | null
+    step: GroupCreateStep | 'next'
+    region: DatacenterRegion | null
+    datacenter: string | null
+    identity: GroupCreateIdentity
+    fit: GroupCreateFit
+    focus: GroupCreateFocus
+    activity: GroupCreateActivityWindow
+    joining: GroupCreateJoining
+}
+export type GroupCreateChoice = { value: string; label: string; description?: string }
+export type GroupActiveDaysPreset = 'every_day' | 'weekends' | 'custom'
+export type GroupActiveTimePreset = 'all_day' | 'morning' | 'evening' | 'late_night' | 'custom'
+export type GroupActivityTimeRange = { start: string; end: string }
+export type GroupCreateActivityWindow = Pick<GroupCreateFormData, 'active_timezone' | 'active_days' | 'active_start_time' | 'active_end_time'> & {
+	daysPreset: GroupActiveDaysPreset
+	customDays: string[]
+	timePreset: GroupActiveTimePreset
+	customTime: GroupActivityTimeRange
+}
+export type GroupTimeZoneOption = {
+	value: string
+	label: string
+	city: string
+	offsetLabel: string
+	x?: number
+	y?: number
+}
+
+export type GroupCreateArtwork = Pick<GroupCreateFormData, 'profile_picture' | 'banner_image'>
+export type GroupCreateArtworkField = keyof GroupCreateArtwork
+export type GroupCreateArtworkController = {
+	files: GroupCreateArtwork
+	previewUrls: Record<GroupCreateArtworkField, string | null>
+	errors: Record<GroupCreateArtworkField, string | null>
+	checking: Record<GroupCreateArtworkField, boolean>
+	canContinue: boolean
+	selectFile: (field: GroupCreateArtworkField, file: File | null | undefined) => Promise<void>
+}
+
 export type NoteAuthor = {
 	id: number
 	name: string
@@ -179,6 +229,7 @@ export type MemberNotePayload = {
 	highest_severity?: MemberNoteSeverity | null
 	can_view: boolean
 	can_add: boolean
+	can_share: boolean
 	current_group_count: number
 	shared_count: number
 	current_group: MemberNote[]
@@ -249,6 +300,10 @@ export type GroupIndexRecord = {
 	}
 }
 
+export type YourGroupRecord = GroupIndexRecord & {
+	last_interaction_at: string | null
+}
+
 export type FeaturedGroupRecord = {
 	id: number
 	slug: string
@@ -272,6 +327,12 @@ export type DatacenterLookup = {
 	label: string
 	value: string
 	region: string | null
+}
+
+export type DatacenterRegion = "NA" | "EU" | "JP" | "OCE"
+
+export type GroupDatacenterOption = DatacenterLookup & {
+    worlds: string[]
 }
 
 export type GroupDiscoveryLookups = {
@@ -307,6 +368,10 @@ export type GroupDiscoveryBadgeMeta = {
 
 export type GroupDashboardActivity = {
 	id: number
+	beginner_friendly: boolean
+	is_recurring: boolean
+	is_external?: boolean
+	image_urls: string[]
 	activity_type: {
 		id: number | null
 		slug: string | null
@@ -321,9 +386,12 @@ export type GroupDashboardActivity = {
 	target_prog_point_key: string | null
 	target_prog_point_label: LocalizedText | null
 	is_public: boolean
+	is_saved: boolean
+	can_bookmark: boolean
 	secret_key: string | null
 	can_view_overview: boolean
 	has_existing_application: boolean
+	participation_status: RunParticipationStatus | null
 	can_apply: boolean
 	needs_application: boolean
 	allow_guest_applications: boolean
@@ -340,6 +408,7 @@ export type GroupDashboardActivity = {
 	} | null
 	slot_count: number
 	application_count: number
+	applicant_avatars: (string | null)[]
 	created_at: string | null
 	updated_at: string | null
 	links: {
@@ -356,6 +425,26 @@ export type GroupDashboardMemberPreview = {
 	role: GroupRole
 	joined_at: string | null
 }
+
+export type GroupDashboardCalendarDay = {
+    key: string
+    date: Date
+    isToday: boolean
+    activities: GroupDashboardActivity[]
+}
+
+export type GroupMembershipActionsGroup = Pick<GroupDashboardGroup, 'name' | 'slug'> & {
+    permissions: Pick<GroupDashboardGroup['permissions'], 'can_leave' | 'can_toggle_notifications'>
+}
+
+export type GroupHomeProfile = Pick<GroupDashboardGroup,
+    'id' | 'name' | 'slug' | 'group_type' | 'description' | 'is_visible' | 'join_mode' |
+    'profile_picture_url' | 'banner_image_url' | 'discord_invite_url' | 'owner' | 'datacenter' | 'region' |
+    'primary_focuses' | 'experience_expectation' | 'voice_expectation' | 'preferred_languages' | 'tags' |
+    'active_timezone' | 'active_days' | 'active_start_time' | 'active_end_time' | 'badge_meta'>
+
+export type GroupHomeGroup = GroupHomeProfile & Pick<GroupDashboardGroup,
+    'calendar_activities' | 'applied_activities' | 'hosted_activities' | 'hosted_run_notifications' | 'content_items'>
 
 export type GroupDashboardGroup = {
 	id: number
@@ -437,13 +526,17 @@ export type GroupDashboardGroup = {
 		count: number
 	}>
 	content_summary: GroupDiscoveryContentSummary
-	content_items: GroupDiscoveryContentItem[]
+	content_items: GroupDashboardContentItem[]
 	current_week: {
 		start_date: string
 		end_date: string
 	}
 	current_week_activities: GroupDashboardActivity[]
+	calendar_activities: GroupDashboardActivity[]
 	upcoming_activities: GroupDashboardActivity[]
+	applied_activities: GroupDashboardActivity[]
+	hosted_activities: GroupDashboardActivity[]
+	hosted_run_notifications: NotificationRecord[]
 	history_activities: GroupDashboardActivity[]
 }
 
@@ -494,6 +587,11 @@ export type GroupDiscoveryContentItem = {
 	active_runs: number
 	last_run_at: string | null
 	next_run_at: string | null
+}
+
+export type GroupDashboardContentItem = GroupDiscoveryContentItem & {
+    activity_type_id: number | null
+    activity_banner_image_url: string | null
 }
 
 export type GroupDiscoveryTeamMember = {
@@ -620,6 +718,12 @@ export type GroupBannedMemberRecord = {
 		can_unban: boolean
 	}
 	note_summary: MemberNoteSummary
+}
+
+export type GroupPastParticipantRecord = Omit<GroupMemberRecord, 'role' | 'joined_at' | 'permissions'> & {
+	last_attended_at: string
+	role?: never
+	permissions?: never
 }
 
 export type MemberNotesTarget = {

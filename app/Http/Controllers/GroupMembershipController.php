@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\DTOs\QuotaCheck;
 use App\Models\Group;
 use App\Models\GroupMembership;
-use App\Models\ScheduledRun;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\Notifications\GroupUpdateNotificationService;
@@ -115,14 +114,7 @@ class GroupMembershipController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($group, $membership) {
-            ScheduledRun::query()
-                ->where('group_id', $group->id)
-                ->where('organized_by_user_id', $membership->user_id)
-                ->update(['organized_by_user_id' => $group->owner_id]);
-
-            $membership->delete();
-        });
+        $membership->delete();
 
         $this->auditLogger->log(
             action: 'group.member.left',
@@ -284,14 +276,7 @@ class GroupMembershipController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($group, $membership) {
-            ScheduledRun::query()
-                ->where('group_id', $group->id)
-                ->where('organized_by_user_id', $membership->user_id)
-                ->update(['organized_by_user_id' => $group->owner_id]);
-
-            $membership->delete();
-        });
+        $membership->delete();
 
         $this->auditLogger->log(
             action: 'group.member.removed',
@@ -330,11 +315,6 @@ class GroupMembershipController extends Controller
         }
 
         DB::transaction(function () use ($group, $membership, $validated) {
-            ScheduledRun::query()
-                ->where('group_id', $group->id)
-                ->where('organized_by_user_id', $membership->user_id)
-                ->update(['organized_by_user_id' => $group->owner_id]);
-
             $group->bans()->updateOrCreate(
                 ['user_id' => $membership->user_id],
                 [

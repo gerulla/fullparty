@@ -1,4 +1,59 @@
 {
+    "joining": {
+        "comms": "Discordとボイスチャット",
+        "visibility": "参加条件は応募前に確認できます。配置が決まったプレイヤーには、招待リンク、チャンネル、追加の手順も表示されます。",
+        "require_discord": "Discordへの参加を必須にする",
+        "invite": "Discord招待リンク",
+        "invite_help": "グループの招待リンクを使うか、この募集用のリンクを入力してください。",
+        "require_voice": "ボイスチャットを必須にする",
+        "channel": "ボイスチャンネル名",
+        "voice": "ボイスチャット",
+        "listen": "聞き専可",
+        "mic": "マイク必須",
+        "gather": "集合時間",
+        "unset": "指定なし",
+        "at_start": "開始時刻",
+        "early": "開始{count}分前",
+        "custom": "カスタム",
+        "minutes": "開始何分前に集合するか",
+        "extra": "追加の手順",
+        "extra_help": "配置されたプレイヤーが開始前に行う手順を入力してください。",
+        "save_defaults": "グループの初期設定として保存",
+        "defaults_help": "次回の募集から使用されます。作成済みの募集の手順は変わりません。",
+        "required": "必須",
+        "none": "任意",
+        "join_discord": "Discordに参加"
+    },
+    "repeats": {
+        "scheduled_runs": "予定 {count}回",
+        "draft_runs": "下書き {count}回",
+        "calendar_window": "最初の{count}回分がすぐに表示されます。以降の日程は順次自動で追加されます。",
+        "title": "定期開催",
+        "frequency": "繰り返し",
+        "daily": "毎日",
+        "weekly": "毎週",
+        "fortnightly": "2週間ごと",
+        "monthly": "毎月",
+        "ends": "繰り返しの終了",
+        "count": "回数を指定",
+        "ongoing": "停止するまで",
+        "number": "開催回数",
+        "count_help": "初回を含めて2～{max}回で指定してください。それ以上は「停止するまで」を選んでください。",
+        "schedule_ahead": "今すぐ予定に追加する回数",
+        "auto_disabled_help": "自動追加を有効にするには、1回以上を予定に追加してください。",
+        "all_drafts": "すべて下書き",
+        "scheduled_count": "全{total}回のうち{count}回を予定に追加",
+        "auto_schedule": "次の下書きを自動で予定に追加",
+        "auto_help": "1日1回、開始時刻を過ぎた回の分だけ、開催日が近い下書きから順に予定に追加します。",
+        "daily_scheduling": "毎日自動で予定に追加",
+        "manual_scheduling": "手動で予定に追加",
+        "monthly_help": "指定の日付がない月は月末に開催し、その翌月から元の日付に戻ります。",
+        "total": "全{count}回",
+        "scope": "対象",
+        "single": "今回のみ",
+        "following": "今回とそれ以降のすべての回",
+        "delete_help": "今後の下書きと予定済みの回は削除されます。公開済みの回は中止されます。"
+    },
     "activity_type_filter": {
         "label": "アクティビティの種類",
         "all": "すべてのアクティビティ"
@@ -10,8 +65,8 @@
     "statuses": {
         "draft": "下書き",
         "scheduled": "予定済み",
-        "assigned": "割り当て済み",
-        "upcoming": "予定",
+        "assigned": "編成公開済み",
+        "upcoming": "まもなく開始",
         "ongoing": "進行中",
         "complete": "完了",
         "cancelled": "キャンセル"
@@ -57,6 +112,7 @@
         "empty": "この日に予定されているランはありません。"
     },
     "calendar": {
+        "search_placeholder": "ランを検索...",
         "title": "月間カレンダー",
         "subtitle": "グループのラン予定を月表示で確認できます。",
         "month_count": "今月{count}件",
@@ -65,6 +121,11 @@
         "day_count": "{count}件",
         "more": "+{count}件追加",
         "member_count": "メンバー {assigned}/{total}",
+        "assigned_count": "{assigned} / {total}人",
+        "applied_count": "応募 {count}人",
+        "preview": {
+            "applicants": "応募者 {count}人"
+        },
         "context_menu": {
             "create_run_18": "18 STにランを作成",
             "create_run_20": "20 STにランを作成",
@@ -115,7 +176,8 @@
         }
     },
     "legend": {
-        "title": "ステータス凡例"
+        "title": "ステータス凡例",
+        "bookmarked": "ブックマーク済み"
     },
     "cards": {
         "unknown_type": "不明なアクティビティ種別",
@@ -129,6 +191,161 @@
         "milestones": "{count}マイルストーン"
     },
     "management": {
+        "slot_picker": {
+            "assign": "割り当て",
+            "choose_party": "パーティを選択"
+        },
+        "tentative_jobs": {
+            "status": "仮決定",
+            "count": "仮選択中 · {count}/3",
+            "shortlist": "候補を選ぶ",
+            "final": "ジョブを確定する",
+            "confirm": "この候補を使う"
+        },
+        "assignment_sheet": {
+            "done": "完了",
+            "edit": "割り当てを編集",
+            "save": "変更を保存",
+            "slot_number": "スロット {number}",
+            "override_hint": "申請時にプレイヤーが選択しなかった項目も割り当てられます。"
+        },
+        "wall": {
+            "title": "アライアンス編成",
+            "party_options": "パーティ設定",
+            "roster_display": "編成の表示",
+            "run_actions": "開催操作",
+            "view_as": "表示形式",
+            "dps_colors": "DPSの色分け",
+            "dps_hint": "近接・遠隔物理・遠隔魔法DPSをそれぞれ異なる色で表示します。"
+        },
+        "confirmation_preview": {
+            "numbered_encounter": "戦闘 {n}",
+            "title": "ランの確認画面をプレビュー",
+            "help": "確認画面を選んで開始します。確定すると次の画面に進みます。このサンプルはブラウザー内でのみ動作し、通知は送信されません。",
+            "schedule": "下書き → 予定",
+            "publish": "予定 → ロスター公開",
+            "complete": "進捗マイルストーンあり",
+            "archive": "進捗マイルストーンなし",
+            "encounter": "最初の戦闘",
+            "report": "サンプルの戦闘レポート",
+            "finished": "ランのプレビューが完了しました"
+        },
+        "confirmation": {
+            "access_locks": "予定に追加すると、グループカレンダーにランが表示されます。以降、公開範囲とゲストの参加設定は変更できません。",
+            "placement_notices": "配置の通知",
+            "empty_roster": "ロスターは空です。今すぐ公開できますが、配置通知の送信先はありません。",
+            "after_publish": "公開後の変更",
+            "pending_queue": "保留中の申請は引き続きキューで確認できます。",
+            "attendance": "出欠の確認",
+            "attendance_help": "完了する前に欠席者を記録してください。確認済みの参加実績はキャラクター認証の対象になることがあります。",
+            "archive": "完了後に変更できなくなる項目",
+            "archive_progress": "次の画面で進捗を確認できます。完了すると結果が概要に保存され、ランの詳細、申請、ロスターは変更できなくなります。",
+            "archive_only": "このアクティビティには進捗マイルストーンがありません。今すぐ完了すると、ランの詳細、申請、ロスターは変更できなくなります。"
+        },
+        "stages": {
+            "guest_access": {
+                "allowed": "ゲスト参加可",
+                "sign_in": "参加にはログインが必要"
+            },
+            "no_start": "自動で段階を切り替えるには、編集画面で開始時刻を設定してください。活動を終了して結果を確認し、アーカイブすることもできます。",
+            "title": "開催段階",
+            "current": "現在の段階",
+            "previous": "完了した段階",
+            "preview": "段階の詳細",
+            "live": "開催中",
+            "automatic": "自動",
+            "draft": {
+                "caption": "作成済み",
+                "host": "日程を確定する前に、公開範囲とゲスト参加の可否を確認してください。",
+                "notice": "下書きを作成すると、作成者以外のグループ運営スタッフにアプリ内通知が届きます。",
+                "next_public": "日程を確定すると概要が一般公開され、公開範囲とゲスト参加の設定が固定されます。",
+                "next_members": "日程を確定するとグループメンバーが概要を閲覧できるようになり、公開範囲とゲスト参加の設定が固定されます。"
+            },
+            "scheduled": {
+                "caption": "予定確定",
+                "host": "編成を公開する前に、審査待ちの応募と空き枠を確認してください。空き枠があっても公開できます。",
+                "notice": "日程を確定すると、操作した人以外のグループメンバーにアプリ内通知が届きます。",
+                "next": "編成を公開すると、枠が決まったプレイヤーに配置が通知されます。審査待ちの応募はそのまま残ります。",
+                "host_slots": "空き枠と参加者が選んだ枠を確認してください。空き枠があっても編成を公開できます。",
+                "next_slots": "編成を公開すると配置済みのプレイヤーに通知されます。参加条件を満たす人は引き続き空き枠を選べます。"
+            },
+            "assigned": {
+                "caption": "編成を公開",
+                "host": "公開後も空き枠への配置や移動ができます。配置を変更すると、対象のプレイヤーに変更が通知されることがあります。",
+                "notice": "本隊、控え、補充枠に配置されたプレイヤーに通知されます。審査待ちの応募者には配置通知は届きません。",
+                "next": "開始1時間前に自動で「まもなく開始」に切り替わります。結果を記録する準備ができたら完了してください。"
+            },
+            "upcoming": {
+                "host": "出欠を確認し、ゲーム内のパーティ募集を立てたら募集情報を送ってください。",
+                "notice": "開始までの1時間に、本隊、控え、補充枠のプレイヤーがリマインダーの対象になります。",
+                "next": "開始予定時刻に自動で進行中になります。終了後は主催者が完了操作を行ってください。"
+            },
+            "ongoing": {
+                "host": "結果を記録する前に、欠席者をマークして最終編成を確認してください。",
+                "notice": "開始予定時刻に、本隊、控え、補充枠のプレイヤーが開始通知の対象になります。",
+                "next": "完了すると結果が保存され、編成がロックされて、配置済みのプレイヤーに通知されます。"
+            },
+            "complete": {
+                "caption": "アーカイブ済み",
+                "host": "概要には最終編成と記録した進行度が表示されます。出席が確認された活動はキャラクター認証の実績に加算される場合があります。",
+                "notice": "本隊、控え、補充枠に配置されたプレイヤーに結果が通知されます。"
+            },
+            "cancelled": {
+                "caption": "中止済み",
+                "host": "入力した中止理由は概要に残り、プレイヤーが確認できます。",
+                "notice": "審査待ちの応募者と、本隊、控え、補充枠のプレイヤーに中止が通知されます。理由を入力した場合は通知に含まれます。"
+            },
+            "labels": {
+                "visibility": "誰が閲覧できますか？",
+                "joining": "誰が参加できますか？",
+                "notifications": "誰に通知されますか？"
+            },
+            "visibility": {
+                "draft": "閲覧できるのは主催者、グループオーナー、管理者、モデレーターのみです。",
+                "public": "ログインしていない人を含め、誰でも募集の概要を閲覧できます。",
+                "members": "主催者とログイン中のグループメンバーが概要を閲覧できます。"
+            },
+            "audience": {
+                "staff": "主催者とグループの運営スタッフ",
+                "members": "グループメンバーと主催者",
+                "guests": "ログイン中のプレイヤーとゲスト",
+                "accounts": "ログイン中のプレイヤー"
+            },
+            "joining": {
+                "slot": "{who}は、開始後も空き枠を直接選んで参加できます。",
+                "apply_until_start": "{who}は、開始予定時刻まで応募できます。",
+                "apply": "{who}が応募できます。",
+                "closed_at_start": "応募は開始予定時刻で締め切られます。主催者は引き続き配置を変更できます。",
+                "complete": "参加受付は終了しました。最終編成は閲覧のみ可能です。",
+                "cancelled": "参加受付は終了しました。審査待ちの応募と配置済みの応募はキャンセルされます。",
+                "cancelled_slots": "空き枠の受付は終了し、既存の割り当ては解除されます。"
+            }
+        },
+        "operations": {
+            "unavailable": "利用不可",
+            "edit": "日時、主催者、開催内容を変更します。",
+            "duplicate": "設定をコピーして新しい活動を作成します。",
+            "recurring": "定期開催の設定を管理します。",
+            "overview": "参加者向けの概要ページを開きます。",
+            "copy": "共有用の応募リンクをコピーします。",
+            "application": "この活動の応募フォームを開きます。",
+            "pf": "配置済みの参加者にパーティ募集の情報を送ります。",
+            "leaders": "編成に入っている運営メンバーをレイドリーダーに指定します。",
+            "export": "編成を表計算ファイルとしてダウンロードします。",
+            "delete": "編成を公開する前の活動を完全に削除します。",
+            "cancel": "活動を中止し、参加者に通知します。"
+        },
+        "action_groups": {
+            "sharing": "共有とリンク",
+            "run_settings": "開催設定",
+            "players_and_roster": "参加者と編成"
+        },
+        "editor_tabs": {
+            "roster": "編成",
+            "assignments": "割り当て",
+            "operations": "運営",
+            "navigation": "編成エディターのセクション"
+        },
         "discord_sync": {
             "title": "Discord IDを割り当て",
             "description": "この開催回の参加者 {character} をDiscordと同期します。",
@@ -149,21 +366,23 @@
         "summary_subtitle": "完全な管理ツールが入る前に、基本情報をすばやく確認できます。",
         "edit": "ランを編集",
         "duplicate_run": "ランを複製",
+        "recurring_options": "繰り返し設定",
         "mark_raid_leaders": "レイドリーダーに設定",
         "duplicate": {
             "title": "ランを複製",
-            "description": "同じ設定とロスターで新しいランを作成します。",
+            "description": "複製したランは元のランの公開範囲とゲスト参加設定を引き継ぎます。下書きの間はどちらも変更できます。",
             "name": "ラン名",
             "date": "新しい日付",
             "time": "新しい開始時刻",
-            "server_time_hint": "時刻はサーバー時間（ST）で入力します。",
             "create_as_planned": "予定済みとして作成",
             "draft_help": "予定済みにするまで、複製したランはモデレーターにのみ表示されます。",
             "planned_help": "複製したランはグループ予定に表示されますが、ロスターはまだ公開されません。",
+            "copy_roster": "メインロスターの割り当てをコピー",
             "copy_bench": "ベンチの割り当てをコピー",
             "copy_fill_ins": "補充メンバーの割り当てをコピー",
             "assignment_count": "{count}人割り当て済み",
-            "roster_summary": "メインロスターの割り当て{count}件をコピーします",
+            "roster_summary": "{count}件の割り当てをコピーします",
+            "empty_roster": "新しいランは全枠が空の状態で開始します",
             "reset_notice": "申請、出欠、パーティ募集情報、完了進捗、過去の通知はコピーされません。",
             "action": "ランを複製",
             "success_title": "ランを複製しました",
@@ -208,10 +427,25 @@
             "retry": "再試行",
             "complete_failed": "このランを完了できません。",
             "swap_failed": "ロスタースロットを入れ替えできません。",
+            "choose_class_role": "ロールを選択",
+            "ctrl_key": "Ctrl",
+            "shift_key": "Shift",
+            "reassignment": "再割り当て",
+            "filtered_reassignment": "候補を絞って再割り当て",
+            "valid_parties_only": "参加可能なパーティのみ",
+            "squad_info": "スクワッド情報",
+            "filter_by_squad": "スクワッドで絞り込み",
+            "no_reselection_options": "このスロットに合う選択肢がありません。",
+            "on_application": "応募時に選んだ項目",
+            "outside_application": "応募時に選んでいない項目",
+            "choice_warning_class": "応募者が希望していないクラスを選択しました。",
+            "choice_warning_position": "応募者が希望していないレイドポジションを選択しました。",
+            "choice_warning_both": "応募者が希望していないクラスとレイドポジションを選択しました。",
             "prepare_move_failed": "ロスター移動を準備できません。",
             "fill_in_create_failed": "補充スロットを追加できません。",
             "fill_in_party_update_failed": "補充先パーティを更新できません。",
             "load_slot_assignment_failed": "スロット割り当て詳細を読み込めません。",
+            "load_application_failed": "このランの応募を開けませんでした。",
             "load_manual_assignment_failed": "グループメンバーの割り当て候補を読み込めません。",
             "return_to_queue_failed": "このスロットをキューへ戻せません。",
             "clear_application_warning_failed": "この応募警告を解除できません。",
@@ -235,6 +469,8 @@
             "missing_application_cancelled": "このプレイヤーは参加登録をキャンセルしたため、欠席エントリーを削除しました。",
             "manual_assign_failed": "このグループメンバーを選択したスロットへ割り当てできません。",
             "missing_title": "未設定",
+            "absent_players": "欠席者",
+            "no_absent_players": "欠席者はいません。",
             "undo_missing": "欠席を取り消す",
             "unknown_character": "不明なキャラクター",
             "unknown_world": "不明なワールド",
@@ -255,6 +491,35 @@
             "confirm": "スロットに割り当て"
         },
         "complete_activity_modal": {
+            "timeline": {
+                "title": "攻略結果を記録",
+                "notes": "攻略メモ（任意）",
+                "choose": "グループはどこまで到達しましたか？",
+                "choose_help": "最も先に到達した地点を選んでください。それ以前の戦闘には討伐1回、進捗100%が自動入力されます。",
+                "passes": "通過回数",
+                "pass_count": "通過{count}回",
+                "add_pass": "{name}の通過回数を1回増やす",
+                "subtract_pass": "{name}の通過回数を1回減らす",
+                "unrecorded": "結果未記録",
+                "kill_count": "討伐{count}回",
+                "furthest": "最終到達地点",
+                "set_point": "最終到達地点に設定",
+                "rewind_to": "最終到達地点を「{name}」に戻す",
+                "add": "{name}の討伐回数を1回増やす",
+                "subtract": "{name}の討伐回数を1回減らす",
+                "review": "結果を確認"
+            },
+            "attendance": {
+                "count": "出欠が未記録のプレイヤー：{count}人",
+                "review": "続行する前に、遅刻・欠席したプレイヤーをロスターで記録してください。",
+                "continue_help": "続行すると、出欠が未記録の配置済みプレイヤー全員がその場でチェックインされます。ベンチのプレイヤーは対象外です。",
+                "review_roster": "ロスターを確認",
+                "check_in_continue": "チェックインして次へ",
+                "check_in_complete": "チェックインしてランを完了",
+                "changed": "ロスターが変更されました。最新の出欠を確認してから続行してください。",
+                "failed": "出欠を保存できませんでした。もう一度お試しください。",
+                "gif_alt": "モデレーターがロスターの枠のメニューを開き、出欠を設定する様子。"
+            },
             "title": "ランを完了",
             "description": "このランをアーカイブする前に最終結果を記録します。",
             "progress": "ステップ {current} / {total}",
@@ -266,7 +531,7 @@
             },
             "no_milestones": "このアクティビティタイプには進行マイルストーンが設定されていないため、完了時はランのアーカイブのみ行われます。",
             "method_label": "進行記録方法",
-            "method_help": "FF Logsレポートを貼り付けて自動入力するか、正規化した結果を手動入力するかを選択してください。",
+            "method_help": "このランの進捗を記録する方法を選んでください。",
             "fflogs_link": "FF Logsリンク",
             "fflogs_link_placeholder": "FF Logsレポートまたは戦闘リンクを貼り付け",
             "fflogs_step_help": "このランのFF Logsレポートリンクを貼り付けてください。次のステップで処理され、確認用に進捗結果が事前入力されます。",
@@ -276,9 +541,9 @@
             "furthest_progress": "到達した最遠ポイント",
             "furthest_progress_placeholder": "実際に到達した最遠ポイントを選択",
             "milestones": "進行マイルストーン",
-            "milestones_hint": "このランに保存する正規化済みの最終結果を入力してください。",
+            "milestones_hint": "各マイルストーンの討伐数と最高進捗率を入力してください。",
             "milestones_autofilled_hint": "自動入力された結果を確認し、必要な箇所を修正してください。",
-            "manual_step_help": "このランの正規化済み最終進捗結果を入力してください。",
+            "manual_step_help": "グループの到達地点を記録し、必要に応じてプレイヤー向けのメモを追加してください。",
             "empty_progress_warning_title": "未入力の進捗項目があります",
             "empty_progress_warning_body": "空のまま進める場合は、もう一度「続行」をクリックしてください。",
             "kills": "討伐数",
@@ -290,8 +555,8 @@
             },
             "notes": "メモ",
             "notes_placeholder": "結果や証拠に関する任意メモ。",
-            "confirm_title": "最終確認",
-            "confirm_body": "アクティビティを完了する前に、この進捗結果をもう一度確認してください。",
+            "confirm_title": "ランの結果を確認",
+            "confirm_body": "ランを完了すると、以下の結果が保存され、ロスターが確定します。修正するには前の画面に戻ってください。",
             "none_selected": "未選択",
             "confirm": "ランを完了",
             "methods": {
@@ -301,7 +566,8 @@
                 "manual_help": "ランの結果から最終進捗を直接入力します。"
             },
             "steps": {
-                "warning": "警告",
+                "warning": "完了前の確認",
+                "attendance": "出欠を確認",
                 "method": "方法",
                 "fflogs_link": "FF Logsリンク",
                 "fflogs_review": "自動入力を確認",
@@ -341,7 +607,7 @@
                 }
             },
             "progression": {
-                "title": "記録済み進行度",
+                "title": "ランの結果",
                 "subtitle": "この完了済みランに保存された最終進捗結果です。",
                 "completed_at": "完了日時",
                 "source": "記録方法",
@@ -355,6 +621,10 @@
             }
         },
         "roster": {
+            "alliance_roster": "アライアンス編成",
+            "job_icons": "スロットのアイコン",
+            "icons_class": "クラス",
+            "icons_phantom": "サポートジョブ",
             "title": "ロスター割り当て",
             "subtitle": "パーティとスロットはアクティビティレイアウトから生成され、割り当て可能です。",
             "slots_count": "{count}スロット",
@@ -402,8 +672,8 @@
             "paste_assignment_action": "ここに割り当てを貼り付け",
             "mark_host_action": "ホストに指定",
             "unmark_host_action": "ホスト指定を解除",
-            "mark_raid_leader_action": "レイドリーダーに指定",
-            "unmark_raid_leader_action": "レイドリーダー指定を解除",
+            "mark_raid_leader_action": "パーティリーダーに指定",
+            "unmark_raid_leader_action": "パーティリーダーの指定を解除",
             "undo_check_in": "チェックインを取り消す",
             "unmark_late_action": "遅刻を解除",
             "host_badge": "ホスト",
@@ -416,13 +686,17 @@
             "darter_badge": "ダーター",
             "mark_darter_action": "ダーターに指定",
             "unmark_darter_action": "ダーターの指定を解除",
-            "raid_leader_badge": "レイドリーダー",
+            "raid_leader_badge": "パーティリーダー",
             "self_badge": "自分のキャラクター",
             "application_review_required_badge": "応募が編集されました。確認が必要です",
             "application_match": {
                 "title": "応募時の希望",
                 "matched": "一致",
-                "not_matched": "不一致"
+                "not_matched": "不一致",
+                "squad_waiting": "他のスクワッドメンバーの配置を待っています。",
+                "squad_partial": "スクワッドメンバーが割り当て待ち",
+                "squad_together": "スクワッド全員が同じパーティにいます。",
+                "squad_split": "スクワッドメンバーが複数のパーティに分かれています。"
             },
             "marker_tooltips": {
                 "party_lead": "パーティリード",
@@ -528,6 +802,7 @@
             "modal": {
                 "applicant": "申請者",
                 "account": "アカウント",
+                "platforms": "プラットフォーム",
                 "submitted": "送信日時",
                 "edited": "編集日時",
                 "world": "ワールド",
@@ -587,6 +862,8 @@
                     "details": "詳細",
                     "application": "応募",
                     "record": "記録",
+                    "squad": "スクワッド",
+                    "squad_members": "スクワッドメンバー",
                     "application_note": "応募メモ",
                     "retry": "再試行",
                     "kills": "討伐数：{count}",
@@ -621,12 +898,29 @@
         }
     },
     "overview": {
+        "host_note": "主催者からのメモ",
+        "roster_capacity": "{assigned} / {total} 枠確定",
+        "hide_roster": "編成を閉じる",
+        "participation": {
+            "your_application": "あなたの応募",
+            "your_slot": "あなたの編成枠",
+            "pending_count": "承認待ちの応募 {count} 件",
+            "guest_welcome": "ゲスト応募可",
+            "choose_slot": "参加枠を選ぶ",
+            "view_application": "応募内容を見る"
+        },
         "title": "ラン概要",
         "subtitle": "{group} がこの {type} ランを共有しました。",
         "description": "これは参加者向けのラン概要と応募フローです。",
         "cancelled_alert": {
             "title": "このランはキャンセルされました",
             "description": "このランはアーカイブ済みで、応募は受け付けていません。"
+        },
+        "complete_alert": {
+            "title": "このランは終了しました",
+            "description": "今回のランの記録は以下で確認できます。",
+            "no_results": "このランの結果は記録されていません。",
+            "preview_note": "終盤はマーカーのおかげで安定して動けました。次回も同じ配置でいきましょう。"
         },
         "open_application": "ここから応募",
         "go_to_management": "管理画面へ",
@@ -654,12 +948,30 @@
             "no_min_item_level": "最低なし"
         },
         "board": {
+            "view_options": "表示オプション",
+            "view_hints": {
+                "half_party": "最初の3パーティの5〜8枠目に、担当するパーティ名を表示します。",
+                "progress": "各プレイヤーの進行度で枠を色分けします。",
+                "dps": "近接・遠隔DPSの色分けを簡略化します。",
+                "parties": "パーティD・E・Fを1・2・3と表示します。",
+                "composition": "必要なジョブを強調し、不足しているジョブを表示します。"
+            },
+            "composition": {
+                "label": "編成",
+                "none": "なし",
+                "matched": "必要数に含まれる枠",
+                "extra": "必要数を超える枠",
+                "neutral": "編成条件の対象外",
+                "missing": "不足している条件"
+            },
             "designation_legend": "編成アイコン",
             "title": "ロスターボード",
             "subtitle": "メンバーが現在の編成をすばやく確認できるよう、パーティを横並びで表示します。",
             "party_label": "パーティ",
             "plain_dps": "DPS配色を簡略化",
             "party_label_mode": "ABC/123",
+            "half_party": "ハーフパーティ",
+            "acting_party": "{party}担当",
             "progression": {
                 "toggle": "アライアンスの進行度",
                 "cleared": "完全クリア",
@@ -680,20 +992,33 @@
             "no_slot": "この行にスロットはありません",
             "bench_title": "ベンチ",
             "bench_subtitle": "補欠、待機、予備枠はここに表示されます。",
-            "bench_count": "ベンチ枠 {count}"
+            "bench_count": "ベンチ枠 {count}",
+            "no_bench_slots": "この募集にはベンチ枠がありません。",
+            "no_fill_in_slots": "補充枠はまだありません。"
         },
         "self_signup": {
+            "guest": {
+                "change": "キャラクターを変更",
+                "search_hint": "ゲストとして登録できるのは、FullPartyアカウントに紐づいていないキャラクターです。",
+                "loading_jobs": "Lodestoneでジョブを確認中…",
+                "manual_jobs": "ジョブを手動で選択してください",
+                "character_classes": "Lodestoneでクラスを確認できませんでした。すべてのクラスから選択できます。",
+                "phantom_jobs": "Lodestoneでサポートジョブを確認できませんでした。すべてのサポートジョブから選択できます。",
+                "manage_title": "ゲスト参加枠",
+                "manage_description": "別のブラウザから登録内容を確認したり参加を取り消したりするには、この専用リンクを保存してください。",
+                "copy": "専用リンクをコピー"
+            },
             "alerts": {
                 "assigned_title": "すでに登録済みです",
                 "assigned_description": "現在このランで {character} としてスロットを保持しています。別のスロットを取る前に、現在のスロットから外れてください。",
-                "no_characters_title": "利用できる認証済みキャラクターがありません",
-                "no_characters_description": "スロットに登録する前に、アカウントで少なくとも1人のキャラクターを認証してください。"
+                "no_characters_title": "利用できるキャラクターがいません",
+                "no_characters_description": "登録する前に、アカウントにキャラクターを追加してください。"
             },
             "actions": {
                 "claim": "スロットを取得",
                 "remove": "自分を外す",
                 "already_assigned": "割り当て済み",
-                "no_verified_characters": "認証済みキャラクターなし"
+                "no_characters": "利用できるキャラクターがいません"
             },
             "messages": {
                 "assign_success": "選択したスロットに割り当てられました。",
@@ -704,8 +1029,8 @@
             "modal": {
                 "title": "自分を割り当てる",
                 "character": "あなたのキャラクター",
-                "select_character": "認証済みキャラクターを1人選択してください",
-                "select_character_warning": "続行するには認証済みキャラクターを1人選択してください。",
+                "select_character": "自分のキャラクターを選択",
+                "select_character_warning": "続行するには自分のキャラクターを選択してください。",
                 "incompatible_fields": "選択したキャラクターには、このスロットに対応する選択肢がありません。",
                 "confirm": "スロットを取る"
             }
@@ -730,6 +1055,7 @@
                 "melee": "近接",
                 "phys": "遠隔物理",
                 "magic": "遠隔魔法",
+                "ranged": "遠隔",
                 "other": "その他"
             }
         },
@@ -764,6 +1090,7 @@
             "character_description": "応募者は応募に使用するキャラクターを選択できます。",
             "character_field": "キャラクター",
             "character_placeholder": "キャラクターを選択",
+            "load_failed": "応募フォームを読み込めませんでした。",
             "guest_mode_title": "FullPartyアカウントでもっと便利に",
             "guest_mode_description": "ゲストとしても応募できますが、ログインすると連携キャラクターを保持し、応募をより簡単に更新し、グループをまたいだラン履歴を積み上げられます。",
             "guest_name_field": "キャラクター名",
@@ -788,6 +1115,13 @@
             "answers_description": "ここにアクティビティ種別の質問フィールド {count} 件が表示されます。",
             "notes_title": "追加メモ",
             "notes_description": "応募者が補足を共有するための自由入力メモ欄がここに表示されます。",
+            "squad_label": "スクワッド（任意）",
+            "squad_description": "フレンドと一緒に参加したいときは、同じスクワッドを選んで主催者に希望を伝えましょう。",
+            "squad_placeholder": "スクワッドを選択または作成",
+            "squad_search": "スクワッド名を検索または入力",
+            "squad_create": "「{name}」を作成",
+            "squad_empty": "名前を入力して、この募集用のスクワッドを作成できます。",
+            "squad_clear": "スクワッドの選択を解除",
             "notes_field": "メモ",
             "notes_placeholder": "モデレーターに伝えておきたいことはありますか？",
             "remember_defaults_label": "このアクティビティ種別の入力内容を記憶する",
@@ -804,9 +1138,11 @@
             "closed_title": "応募受付終了",
             "closed_description": "ロスターがすでに公開されたかランが終了したため、このランは応募を受け付けていません。",
             "no_characters_title": "利用できるキャラクターがありません",
-            "no_characters_description": "応募前にアカウントへキャラクターを追加または認証してください。",
+            "no_characters_description": "応募する前に、アカウントにキャラクターを追加してください。",
             "locked_title": "応募はロックされています",
-            "locked_description": "この応募は審査待ちではないため、もう編集できません。"
+            "locked_description": "提出した内容は引き続き確認できます。現在、この応募は閲覧のみ可能です。",
+            "submit_failed": "応募を送信できませんでした",
+            "update_failed": "応募内容を更新できませんでした"
         },
         "confirmation": {
             "submitted_title": "応募が送信されました",
@@ -819,8 +1155,8 @@
             "character": "キャラクター",
             "status": "送信状況",
             "statuses": {
-                "pending": "審査待ち",
-                "approved": "承認",
+                "pending": "順番待ち",
+                "assigned": "配置済み",
                 "on_bench": "ベンチ入り",
                 "declined": "却下",
                 "cancelled": "キャンセル",
@@ -848,6 +1184,31 @@
         }
     },
     "create": {
+        "choices": {
+            "audience": "誰が参加できますか？",
+            "everyone": "全員",
+            "everyone_help": "グループに所属していないプレイヤーも参加できます。",
+            "members_help": "このグループのメンバーだけが参加できます。",
+            "guests": "ゲストの参加を許可",
+            "method": "参加方法",
+            "apply": "参加を申請",
+            "apply_help": "主催者が申請内容を確認してから参加枠を割り当てます。",
+            "choose": "空き枠を選択",
+            "choose_help": "プレイヤーが自分で名簿の空き枠を選びます。",
+            "draft_help": "準備中はグループの運営メンバーだけが閲覧できます。",
+            "scheduled_help": "予定に追加し、参加条件を満たすプレイヤーの受付を開始します。",
+            "style_help": "どのような目的で活動するのかを伝えます。",
+            "intensity_help": "どの程度の集中や準備を求めるかを伝えます。",
+            "duration_help": "1〜24時間の範囲で、30分単位で指定してください。"
+        },
+        "library": {
+            "choose": "アクティビティを選択",
+            "selected": "選択中のアクティビティ",
+            "summary": "ランの概要",
+            "previous_form": "以前の作成フォーム",
+            "all_difficulties": "すべての難易度",
+            "organizer_hint": "主催者には、グループのモデレーター・管理者・オーナーのいずれかが所有するキャラクターを選択してください。"
+        },
         "cta": "ランを作成",
         "title": "ランを作成",
         "subtitle": "グループ用の新しいランを設定します。",
@@ -857,9 +1218,22 @@
         "no_types_title": "利用できるアクティビティタイプがありません",
         "no_types_description": "グループ用アクティビティを作成する前に、管理画面でアクティビティ種別を作成して公開してください。",
         "validation": {
+            "clock_change": "時刻の切り替えにより、この現地時刻は存在しないか、2回発生します。別の時刻を選ぶか、サーバー時間に切り替えてください。",
             "starts_at_not_past": "過去の日時にランを予定することはできません。"
         },
         "steps": {
+            "info": {
+                "title": "基本情報"
+            },
+            "access": {
+                "title": "公開範囲と参加方法"
+            },
+            "joining": {
+                "title": "参加方法"
+            },
+            "miscellaneous": {
+                "title": "その他"
+            },
             "schedule": {
                 "title": "スケジュール",
                 "description": "いつ出発しますか？"
@@ -878,6 +1252,7 @@
             }
         },
         "navigation": {
+            "previous_step": "前のステップ",
             "back": "戻る",
             "next": "次へ",
             "review": "ランを確認"
@@ -975,6 +1350,7 @@
                 "label": "開始日"
             },
             "start_time": {
+                "hint": "開始時刻は {zone}（{offset}）で指定します。UTCでの開始日時は {utc} です。",
                 "label": "開始時刻",
                 "hour_placeholder": "時",
                 "minute_placeholder": "分"
@@ -1002,8 +1378,8 @@
                 "help": "メンバーが自分で割り当てるのではなく応募する必要がある場合はオンにしてください。"
             },
             "allow_guest_applications": {
-                "label": "ゲスト応募を許可",
-                "help": "FullPartyアカウントなしで応募できるようにします。後のステップでゲスト応募フローを使用します。"
+                "label": "ゲスト参加を許可",
+                "help": "FullPartyアカウントがなくても応募したり、空いている枠を選んだりできるようにします。"
             }
         },
         "summary": {
@@ -1046,6 +1422,7 @@
         }
     },
     "edit": {
+        "occurrence_only": "変更は定期開催のうち、この回にのみ適用されます。",
         "title": "ランを編集",
         "subtitle": "モデレーターが変更できるラン詳細を更新します。",
         "back": "ラン管理に戻る",

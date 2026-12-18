@@ -1,0 +1,19 @@
+{
+    "description": "Choisissez les sites que les joueurs peuvent ouvrir directement depuis les boutons de candidature et de composition. Les autres liens affichent un avertissement avant de quitter FullParty.",
+    "add": "Ajouter un site",
+    "edit": "Modifier le site",
+    "label": "Nom du site",
+    "urls": "URL autorisées",
+    "urls_help": "Saisissez un hôte HTTPS par ligne. Ajoutez un chemin pour limiter l’autorisation à une section du site.",
+    "group": "Limiter à un groupe (facultatif)",
+    "group_help": "Pour un site partenaire, saisissez l’identifiant du groupe figurant dans son URL. Laissez vide pour tous les groupes.",
+    "all_groups": "Tous les groupes",
+    "empty": "Aucun site de candidature approuvé pour le moment.",
+    "saved": "Site de candidature enregistré",
+    "removed": "Site de candidature supprimé",
+    "remove_title": "Supprimer {site} ?",
+    "remove_help": "Les liens couverts uniquement par cette entrée afficheront à nouveau l’avertissement de lien externe.",
+    "invalid_url": "Pour « :url », saisissez un hôte HTTPS avec un chemin facultatif. Omettez les jokers, les paramètres de requête et les fragments.",
+    "audit_saved": "Site de candidature approuvé mis à jour : :label",
+    "audit_removed": "Site de candidature approuvé supprimé : :label"
+}

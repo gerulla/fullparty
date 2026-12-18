@@ -1,4 +1,17 @@
 {
+  "dashboard_preview": {
+    "view": "ダッシュボード表示",
+    "user": "ユーザー表示",
+    "staff": "スタッフ表示"
+  },
+    "your_groups": {
+        "title": "参加中のグループ",
+        "subtitle": "参加しているすべてのグループをここで確認できます。",
+        "empty": "まだグループに参加していません。下の一覧から、自分に合ったグループを探してみましょう。",
+        "last_active": "最終活動：{time}",
+        "view_all": "すべて表示（{count}）",
+        "show_less": "表示を減らす"
+    },
     "title": "グループ",
     "subtitle": "レイドグループを管理し、新しいコミュニティを見つけましょう",
     "tabs": {
@@ -25,6 +38,13 @@
         "discover": "最新の活動順に並んだ表示可能なグループ"
     },
     "navigation": {
+    "edit_run": "募集を編集",
+    "manage_run": "募集を管理",
+    "switch_group": "グループを切り替え：{group}",
+    "create_group": "グループを作成",
+    "find_groups": "グループを探す",
+    "menu": "グループメニュー",
+    "back_to_groups": "グループ一覧に戻る",
         "general": "概要",
         "home": "ホーム",
         "info": "情報",
@@ -36,10 +56,11 @@
         "members": "メンバー",
         "resources": "リソース",
         "manage_resources": "リソース管理",
+        "past_participants": "過去の参加者",
         "availability": "参加可能時間",
         "content": "コンテンツ",
         "delubrum_reginae_savage": "グンヒルド・ディルーブラム零式",
-        "forked_tower_blood": "フォークタワー：力の塔",
+        "forked_tower_blood": "フォークタワー",
         "moderation": "モデレーション",
         "configuration": "構成",
         "membership_applications": "リクエスト",
@@ -51,10 +72,46 @@
         "settings": "設定"
     },
     "content": {
+        "overview": {
+            "drs_description": "各ロールの手順を添えて、グループの事前準備用・補充用ホルスターを作成できます。",
+            "forked_tower_title": "フォークタワー",
+            "forked_tower_description": "パーティや担当サイドごとのファントムジョブ条件を作成し、力の塔と魔の塔で共通利用できます。",
+            "open_holsters": "ホルスターを開く",
+            "open_compositions": "構成を開く",
+            "holster_count": "ホルスター {count} 件",
+            "composition_count": "構成 {count} 件",
+            "active_count": "有効 {count} 件"
+        },
         "delubrum_reginae_savage": {
             "title": "グンヒルド・ディルーブラム零式",
             "subtitle": "グループのグンヒルド・ディルーブラム零式コンテンツを計画・管理します。",
             "holsters": {
+                "workspace": {
+                    "action_picker": "アクション選択",
+                    "back_to_details": "詳細に戻る",
+                    "library": "ホルスター一覧",
+                    "count": "{total}個のホルスター · {active}個が有効",
+                    "filter": "ホルスターを絞り込む",
+                    "default": "デフォルトのホルスター",
+                    "no_matches": "一致するホルスターがありません",
+                    "details": "ホルスターの詳細",
+                    "locale_hint": "編集する名前の言語を選択してください。",
+                    "unsaved": "未保存の変更",
+                    "save": "変更を保存",
+                    "loadout": "装備構成",
+                    "inventory": "インベントリ",
+                    "add_action": "アクションを追加",
+                    "decrease": "数量を減らす",
+                    "increase": "数量を増やす",
+                    "change_content": "コンテンツを変更",
+                    "linked_refills": "関連する補充",
+                    "refills_hint": "この準備用ホルスターに関連する補充用ホルスター。",
+                    "add_refill": "補充を追加",
+                    "no_refills": "関連する補充はありません。",
+                    "unsaved_title": "未保存の変更を破棄しますか？",
+                    "unsaved_description": "変更は保存されていません。破棄して移動しますか？",
+                    "discard": "変更を破棄"
+                },
                 "title": "ホルスター",
                 "create": "新しいホルスターを作成",
                 "editor": "ホルスター編集",
@@ -150,6 +207,13 @@
             "title": "フォークタワー：力の塔",
             "subtitle": "グループの「フォークタワー：力の塔」のコンテンツを計画・管理します。",
             "compositions": {
+        "workspace": {
+          "library": "構成ライブラリ",
+          "metadata_tab": "基本情報",
+          "count": "構成 {total} 件 · 有効 {active} 件",
+          "filter": "構成を絞り込む",
+          "details": "構成の詳細"
+        },
                 "title": "構成",
                 "create": "新しい構成",
                 "loading": "構成を読み込んでいます...",
@@ -174,7 +238,26 @@
                 "reorder_hint": "ドラッグで並べ替え",
                 "empty_title": "構成が見つかりません",
                 "empty_description": "検索条件を変更するか、新しい構成を作成してください。",
-                "editor": {
+        "editor": {
+          "inbox": {
+            "job_importance": "ジョブと重要度",
+            "count_requirement": "必要人数",
+            "where_applies": "適用範囲",
+            "edit_scope": "サイド・パーティ選択を編集",
+            "edit_job": "ファントムジョブを変更",
+            "all_rules": "すべてのルール",
+            "search": "ルールを検索...",
+            "filter": "ルールを絞り込む",
+            "no_results": "条件に一致するルールはありません。",
+            "select_rule": "ルールを選択して条件を編集してください。",
+            "edit_rule": "{name}を編集",
+            "move_up": "上へ移動",
+            "move_down": "下へ移動",
+            "previous": "前のルール",
+            "next": "次のルール",
+            "actions": "ルールの操作",
+            "position": "{total}件中{current}件目"
+          },
                     "title": "構成エディター",
                     "new_title": "新しい構成",
                     "untitled": "名称未設定の構成",
@@ -435,6 +518,7 @@
             "size_placeholder": "規模",
             "sort_placeholder": "並び替え",
             "more_filters_open": "追加フィルター",
+            "toggle": "フィルター",
             "more_filters_close": "追加フィルターを隠す",
             "clear_filters": "フィルターをクリア",
             "recruiting_method_label": "募集方法",
@@ -529,7 +613,186 @@
                 "complete": "完了",
                 "cancelled": "キャンセル"
             }
+        },
+        "results": {
+            "management": "運営",
+            "statistics": "統計",
+            "active": "最終活動"
         }
+    },
+    "create_flow": {
+        "subtitle": "まず、作りたいグループの種類を選びましょう。",
+        "back_to_groups": "グループ一覧に戻る",
+        "change_type": "グループの種類を変更",
+        "continue_with": "{type}で続ける",
+        "identity": {
+            "title": {
+                "community": "コミュニティについて教えてください",
+                "static": "固定について教えてください"
+            },
+            "subtitle": "グループに名前を付けて、どんなグループなのかを他のプレイヤーに紹介しましょう。",
+            "group_link": "グループのリンク",
+            "optional": "任意",
+            "edit_details": "内容を編集"
+        },
+        "artwork": {
+            "title": {
+                "community": "コミュニティの画像を追加",
+                "static": "固定の画像を追加"
+            },
+            "subtitle": "プロフィール画像とバナーを選びましょう。どちらも任意で、後から変更できます。",
+            "preview": "グループカードのプレビュー",
+            "profile_picture_upload": "プロフィール画像をここにドロップ、またはクリックして選択",
+            "banner_image_upload": "バナーをここにドロップ、またはクリックして選択",
+            "file_requirements": "JPG・PNG・WebP · 1枚あたり最大{max} MB",
+            "profile_picture_help": "正方形の画像がおすすめです。プレビューのように、画像の中央を基準に切り抜かれます。",
+            "banner_image_help": "横長の画像を使い、大切な部分は中央に配置してください。カードの幅によって表示範囲が変わります。",
+            "unreadable_image": "この画像を開けませんでした。別のJPG・PNG・WebPファイルをお試しください。",
+            "edit_images": "画像を編集"
+        },
+        "choices": {
+            "single": "1つ選択してください。",
+            "multiple": "1つ以上選択してください。"
+        },
+        "fit": {
+            "title": {
+                "community": "コミュニティの参加方針を決めましょう",
+                "static": "固定パーティの参加方針を決めましょう"
+            },
+            "subtitle": "参加するプレイヤーに、経験や交流方法の目安を伝えましょう。",
+            "edit_fit": "参加方針を変更"
+        },
+        "focus": {
+            "title": {
+                "community": "コミュニティの主な活動は？",
+                "static": "固定パーティの主な活動は？"
+            },
+            "subtitle": "主な活動を選び、グループの特徴をタグで伝えましょう。",
+            "tags_help": "任意。人気のタグを選ぶか、自分で追加できます。最大{max}個。",
+            "other_tag": "その他のタグ",
+            "tag_placeholder": "例：深夜活動、初見攻略",
+            "tag_count": "{count} / {max} 個選択中",
+            "edit_focus": "活動・タグを変更"
+        },
+        "datacenter": {
+            "title": {
+                "community": "コミュニティはどこで活動しますか？",
+                "static": "固定はどこで活動しますか？"
+            },
+            "subtitle": "リージョンを選び、グループでコンテンツに参加するデータセンターを選択してください。",
+            "region_label": "リージョンを選択",
+            "regions": {
+                "NA": "北米",
+                "EU": "欧州",
+                "JP": "日本",
+                "OCE": "オセアニア"
+            },
+            "selected": "選択中：{datacenter}",
+            "select_prompt": "データセンターを選択して次に進んでください。",
+            "change_datacenter": "データセンターを変更"
+        },
+        "static_notice": {
+            "title": "開発中",
+            "info_label": "開発中の固定グループ向け機能について",
+            "description": "固定グループを選び、共通のグループ管理・ラン管理ツールを今から利用できます。固定向けのメンバー募集、チーム編成ツール、日程調整のさらなる改善は、今後のアップデートでの提供を予定しています。これらの新機能はまだ利用できません。"
+        },
+        "types": {
+            "community": {
+                "description": "イベントごとにさまざまなプレイヤーが集まる、FC、Discordサーバー、レイドコミュニティ向けです。",
+                "benefits": {
+                    "roster": "大人数レイドやイベントの参加者が集まる場所",
+                    "activities": "複数の主催者がそれぞれのランを企画",
+                    "coordination": "新規参加者、常連、練習グループの交流の場"
+                }
+            },
+            "static": {
+                "description": "活動日、役割、方針を共有し、いつものメンバーで一緒にコンテンツへ挑戦するチーム向けです。",
+                "benefits": {
+                    "roster": "毎回同じコアメンバーでレイドに参加",
+                    "activities": "チームが挑戦中のボスに集中して攻略",
+                    "coordination": "固定メンバーの空き時間に合わせた日程調整"
+                }
+            }
+        },
+        "activity": {
+            "timezone": "タイムゾーン",
+            "map_help": "地図上の場所を選ぶか、タイムゾーンを検索してください。",
+            "search_timezone": "都市・タイムゾーンを検索…",
+            "timezone_help": "曜日と時刻は、夏時間の切り替えを含め、このタイムゾーンに基づきます。UTCとの差は現在の値です。",
+            "day_presets": {
+                "every_day": "毎日",
+                "weekends": "週末",
+                "custom": "カスタム"
+            },
+            "custom_days": "曜日を選択",
+            "active_time": "活動時間",
+            "time_help": "普段プレイする時間帯を選んでください。すべて選択したタイムゾーンの現地時刻です。",
+            "next_day": "（翌日）",
+            "overnight_help": "この時間帯は選択した曜日に始まり、翌日の{end}に終わります。",
+            "edit_activity": "活動時間を変更",
+            "time_presets": {
+                "all_day": "終日",
+                "morning": "午前",
+                "evening": "夜",
+                "late_night": "深夜",
+                "custom": "カスタム"
+            },
+            "custom_time": "カスタム活動時間",
+            "start": "開始",
+            "end": "終了",
+            "slider_help": "開始と終了のマーカーを15分単位で動かしてください。終了を開始より前に置くと、翌日までの時間帯になります。",
+            "same_time": "開始と終了を異なる時刻にするか、「終日」を選んでください。"
+        },
+        "progress_label": "グループ作成の進行状況",
+        "progress_value": "{percent}%完了",
+        "joining": {
+            "title": "参加方法と検索表示",
+            "subtitle": "プレイヤーの参加方法と、グループを検索に表示するかを選びましょう。",
+            "join_label": "プレイヤーの参加方法",
+            "choices": {
+                "invite_only": {
+                    "title": "招待制",
+                    "description": "メンバーになるには、グループの招待リンクが必要です。",
+                    "reason": "招待した人だけをメンバーとして迎えられます。"
+                },
+                "open": {
+                    "title": "自由参加",
+                    "description": "招待や承認なしで、すぐにメンバーになれます。",
+                    "reason": "新しいプレイヤーが気軽にグループに参加できます。"
+                }
+            },
+            "discovery_label": "グループ検索に表示する？",
+            "discovery_help": "FullPartyでグループを探しているプレイヤーに見つけてもらえます。",
+            "summary_title": "この設定について",
+            "summary": {
+                "invite_only_visible": "{name}はグループ検索に表示されますが、メンバーになるには招待リンクが必要です。",
+                "invite_only_hidden": "{name}はグループ検索に表示されません。グループが共有する招待リンクから参加できます。",
+                "open_visible": "{name}はグループ検索に表示されます。招待や承認なしで、すぐに参加できます。",
+                "open_hidden": "{name}はグループ検索に表示されませんが、招待リンクを持っているプレイヤーはすぐに参加できます。"
+            },
+            "run_access": "ランへの参加条件は別途設定します。参加にグループのメンバーであることが必要かどうかは、ランごとに決められます。",
+            "edit_joining": "参加方法と検索表示を変更"
+        },
+        "submission": {
+            "loading_title": "グループを作成しています",
+            "uploading": "プロフィール画像とバナーをアップロードしています…",
+            "creating": "設定を準備しています。完了すると、グループのダッシュボードに移動します。",
+            "keep_open": "完了するまで、このページを開いたままにしてください。",
+            "error_title": "グループの作成を完了できませんでした",
+            "validation_title": "以下の内容を確認してください",
+            "server_error": "グループの作成中に問題が発生しました。入力内容は保持されています。少し待ってからもう一度お試しください。",
+            "network_error": "グループが作成されたか確認できませんでした。接続を確認して、もう一度お試しください。入力内容は保持されています。",
+            "upload_too_large": "アップロードするファイルがサーバーの上限を超えています。画像を小さくして、もう一度お試しください。",
+            "session_expired": "セッションの有効期限が切れました。再度ログインしてから、グループの作成をお試しください。",
+            "forbidden": "このグループを作成する権限がありません。アカウントのアクセス権を確認してください。",
+            "too_many_requests": "リクエストが多すぎます。少し待ってからもう一度お試しください。",
+            "preview_loading": "作成中の画面をプレビュー",
+            "preview_error": "作成エラーをプレビュー",
+            "close_preview": "作成中のプレビューを閉じる"
+        }
+    },
+    "create_preview": {
+        "help": "参考用に、現在のグループ作成手順をプレビューできます。グループは作成されません。"
     },
     "create_modal": {
         "title": "グループを作成",

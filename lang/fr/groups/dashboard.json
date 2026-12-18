@@ -1,4 +1,49 @@
 {
+  "navigation": {
+    "overview": "Vue d’ensemble",
+    "planning": "Planning",
+    "community": "Communauté",
+    "insights": "Statistiques",
+    "manage": "Gestion",
+    "run_calendar": "Calendrier",
+    "create_run": "Créer une sortie",
+    "content_customization": "Personnalisation du contenu",
+    "staff_only": "Équipe uniquement",
+    "descriptions": {
+      "activities": "Voir les sorties prévues et le calendrier du groupe",
+      "members": "Parcourir les membres du groupe et leurs rôles",
+      "past_participants": "Voir les joueurs ayant participé à une sortie du groupe",
+      "availability": "Voir quand les membres sont disponibles pour jouer",
+      "statistics": "Explorer l’historique des sorties et l’activité du groupe",
+      "leaderboard": "Voir les classements et les contributions des membres",
+      "legacy_leaderboard": "Consulter les anciens classements du groupe",
+      "create_run": "Planifier une nouvelle sortie de groupe",
+      "manage_resources": "Créer et organiser les guides et les collections",
+      "content_customization": "Holsters, compositions et préréglages",
+      "audit_log": "Consulter les modifications et les actions de l’équipe",
+      "settings": "Détails du groupe, fonctionnalités et intégrations",
+      "membership_applications": "Examiner les demandes d’adhésion au groupe",
+      "application_form": "Personnaliser le formulaire d’adhésion du groupe",
+      "resources": "Parcourir les guides et les collections"
+    }
+  },
+  "quick_links": {
+    "title": "Accès rapides",
+    "runs": "Sorties",
+    "staff_workspace": "Espace de gestion",
+    "explore": "Explorer"
+  },
+  "staff_home": {
+    "hosted_runs": "Vos sorties organisées",
+    "run_updates": "Actualités des sorties",
+    "no_updates": "Aucune actualité pour les sorties que vous organisez pour le moment."
+  },
+  "user_home": {
+    "hide_participating": "Masquer mes participations",
+    "no_matching_runs": "Aucune sortie ne correspond à vos filtres.",
+    "your_upcoming_runs": "Vos prochaines sorties",
+    "view_run": "Voir la session"
+  },
     "actions": {
         "view_runs": "Voir les runs",
         "view_members": "Voir les membres",
@@ -74,6 +119,9 @@
         "empty": "Aucun run n’est prévu dans les 7 prochains jours."
     },
     "content": {
+    "runs_done": "{count} sorties terminées | {count} sortie terminée | {count} sorties terminées",
+    "find_runs": "Chercher",
+    "find_type_runs": "Chercher des sorties pour {name}",
         "title": "Ce que ce groupe joue",
         "subtitle": "Découvrez les types de contenu auxquels ce groupe revient régulièrement, ainsi que leur historique pour chacun.",
         "total_runs": "{count} runs visibles",

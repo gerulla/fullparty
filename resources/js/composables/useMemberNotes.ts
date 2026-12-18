@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
 // @ts-ignore
 import { route } from "ziggy-js";
 import { memberNotePresentation } from "@/utils/memberNotePresentation";
+import { useConfirmationModal } from "@/composables/useConfirmationModal";
 
 type UseMemberNotesOptions = {
 	groupSlug: MaybeRefOrGetter<string>
@@ -17,6 +18,7 @@ type UseMemberNotesOptions = {
 export const useMemberNotes = (options: UseMemberNotesOptions) => {
 	const { t } = useI18n();
 	const toast = useToast();
+	const confirmation = useConfirmationModal();
 	const isNotesModalOpen = ref(false);
 	const activeNotesUserId = ref<number | null>(null);
 	const member = ref<MemberNotesTarget | null>(null);
@@ -229,7 +231,20 @@ export const useMemberNotes = (options: UseMemberNotesOptions) => {
 		});
 	};
 
-	const removeAddendum = (addendum: MemberNoteAddendum) => {
+	const confirmDeletion = (kind: 'note' | 'comment', body: string) => {
+		const excerpt = body.trim().replace(/\s+/g, ' ');
+		return confirmation.open({
+			title: t(`groups.members.notes.deletion.${kind}.title`),
+			description: excerpt.length > 100 ? excerpt.slice(0, 100) + '…' : excerpt,
+			warningText: t(`groups.members.notes.deletion.${kind}.warning`),
+			severity: 'error',
+			confirmIcon: 'i-lucide-trash-2',
+			confirmLabel: t('general.delete'),
+		});
+	};
+
+	const removeAddendum = async (addendum: MemberNoteAddendum) => {
+		if (!await confirmDeletion('comment', addendum.body)) return;
 		pendingDeleteAddendumId.value = addendum.id;
 
 		addendumDeleteForm.delete(route('groups.members.notes.addenda.destroy', [toValue(options.groupSlug), addendum.id]), {
@@ -248,7 +263,8 @@ export const useMemberNotes = (options: UseMemberNotesOptions) => {
 		});
 	};
 
-	const removeNote = (note: MemberNote) => {
+	const removeNote = async (note: MemberNote) => {
+		if (!await confirmDeletion('note', note.body)) return;
 		pendingDeleteNoteId.value = note.id;
 
 		noteDeleteForm.delete(route('groups.members.notes.destroy', [toValue(options.groupSlug), note.id]), {
@@ -305,6 +321,7 @@ export const useMemberNotes = (options: UseMemberNotesOptions) => {
 		pendingDeleteNoteId,
 		pendingDeleteAddendumId,
 		openMemberNotes,
+		reloadMemberNotes,
 		closeMemberNotes,
 		handleNotesModalOpenChange,
 		openEditNote,

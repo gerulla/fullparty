@@ -1,4 +1,6 @@
 import type { LocalizedText } from "@/Types/Common"
+import type { RunParticipationStatus } from "@/Types/RunParticipation"
+import type { RunVerificationStatus } from '@/Types/Characters'
 
 export type GroupQuickCreateShortcut = {
 	id: number | null
@@ -21,17 +23,28 @@ export type ActivityStatusMeta = {
 	dotClass: string
 }
 
+export type CalendarRunBadge = Pick<ActivityStatusMeta, 'color' | 'icon'> & { labelKey: string }
+
 export type ActivityProgressPoint = {
 	key: string
 	label: LocalizedText
+	banner_image_url?: string | null
 }
 
 export interface ActivityIndexItem {
+    calendarBadge?: CalendarRunBadge
+    is_recurring: boolean
+    is_external?: boolean
+    is_following?: boolean
+    verification_status?: RunVerificationStatus | null
+    is_bookmark_only?: boolean
+    participation_status?: RunParticipationStatus | null
 	id: number
 	group?: {
 		id: number
 		name: string
 		slug: string
+		href: string | null
 		profile_picture_url: string | null
 		discord_invite_url: string | null
 		group_type: string | null
@@ -46,8 +59,10 @@ export interface ActivityIndexItem {
 	activity_type_version_id: number
 	title: string | null
 	status: string
+	image_urls: string[]
 	small_image_url: string | null
 	banner_image_url: string | null
+	difficulty?: ActivityDifficulty | string | null
 	starts_at: string | null
 	duration_hours: number | null
 	target_prog_point_key: string | null
@@ -81,6 +96,8 @@ export interface ActivityIndexItem {
 		apply: string | null
 	}
 	is_public: boolean
+	is_saved: boolean
+	can_bookmark: boolean
 	needs_application?: boolean
 	secret_key: string | null
 	progress_milestone_count: number
@@ -141,11 +158,11 @@ export type ActivityFormOptions = {
 export type AccountApplication = {
 	id: number
 	status: string
+	participation_status: string
 	submitted_at: string | null
 	reviewed_at: string | null
 	review_reason: string | null
 	notes: string | null
-	can_edit: boolean
 	can_withdraw: boolean
 	is_rostered: boolean
 	group: {
@@ -160,6 +177,7 @@ export type AccountApplication = {
 		status: string | null
 		starts_at: string | null
 		duration_hours: number | null
+		needs_application: boolean
 		is_public: boolean
 		secret_key: string | null
 		type_name: LocalizedText
@@ -200,6 +218,11 @@ export type AccountApplication = {
 		attendance_status: string | null
 		assigned_at: string | null
 	} | null
+}
+
+export type AccountApplicationPage = {
+	data: AccountApplication[]
+	next_cursor: { before_id: number; before_time: string } | null
 }
 
 export type ActivityCalendarDay = {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {useForm, Link} from '@inertiajs/vue3'
-import AuthLayout from '@/Layouts/AuthLayout.vue'
+import {useForm, usePage, Link} from '@inertiajs/vue3'
+import AuthLayoutV2 from '@/Layouts/AuthLayoutV2.vue'
 import SeoHead from "@/components/Shared/SeoHead.vue";
 import LoginWithXIVAuth from "@/components/LoginWithXIVAuth.vue";
 import LoginWithGoogle from "@/components/LoginWithGoogle.vue";
@@ -10,8 +10,10 @@ import {useI18n} from "vue-i18n";
 import { usePasswordVisibility } from "@/composables/usePasswordVisibility";
 
 const { t } = useI18n();
+const page = usePage<{ guestAccount?: string | null; errors: Record<string, string> }>()
 const passwordVisibility = usePasswordVisibility(['password', 'password_confirmation'] as const);
 const form = useForm({
+	guest_account: page.props.guestAccount ?? null,
 	username: '',
 	email: '',
 	password: '',
@@ -21,8 +23,9 @@ const form = useForm({
 const submit = () => {
 	form.post(route('register.store'))
 }
+const providerUrl = (provider: string) => route(provider + '.redirect', form.guest_account ? { guest_account: form.guest_account } : {})
 defineOptions({
-	layout: AuthLayout
+	layout: AuthLayoutV2
 })
 </script>
 
@@ -33,20 +36,20 @@ defineOptions({
 		noindex
 	/>
 	<div>
-		<div class="mb-1 mx-auto">
-			<p class="italic text-center text-gray-600 dark:text-gray-300">{{ t('auth.express_options') }}</p>
+		<div v-if="page.props.guestAccount" class="mb-5">
+			<h2 class="text-xl font-semibold text-highlighted">{{ t('general.guest_account.claim') }}</h2>
+			<p class="mt-1 text-sm text-toned">{{ t('general.guest_account.register', { name: page.props.guestAccount }) }}</p>
 		</div>
+		<UAlert v-if="page.props.errors?.claim || page.props.errors?.quota" class="mb-4 rounded-lg" color="error" variant="soft"
+			icon="i-lucide-circle-alert" :title="page.props.errors.claim || page.props.errors.quota" />
 		<div class="space-y-2 mb-4">
-			<LoginWithXIVAuth />
-			<LoginWithGoogle />
-			<LoginWithDiscord />
+			<LoginWithXIVAuth :href="providerUrl('xivauth')" />
+			<LoginWithGoogle :href="providerUrl('google')" />
+			<LoginWithDiscord :href="providerUrl('discord')" />
 		</div>
 
-		<div class="flex items-center gap-4 mb-4">
-			<div class="h-px flex-1 bg-slate-300 dark:bg-slate-600"></div>
-			<span class="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Or</span>
-			<div class="h-px flex-1 bg-slate-300 dark:bg-slate-600"></div>
-		</div>
+		<USeparator color="brand" :label="t('general.or')" class="mb-4 py-4"
+			:ui="{ border: 'border-brand/50', label: 'text-xs font-semibold uppercase tracking-wide text-brand' }" />
 
 		<div class="flex items-center w-full mb-4">
 			<form class="space-y-4 w-full" @submit.prevent="submit">
@@ -104,12 +107,12 @@ defineOptions({
 					</UInput>
 				</UFormField>
 				<UButton type="submit" color="brand" size="xl" class="w-full justify-center" :disabled="form.processing">
-					{{ t('auth.register') }}
+					{{ t(page.props.guestAccount ? 'general.guest_account.claim' : 'auth.register') }}
 				</UButton>
 			</form>
 		</div>
 
-		<div class="flex items-center justify-center flex-col space-y-2 w-full">
+		<div v-if="!page.props.guestAccount" class="flex w-full flex-col items-center justify-center gap-2 pt-4 text-center text-sm">
 			<p>{{ t('auth.existing_account') }} <Link :href="route('login')" class="text-brand">{{ t('auth.log_in_now') }}</Link></p>
 		</div>
 	</div>

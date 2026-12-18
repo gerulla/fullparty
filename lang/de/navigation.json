@@ -8,10 +8,12 @@
     "community": "Community"
   },
     "sidebar": {
+    "approved_application_sites": "Freigegebene Bewerbungsseiten",
+    "character_transfer": "Charaktertransfer",
         "dashboard": "Start",
         "runs": "Runs",
         "find_runs": "Runs finden",
-        "my_runs": "Meine Runs",
+        "my_runs": "Mein Kalender",
         "account": "Konto",
         "characters": "Meine Charaktere",
         "notifications": "Benachrichtigungen",
@@ -50,18 +52,33 @@
         }
     },
     "topbar": {
+        "appearance": {
+            "preview": "Darstellungsvorschau",
+            "mode": "Modus",
+            "theme": "Design",
+            "light_label": "Hell",
+            "dark_label": "Dunkel",
+            "base": "Basis",
+            "medas": "Medas",
+            "light": "Zum hellen Modus wechseln",
+            "dark": "Zum dunklen Modus wechseln"
+        },
+        "language": "Sprache",
         "search": "Suche",
         "search_bar": "Suche Runs, Gruppen oder Aktivitäten...",
         "time_display": {
             "label": "Zeitanzeige",
             "local": "Lokale Zeit",
             "server": "Serverzeit",
+            "switch_local": "Zur lokalen Zeit (LT) wechseln",
+            "switch_server": "Zur Serverzeit (ST) wechseln",
             "error_title": "Zeiteinstellung nicht gespeichert",
             "error_description": "Versuche erneut, die Zeitanzeige umzuschalten."
         },
         "global_search": {
             "sections": {
-                "runs": "Runs",
+                "runs": "Bevorstehende Runs",
+                "past_runs": "Vergangene Runs",
                 "groups": "Gruppen",
                 "activities": "Aktivitäten"
             },
@@ -73,12 +90,29 @@
             "show": "Anzeigen"
         },
         "menu": {
+            "label": "Kontomenü",
             "profile": "Profil",
             "settings": "Einstellungen",
+            "my_characters": "Meine Charaktere",
+            "my_groups": "Meine Gruppen",
+            "my_requests": "Meine Anfragen",
             "logout": "Abmelden"
         }
     },
     "footer": {
+        "explore": "Entdecken",
+        "community": "Community",
+        "legal": "Rechtliches",
+        "api_documentation": "API-Dokumentation",
+        "cookie_policy": "Cookie-Richtlinie",
+        "version": "Version {version}",
+        "game_assets": "Spielinhalte aus FINAL FANTASY XIV © SQUARE ENIX.",
+        "independence": "FullParty ist ein unabhängiges Community-Projekt und ist weder mit Square Enix verbunden noch von Square Enix offiziell unterstützt.",
+        "fflogs_credit": "Zusätzliche Fortschrittsdaten werden von {provider} bereitgestellt.",
+        "ui_art_credit": "Mogrys und UI-Grafiken von {creator}.",
+        "creator_x": "{creator} auf X ansehen",
+        "gpose_credit": "Alle auf FullParty gezeigten GPose-Aufnahmen stammen von {creator}.",
+        "creator_bluesky": "{creator} auf Bluesky ansehen",
         "cookies": "Cookies",
         "privacy": "Datenschutz",
         "github": "GitHub",

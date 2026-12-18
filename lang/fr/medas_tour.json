@@ -1,0 +1,82 @@
+{
+  "release": "Mise à jour Medas",
+  "preview": "Aperçu de la visite Medas",
+  "start": "Commencer la visite",
+  "skip": "Passer la visite",
+  "finish": "Terminer",
+  "retry": "Impossible d’enregistrer votre progression. Veuillez réessayer.",
+  "welcome": {
+    "title": "Bon retour sur FullParty",
+    "intro": "FullParty fait peau neuve. La page d’accueil regroupe vos sorties, vos candidatures et vos groupes. Vous pouvez aussi chercher une sortie depuis n’importe quelle page.",
+    "preferences": "Avant de découvrir les nouveautés, choisissez vos plateformes de jeu et vos préférences de notification."
+  },
+  "platforms": {
+    "title": "Choisissez vos plateformes",
+    "intro": "Sélectionnez toutes les plateformes sur lesquelles vous jouez à FFXIV. Elles apparaîtront sur votre profil et vos candidatures pour que les organisateurs puissent en tenir compte."
+  },
+  "push": {
+    "title": "Les notifications push sont là",
+    "intro": "Recevez les changements de composition et les rappels de sortie même lorsque FullParty est fermé. Désactivées par défaut, les notifications push suivent vos réglages du site, y compris pour les alertes de service critiques."
+  },
+  "tour": {
+    "title": "Envie d’une visite guidée ?",
+    "intro": "Découvrez votre nouvelle page d’accueil et apprenez à changer de personnage, à suivre vos candidatures et à trouver votre prochaine sortie."
+  },
+  "steps": {
+    "character": {
+      "title": "Vos personnages",
+      "body": "Ouvrez la liste pour changer de personnage ou en ajouter un autre. Les candidatures du personnage sélectionné s’affichent juste en dessous.",
+      "empty": "Ajoutez votre premier personnage ici. Si vous en ajoutez d’autres, vous pourrez passer de l’un à l’autre pour consulter leurs candidatures."
+    },
+    "upcoming": {
+      "title": "Candidatures aux prochaines sorties",
+      "body": "Suivez les candidatures de ce personnage aux sorties à venir. Sélectionnez une sortie pour en voir les détails.",
+      "empty": "Après avoir postulé à une sortie, vous verrez ici si vous êtes encore en attente ou si une place vous a été attribuée."
+    },
+    "history": {
+      "title": "Historique des candidatures",
+      "body": "Retrouvez les candidatures passées de ce personnage. Sélectionnez une entrée pour consulter la sortie correspondante.",
+      "empty": "Une fois la sortie commencée, vous retrouverez votre candidature ici. Changez de personnage pour consulter son historique."
+    },
+    "groups": {
+      "title": "Accès rapide à vos groupes",
+      "body": "Sélectionnez un groupe pour ouvrir sa page ou l’icône du calendrier à côté de son nom pour consulter ses sorties.",
+      "empty": "Lorsque vous rejoindrez un groupe, vous pourrez accéder directement à sa page et à son calendrier depuis cette section."
+    },
+    "runs": {
+      "title": "Sorties à venir",
+      "body": "Retrouvez les prochaines sorties de tous vos personnages par ordre chronologique. Ouvrez une sortie pour consulter l’horaire et la composition des équipes.",
+      "empty": "Dès que vous postulerez à une sortie ou obtiendrez une place, elle apparaîtra ici avec les sorties à venir de vos autres personnages."
+    },
+    "hosting": {
+      "title": "Sorties que vous organisez",
+      "body": "Reprenez un brouillon ou ouvrez une sortie pour gérer les candidatures, modifier la composition des équipes ou publier vos changements."
+    },
+    "groupRuns": {
+      "title": "Sorties de vos groupes",
+      "body": "Consultez les sorties des sept prochains jours, classées par groupe. Sélectionnez le nom d’un groupe pour voir son calendrier complet.",
+      "empty": "Les sorties que vos groupes prévoient dans les sept prochains jours apparaîtront ici, classées par groupe."
+    },
+    "search": {
+      "title": "Trouver une sortie depuis chaque page",
+      "body": "Affinez votre recherche par activité, date et groupe. Commencez par le filtre de votre choix.",
+      "mobile": "Touchez la barre de recherche pour choisir une activité, des dates et un groupe. Laissez des filtres vides pour élargir la recherche."
+    },
+    "activity": {
+      "title": "Choisir une activité",
+      "body": "Saisissez quelques lettres du nom de l’activité pour la trouver. Laissez ce champ vide pour voir toutes les activités."
+    },
+    "when": {
+      "title": "Choisir vos dates",
+      "body": "Choisissez une date ou une période. Si vous êtes flexible, incluez les jours voisins pour voir plus de sorties."
+    },
+    "group": {
+      "title": "Rechercher par groupe",
+      "body": "Saisissez le nom d’un groupe pour limiter les résultats à ses sorties, ou laissez ce champ vide. Sélectionnez « Rechercher » pour afficher les résultats."
+    },
+    "menu": {
+      "title": "Menu du compte",
+      "body": "Accédez à votre profil et gérez vos personnages et vos groupes. Dans les paramètres, choisissez comment recevoir vos notifications."
+    }
+  }
+}

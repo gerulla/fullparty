@@ -3,6 +3,7 @@
 namespace App\Services\Notifications;
 
 use App\Http\Controllers\Concerns\InteractsWithActivitySlotFieldDisplay;
+use App\Jobs\DeliverAssignmentNotification;
 use App\Jobs\DispatchRosterPublishedAssignmentNotificationJob;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
@@ -10,9 +11,11 @@ use App\Models\ActivitySlot;
 use App\Models\ActivitySlotFieldValue;
 use App\Models\Character;
 use App\Models\User;
+use App\Services\Runs\RunAccessService;
 use App\Support\Activities\ActivityDisplayName;
 use App\Support\Notifications\NotificationCategory;
 use App\Support\Notifications\NotificationTopic;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 class AssignmentNotificationService
 {
@@ -21,6 +24,7 @@ class AssignmentNotificationService
     public function __construct(
         private readonly NotificationService $notificationService,
         private readonly ActivityNotificationPayloadBuilder $payloadBuilder,
+        private readonly RunAccessService $runAccess,
     ) {}
 
     public function notifyRosterPublished(Activity $activity, mixed $actor): void
@@ -35,7 +39,7 @@ class AssignmentNotificationService
         $applicationsByCharacterId = $activity->applications
             ->filter(fn (ActivityApplication $application) => $application->selected_character_id !== null)
             ->filter(fn (ActivityApplication $application) => in_array($application->status, [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ], true))
             ->keyBy('selected_character_id');
@@ -99,7 +103,7 @@ class AssignmentNotificationService
                 && $application->activity_id === $activity->id
                 && $application->selectedCharacter
                 && (int) $slot->assigned_character_id === (int) $application->selected_character_id
-                && in_array($application->status, [ActivityApplication::STATUS_APPROVED, ActivityApplication::STATUS_ON_BENCH], true)
+                && in_array($application->status, [ActivityApplication::STATUS_ASSIGNED, ActivityApplication::STATUS_ON_BENCH], true)
             ) {
                 $this->notifyApplicationPlacement(
                     $application,
@@ -183,7 +187,7 @@ class AssignmentNotificationService
             return;
         }
 
-        $recipient = $this->characterRecipient($character);
+        $recipient = $this->characterRecipient($character, $activity);
 
         if (! $recipient) {
             return;
@@ -205,8 +209,7 @@ class AssignmentNotificationService
             groupId: $activity->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     public function notifyMarkedMissing(Activity $activity, Character $character, ?ActivitySlot $slot, mixed $actor): void
@@ -257,7 +260,7 @@ class AssignmentNotificationService
             return;
         }
 
-        $recipient = $this->characterRecipient($character);
+        $recipient = $this->characterRecipient($character, $activity);
 
         if (! $recipient) {
             return;
@@ -303,8 +306,7 @@ class AssignmentNotificationService
             groupId: $activity->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     private function notifyApplicationPlacement(
@@ -339,8 +341,7 @@ class AssignmentNotificationService
             groupId: $application->activity?->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     private function notifyCharacterPlacement(
@@ -350,14 +351,14 @@ class AssignmentNotificationService
         mixed $actor,
         bool $published,
     ): void {
-        $recipient = $this->characterRecipient($character);
+        $recipient = $this->characterRecipient($character, $activity);
 
         if (! $recipient) {
             return;
         }
 
         $config = $this->eventConfigForStatus(
-            $slot?->is_bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_APPROVED,
+            $slot?->is_bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_ASSIGNED,
             $published,
         );
 
@@ -379,8 +380,7 @@ class AssignmentNotificationService
             groupId: $activity->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     private function notifySlotDesignations(
@@ -406,7 +406,7 @@ class AssignmentNotificationService
         mixed $actor,
         string $attendanceStatus,
     ): void {
-        $recipient = $this->characterRecipient($character);
+        $recipient = $this->characterRecipient($character, $activity);
 
         if (! $recipient) {
             return;
@@ -428,8 +428,7 @@ class AssignmentNotificationService
             groupId: $activity->group?->id,
         );
 
-        $this->notificationService->sendInAppNotifications($event, $recipient);
-        $this->notificationService->sendOffSiteNotifications($event, $recipient);
+        DeliverAssignmentNotification::dispatch($event->id, $recipient->id);
     }
 
     /**
@@ -438,7 +437,7 @@ class AssignmentNotificationService
     private function eventConfigForStatus(string $status, bool $published): ?array
     {
         return match ($status) {
-            ActivityApplication::STATUS_APPROVED => [
+            ActivityApplication::STATUS_ASSIGNED => [
                 'type' => $published ? 'assignments.roster_published_assigned' : 'assignments.assigned',
                 'titleKey' => $published
                     ? 'notifications.assignments.roster_published_assigned.title'
@@ -478,10 +477,10 @@ class AssignmentNotificationService
             return null;
         }
 
-        return $recipient;
+        return $this->runAccess->filterViewers($application->activity, new EloquentCollection([$recipient]))->first();
     }
 
-    private function characterRecipient(Character $character): ?User
+    private function characterRecipient(Character $character, Activity $activity): ?User
     {
         $character->loadMissing('user');
 
@@ -491,7 +490,7 @@ class AssignmentNotificationService
             return null;
         }
 
-        return $recipient;
+        return $this->runAccess->filterViewers($activity, new EloquentCollection([$recipient]))->first();
     }
 
     private function findAssignedSlotForApplication(Activity $activity, ActivityApplication $application): ?ActivitySlot
@@ -571,7 +570,7 @@ class AssignmentNotificationService
             'activity_title' => $this->activityTitle($activity),
             'character_id' => $character->id,
             'character_name' => $character->name,
-            'status' => $slot?->is_bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_APPROVED,
+            'status' => $slot?->is_bench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_ASSIGNED,
             'slot_id' => $slot?->id,
             'slot_key' => $slot?->slot_key,
             'slot_label' => $this->slotLabel($slot),

@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateGroupDiscoverySettingsRequest;
 use App\Http\Requests\UpdateGroupSettingsRequest;
+use App\Http\Resources\GroupQuickCreateShortcutResource;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Services\AuditLogger;
-use App\Services\Groups\MembershipApplicationFormSchemaService;
 use App\Services\Groups\Resources\ResourceStarterLibraryService;
 use App\Services\ManagedImageStorage;
 use App\Support\Audit\AuditScope;
@@ -27,7 +27,6 @@ class GroupSettingsController extends Controller
         private readonly ManagedImageStorage $managedImageStorage,
         private readonly AuditLogger $auditLogger,
         private readonly GroupDiscoveryBadgePalette $groupDiscoveryBadgePalette,
-        private readonly MembershipApplicationFormSchemaService $membershipApplicationFormSchemaService,
         private readonly ResourceStarterLibraryService $resourceStarterLibraryService,
     ) {}
 
@@ -44,20 +43,6 @@ class GroupSettingsController extends Controller
 
         return Inertia::render('Dashboard/Groups/Settings/Index', [
             'group' => $this->serializeSettingsGroup($group, includeMembersAndInvites: true),
-        ]);
-    }
-
-    public function showDiscovery(Group $group): Response
-    {
-        $group->load([
-            'owner',
-            'memberships.user',
-        ]);
-
-        $this->authorizeAdminAccess($group);
-
-        return Inertia::render('Dashboard/Groups/Settings/Discovery', [
-            'group' => $this->serializeSettingsGroup($group),
         ]);
     }
 
@@ -109,8 +94,6 @@ class GroupSettingsController extends Controller
             } else {
                 $group->removeSystemInvite();
             }
-
-            $this->membershipApplicationFormSchemaService->ensureDefaultForm($group);
 
             if (isset($validated['features']) && is_array($validated['features'])) {
                 $group->features()->updateOrCreate([], $validated['features']);
@@ -314,6 +297,10 @@ class GroupSettingsController extends Controller
             return $payload;
         }
 
+        $payload['quick_create_shortcuts'] = $group->hasAdminAccess($currentUserId)
+            ? GroupQuickCreateShortcutResource::collection($group->resolvedQuickCreateShortcuts())->resolve()
+            : [];
+
         $payload['members'] = $group->memberships
             ->sortBy(function (GroupMembership $membership) {
                 return array_search($membership->role, GroupMembership::ROLES, true);
@@ -327,6 +314,7 @@ class GroupSettingsController extends Controller
                 'joined_at' => $membership->joined_at,
             ]);
         $payload['invites'] = $group->invites
+            ->reject(fn ($invite) => $invite->isPersonal())
             ->sortByDesc('created_at')
             ->values()
             ->map(fn ($invite) => [

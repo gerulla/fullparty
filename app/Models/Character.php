@@ -29,6 +29,7 @@ class Character extends Model
         'token',
         'expires_at',
         'verified_at',
+        'claimed_at',
         'lodestone_refreshed_at',
         'add_method',
     ];
@@ -39,10 +40,26 @@ class Character extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'verification_generation' => 'integer',
+        'qualifying_run_count' => 'integer',
         'expires_at' => 'datetime',
         'verified_at' => 'datetime',
+        'claimed_at' => 'datetime',
         'lodestone_refreshed_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (Character $character) {
+            if ($character->isDirty('user_id')) {
+                if ($character->qualifying_run_count === 3 && ! $character->isClaimed()) {
+                    $character->verified_at = null;
+                }
+                $character->verification_generation = (int) $character->getOriginal('verification_generation') + 1;
+                $character->qualifying_run_count = 0;
+            }
+        });
+    }
 
     /**
      * Get the user that owns the character.
@@ -108,6 +125,20 @@ class Character extends Model
         };
     }
 
+    /** @return array<int, array{level: ?int, is_preferred: bool}> */
+    public function rosterClassProgress(): array
+    {
+        $this->loadMissing('classes:id');
+        $hasLevels = $this->hasJobProgressData('character_classes');
+
+        return $this->classes->mapWithKeys(fn (CharacterClass $class) => [
+            $class->id => [
+                'level' => $hasLevels ? $class->pivot->level : null,
+                'is_preferred' => (bool) $class->pivot->is_preferred,
+            ],
+        ])->all();
+    }
+
     /**
      * Get the occult progression data for this character.
      */
@@ -122,6 +153,11 @@ class Character extends Model
     public function isVerified(): bool
     {
         return ! is_null($this->verified_at);
+    }
+
+    public function isClaimed(): bool
+    {
+        return $this->claimed_at !== null;
     }
 
     /**

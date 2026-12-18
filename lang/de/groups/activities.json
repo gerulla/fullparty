@@ -1,4 +1,59 @@
 {
+    "joining": {
+        "comms": "Discord und Sprachchat",
+        "visibility": "Die Voraussetzungen sind vor der Bewerbung sichtbar. Spieler mit einem Platz sehen auch die Einladung, den Kanal und weitere Schritte.",
+        "require_discord": "Discord voraussetzen",
+        "invite": "Discord-Einladung",
+        "invite_help": "Verwende die Einladung der Gruppe oder gib für diesen Run eine andere ein.",
+        "require_voice": "Sprachchat voraussetzen",
+        "channel": "Name des Sprachkanals",
+        "voice": "Sprachchat",
+        "listen": "Zuhören genügt",
+        "mic": "Mikrofon erforderlich",
+        "gather": "Treffzeit",
+        "unset": "Keine Angabe",
+        "at_start": "Bei Run-Beginn",
+        "early": "{count} Min. vorher",
+        "custom": "Eigene Zeit",
+        "minutes": "Minuten vor Beginn",
+        "extra": "Weitere Schritte",
+        "extra_help": "Was müssen Spieler mit einem Platz vor dem Run noch erledigen?",
+        "save_defaults": "Diese Hinweise als Gruppenstandard speichern",
+        "defaults_help": "Künftige Runs übernehmen diese Vorgaben. Bestehende Runs behalten ihre Hinweise.",
+        "required": "Erforderlich",
+        "none": "Nicht erforderlich",
+        "join_discord": "Discord beitreten"
+    },
+    "repeats": {
+        "scheduled_runs": "{count} geplant",
+        "draft_runs": "{count} Entwurf | {count} Entwürfe",
+        "calendar_window": "Die ersten {count} Runs erscheinen sofort. Weitere Termine werden im Laufe der Serie automatisch hinzugefügt.",
+        "title": "Wiederkehrender Run",
+        "frequency": "Wiederholen",
+        "daily": "Täglich",
+        "weekly": "Wöchentlich",
+        "fortnightly": "Alle zwei Wochen",
+        "monthly": "Monatlich",
+        "ends": "Ende der Serie",
+        "count": "Nach einer Anzahl von Runs",
+        "ongoing": "Bis zum Beenden",
+        "number": "Anzahl der Runs",
+        "count_help": "Wähle 2–{max} Runs einschließlich des ersten. Für längere Serien wähle „Bis zum Beenden“.",
+        "schedule_ahead": "Sofort geplante Runs",
+        "auto_disabled_help": "Plane mindestens einen Run ein, um die automatische Planung zu aktivieren.",
+        "all_drafts": "Alle als Entwurf",
+        "scheduled_count": "{count} von {total} geplant",
+        "auto_schedule": "Nächsten Entwurf automatisch einplanen",
+        "auto_help": "Einmal täglich werden die nächsten Entwürfe eingeplant, wenn frühere Runs begonnen haben. So bleiben so viele zukünftige Runs wie gewählt geplant.",
+        "daily_scheduling": "Tägliche automatische Planung",
+        "manual_scheduling": "Manuelle Planung",
+        "monthly_help": "In kürzeren Monaten gilt der letzte Tag. Danach gilt wieder der ursprüngliche Tag.",
+        "total": "{count} Runs",
+        "scope": "Anwenden auf",
+        "single": "Nur diesen Run",
+        "following": "Diesen und alle zukünftigen Runs",
+        "delete_help": "Zukünftige Entwürfe und geplante Runs werden gelöscht. Veröffentlichte Runs werden abgesagt."
+    },
     "activity_type_filter": {
         "label": "Aktivitätstyp",
         "all": "Alle Aktivitätstypen"
@@ -10,8 +65,8 @@
     "statuses": {
         "draft": "Entwurf",
         "scheduled": "Geplant",
-        "assigned": "Eingeteilt",
-        "upcoming": "Anstehend",
+        "assigned": "Aufstellung veröffentlicht",
+        "upcoming": "Startet bald",
         "ongoing": "Läuft",
         "complete": "Abgeschlossen",
         "cancelled": "Abgebrochen"
@@ -52,11 +107,12 @@
         "title": "Ausgewaehlter Tag",
         "subtitle": "Runs geplant für {date}.",
         "mobile_title": "Runs am {date}",
-        "mobile_count": "An diesem Tag gibt es {count} Runs.",
+        "mobile_count": "Keine Runs an diesem Tag. | 1 Run an diesem Tag. | {count} Runs an diesem Tag.",
         "count": "{count} an diesem Tag",
         "empty": "Für diesen Tag sind keine Runs geplant."
     },
     "calendar": {
+        "search_placeholder": "Runs suchen...",
         "title": "Monatskalender",
         "subtitle": "Eine Monatsansicht des Run-Plans der Gruppe.",
         "month_count": "{count} diesen Monat",
@@ -65,6 +121,11 @@
         "day_count": "{count} Einträge",
         "more": "+{count} weitere",
         "member_count": "Mitglieder {assigned}/{total}",
+        "assigned_count": "{assigned} von {total}",
+        "applied_count": "{count} Bewerbungen",
+        "preview": {
+            "applicants": "{count} Bewerber"
+        },
         "context_menu": {
             "create_run_18": "Run um 18 ST erstellen",
             "create_run_20": "Run um 20 ST erstellen",
@@ -115,7 +176,8 @@
         }
     },
     "legend": {
-        "title": "Statuslegende"
+        "title": "Statuslegende",
+        "bookmarked": "Gemerkt"
     },
     "cards": {
         "unknown_type": "Unbekannter Aktivitätstyp",
@@ -129,6 +191,161 @@
         "milestones": "{count} Meilensteine"
     },
     "management": {
+        "slot_picker": {
+            "assign": "Zuweisen",
+            "choose_party": "Gruppe auswählen"
+        },
+        "tentative_jobs": {
+            "status": "Vorläufig",
+            "count": "Vorläufige Jobs · {count}/3",
+            "shortlist": "Vorläufige Jobs wählen",
+            "final": "Endgültigen Job wählen",
+            "confirm": "Auswahl übernehmen"
+        },
+        "assignment_sheet": {
+            "done": "Fertig",
+            "edit": "Zuweisung bearbeiten",
+            "save": "Änderungen speichern",
+            "slot_number": "Platz {number}",
+            "override_hint": "Erlaubt auch Optionen, die in der Bewerbung nicht ausgewählt wurden."
+        },
+        "wall": {
+            "title": "Allianzaufstellung",
+            "party_options": "Gruppenoptionen",
+            "roster_display": "Kaderanzeige",
+            "run_actions": "Run-Aktionen",
+            "view_as": "Ansicht",
+            "dps_colors": "DPS-Farben",
+            "dps_hint": "Nahkampf-, physische Fernkampf- und magische Fernkampf-DPS in eigenen Farben anzeigen."
+        },
+        "confirmation_preview": {
+            "numbered_encounter": "Kampf {n}",
+            "title": "Vorschau der Run-Bestätigungen",
+            "help": "Wähle einen Dialog als Einstieg. Bestätige ihn, um den nächsten Schritt zu sehen. Dieser Beispiel-Run bleibt im Browser und sendet keine Benachrichtigungen.",
+            "schedule": "Entwurf → Geplant",
+            "publish": "Geplant → Roster veröffentlicht",
+            "complete": "Mit Fortschrittsmeilensteinen",
+            "archive": "Ohne Fortschrittsmeilensteine",
+            "encounter": "Erster Kampf",
+            "report": "Beispielbericht",
+            "finished": "Run-Vorschau abgeschlossen"
+        },
+        "confirmation": {
+            "access_locks": "Beim Planen wird der Run in den Gruppenkalender eingetragen. Danach lassen sich Zielgruppe und Gastzugang nicht mehr ändern.",
+            "placement_notices": "Benachrichtigungen zur Platzierung",
+            "empty_roster": "Das Roster ist leer. Du kannst es jetzt veröffentlichen, aber niemand erhält eine Platzierungsnachricht.",
+            "after_publish": "Änderungen nach der Veröffentlichung",
+            "pending_queue": "Offene Bewerbungen bleiben zur Prüfung in der Warteschlange.",
+            "attendance": "Anwesenheit prüfen",
+            "attendance_help": "Markiere abwesende Spieler vor dem Abschluss. Bestätigte Teilnahmen können für die Charakterverifizierung zählen.",
+            "archive": "Was wird gesperrt?",
+            "archive_progress": "Du prüfst zuerst den Fortschritt. Beim Abschluss wird das Ergebnis in der Übersicht gespeichert. Run-Details, Bewerbungen und Roster werden gesperrt.",
+            "archive_only": "Für diese Aktivität gibt es keine Fortschrittsmeilensteine. Beim Abschluss werden Run-Details, Bewerbungen und Roster gesperrt."
+        },
+        "stages": {
+            "guest_access": {
+                "allowed": "Gäste willkommen",
+                "sign_in": "Zum Teilnehmen anmelden"
+            },
+            "no_start": "Lege unter „Run bearbeiten“ eine Startzeit für die automatischen Phasen fest. Du kannst den Run auch abschließen, um das Ergebnis zu prüfen und zu archivieren.",
+            "title": "Run-Phasen",
+            "current": "Aktuelle Phase",
+            "previous": "Abgeschlossene Phase",
+            "preview": "Phasendetails",
+            "live": "Live",
+            "automatic": "Automatisch",
+            "draft": {
+                "caption": "Run erstellt",
+                "host": "Lege vor dem Ansetzen fest, wer den Run sehen und ob Gäste teilnehmen dürfen.",
+                "notice": "Beim Erstellen erhalten die anderen Mitglieder des Gruppenteams eine In-App-Mitteilung.",
+                "next_public": "Beim Ansetzen wird die Übersicht öffentlich. Zielgruppe und Gastzugang stehen dann fest.",
+                "next_members": "Beim Ansetzen können Gruppenmitglieder die Übersicht öffnen. Zielgruppe und Gastzugang stehen dann fest."
+            },
+            "scheduled": {
+                "caption": "Im Kalender",
+                "host": "Prüfe offene Bewerbungen und freie Plätze. Du kannst einen unvollständigen Kader veröffentlichen.",
+                "notice": "Beim Ansetzen erhalten die anderen Gruppenmitglieder eine In-App-Ankündigung.",
+                "next": "Beim Veröffentlichen werden Spieler mit Platz über ihre Zuweisung informiert. Offene Bewerbungen bleiben in der Warteschlange.",
+                "host_slots": "Prüfe freie und bereits belegte Plätze. Du kannst einen unvollständigen Kader veröffentlichen.",
+                "next_slots": "Beim Veröffentlichen werden Spieler mit Platz informiert. Weitere berechtigte Spieler können freie Plätze belegen."
+            },
+            "assigned": {
+                "caption": "Aufstellung bekannt",
+                "host": "Du kannst freie Plätze besetzen und Spieler verschieben. Eine geänderte Zuweisung kann eine neue Mitteilung auslösen.",
+                "notice": "Beim Veröffentlichen werden Spieler im Hauptkader, auf der Bank und auf Ersatzplätzen informiert. Offene Bewerbungen erhalten keine Platzmitteilung.",
+                "next": "„Startet bald“ beginnt automatisch eine Stunde vor dem Run. Schließe den Run erst ab, wenn du das Ergebnis eintragen möchtest."
+            },
+            "upcoming": {
+                "host": "Prüfe die Anwesenheit und sende die Gruppensuche-Infos, sobald das Gesuch bereit ist.",
+                "notice": "Spieler im Kader, auf der Bank und auf Ersatzplätzen können in der letzten Stunde eine Erinnerung erhalten.",
+                "next": "Zum geplanten Start wechselt der Run automatisch zu „Live“. Nach dem Run musst du ihn noch abschließen."
+            },
+            "ongoing": {
+                "host": "Markiere fehlende Spieler und prüfe den endgültigen Kader, bevor du das Ergebnis einträgst.",
+                "notice": "Zum geplanten Start können Spieler im Kader, auf der Bank und auf Ersatzplätzen eine Starterinnerung erhalten.",
+                "next": "Der Abschluss speichert das Ergebnis, sperrt den Kader und informiert Spieler mit Platz."
+            },
+            "complete": {
+                "caption": "Run archiviert",
+                "host": "Die Übersicht zeigt den endgültigen Kader und den erfassten Fortschritt. Bestätigte Teilnahme kann zur Charakterverifizierung beitragen.",
+                "notice": "Beim Abschluss erhalten Spieler mit Platz das Ergebnis, einschließlich Bank und Ersatzplätzen."
+            },
+            "cancelled": {
+                "caption": "Run beendet",
+                "host": "Der angegebene Absagegrund bleibt in der Run-Übersicht sichtbar.",
+                "notice": "Spieler mit offener Bewerbung oder Platz, einschließlich Bank und Ersatzplätzen, erhalten die Absage und den angegebenen Grund."
+            },
+            "labels": {
+                "visibility": "Wer sieht den Run?",
+                "joining": "Wer kann teilnehmen?",
+                "notifications": "Wer wird benachrichtigt?"
+            },
+            "visibility": {
+                "draft": "Nur die organisierende Person, die Gruppenleitung, Admins und Moderatoren können den Run öffnen.",
+                "public": "Alle können die Run-Übersicht öffnen, auch ohne Anmeldung.",
+                "members": "Die organisierende Person und angemeldete Gruppenmitglieder können die Übersicht öffnen."
+            },
+            "audience": {
+                "staff": "Die organisierende Person und das Gruppenteam",
+                "members": "Gruppenmitglieder und die organisierende Person",
+                "guests": "Angemeldete Spieler und Gäste",
+                "accounts": "Angemeldete Spieler"
+            },
+            "joining": {
+                "slot": "{who} können einen freien Platz direkt belegen, auch nach Beginn.",
+                "apply_until_start": "{who} können sich bis zum geplanten Start bewerben.",
+                "apply": "{who} können sich bewerben.",
+                "closed_at_start": "Mit dem geplanten Start endet die Bewerbungsfrist. Der Host kann bestehende Zuweisungen weiter bearbeiten.",
+                "complete": "Die Anmeldung ist geschlossen. Der endgültige Kader kann nur noch angesehen werden.",
+                "cancelled": "Die Anmeldung ist geschlossen. Offene Bewerbungen und Bewerbungen mit Platz werden storniert.",
+                "cancelled_slots": "Es können keine Plätze mehr belegt werden. Bestehende Zuweisungen enden."
+            }
+        },
+        "operations": {
+            "unavailable": "Nicht verfügbar",
+            "edit": "Zeit, Leitung oder Run-Details ändern.",
+            "duplicate": "Die Einstellungen für einen neuen Run übernehmen.",
+            "recurring": "Die wiederkehrende Serie verwalten.",
+            "overview": "Die Run-Übersicht für Spieler öffnen.",
+            "copy": "Den Bewerbungslink zum Teilen kopieren.",
+            "application": "Das Bewerbungsformular für diesen Run öffnen.",
+            "pf": "Informationen zur Gruppensuche an eingeteilte Spieler senden.",
+            "leaders": "Eingeteilte Mitglieder des Gruppenteams als Raid-Leiter markieren.",
+            "export": "Die Aufstellung als Tabelle herunterladen.",
+            "delete": "Diesen unveröffentlichten Run endgültig löschen.",
+            "cancel": "Den Run absagen und die Teilnehmer benachrichtigen."
+        },
+        "action_groups": {
+            "sharing": "Teilen und Links",
+            "run_settings": "Run-Einstellungen",
+            "players_and_roster": "Spieler und Aufstellung"
+        },
+        "editor_tabs": {
+            "roster": "Aufstellung",
+            "assignments": "Zuweisungen",
+            "operations": "Einsatzleitung",
+            "navigation": "Bereiche des Aufstellungseditors"
+        },
         "discord_sync": {
             "title": "Discord-ID zuweisen",
             "description": "{character} für diesen Run mit Discord synchronisieren.",
@@ -149,21 +366,23 @@
         "summary_subtitle": "Ein kurzer Blick auf die Grundlagen, bevor die vollständigen Verwaltungstools fertig sind.",
         "edit": "Run bearbeiten",
         "duplicate_run": "Run duplizieren",
+        "recurring_options": "Serienoptionen",
         "mark_raid_leaders": "Raidleiter markieren",
         "duplicate": {
             "title": "Run duplizieren",
-            "description": "Erstelle einen neuen Run mit derselben Konfiguration und demselben Roster.",
+            "description": "Die Kopie übernimmt Zielgruppe und Gastzugang dieses Runs. Du kannst beides ändern, solange die Kopie ein Entwurf ist.",
             "name": "Name des Runs",
             "date": "Neues Datum",
             "time": "Neue Startzeit",
-            "server_time_hint": "Zeiten verwenden die Serverzeit (ST).",
             "create_as_planned": "Als geplant erstellen",
             "draft_help": "Das Duplikat ist nur für Moderatoren sichtbar, bis es geplant wird.",
             "planned_help": "Das Duplikat erscheint im Gruppenplan, das Roster bleibt jedoch unveröffentlicht.",
+            "copy_roster": "Zuweisungen des Hauptrosters kopieren",
             "copy_bench": "Ersatzbank-Zuweisungen kopieren",
             "copy_fill_ins": "Aushilfs-Zuweisungen kopieren",
             "assignment_count": "{count} zugewiesen",
-            "roster_summary": "{count} Zuweisungen des Hauptrosters werden kopiert",
+            "roster_summary": "Eine Zuweisung wird kopiert | {count} Zuweisungen werden kopiert",
+            "empty_roster": "Der neue Run startet mit leeren Plätzen",
             "reset_notice": "Bewerbungen, Anwesenheit, Partyfinder-Daten, Abschlussfortschritt und frühere Benachrichtigungen werden nicht kopiert.",
             "action": "Run duplizieren",
             "success_title": "Run dupliziert",
@@ -208,10 +427,25 @@
             "retry": "Erneut versuchen",
             "complete_failed": "Dieser Run konnte nicht abgeschlossen werden.",
             "swap_failed": "Roster-Slots konnten nicht getauscht werden.",
+            "choose_class_role": "Rolle wählen",
+            "ctrl_key": "Strg",
+            "shift_key": "Umschalt",
+            "reassignment": "Neu zuweisen",
+            "filtered_reassignment": "Gefiltert neu zuweisen",
+            "valid_parties_only": "Nur passende Gruppen",
+            "squad_info": "Squad-Info",
+            "filter_by_squad": "Nach Squad filtern",
+            "no_reselection_options": "Für diesen Slot sind keine passenden Optionen verfügbar.",
+            "on_application": "In der Bewerbung angegeben",
+            "outside_application": "In der Bewerbung nicht angegeben",
+            "choice_warning_class": "Du hast eine Klasse gewählt, die in der Bewerbung nicht angegeben wurde.",
+            "choice_warning_position": "Du hast eine Raidposition gewählt, die in der Bewerbung nicht angegeben wurde.",
+            "choice_warning_both": "Du hast eine Klasse und eine Raidposition gewählt, die in der Bewerbung nicht angegeben wurden.",
             "prepare_move_failed": "Roster-Verschiebung konnte nicht vorbereitet werden.",
             "fill_in_create_failed": "Der Fill-in-Slot konnte nicht hinzugefügt werden.",
             "fill_in_party_update_failed": "Die Fill-in-Party konnte nicht aktualisiert werden.",
             "load_slot_assignment_failed": "Slot-Zuweisungsdetails konnten nicht geladen werden.",
+            "load_application_failed": "Diese Bewerbung konnte für diesen Run nicht geöffnet werden.",
             "load_manual_assignment_failed": "Zuweisungsoptionen für Gruppenmitglieder konnten nicht geladen werden.",
             "return_to_queue_failed": "Dieser Slot konnte nicht in die Warteschlange zurückgegeben werden.",
             "clear_application_warning_failed": "Diese Bewerbungswarnung konnte nicht entfernt werden.",
@@ -235,6 +469,8 @@
             "missing_application_cancelled": "Dieser Spieler hat seine Anmeldung abgebrochen, daher wurde der Fehlend-Eintrag entfernt.",
             "manual_assign_failed": "Dieses Gruppenmitglied konnte dem ausgewählten Slot nicht zugewiesen werden.",
             "missing_title": "Fehlt",
+            "absent_players": "Abwesende Spieler",
+            "no_absent_players": "Niemand ist als abwesend markiert.",
             "undo_missing": "Fehlend rückgängig",
             "unknown_character": "Unbekannter Charakter",
             "unknown_world": "Unbekannte Welt",
@@ -255,6 +491,35 @@
             "confirm": "Slot zuweisen"
         },
         "complete_activity_modal": {
+            "timeline": {
+                "title": "Run-Fortschritt erfassen",
+                "notes": "Run-Notizen (optional)",
+                "choose": "Wie weit ist die Gruppe gekommen?",
+                "choose_help": "Wähle den weitesten erreichten Punkt. Für frühere Kämpfe werden 1 Kill und 100 % Fortschritt eingetragen.",
+                "passes": "Durchgänge",
+                "pass_count": "0 Durchgänge | 1 Durchgang | {count} Durchgänge",
+                "add_pass": "Einen Durchgang für {name} hinzufügen",
+                "subtract_pass": "Einen Durchgang für {name} abziehen",
+                "unrecorded": "Kein Ergebnis erfasst",
+                "kill_count": "0 Kills | 1 Kill | {count} Kills",
+                "furthest": "Weitester Punkt",
+                "set_point": "Als weitesten Punkt setzen",
+                "rewind_to": "{name} wieder als weitesten Punkt setzen",
+                "add": "Einen Kill für {name} hinzufügen",
+                "subtract": "Einen Kill für {name} abziehen",
+                "review": "Ergebnisse prüfen"
+            },
+            "attendance": {
+                "count": "Alle Anwesenheiten sind erfasst | Für 1 Person fehlt der Anwesenheitsstatus | Für {count} Personen fehlt der Anwesenheitsstatus",
+                "review": "Markiere verspätete oder fehlende Spieler im Roster, bevor du fortfährst.",
+                "continue_help": "Wenn du fortfährst, werden alle übrigen zugewiesenen Spieler sofort eingecheckt. Plätze auf der Ersatzbank sind ausgenommen.",
+                "review_roster": "Roster prüfen",
+                "check_in_continue": "Einchecken und weiter",
+                "check_in_complete": "Einchecken und Run abschließen",
+                "changed": "Das Roster hat sich geändert. Prüfe die aktualisierte Anwesenheit, bevor du fortfährst.",
+                "failed": "Die Anwesenheit konnte nicht gespeichert werden. Versuche es erneut.",
+                "gif_alt": "Ein Moderator öffnet das Menü eines Roster-Platzes und wählt den Anwesenheitsstatus."
+            },
             "title": "Run abschliessen",
             "description": "Erfasse das endgültige Run-Ergebnis, bevor der Run archiviert wird.",
             "progress": "Schritt {current} von {total}",
@@ -266,7 +531,7 @@
             },
             "no_milestones": "Für diesen Aktivitätstyp sind keine Fortschrittsmeilensteine konfiguriert, daher archiviert dieser Abschluss nur den Run.",
             "method_label": "Methode für Fortschrittserfassung",
-            "method_help": "Wähle, ob du einen FF-Logs-Bericht zum automatischen Ausfuellen einfügen oder das normalisierte Ergebnis manuell eingeben möchtest.",
+            "method_help": "Wähle, wie du den Fortschritt für diesen Run erfassen möchtest.",
             "fflogs_link": "FF-Logs-Link",
             "fflogs_link_placeholder": "FF-Logs-Bericht oder Kampflink einfügen",
             "fflogs_step_help": "Füge den FF-Logs-Berichtlink für diesen Run ein. Der nächste Schritt verarbeitet ihn und fuellt das Fortschrittsergebnis zur Prüfung vor.",
@@ -276,9 +541,9 @@
             "furthest_progress": "Weitester erreichter Punkt",
             "furthest_progress_placeholder": "Tatsaechlich weitesten erreichten Punkt auswählen",
             "milestones": "Fortschrittsmeilensteine",
-            "milestones_hint": "Gib das normalisierte Endergebnis ein, das für diesen Run gespeichert werden soll.",
+            "milestones_hint": "Gib für jeden Meilenstein die Kills und den besten Fortschritt ein.",
             "milestones_autofilled_hint": "Prüfe das automatisch ausgefüllte Ergebnis und passe alles an, was korrigiert werden muss.",
-            "manual_step_help": "Gib das endgültige normalisierte Fortschrittsergebnis für diesen Run ein.",
+            "manual_step_help": "Halte fest, wie weit die Gruppe gekommen ist. Ergänze bei Bedarf Hinweise für die Spieler.",
             "empty_progress_warning_title": "Einige Fortschrittsfelder sind leer",
             "empty_progress_warning_body": "Wenn du sie leer lassen möchtest, klicke erneut auf Weiter.",
             "kills": "Kills",
@@ -290,8 +555,8 @@
             },
             "notes": "Notizen",
             "notes_placeholder": "Optionale Notizen zum Ergebnis oder Nachweis.",
-            "confirm_title": "Endgültige Bestaetigung",
-            "confirm_body": "Prüfe dieses Fortschrittsergebnis noch einmal, bevor du die Aktivität abschliesst.",
+            "confirm_title": "Run-Ergebnis prüfen",
+            "confirm_body": "Mit dem Abschluss speicherst du das folgende Ergebnis und sperrst das Roster. Mit „Zurück“ kannst du Angaben korrigieren.",
             "none_selected": "Nichts ausgewählt",
             "confirm": "Run abschliessen",
             "methods": {
@@ -301,7 +566,8 @@
                 "manual_help": "Gib das endgültige Fortschrittsergebnis direkt aus dem Run-Ergebnis ein."
             },
             "steps": {
-                "warning": "Warnung",
+                "warning": "Vor dem Abschluss",
+                "attendance": "Anwesenheit prüfen",
                 "method": "Methode",
                 "fflogs_link": "FF-Logs-Link",
                 "fflogs_review": "Auto-Ausfüllung prüfen",
@@ -341,7 +607,7 @@
                 }
             },
             "progression": {
-                "title": "Erfasster Fortschritt",
+                "title": "Run-Ergebnisse",
                 "subtitle": "Das endgültige Fortschrittsergebnis, das für diesen abgeschlossenen Run gespeichert wurde.",
                 "completed_at": "Abgeschlossen am",
                 "source": "Erfasst über",
@@ -355,6 +621,10 @@
             }
         },
         "roster": {
+            "alliance_roster": "Allianzaufstellung",
+            "job_icons": "Platzsymbole",
+            "icons_class": "Klassen",
+            "icons_phantom": "Phantom-Jobs",
             "title": "Roster-Zuweisungen",
             "subtitle": "Partys und Slots werden aus dem Aktivitätslayout erzeugt und können gefüllt werden.",
             "slots_count": "{count} Slots",
@@ -402,8 +672,8 @@
             "paste_assignment_action": "Zuweisung hier einfügen",
             "mark_host_action": "Als Host markieren",
             "unmark_host_action": "Host-Markierung entfernen",
-            "mark_raid_leader_action": "Als Raid-Leitung markieren",
-            "unmark_raid_leader_action": "Raid-Leitungs-Markierung entfernen",
+            "mark_raid_leader_action": "Als Party-Leitung markieren",
+            "unmark_raid_leader_action": "Party-Leitung entfernen",
             "undo_check_in": "Check-in rückgängig",
             "unmark_late_action": "Verspätung entfernen",
             "host_badge": "Host",
@@ -416,13 +686,17 @@
             "darter_badge": "Darter",
             "mark_darter_action": "Als Darter markieren",
             "unmark_darter_action": "Darter-Markierung entfernen",
-            "raid_leader_badge": "Raid-Leitung",
+            "raid_leader_badge": "Party-Leitung",
             "self_badge": "Dein Charakter",
             "application_review_required_badge": "Bewerbung bearbeitet; Prüfung nötig",
             "application_match": {
                 "title": "Bewerbungspräferenzen",
                 "matched": "Passend",
-                "not_matched": "Nicht passend"
+                "not_matched": "Nicht passend",
+                "squad_waiting": "Ein weiteres Squad-Mitglied muss noch eingeteilt werden.",
+                "squad_partial": "Squad-Mitglieder noch in der Warteschlange",
+                "squad_together": "Der gesamte Squad ist in derselben Gruppe.",
+                "squad_split": "Die Squad-Mitglieder sind auf mehrere Gruppen verteilt."
             },
             "marker_tooltips": {
                 "party_lead": "Party-Leitung",
@@ -528,6 +802,7 @@
             "modal": {
                 "applicant": "Bewerber",
                 "account": "Konto",
+                "platforms": "Plattformen",
                     "submitted": "Gesendet am",
                     "edited": "Bearbeitet am",
                 "world": "Welt",
@@ -587,6 +862,8 @@
                     "details": "Details",
                     "application": "Bewerbung",
                     "record": "Verlauf",
+                    "squad": "Squad",
+                    "squad_members": "Squad-Mitglieder",
                     "application_note": "Bewerbungsnotiz",
                     "retry": "Erneut versuchen",
                     "kills": "{count} Siege",
@@ -621,12 +898,29 @@
         }
     },
     "overview": {
+        "host_note": "Hinweis der Leitung",
+        "roster_capacity": "{assigned} / {total} belegt",
+        "hide_roster": "Aufstellung ausblenden",
+        "participation": {
+            "your_application": "Deine Bewerbung",
+            "your_slot": "Dein Platz in der Aufstellung",
+            "pending_count": "{count} offene Bewerbung | {count} offene Bewerbungen",
+            "guest_welcome": "Gastbewerbungen willkommen",
+            "choose_slot": "Platz auswählen",
+            "view_application": "Bewerbung ansehen"
+        },
         "title": "Run-Übersicht",
         "subtitle": "{group} hat diesen {type}-Run geteilt.",
         "description": "Dies ist die Übersicht für Teilnehmende zum Run und seinem Bewerbungsablauf.",
         "cancelled_alert": {
             "title": "Dieser Run wurde abgesagt",
             "description": "Dieser Run ist archiviert und akzeptiert keine Bewerbungen mehr."
+        },
+        "complete_alert": {
+            "title": "Dieser Run ist abgeschlossen",
+            "description": "Die Zusammenfassung des Runs findest du unten.",
+            "no_results": "Für diesen Run wurden keine Ergebnisse erfasst.",
+            "preview_note": "Die Marker beim nächsten Run beibehalten. Damit liefen die letzten Versuche deutlich besser."
         },
         "open_application": "Hier bewerben",
         "go_to_management": "Zur Verwaltung",
@@ -654,12 +948,30 @@
             "no_min_item_level": "Kein Minimum"
         },
         "board": {
+            "view_options": "Ansichtsoptionen",
+            "view_hints": {
+                "half_party": "Zeige für die Plätze 5–8 der ersten drei Gruppen an, für welche Gruppe sie einspringen.",
+                "progress": "Plätze nach dem Fortschritt der Spieler einfärben.",
+                "dps": "Einfachere Farben für Nah- und Fernkampf-DPS verwenden.",
+                "parties": "Gruppen D, E und F als 1, 2 und 3 anzeigen.",
+                "composition": "Benötigte Jobs hervorheben und fehlende Jobs anzeigen."
+            },
+            "composition": {
+                "label": "Zusammenstellung",
+                "none": "Keine",
+                "matched": "Benötigte Besetzung",
+                "extra": "Zusätzliche Besetzung",
+                "neutral": "Nicht Teil der Zusammenstellung",
+                "missing": "Fehlende Anforderungen"
+            },
             "designation_legend": "Aufstellungssymbole",
             "title": "Roster-Board",
             "subtitle": "Partys werden nebeneinander angezeigt, damit Mitglieder die aktuelle Aufstellung schnell erfassen können.",
             "party_label": "Party",
             "plain_dps": "Einfache DPS-Farben",
             "party_label_mode": "ABC/123",
+            "half_party": "Halbgruppen",
+            "acting_party": "Einsatz als {party}",
             "progression": {
                 "toggle": "Allianzfortschritt",
                 "cleared": "Vollständig abgeschlossen",
@@ -680,20 +992,33 @@
             "no_slot": "Kein Slot in dieser Zeile",
             "bench_title": "Ersatzbank",
             "bench_subtitle": "Überlauf-, Bereitschafts- und Reserveplätze bleiben hier sichtbar.",
-            "bench_count": "{count} Ersatzbank-Slots"
+            "bench_count": "{count} Ersatzbank-Slots",
+            "no_bench_slots": "Für diesen Run gibt es keine Ersatzbankplätze.",
+            "no_fill_in_slots": "Es gibt noch keine Fill-in-Plätze."
         },
         "self_signup": {
+            "guest": {
+                "change": "Charakter wechseln",
+                "search_hint": "Die Gastanmeldung ist für Charaktere ohne verknüpftes FullParty-Konto verfügbar.",
+                "loading_jobs": "Jobs werden auf dem Lodestone geprüft…",
+                "manual_jobs": "Jobs manuell auswählen",
+                "character_classes": "Deine Klassen konnten auf dem Lodestone nicht ermittelt werden. Wähle aus der vollständigen Klassenliste.",
+                "phantom_jobs": "Deine Phantomjobs konnten auf dem Lodestone nicht ermittelt werden. Wähle aus der vollständigen Liste der Phantomjobs.",
+                "manage_title": "Dein Platz als Gast",
+                "manage_description": "Bewahre diesen privaten Link auf, um deine Anmeldung in einem anderen Browser anzusehen oder zurückzuziehen.",
+                "copy": "Privaten Link kopieren"
+            },
             "alerts": {
                 "assigned_title": "Du bist bereits eingetragen",
                 "assigned_description": "Du hast in diesem Run aktuell einen Slot als {character}. Entferne dich aus diesem Slot, bevor du einen anderen übernimmst.",
-                "no_characters_title": "Keine verifizierten Charaktere verfügbar",
-                "no_characters_description": "Verifiziere mindestens einen Charakter in deinem Account, bevor du dich selbst für einen Slot eintraegst."
+                "no_characters_title": "Keine Charaktere verfügbar",
+                "no_characters_description": "Füge deinem Konto einen Charakter hinzu, bevor du dich einträgst."
             },
             "actions": {
                 "claim": "Slot übernehmen",
                 "remove": "Mich entfernen",
                 "already_assigned": "Bereits zugewiesen",
-                "no_verified_characters": "Keine verifizierten Charaktere"
+                "no_characters": "Keine Charaktere verfügbar"
             },
             "messages": {
                 "assign_success": "Du wurdest dem ausgewählten Slot zugewiesen.",
@@ -704,8 +1029,8 @@
             "modal": {
                 "title": "Dich selbst eintragen",
                 "character": "Dein Charakter",
-                "select_character": "Wähle einen deiner verifizierten Charaktere",
-                "select_character_warning": "Wähle einen deiner verifizierten Charaktere, um fortzufahren.",
+                "select_character": "Wähle einen deiner Charaktere",
+                "select_character_warning": "Wähle einen deiner Charaktere, um fortzufahren.",
                 "incompatible_fields": "Der ausgewählte Charakter hat keine kompatiblen Optionen für diesen Slot.",
                 "confirm": "Slot übernehmen"
             }
@@ -730,6 +1055,7 @@
                 "melee": "Nahkampf",
                 "phys": "Physischer Fernkampf",
                 "magic": "Magischer Fernkampf",
+                "ranged": "Fernkampf",
                 "other": "Andere"
             }
         },
@@ -764,6 +1090,7 @@
             "character_description": "Bewerber können auswählen, mit welchem ihrer Charaktere sie sich bewerben möchten.",
             "character_field": "Charakter",
             "character_placeholder": "Charakter auswählen",
+            "load_failed": "Das Anmeldeformular konnte nicht geladen werden.",
             "guest_mode_title": "Mit einem FullParty-Konto bekommst du mehr",
             "guest_mode_description": "Du kannst dich trotzdem als Gast bewerben, aber mit einem Login behältst du verknüpfte Charaktere, kannst Bewerbungen leichter bearbeiten und baust deine Run-Historie gruppenübergreifend auf.",
             "guest_name_field": "Charaktername",
@@ -788,6 +1115,13 @@
             "answers_description": "Das Formular zeigt hier {count} Fragefelder aus dem Aktivitätstyp an.",
             "notes_title": "Zusaetzliche Notizen",
             "notes_description": "Hier wird ein freies Notizfeld für zusätzlichen Kontext angezeigt, den Bewerber teilen möchten.",
+            "squad_label": "Squad (optional)",
+            "squad_description": "Ihr meldet euch zusammen an? Wählt denselben Squad, damit die Run-Leitung weiß, dass ihr zusammenspielen möchtet.",
+            "squad_placeholder": "Squad auswählen oder erstellen",
+            "squad_search": "Squad suchen oder Namen eingeben",
+            "squad_create": "„{name}“ erstellen",
+            "squad_empty": "Gib einen Namen ein, um einen Squad für diesen Run zu erstellen.",
+            "squad_clear": "Squad-Auswahl aufheben",
             "notes_field": "Notizen",
             "notes_placeholder": "Gibt es sonst noch etwas, das die Moderatoren wissen sollten?",
             "remember_defaults_label": "Meine Auswahl für diesen Aktivitätstyp merken",
@@ -804,9 +1138,11 @@
             "closed_title": "Bewerbungen geschlossen",
             "closed_description": "Dieser Run akzeptiert keine Bewerbungen mehr, weil das Roster bereits veröffentlicht wurde oder der Run beendet ist.",
             "no_characters_title": "Keine Charaktere verfügbar",
-            "no_characters_description": "Füge deinem Account vor der Bewerbung einen Charakter hinzu oder verifiziere ihn.",
+            "no_characters_description": "Füge deinem Konto vor der Bewerbung einen Charakter hinzu.",
             "locked_title": "Bewerbung gesperrt",
-            "locked_description": "Diese Bewerbung kann nicht mehr bearbeitet werden, da sie nicht mehr auf Prüfung wartet."
+            "locked_description": "Du kannst deine Angaben weiterhin einsehen. Änderungen an dieser Bewerbung sind gesperrt.",
+            "submit_failed": "Deine Bewerbung konnte nicht gesendet werden",
+            "update_failed": "Deine Bewerbung konnte nicht aktualisiert werden"
         },
         "confirmation": {
             "submitted_title": "Bewerbung gesendet",
@@ -819,8 +1155,8 @@
             "character": "Charakter",
             "status": "Status",
             "statuses": {
-                "pending": "Prüfung ausstehend",
-                "approved": "Angenommen",
+                "pending": "In der Warteschlange",
+                "assigned": "Zugewiesen",
                 "on_bench": "Auf der Bank",
                 "declined": "Abgelehnt",
                 "cancelled": "Abgesagt",
@@ -848,6 +1184,31 @@
         }
     },
     "create": {
+        "choices": {
+            "audience": "Wer kann teilnehmen?",
+            "everyone": "Alle",
+            "everyone_help": "Auch Spieler außerhalb deiner Gruppe können teilnehmen.",
+            "members_help": "Nur Mitglieder deiner Gruppe können teilnehmen.",
+            "guests": "Gastanmeldungen erlauben",
+            "method": "Wie melden sich Spieler an?",
+            "apply": "Um einen Platz bewerben",
+            "apply_help": "Prüfe Bewerbungen, bevor du Plätze im Kader vergibst.",
+            "choose": "Platz selbst wählen",
+            "choose_help": "Spieler wählen selbst einen freien Platz im Kader.",
+            "draft_help": "Nur das Gruppenteam kann den Run während der Vorbereitung sehen.",
+            "scheduled_help": "Setze den Run in den Kalender. Berechtigte Spieler können sich dann anmelden.",
+            "style_help": "Zeige den Spielern, welches Ziel ihr bei diesem Run verfolgt.",
+            "intensity_help": "Gib an, wie viel Konzentration und Vorbereitung du erwartest.",
+            "duration_help": "Wähle 1 bis 24 Stunden in Schritten von einer halben Stunde."
+        },
+        "library": {
+            "choose": "Aktivität auswählen",
+            "selected": "Gewählte Aktivität",
+            "summary": "Run-Übersicht",
+            "previous_form": "Bisheriges Formular",
+            "all_difficulties": "Alle Schwierigkeitsgrade",
+            "organizer_hint": "Wähle für die Organisation einen Charakter eines Gruppenmoderators, Admins oder des Gruppeninhabers."
+        },
         "cta": "Run erstellen",
         "title": "Run erstellen",
         "subtitle": "Richte einen neuen Run für deine Gruppe ein.",
@@ -857,9 +1218,22 @@
         "no_types_title": "Keine Aktivitätstypen verfügbar",
         "no_types_description": "Erstelle und veröffentliche im Adminbereich einen Aktivitätstyp, bevor du Gruppenaktivitaeten erstellst.",
         "validation": {
+            "clock_change": "Bei der Zeitumstellung entfällt diese Uhrzeit oder kommt zweimal vor. Wähle eine andere Uhrzeit oder wechsle zur Serverzeit.",
             "starts_at_not_past": "Runs können nicht in der Vergangenheit geplant werden."
         },
         "steps": {
+            "info": {
+                "title": "Info"
+            },
+            "access": {
+                "title": "Sichtbarkeit & Zugang"
+            },
+            "joining": {
+                "title": "Teilnahmehinweise"
+            },
+            "miscellaneous": {
+                "title": "Sonstiges"
+            },
             "schedule": {
                 "title": "Zeitplan",
                 "description": "Wann geht es los?"
@@ -878,6 +1252,7 @@
             }
         },
         "navigation": {
+            "previous_step": "Vorheriger Schritt",
             "back": "Zurück",
             "next": "Nächste",
             "review": "Run prüfen"
@@ -975,6 +1350,7 @@
                 "label": "Startdatum"
             },
             "start_time": {
+                "hint": "Du wählst die Startzeit in der Zeitzone {zone} ({offset}). Der Run beginnt am {utc} UTC.",
                 "label": "Startzeit",
                 "hour_placeholder": "Stunde",
                 "minute_placeholder": "Minute"
@@ -1002,8 +1378,8 @@
                 "help": "Aktiviere dies, wenn Mitglieder sich bewerben sollen, statt sich selbst einzutragen."
             },
             "allow_guest_applications": {
-                "label": "Gastbewerbungen erlauben",
-                "help": "Erlaube Bewerbungen ohne FullParty-Account. Sie nutzen dabei den Gastbewerbungsablauf."
+                "label": "Gäste erlauben",
+                "help": "Erlaube Gästen, sich ohne FullParty-Account zu bewerben oder einen freien Platz zu wählen."
             }
         },
         "summary": {
@@ -1046,6 +1422,7 @@
         }
     },
     "edit": {
+        "occurrence_only": "Änderungen gelten nur für diesen Termin der Serie.",
         "title": "Run bearbeiten",
         "subtitle": "Aktualisiere die Run-Details, die Moderatoren ändern dürfen.",
         "back": "Zurück zur Run-Verwaltung",

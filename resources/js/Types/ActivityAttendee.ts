@@ -1,7 +1,12 @@
 import type { ActivityRosterSummaryPreset, ActivitySlot } from "@/Types/ActivityRoster"
 import type { LocalizedText } from "@/Types/Common"
+import type { RunVerificationStatus } from "@/Types/Characters"
 import type { ActivityProgressPoint } from "@/Types/ActivityCore"
 import type { ActivityProgressionMilestoneRecord } from "@/Types/ActivityProgression"
+import type { RunParticipationPermissions } from "@/Types/RunAccess"
+import type { RunApplicationStatus } from "@/Types/RunParticipation"
+import type { VisibleJoiningInstructions } from "@/Types/RunJoiningInstructions"
+import type { ApprovedSignupRule } from "@/Types/ApprovedApplicationSites"
 
 export type PublicGroupSummary = {
 	id: number
@@ -11,6 +16,12 @@ export type PublicGroupSummary = {
 	features: {
 		calendar_sync_enabled: boolean
 	}
+}
+
+export type RunOverviewGroup = PublicGroupSummary & {
+	profile_picture_url: string | null
+	href: string | null
+	permissions?: { can_view_members: boolean }
 }
 
 export type AttendeeActivityType = {
@@ -32,7 +43,22 @@ export type AttendeeOrganizerCharacter = {
 	avatar_url: string | null
 }
 
+export type PostRunJoinSuggestion = { join_url: string; presented_url: string; dismiss_url: string }
+
+export type ExternalRoster = { image_url: string | null; url: string | null; message: string | null }
+
+export type RunOverviewParty = { key: string; label: string; slots: ActivitySlot[] }
+
 export type AttendeeActivity = {
+    external_signup_url?: string | null
+    approved_signup_rules?: ApprovedSignupRule[]
+    approved_roster_rules?: ApprovedSignupRule[]
+    external_roster?: ExternalRoster | null
+    is_following?: boolean
+    can_follow?: boolean
+    joining_instructions?: VisibleJoiningInstructions
+    join_suggestion?: PostRunJoinSuggestion
+    verification_status?: RunVerificationStatus | null
 	id: number
 	activity_type: AttendeeActivityType
 	activity_type_version_id: number
@@ -72,9 +98,29 @@ export type AttendeeActivity = {
 	slots: ActivitySlot[]
 }
 
-export type ActivityOverviewPermissions = {
-	can_apply: boolean
-	can_apply_as_guest: boolean
+export type ActivityOverviewPermissions = RunParticipationPermissions & {
 	can_manage: boolean
-	can_self_assign: boolean
+}
+
+export type RunOverviewViewerParticipation = {
+	application: {
+		status: RunApplicationStatus
+		marked_missing: boolean
+		character_name: string | null
+		avatar_url: string | null
+		world: string | null
+		datacenter: string | null
+		can_edit: boolean
+		url: string | null
+		view_url: string | null
+		guest_access_token?: string
+	} | null
+	placement: {
+		slot_id: number
+		slot_kind: ActivitySlot['slot_kind']
+		group_label: LocalizedText
+		slot_label: LocalizedText
+		position_in_group: number | null
+		character_name: string | null
+	} | null
 }

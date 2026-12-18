@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Models\Group;
+use App\Rules\DiscordInviteUrl;
+use App\Rules\NotReservedGroupTag;
 use App\Support\Input\RequestTextInputSanitizer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -32,15 +34,7 @@ abstract class GroupDetailsRequest extends FormRequest
                 'nullable',
                 'url',
                 'max:500',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    if (! is_string($value) || $value === '') {
-                        return;
-                    }
-
-                    if (! $this->isValidDiscordInviteUrl($value)) {
-                        $fail(__('errors.the_discord_invite_must_be_a_valid_discord_invite_url'));
-                    }
-                },
+                new DiscordInviteUrl,
             ],
             'datacenter' => ['required', 'string', Rule::in(config('datacenters.values', []))],
             'join_mode' => ['required', 'string', Rule::in(Group::JOIN_MODES)],
@@ -52,7 +46,7 @@ abstract class GroupDetailsRequest extends FormRequest
             'preferred_languages' => ['nullable', 'array'],
             'preferred_languages.*' => ['required', 'string', Rule::in(config('group_discovery.preferred_languages', []))],
             'tags' => ['nullable', 'array', 'max:'.config('group_discovery.max_tags', 12)],
-            'tags.*' => ['required', 'string', 'max:50'],
+            'tags.*' => ['required', 'string', 'max:50', app(NotReservedGroupTag::class)],
             'active_timezone' => ['nullable', 'timezone:all_with_bc'],
             'active_days' => ['nullable', 'array'],
             'active_days.*' => ['required', 'string', Rule::in(config('group_discovery.active_days', []))],
@@ -196,31 +190,5 @@ abstract class GroupDetailsRequest extends FormRequest
         $value = $this->input($field);
 
         return is_array($value) && $value !== [];
-    }
-
-    private function isValidDiscordInviteUrl(string $value): bool
-    {
-        $parts = parse_url($value);
-
-        if (! is_array($parts)) {
-            return false;
-        }
-
-        $host = isset($parts['host']) ? mb_strtolower($parts['host']) : null;
-        $path = isset($parts['path']) ? trim($parts['path'], '/') : '';
-
-        if (! $host || $path === '') {
-            return false;
-        }
-
-        if (in_array($host, ['discord.gg', 'www.discord.gg'], true)) {
-            return preg_match('/^[A-Za-z0-9-]+$/', $path) === 1;
-        }
-
-        if (in_array($host, ['discord.com', 'www.discord.com', 'discordapp.com', 'www.discordapp.com', 'ptb.discord.com', 'canary.discord.com'], true)) {
-            return preg_match('/^invite\/[A-Za-z0-9-]+$/', $path) === 1;
-        }
-
-        return false;
     }
 }

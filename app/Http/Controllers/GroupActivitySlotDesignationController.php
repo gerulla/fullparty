@@ -8,7 +8,6 @@ use App\Models\Group;
 use App\Services\Groups\ActivityManagementRealtimeService;
 use App\Services\Groups\ActivitySlotDesignationService;
 use App\Services\Groups\ActivitySlotSerializer;
-use App\Services\Groups\ActivitySlotStateTokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -36,7 +35,7 @@ class GroupActivitySlotDesignationController extends Controller
         );
 
         $serializedSlots = array_map(
-            fn (ActivitySlot $updatedSlot) => $slotSerializer->serialize($updatedSlot),
+            fn (ActivitySlot $updatedSlot) => $slotSerializer->serialize($updatedSlot, forEditor: true),
             $updatedSlots,
         );
 
@@ -59,7 +58,6 @@ class GroupActivitySlotDesignationController extends Controller
         ActivitySlot $slot,
         ActivitySlotDesignationService $slotDesignationService,
         ActivitySlotSerializer $slotSerializer,
-        ActivitySlotStateTokenService $slotStateTokenService,
         ActivityManagementRealtimeService $activityManagementRealtimeService,
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
@@ -77,17 +75,15 @@ class GroupActivitySlotDesignationController extends Controller
             'expected_slot_state_token' => ['required', 'string'],
         ]);
 
-        $slot->load(['activity.slotAssignments', 'assignedCharacter', 'fieldValues', 'assignments']);
-        $slotStateTokenService->assertMatches($slot, $validated['expected_slot_state_token']);
-
         $updatedSlots = $slotDesignationService->toggleDesignation(
             $slot,
             $validated['designation'],
             (int) $request->user()->id,
+            $validated['expected_slot_state_token'],
         );
 
         $serializedSlots = array_map(
-            fn (ActivitySlot $updatedSlot) => $slotSerializer->serialize($updatedSlot),
+            fn (ActivitySlot $updatedSlot) => $slotSerializer->serialize($updatedSlot, forEditor: true),
             $updatedSlots,
         );
 

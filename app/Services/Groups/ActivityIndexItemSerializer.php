@@ -5,11 +5,14 @@ namespace App\Services\Groups;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
+use App\Services\Runs\RunAccessService;
+use App\Services\Runs\RunBookmarkState;
 
 final class ActivityIndexItemSerializer
 {
     public function __construct(
         private readonly ActivitySlotKind $slotKind,
+        private readonly RunAccessService $access,
     ) {}
 
     /** @return array<string, mixed> */
@@ -23,8 +26,7 @@ final class ActivityIndexItemSerializer
                 ->where('status', '!=', ActivityApplication::STATUS_WITHDRAWN)
                 ->isNotEmpty();
         $canOpenApplication = $hasExistingApplication || (
-            $activity->needs_application
-            && $activity->acceptsApplications()
+            $this->access->canApply($activity->group, $activity, $viewerUserId)
             && $mainSlots->contains(fn (ActivitySlot $slot): bool => $slot->assigned_character_id === null)
         );
 
@@ -34,6 +36,7 @@ final class ActivityIndexItemSerializer
                 'id' => $activity->group->id,
                 'name' => $activity->group->name,
                 'slug' => $activity->group->slug,
+                'href' => $activity->group->profileUrlFor($viewerUserId),
                 'profile_picture_url' => $activity->group->profile_picture_url,
                 'discord_invite_url' => $activity->group->discord_invite_url,
                 'group_type' => $activity->group->group_type,
@@ -48,10 +51,14 @@ final class ActivityIndexItemSerializer
             'activity_type_version_id' => $activity->activity_type_version_id,
             'title' => $activity->title,
             'status' => $activity->status,
+            'is_recurring' => $activity->activity_series_id !== null,
+            'is_external' => $activity->isExternal(),
             'starts_at' => $activity->starts_at?->toIso8601String(),
             'duration_hours' => $activity->duration_hours,
-            'small_image_url' => $activity->activityTypeVersion?->small_image_url,
-            'banner_image_url' => $activity->activityTypeVersion?->banner_image_url,
+            'small_image_url' => $activity->targetProgPointBannerUrl() ?? $activity->activityTypeVersion?->small_image_url,
+            'banner_image_url' => $activity->bannerImageUrl(),
+            'image_urls' => $activity->cardImageUrls(),
+            'difficulty' => $activity->activityTypeVersion?->difficulty,
             'target_prog_point_key' => $activity->target_prog_point_key,
             'target_prog_point_label' => $this->resolveTargetProgPointLabel($activity),
             'notes' => $activity->notes,
@@ -86,6 +93,7 @@ final class ActivityIndexItemSerializer
                 ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)
                 ->count(),
             'has_existing_application' => $hasExistingApplication,
+            ...RunBookmarkState::forVisibleRun($activity, $viewerUserId),
             'links' => [
                 'view' => route('groups.activities.overview', [
                     'locale' => app()->getLocale(),
@@ -106,13 +114,7 @@ final class ActivityIndexItemSerializer
 
     private function resolveTargetProgPointLabel(Activity $activity): ?array
     {
-        if (blank($activity->target_prog_point_key)) {
-            return null;
-        }
-
-        $progPoint = collect($activity->activityTypeVersion?->prog_points ?? [])
-            ->firstWhere('key', $activity->target_prog_point_key);
-        $label = is_array($progPoint) ? ($progPoint['label'] ?? null) : null;
+        $label = $activity->targetProgPoint()['label'] ?? null;
 
         return is_array($label) ? $label : null;
     }

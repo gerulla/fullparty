@@ -563,6 +563,13 @@ final class ActivityTypeDraftValidator
             }
 
             $fieldType = (string) ($field['type'] ?? '');
+            if ($fieldType === 'number' && isset($field['integer_range'])) {
+                validator($field, [
+                    'integer_range' => ['array', 'list', 'size:2'],
+                    'integer_range.0' => ['required', 'integer'],
+                    'integer_range.1' => ['required', 'integer', 'gte:integer_range.0'],
+                ])->validate();
+            }
             $source = $field['source'] ?? null;
             $acceptsAny = (bool) ($field['accepts_any'] ?? false);
 

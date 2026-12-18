@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\DTOs\QuotaCheck;
+use App\Models\Character;
 use App\Models\Group;
 use App\Models\GroupUserNote;
 use App\Models\GroupUserNoteAddendum;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Groups\GroupPastParticipants;
 use App\Services\Groups\GroupUserNoteVisibilityService;
 use App\Services\Quotas\QuotaService;
 use App\Support\Audit\AuditScope;
@@ -26,16 +28,20 @@ class GroupMemberNoteController extends Controller
         private readonly AuditLogger $auditLogger,
         private readonly RequestTextInputSanitizer $requestTextInputSanitizer,
         private readonly QuotaService $quotaService,
+        private readonly GroupPastParticipants $participants,
     ) {}
 
     public function show(Group $group, User $user, GroupUserNoteVisibilityService $noteVisibilityService): JsonResponse
     {
         $group->loadMissing(['memberships', 'bans']);
-        $user->loadMissing('characters');
         $this->authorizeModeratorAccess($group);
 
         if (! $group->hasMember($user->id) && ! $group->isBanned($user->id)) {
-            abort(404);
+            $characterIds = $this->participants->attendance($group)->where('attendance.user_id', $user->id)->distinct()->pluck('character_id');
+            abort_if($user->banned_at || $characterIds->isEmpty(), 404);
+            $characters = Character::query()->whereKey($characterIds)->get();
+        } else {
+            $characters = $user->characters;
         }
 
         $visibleNotes = $noteVisibilityService->loadVisibleNotesForTargets($group, auth()->id(), collect([$user->id]));
@@ -45,7 +51,7 @@ class GroupMemberNoteController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'can_report_profile' => (bool) $user->public_profile,
-                'characters' => $user->characters
+                'characters' => $characters
                     ->sort(function ($left, $right) {
                         if ($left->is_primary === $right->is_primary) {
                             return strcasecmp($left->name, $right->name);
@@ -60,7 +66,7 @@ class GroupMemberNoteController extends Controller
                         'world' => $character->world,
                         'datacenter' => $character->datacenter,
                         'avatar_url' => $character->avatar_url,
-                        'is_primary' => (bool) $character->is_primary,
+                        'is_primary' => $character->user_id === $user->id && (bool) $character->is_primary,
                     ])
                     ->all(),
                 'notes' => $noteVisibilityService->serializeVisibleNotesForUser(
@@ -87,13 +93,13 @@ class GroupMemberNoteController extends Controller
         }
 
         if (! $group->hasMember($user->id) && ! $group->isBanned($user->id)) {
-            abort(404);
+            abort_if($user->banned_at || ! $this->participants->attendance($group)->where('attendance.user_id', $user->id)->exists(), 404);
         }
 
         $validated = $request->validate([
             'severity' => ['required', Rule::in(GroupUserNote::SEVERITIES)],
             'body' => ['required', 'string', 'max:'.GroupUserNote::BODY_MAX_LENGTH],
-            'is_shared_with_groups' => ['nullable', 'boolean'],
+            'is_shared_with_groups' => [Rule::excludeIf(! GroupUserNote::sharingEnabled()), 'nullable', 'boolean'],
         ]);
 
         $note = $this->quotaService->run([
@@ -143,18 +149,18 @@ class GroupMemberNoteController extends Controller
         $validated = $request->validate([
             'body' => ['required', 'string', 'max:'.GroupUserNote::BODY_MAX_LENGTH],
             'severity' => ['required', Rule::in(GroupUserNote::SEVERITIES)],
-            'is_shared_with_groups' => ['nullable', 'boolean'],
+            'is_shared_with_groups' => [Rule::excludeIf(! GroupUserNote::sharingEnabled()), 'nullable', 'boolean'],
         ]);
 
         $previousBody = $note->body;
         $previousSeverity = $note->severity;
         $previousShared = $note->is_shared_with_groups;
 
-        $note->update([
-            'body' => $validated['body'],
-            'severity' => $validated['severity'],
-            'is_shared_with_groups' => (bool) ($validated['is_shared_with_groups'] ?? false),
-        ]);
+        $changes = ['body' => $validated['body'], 'severity' => $validated['severity']];
+        if (GroupUserNote::sharingEnabled()) {
+            $changes['is_shared_with_groups'] = (bool) ($validated['is_shared_with_groups'] ?? false);
+        }
+        $note->update($changes);
 
         $this->auditLogger->log(
             action: 'group.member.note.updated',
@@ -174,10 +180,10 @@ class GroupMemberNoteController extends Controller
                         'old' => $previousSeverity,
                         'new' => $note->severity,
                     ],
-                    'is_shared_with_groups' => [
+                    ...(GroupUserNote::sharingEnabled() ? ['is_shared_with_groups' => [
                         'old' => $previousShared,
                         'new' => $note->is_shared_with_groups,
-                    ],
+                    ]] : []),
                 ],
             ],
         );
@@ -338,7 +344,7 @@ class GroupMemberNoteController extends Controller
 
     private function authorizeModeratorAccess(Group $group): void
     {
-        if (! $group->hasModeratorAccess(auth()->id())) {
+        if (! $group->hasModeratorAccess(auth()->id()) || $group->isBanned(auth()->id())) {
             abort(403);
         }
     }

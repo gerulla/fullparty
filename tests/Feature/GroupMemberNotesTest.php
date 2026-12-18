@@ -36,6 +36,7 @@ function createGroupMemberNotesContext(): array
 }
 
 it('returns the full note payload for a group member when a moderator opens the notes modal', function () {
+    config(['group_notes.sharing_enabled' => true]);
     extract(createGroupMemberNotesContext());
 
     $secondaryCharacter = Character::factory()->create([

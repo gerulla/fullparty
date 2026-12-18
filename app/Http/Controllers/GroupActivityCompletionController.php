@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Activity;
 use App\Models\Group;
 use App\Services\Groups\ActivityCompletionService;
-use App\Services\Groups\GroupActivityAuditService;
-use App\Services\Notifications\RunNotificationService;
+use App\Services\Groups\ActivityManagementRealtimeService;
+use App\Services\Groups\ActivitySlotAttendanceService;
 use App\Support\Input\RequestTextInputSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,10 +15,25 @@ class GroupActivityCompletionController extends Controller
 {
     public function __construct(
         private readonly ActivityCompletionService $completionService,
-        private readonly GroupActivityAuditService $activityAuditService,
-        private readonly RunNotificationService $runNotificationService,
         private readonly RequestTextInputSanitizer $requestTextInputSanitizer,
     ) {}
+
+    public function confirmAttendance(
+        Request $request, Group $group, Activity $activity,
+        ActivitySlotAttendanceService $attendance, ActivityManagementRealtimeService $realtime,
+    ): JsonResponse {
+        $this->authorize('manageDashboard', [$activity, $group]);
+        $validated = $request->validate([
+            'expected_slot_state_tokens' => ['required', 'array'],
+            'expected_slot_state_tokens.*' => ['required', 'string'],
+        ]);
+        $count = $attendance->confirmRemainingForCompletion($activity, $request->user(), $validated['expected_slot_state_tokens']);
+        if ($count > 0) {
+            $realtime->broadcastPatch($activity, ['type' => 'reload', 'reason' => 'completion_attendance']);
+        }
+
+        return response()->json(['checked_in_count' => $count]);
+    }
 
     public function store(Request $request, Group $group, Activity $activity): JsonResponse
     {
@@ -31,6 +46,7 @@ class GroupActivityCompletionController extends Controller
         $this->requestTextInputSanitizer->sanitize($request, [], ['progress_notes']);
 
         $validated = $request->validate([
+            'attendance_reviewed' => ['sometimes', 'boolean'],
             'progress_entry_mode' => ['sometimes', 'nullable', 'string'],
             'progress_link_url' => [
                 'sometimes',
@@ -52,12 +68,7 @@ class GroupActivityCompletionController extends Controller
             'milestones.*.best_progress_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
-        $changes = $this->completionService->complete($activity, $validated, (int) auth()->id());
-        $this->activityAuditService->logActivityUpdated($activity->fresh(['group']), auth()->user(), $changes);
-        $this->runNotificationService->notifyCompleted(
-            $activity->fresh(['group', 'applications.user', 'applications.selectedCharacter']),
-            auth()->user(),
-        );
+        $this->completionService->completeAndNotify($activity, $validated, $request->user());
 
         return response()->json([
             'status' => 'completed',

@@ -9,12 +9,19 @@ use App\Models\Character;
 use App\Models\CharacterClass;
 use App\Models\PhantomJob;
 use App\Models\User;
+use App\Services\Characters\CharacterTransferHistory;
+use App\Services\Runs\RunAccessService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 final class HomeBannerDataService
 {
+    public function __construct(
+        private readonly CharacterTransferHistory $transferHistory,
+        private readonly RunAccessService $runAccess,
+    ) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -52,7 +59,7 @@ final class HomeBannerDataService
         return [
             'last_run' => $this->serializeLastRun($user),
             'next_run' => $this->serializeNextRun($user),
-            'weekly_participation' => $this->serializeWeeklyParticipation($user),
+            'weekly_participation' => $this->weeklyParticipation($user),
         ];
     }
 
@@ -159,7 +166,8 @@ final class HomeBannerDataService
         return [
             'activity_title' => $activity->title,
             'activity_type_name' => $activity->activityTypeVersion?->name,
-            'activity_icon_url' => $activity->activityTypeVersion?->small_image_url
+            'activity_icon_url' => $activity->targetProgPointBannerUrl()
+                ?: $activity->activityTypeVersion?->small_image_url
                 ?: $activity->activityTypeVersion?->banner_image_url,
             'activity_icon' => 'i-lucide-swords',
             'progress' => $this->resolveProgressPercent($activity),
@@ -189,7 +197,7 @@ final class HomeBannerDataService
             ])
             ->where('activity_applications.user_id', $user->id)
             ->whereIn('activity_applications.status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->where('activities.status', Activity::STATUS_COMPLETE)
@@ -232,6 +240,9 @@ final class HomeBannerDataService
             ])
             ->whereIn('activity_slot_assignments.character_id', $characterIds)
             ->where('activities.status', Activity::STATUS_COMPLETE)
+            ->withoutReleasedPlacements()
+            ->tap(fn ($query) => $this->transferHistory
+                ->excludeUnaccepted($query, 'activity_slot_assignments.character_id', 'activity_slot_assignments.activity_id'))
             ->whereIn('activity_slot_assignments.attendance_status', [
                 ActivitySlotAssignment::STATUS_ASSIGNED,
                 ActivitySlotAssignment::STATUS_CHECKED_IN,
@@ -443,8 +454,8 @@ final class HomeBannerDataService
             ->all();
         $activity = collect([
             $this->nextApplicationActivity($user, $now, $until),
-            $this->nextAssignedActivity($characterIds, $now, $until),
-            $this->nextCurrentSlotActivity($characterIds, $now, $until),
+            $this->nextAssignedActivity($characterIds, $user->id, $now, $until),
+            $this->nextCurrentSlotActivity($characterIds, $user->id, $now, $until),
         ])
             ->filter()
             ->unique('id')
@@ -477,8 +488,9 @@ final class HomeBannerDataService
                 'activity.activityTypeVersion',
             ])
             ->where('activity_applications.user_id', $user->id)
+            ->whereHas('activity', fn ($query) => $this->runAccess->scopeVisibleTo($query, $user->id))
             ->whereIn('activity_applications.status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->whereNotIn('activities.status', Activity::ARCHIVED_STATUSES)
@@ -493,7 +505,7 @@ final class HomeBannerDataService
     /**
      * @param  array<int, int>  $characterIds
      */
-    private function nextAssignedActivity(array $characterIds, CarbonImmutable $now, CarbonImmutable $until): ?Activity
+    private function nextAssignedActivity(array $characterIds, int $userId, CarbonImmutable $now, CarbonImmutable $until): ?Activity
     {
         if ($characterIds === []) {
             return null;
@@ -507,6 +519,7 @@ final class HomeBannerDataService
                 'activity.activityTypeVersion',
             ])
             ->whereIn('activity_slot_assignments.character_id', $characterIds)
+            ->whereHas('activity', fn ($query) => $this->runAccess->scopeVisibleTo($query, $userId))
             ->whereNull('activity_slot_assignments.ended_at')
             ->whereNotIn('activities.status', Activity::ARCHIVED_STATUSES)
             ->whereNotNull('activities.starts_at')
@@ -520,13 +533,14 @@ final class HomeBannerDataService
     /**
      * @param  array<int, int>  $characterIds
      */
-    private function nextCurrentSlotActivity(array $characterIds, CarbonImmutable $now, CarbonImmutable $until): ?Activity
+    private function nextCurrentSlotActivity(array $characterIds, int $userId, CarbonImmutable $now, CarbonImmutable $until): ?Activity
     {
         if ($characterIds === []) {
             return null;
         }
 
         return Activity::query()
+            ->tap(fn ($query) => $this->runAccess->scopeVisibleTo($query, $userId))
             ->with(['group', 'activityTypeVersion'])
             ->whereHas('slots', fn ($query) => $query->whereIn('assigned_character_id', $characterIds))
             ->whereNotIn('status', Activity::ARCHIVED_STATUSES)
@@ -540,7 +554,7 @@ final class HomeBannerDataService
     /**
      * @return array<int, array{start: string, end: string, count: int}>
      */
-    private function serializeWeeklyParticipation(User $user): array
+    public function weeklyParticipation(User $user): array
     {
         $now = CarbonImmutable::now();
         $firstWeekStart = $now->startOfWeek()->subWeeks(13);
@@ -580,7 +594,7 @@ final class HomeBannerDataService
             ->with('activity:id,starts_at')
             ->where('activity_applications.user_id', $user->id)
             ->whereIn('activity_applications.status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->whereNotNull('activities.starts_at')

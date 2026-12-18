@@ -4,6 +4,7 @@ use App\Models\BozjaHolster;
 use App\Models\BozjaItem;
 use App\Models\Group;
 use App\Models\GroupMembership;
+use App\Models\PhantomComposition;
 use App\Models\PhantomJob;
 use App\Models\User;
 use App\Services\RichText\MarkdownGuideConverter;
@@ -12,7 +13,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('allows moderators to open Delubrum Reginae content', function () {
+it('allows moderators to open content customization and Delubrum Reginae content', function () {
     $owner = User::factory()->create();
     $moderator = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $owner->id]);
@@ -22,6 +23,21 @@ it('allows moderators to open Delubrum Reginae content', function () {
         'role' => GroupMembership::ROLE_MODERATOR,
         'joined_at' => now(),
     ]);
+
+    $this->actingAs($moderator)
+        ->get(route('groups.dashboard.content.index', $group))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboard/Groups/Content/Index')
+            ->where('group.slug', $group->slug)
+            ->where('group.permissions.can_manage_members', true)
+            ->where('content_summary.holsters', ['total' => 0, 'active' => 0])
+            ->where('content_summary.compositions', ['total' => 0, 'active' => 0])
+            ->where('drs', null)
+            ->where('forkedtower', null)
+            ->missing('holsters')
+            ->missing('phantom_jobs')
+        );
 
     $holster = BozjaHolster::query()->create([
         'group_id' => $group->id,
@@ -40,21 +56,51 @@ it('allows moderators to open Delubrum Reginae content', function () {
     ]);
 
     $this->actingAs($moderator)
-        ->get(route('groups.dashboard.content.delubrum-reginae-savage', $group))
+        ->get(route('groups.dashboard.content.index', ['group' => $group, 'type' => 'drs']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Groups/Content/DelubrumReginaeSavage')
+            ->component('Dashboard/Groups/Content/Index')
             ->where('group.slug', $group->slug)
             ->where('group.permissions.can_manage_members', true)
-            ->has('holsters', 1)
-            ->where('holsters.0.id', $holster->id)
-            ->where('holsters.0.display_name', 'Progression Holster')
-            ->where('holsters.0.name.en', 'Progression Holster')
-            ->where('holsters.0.type', BozjaHolster::TYPE_PREPOP)
-            ->where('holsters.0.parent_holster_id', null)
-            ->has('bozja_items', 1)
-            ->where('bozja_items.0.id', $item->id)
-            ->where('bozja_items.0.display_name', 'Lost Cure')
+            ->has('drs.holsters', 1)
+            ->where('forkedtower', null)
+            ->where('drs.holsters.0.id', $holster->id)
+            ->where('drs.holsters.0.display_name', 'Progression Holster')
+            ->where('drs.holsters.0.name.en', 'Progression Holster')
+            ->where('drs.holsters.0.type', BozjaHolster::TYPE_PREPOP)
+            ->where('drs.holsters.0.parent_holster_id', null)
+            ->has('drs.bozja_items', 1)
+            ->where('drs.bozja_items.0.id', $item->id)
+            ->where('drs.bozja_items.0.display_name', 'Lost Cure')
+        );
+
+    $group->bozjaHolsters()->create(['is_active' => false]);
+    $group->bozjaHolsters()->create([
+        'type' => BozjaHolster::TYPE_REFILL,
+        'parent_holster_id' => $holster->id,
+    ]);
+    foreach ([true, false] as $active) {
+        PhantomComposition::query()->create([
+            'group_id' => $group->id,
+            'content_key' => PhantomComposition::CONTENT_FORKED_TOWER,
+            'name' => 'Shared Blood and Magic composition',
+            'is_active' => $active,
+            'rules' => [],
+        ]);
+    }
+    PhantomComposition::query()->create([
+        'group_id' => Group::factory()->create()->id,
+        'content_key' => PhantomComposition::CONTENT_FORKED_TOWER,
+        'name' => 'Another group composition',
+        'is_active' => true,
+        'rules' => [],
+    ]);
+
+    $this->get(route('groups.dashboard.content.index', $group))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('content_summary.holsters', ['total' => 2, 'active' => 1])
+            ->where('content_summary.compositions', ['total' => 2, 'active' => 1])
         );
 });
 
@@ -395,7 +441,7 @@ it('requires refills to belong to a prepop holster in the same group', function 
         ->assertJsonValidationErrors('holster');
 });
 
-it('allows moderators to open Forked Tower Blood content', function () {
+it('allows moderators to open Forked Tower content', function () {
     $owner = User::factory()->create();
     $moderator = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $owner->id]);
@@ -414,21 +460,22 @@ it('allows moderators to open Forked Tower Blood content', function () {
     ]);
 
     $this->actingAs($moderator)
-        ->get(route('groups.dashboard.content.forked-tower-blood', $group))
+        ->get(route('groups.dashboard.content.index', ['group' => $group, 'type' => 'forkedtower']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Groups/Content/ForkedTowerBlood')
+            ->component('Dashboard/Groups/Content/Index')
             ->where('group.slug', $group->slug)
             ->where('group.permissions.can_manage_members', true)
-            ->has('phantom_jobs', 1)
-            ->where('phantom_jobs.0.id', $phantomJob->id)
-            ->where('phantom_jobs.0.name', 'Phantom Bard')
-            ->where('phantom_jobs.0.max_level', 99)
-            ->where('phantom_jobs.0.transparent_icon_url', '/reference-icons/phantom-jobs/transparent-icons/phantom-bard.webp')
+            ->where('drs', null)
+            ->has('forkedtower.phantom_jobs', 1)
+            ->where('forkedtower.phantom_jobs.0.id', $phantomJob->id)
+            ->where('forkedtower.phantom_jobs.0.name', 'Phantom Bard')
+            ->where('forkedtower.phantom_jobs.0.max_level', 99)
+            ->where('forkedtower.phantom_jobs.0.transparent_icon_url', '/reference-icons/phantom-jobs/transparent-icons/phantom-bard.webp')
         );
 });
 
-it('prevents regular members from opening Delubrum Reginae content', function () {
+it('prevents regular members from opening content customization and Delubrum Reginae content', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $owner->id]);
@@ -440,11 +487,15 @@ it('prevents regular members from opening Delubrum Reginae content', function ()
     ]);
 
     $this->actingAs($member)
-        ->get(route('groups.dashboard.content.delubrum-reginae-savage', $group))
+        ->get(route('groups.dashboard.content.index', $group))
+        ->assertForbidden();
+
+    $this->actingAs($member)
+        ->get(route('groups.dashboard.content.index', ['group' => $group, 'type' => 'drs']))
         ->assertForbidden();
 });
 
-it('prevents regular members from opening Forked Tower Blood content', function () {
+it('prevents regular members from opening Forked Tower content', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $owner->id]);
@@ -456,6 +507,6 @@ it('prevents regular members from opening Forked Tower Blood content', function 
     ]);
 
     $this->actingAs($member)
-        ->get(route('groups.dashboard.content.forked-tower-blood', $group))
+        ->get(route('groups.dashboard.content.index', ['group' => $group, 'type' => 'forkedtower']))
         ->assertForbidden();
 });

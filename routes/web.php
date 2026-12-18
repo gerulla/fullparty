@@ -1,9 +1,14 @@
 <?php
 
 use App\Http\Controllers\AccountApplicationController;
+use App\Http\Controllers\AccountFlagController;
 use App\Http\Controllers\AccountNotificationController;
+use App\Http\Controllers\WebPushSubscriptionController;
+use App\Http\Controllers\ActivityGroupFollowUpController;
 use App\Http\Controllers\ActivityTypeController;
+use App\Http\Controllers\AdminApprovedApplicationSiteController;
 use App\Http\Controllers\AdminCharacterController;
+use App\Http\Controllers\AdminCharacterTransferController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminDiscordGuildIntegrationController;
 use App\Http\Controllers\AdminFflogsPlaygroundController;
@@ -15,7 +20,6 @@ use App\Http\Controllers\Calculator\CalculatorCatalogController;
 use App\Http\Controllers\Calculator\CalculatorController;
 use App\Http\Controllers\CharacterClassController;
 use App\Http\Controllers\CharacterController;
-use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardProfileCustomizationController;
 use App\Http\Controllers\DiscordAppInstallController;
 use App\Http\Controllers\DiscordAuthController;
@@ -24,6 +28,7 @@ use App\Http\Controllers\GameIconController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\GroupActivityAllianceProgressController;
+use App\Http\Controllers\GroupActivityHolsterLoadoutController;
 use App\Http\Controllers\GroupActivityApplicantQueueController;
 use App\Http\Controllers\GroupActivityApplicationController;
 use App\Http\Controllers\GroupActivityApplicationDeclineController;
@@ -31,8 +36,10 @@ use App\Http\Controllers\GroupActivityApplicationRecordController;
 use App\Http\Controllers\GroupActivityCalendarController;
 use App\Http\Controllers\GroupActivityCompletionController;
 use App\Http\Controllers\GroupActivityController;
+use App\Http\Controllers\ExternalRunController;
 use App\Http\Controllers\GroupActivityDiscordParticipantController;
 use App\Http\Controllers\GroupActivityDuplicationController;
+use App\Http\Controllers\GroupActivitySeriesController;
 use App\Http\Controllers\GroupActivityFflogsCompletionPreviewController;
 use App\Http\Controllers\GroupActivityFflogsController;
 use App\Http\Controllers\GroupActivityFillInSlotController;
@@ -43,6 +50,7 @@ use App\Http\Controllers\GroupActivityPartyFinderInfoController;
 use App\Http\Controllers\GroupActivityRosterDiscordController;
 use App\Http\Controllers\GroupActivityRosterExportController;
 use App\Http\Controllers\GroupActivitySelfAssignmentController;
+use App\Http\Controllers\GuestActivitySelfAssignmentController;
 use App\Http\Controllers\GroupActivitySlotApplicationReviewWarningController;
 use App\Http\Controllers\GroupActivitySlotAssignmentContextController;
 use App\Http\Controllers\GroupActivitySlotAssignmentController;
@@ -51,6 +59,7 @@ use App\Http\Controllers\GroupActivitySlotCompositionHintController;
 use App\Http\Controllers\GroupActivitySlotDesignationController;
 use App\Http\Controllers\GroupActivitySlotGroupCompositionPresetController;
 use App\Http\Controllers\GroupActivitySlotMissingController;
+use App\Http\Controllers\GroupActivitySlotReselectionController;
 use App\Http\Controllers\GroupActivitySlotSwapController;
 use App\Http\Controllers\GroupActivitySlotUnassignmentController;
 use App\Http\Controllers\GroupAuditLogController;
@@ -60,6 +69,8 @@ use App\Http\Controllers\GroupContentController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GroupDashboardController;
 use App\Http\Controllers\GroupDiscordIntegrationController;
+use App\Http\Controllers\GroupIntegrationConsentController;
+use App\Http\Controllers\GroupIntegrationSettingsController;
 use App\Http\Controllers\GroupInviteController;
 use App\Http\Controllers\GroupLeaderboardController;
 use App\Http\Controllers\GroupLegacyLeaderboardController;
@@ -70,6 +81,8 @@ use App\Http\Controllers\GroupMembershipApplicationFormController;
 use App\Http\Controllers\GroupMembershipApplicationReviewController;
 use App\Http\Controllers\GroupMembershipController;
 use App\Http\Controllers\GroupMembershipRequestController;
+use App\Http\Controllers\GroupPastParticipantController;
+use App\Http\Controllers\GroupPersonalInvitationController;
 use App\Http\Controllers\GroupPhantomCompositionController;
 use App\Http\Controllers\GroupResourceController;
 use App\Http\Controllers\GroupRunListController;
@@ -79,7 +92,7 @@ use App\Http\Controllers\GroupStatisticsController;
 use App\Http\Controllers\ImageTransformController;
 use App\Http\Controllers\IntegrationClientController;
 use App\Http\Controllers\LocaleController;
-use App\Http\Controllers\MyRunsController;
+use App\Http\Controllers\MyCalendarController;
 use App\Http\Controllers\PhantomJobController;
 use App\Http\Controllers\Planner\PlannerController;
 use App\Http\Controllers\Planner\RaidPlanController;
@@ -95,14 +108,18 @@ use App\Http\Controllers\SocialAccountLinkController;
 use App\Http\Controllers\SystemNotificationController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserOnboardingController;
+use App\Http\Controllers\UserProfileController;
+use App\Http\Controllers\V2CharacterClaimController;
+use App\Http\Controllers\V2CharacterCreateController;
+use App\Http\Controllers\V2HomeController;
 use App\Http\Controllers\XIVAuthController;
 use App\Http\Controllers\XivPluginDeviceAuthorizationController;
 use App\Http\Controllers\XivPluginDeviceController;
 use App\Http\Middleware\ApplyLocale;
+use App\Http\Middleware\VerifyEmailIfAuthenticated;
+use App\Services\Auth\GuestAccountSession;
 use App\Models\GroupInvite;
 use App\Services\Auth\PendingSocialLinkStore;
-use App\Services\Landing\LandingPageDataService;
-use App\Support\Seo\ServerMeta;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -215,7 +232,7 @@ Route::middleware(['auth', 'verified'])->prefix('auth/discord-app')->group(funct
 Route::get('/forms/{surveyForm:slug}', [\App\Http\Controllers\SurveyFormController::class, 'show'])->middleware('cache.headers:private;no_store')->where('surveyForm', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('forms.show');
 Route::post('/forms/{surveyForm:slug}', [\App\Http\Controllers\SurveyFormController::class, 'store'])->middleware('throttle:forms.submit')->where('surveyForm', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('forms.submit');
 
-foreach (['auth', 'dashboard', 'groups', 'invite', 'settings', 'account', 'characters', 'admin'] as $prefix) {
+foreach (['auth', 'dashboard', 'runs', 'groups', 'invite', 'settings', 'account', 'characters', 'profile', 'admin'] as $prefix) {
     Route::get("/{$prefix}/{path?}", fn (Request $request, ?string $path = null) => $redirectToLocalizedPath($request, trim($prefix.'/'.($path ?? ''), '/')))
         ->where('path', '.*');
 }
@@ -223,11 +240,26 @@ foreach (['auth', 'dashboard', 'groups', 'invite', 'settings', 'account', 'chara
 Route::prefix('{locale?}')
     ->where(['locale' => implode('|', ApplyLocale::SUPPORTED_LOCALES)])
     ->group(function () {
-        Route::get('/', function (Request $request, LandingPageDataService $landingPageDataService, ServerMeta $serverMeta) {
-            return Inertia::render('Home', [
-                'landing' => $landingPageDataService->forHome($request->user()),
-            ])->withViewData('serverMeta', $serverMeta->home());
-        })->name('home');
+        Route::get('/', fn (Request $request, GuestAccountSession $guests) => redirect()->route(
+            $request->user() || $guests->current($request) ? 'dashboard' : 'dashboard.runs.index'
+        ))->name('home');
+        Route::get('/home', V2HomeController::class)->middleware(VerifyEmailIfAuthenticated::class)->name('dashboard');
+        Route::get('/profile/{user}', [UserProfileController::class, 'show'])->whereNumber('user')
+            ->middleware('cache.headers:private;no_store')->name('profile.show');
+        Route::get('/profile/{user}/runs', [UserProfileController::class, 'history'])->whereNumber('user')
+            ->middleware('cache.headers:private;no_store')->name('profile.runs');
+        Route::get('/dashboard', fn () => redirect()->route('dashboard'));
+
+        Route::get('/dashboard/runs', fn (Request $request) => redirect()->to(
+            url()->query(route('dashboard.runs.index'), $request->query()), 301
+        ));
+        Route::prefix('runs')->name('dashboard.runs.')->controller(RunDiscoveryController::class)
+            ->middleware(VerifyEmailIfAuthenticated::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/search-options', 'searchOptions')->name('search-options');
+                Route::get('/discovery', 'discover')->name('discover');
+                Route::get('/discovery/count', 'count')->name('discover-count');
+            });
 
         Route::get('/changelog', [\App\Http\Controllers\ChangelogController::class, 'index'])->name('changelog.index');
         Route::get('/changelog/latest', [\App\Http\Controllers\ChangelogController::class, 'latest'])->name('changelog.latest');
@@ -239,7 +271,13 @@ Route::prefix('{locale?}')
         })->name('legal.privacy');
 
         Route::get('/cookies', function () {
-            return Inertia::render('Legal/CookiesPolicy');
+            return Inertia::render('Legal/CookiesPolicy', [
+                'cookie_settings' => [
+                    'session_name' => config('session.cookie'),
+                    'session_minutes' => (int) config('session.lifetime'),
+                    'session_expires_on_close' => (bool) config('session.expire_on_close'),
+                ],
+            ]);
         })->name('legal.cookies');
 
         /*
@@ -251,6 +289,22 @@ Route::prefix('{locale?}')
         | details without a valid secret key or guest access token.
         |
         */
+
+        Route::get('/groups/{group:slug}/activities/{activity}/guest-self-assignments/characters/{lodestoneId}/jobs', [GuestActivitySelfAssignmentController::class, 'jobs'])
+            ->where('lodestoneId', '[1-9][0-9]{0,19}')
+            ->middleware(['throttle:guest.application', 'throttle:external.lookup'])
+            ->name('groups.activities.guest-self-assignments.jobs');
+        Route::post('/groups/{group:slug}/activities/{activity}/guest-self-assignments/slots/{slot}', [GuestActivitySelfAssignmentController::class, 'store'])
+            ->middleware(['throttle:guest.application', 'throttle:application.submit', 'roster.write'])
+            ->name('groups.activities.guest-self-assignments.store');
+        Route::get('/groups/{group:slug}/activities/{activity}/guest-self-assignments/{accessToken}', [GuestActivitySelfAssignmentController::class, 'show'])
+            ->where('accessToken', '[A-Za-z0-9]{40}')
+            ->middleware('throttle:guest.application')
+            ->name('groups.activities.guest-self-assignments.show');
+        Route::delete('/groups/{group:slug}/activities/{activity}/guest-self-assignments/{accessToken}', [GuestActivitySelfAssignmentController::class, 'destroy'])
+            ->where('accessToken', '[A-Za-z0-9]{40}')
+            ->middleware(['throttle:guest.application', 'roster.write'])
+            ->name('groups.activities.guest-self-assignments.destroy');
 
         // Activity application entry points and guest application flows.
         Route::get('/groups/{group:slug}/activities/{activity}/application/{secretKey?}', [GroupActivityApplicationController::class, 'show'])
@@ -306,6 +360,16 @@ Route::prefix('{locale?}')
         Route::get('/groups/{group:slug}/activities/{activity}/alliance-progress', GroupActivityAllianceProgressController::class)
             ->middleware('throttle:external.lookup')
             ->name('groups.activities.alliance-progress');
+
+        Route::get('/groups/{group:slug}/activities/{activity}/holster-loadouts/{field}', GroupActivityHolsterLoadoutController::class)
+            ->whereNumber('field')->name('groups.activities.holster-loadout');
+
+        Route::get('/groups/{group:slug}/activities/{activity}/external-roster/image', [ExternalRunController::class, 'image'])
+            ->name('groups.activities.external-roster.image');
+        Route::match(['put', 'delete'], '/groups/{group:slug}/activities/{activity}/follow', [ExternalRunController::class, 'follow'])
+            ->middleware('auth')->name('groups.activities.follow');
+        Route::get('/groups/{group:slug}/activities/{activity}/follow/sign-in', [ExternalRunController::class, 'signIn'])
+            ->name('groups.activities.follow.sign-in');
 
         // Public activity overview, with optional secret key for private activities.
         Route::get('/groups/{group:slug}/activities/{activity}/{secretKey?}', [GroupActivityController::class, 'overview'])
@@ -446,16 +510,20 @@ Route::prefix('{locale?}')
             |--------------------------------------------------------------------------
             */
 
-            Route::get('/home', [DashboardController::class, 'show'])->name('dashboard');
-            Route::put('/home/profile', [DashboardProfileCustomizationController::class, 'update'])->name('dashboard.profile.update');
+            Route::post('/profile/{user}/setup/celebration', [UserProfileController::class, 'startCelebration'])->whereNumber('user')->name('profile.setup.celebration');
+            Route::put('/profile/{user}', [DashboardProfileCustomizationController::class, 'update'])->whereNumber('user')->name('profile.update');
+            Route::get('/profile/{user}/groups', [UserProfileController::class, 'groups'])->whereNumber('user')->name('profile.groups');
+            Route::put('/profile/{user}/groups', [UserProfileController::class, 'updateGroups'])->whereNumber('user')->name('profile.groups.update');
+            Route::put('/profile/{user}/showcase', [UserProfileController::class, 'updateShowcase'])->whereNumber('user')->name('profile.showcase.update');
+            Route::put('/settings/platforms', [UserController::class, 'updatePlatforms'])->name('settings.platforms');
             Route::patch('/onboarding', [UserOnboardingController::class, 'update'])->name('onboarding.update');
             Route::post('/onboarding/complete', [UserOnboardingController::class, 'complete'])->name('onboarding.complete');
-            Route::get('/dashboard', fn () => redirect()->route('dashboard'));
+            Route::post('/onboarding/medas/complete', [UserOnboardingController::class, 'completeMedasSetup'])->name('onboarding.medas.complete');
             Route::get('/dashboard/search', GlobalSearchController::class)->name('dashboard.search');
-            Route::get('/dashboard/runs', [RunDiscoveryController::class, 'index'])->name('dashboard.runs.index');
-            Route::get('/dashboard/runs/discovery', [RunDiscoveryController::class, 'discover'])->name('dashboard.runs.discover');
-            Route::post('/dashboard/runs/{activity}/save', [RunDiscoveryController::class, 'save'])->name('dashboard.runs.save');
-            Route::delete('/dashboard/runs/{activity}/save', [RunDiscoveryController::class, 'unsave'])->name('dashboard.runs.unsave');
+            Route::prefix('runs')->name('dashboard.runs.')->controller(RunDiscoveryController::class)->group(function () {
+                Route::post('/{activity}/save', 'save')->name('save');
+                Route::delete('/{activity}/save', 'unsave')->name('unsave');
+            });
 
             /*
             |--------------------------------------------------------------------------
@@ -464,6 +532,7 @@ Route::prefix('{locale?}')
             */
 
             Route::get('/groups', [GroupController::class, 'index'])->name('groups.index');
+            Route::get('/groups/create', [GroupController::class, 'create'])->name('groups.create');
             Route::get('/groups/requests', [GroupMembershipRequestController::class, 'index'])->name('groups.requests.index');
             Route::get('/groups/featured', [GroupController::class, 'featured'])->name('groups.featured');
             Route::get('/groups/{group:slug}/details', [GroupController::class, 'details'])->name('groups.details');
@@ -525,6 +594,24 @@ Route::prefix('{locale?}')
             Route::delete('/groups/{group:slug}/member-note-addenda/{addendum}', [GroupMemberNoteController::class, 'destroyAddendum'])->name('groups.members.notes.addenda.destroy');
 
             // Invite management and acceptance.
+            Route::post('/groups/{group:slug}/personal-invites', [GroupPersonalInvitationController::class, 'store'])
+                ->middleware('throttle:group.content.write')->name('groups.personal-invites.store');
+            Route::post('/groups/{group:slug}/invites/{invite}/resend', [GroupPersonalInvitationController::class, 'resend'])
+                ->whereNumber('invite')->middleware('throttle:group.content.write')->name('groups.invites.resend');
+            Route::post('/invite/{token}/decline', [GroupPersonalInvitationController::class, 'decline'])
+                ->where('token', '[a-z0-9]{10}')->middleware('throttle:invite')->name('groups.invites.decline');
+
+            // Backend-only post-run prompts; UI integration belongs to the run/application redesign.
+            Route::get('/account/run-follow-ups', [ActivityGroupFollowUpController::class, 'index'])->name('account.run-follow-ups.index');
+            Route::post('/account/run-follow-ups/{followUp}/presented', [ActivityGroupFollowUpController::class, 'presented'])
+                ->whereNumber('followUp')->middleware('throttle:membership.write')->name('account.run-follow-ups.presented');
+            Route::post('/account/run-follow-ups/{followUp}/dismiss', [ActivityGroupFollowUpController::class, 'dismiss'])
+                ->whereNumber('followUp')->middleware('throttle:membership.write')->name('account.run-follow-ups.dismiss');
+            Route::get('/groups/{group:slug}/activities/{activity}/group-follow-up', [ActivityGroupFollowUpController::class, 'show'])
+                ->whereNumber('activity')->name('groups.activities.follow-up.show');
+            Route::post('/groups/{group:slug}/activities/{activity}/group-follow-up/invites', [ActivityGroupFollowUpController::class, 'store'])
+                ->whereNumber('activity')->middleware('throttle:group.content.write')->name('groups.activities.follow-up.invites.store');
+
             Route::post('/groups/{group:slug}/invites', [GroupInviteController::class, 'store'])
                 ->middleware('throttle:group.content.write')
                 ->name('groups.invites.store');
@@ -546,22 +633,24 @@ Route::prefix('{locale?}')
             Route::prefix('groups/{group:slug}/dashboard')->middleware('group.dashboard.access')->group(function () {
                 // Group dashboard landing and non-activity sections.
                 Route::get('/members', [GroupMemberController::class, 'index'])->name('groups.dashboard.members');
+                Route::get('/past-participants', [GroupPastParticipantController::class, 'index'])->name('groups.dashboard.past-participants');
+                Route::get('/past-participants/{user}/activity-summary', [GroupPastParticipantController::class, 'activitySummary'])->name('groups.dashboard.past-participants.activity-summary');
                 Route::get('/resources', [GroupResourceController::class, 'index'])->name('groups.dashboard.resources.index');
                 Route::get('/content/resources', [GroupResourceController::class, 'manage'])->name('groups.dashboard.resources.manage');
+                Route::get('/content/resources/create', [GroupResourceController::class, 'manage'])->name('groups.dashboard.resources.create');
                 Route::get('/resources/collections/{collectionSlug}', [GroupResourceController::class, 'collection'])->name('groups.dashboard.resources.collections.show');
                 Route::get('/resources/holsters/{holster}', [GroupResourceController::class, 'holster'])->whereNumber('holster')->name('groups.dashboard.resources.holsters.show');
                 Route::get('/resources/{slug}', [GroupResourceController::class, 'show'])->name('groups.dashboard.resources.show');
                 Route::get('/resources/{slug}/history', [GroupResourceController::class, 'history'])->name('groups.dashboard.resources.history');
                 Route::get('/content/resources/{resource}/edit', [GroupResourceController::class, 'edit'])->name('groups.dashboard.resources.edit');
                 require __DIR__.'/resource-management.php';
-                Route::get('/content/delubrum-reginae-savage', [GroupContentController::class, 'delubrumReginaeSavage'])->name('groups.dashboard.content.delubrum-reginae-savage');
+                Route::get('/content', [GroupContentController::class, 'index'])->name('groups.dashboard.content.index');
                 Route::post('/content/delubrum-reginae-savage/holsters', [GroupBozjaHolsterController::class, 'store'])->middleware('throttle:group.content.write')->name('groups.dashboard.content.delubrum-reginae-savage.holsters.store');
                 Route::post('/content/delubrum-reginae-savage/holsters/{bozjaHolster}/clone', [GroupBozjaHolsterController::class, 'duplicate'])->middleware('throttle:group.content.write')->name('groups.dashboard.content.delubrum-reginae-savage.holsters.clone');
                 Route::put('/content/delubrum-reginae-savage/holsters/{bozjaHolster}', [GroupBozjaHolsterController::class, 'update'])->name('groups.dashboard.content.delubrum-reginae-savage.holsters.update');
                 Route::patch('/content/delubrum-reginae-savage/holsters/{bozjaHolster}/status', [GroupBozjaHolsterController::class, 'updateStatus'])->name('groups.dashboard.content.delubrum-reginae-savage.holsters.status.update');
                 Route::patch('/content/delubrum-reginae-savage/holsters/{bozjaHolster}/default', [GroupBozjaHolsterController::class, 'makeDefault'])->name('groups.dashboard.content.delubrum-reginae-savage.holsters.default.update');
                 Route::delete('/content/delubrum-reginae-savage/holsters/{bozjaHolster}', [GroupBozjaHolsterController::class, 'destroy'])->name('groups.dashboard.content.delubrum-reginae-savage.holsters.destroy');
-                Route::get('/content/forked-tower-blood', [GroupContentController::class, 'forkedTowerBlood'])->name('groups.dashboard.content.forked-tower-blood');
                 Route::get('/content/forked-tower-blood/phantom-compositions', [GroupPhantomCompositionController::class, 'index'])->name('groups.dashboard.content.forked-tower-blood.phantom-compositions.index');
                 Route::post('/content/forked-tower-blood/phantom-compositions', [GroupPhantomCompositionController::class, 'store'])->middleware('throttle:group.content.write')->name('groups.dashboard.content.forked-tower-blood.phantom-compositions.store');
                 Route::put('/content/forked-tower-blood/phantom-compositions/reorder', [GroupPhantomCompositionController::class, 'reorder'])->name('groups.dashboard.content.forked-tower-blood.phantom-compositions.reorder');
@@ -584,17 +673,32 @@ Route::prefix('{locale?}')
                 Route::post('/membership-applications/{application}/decline', [GroupMembershipApplicationReviewController::class, 'decline'])->name('groups.dashboard.membership-applications.decline');
                 Route::get('/membership-application-form', [GroupMembershipApplicationFormController::class, 'edit'])->name('groups.dashboard.membership-application-form.edit');
                 Route::put('/membership-application-form', [GroupMembershipApplicationFormController::class, 'update'])->name('groups.dashboard.membership-application-form.update');
-                Route::get('/audit-log', [GroupAuditLogController::class, 'index'])->name('groups.dashboard.audit-log');
-                Route::get('/discovery-settings', [GroupSettingsController::class, 'showDiscovery'])->name('groups.dashboard.discovery-settings');
-                Route::put('/discovery-settings', [GroupSettingsController::class, 'updateDiscovery'])->name('groups.dashboard.discovery-settings.update');
                 Route::get('/settings', [GroupSettingsController::class, 'show'])->name('groups.dashboard.settings');
                 Route::put('/settings', [GroupSettingsController::class, 'update'])->name('groups.dashboard.settings.update');
-                Route::get('/shortcuts', [GroupShortcutController::class, 'index'])->name('groups.dashboard.shortcuts.index');
-                Route::put('/shortcuts', [GroupShortcutController::class, 'update'])->name('groups.dashboard.shortcuts.update');
-                Route::get('/discord-integration', [GroupDiscordIntegrationController::class, 'show'])->name('groups.dashboard.discord-integration');
-                Route::post('/discord-integration/link-token', [GroupDiscordIntegrationController::class, 'generateToken'])->name('groups.dashboard.discord-integration.link-token');
-                Route::put('/discord-integration/settings', [GroupDiscordIntegrationController::class, 'updateSettings'])->name('groups.dashboard.discord-integration.settings.update');
-                Route::delete('/discord-integration', [GroupDiscordIntegrationController::class, 'destroy'])->name('groups.dashboard.discord-integration.destroy');
+                Route::get('/settings/audit-log', [GroupAuditLogController::class, 'index'])->name('groups.dashboard.audit-log.data');
+                Route::get('/settings/audit-log/{auditLog}', [GroupAuditLogController::class, 'show'])->whereNumber('auditLog')->name('groups.dashboard.audit-log.show');
+                Route::put('/settings/discovery', [GroupSettingsController::class, 'updateDiscovery'])->name('groups.dashboard.discovery-settings.update');
+                Route::put('/settings/shortcuts', [GroupShortcutController::class, 'update'])->name('groups.dashboard.shortcuts.update');
+                Route::get('/settings/discord', [GroupDiscordIntegrationController::class, 'show'])->name('groups.dashboard.discord-integration.data');
+                Route::get('/settings/sharing', [GroupIntegrationConsentController::class, 'index'])->name('groups.dashboard.sharing');
+                Route::put('/settings/sharing/{integration}', [GroupIntegrationConsentController::class, 'update'])
+                    ->whereNumber('integration')->middleware('throttle:membership.write')->name('groups.dashboard.sharing.update');
+                Route::prefix('settings/integrations')->name('groups.dashboard.integrations.')->group(function () {
+                    Route::get('/', [GroupIntegrationSettingsController::class, 'index'])->name('index');
+                    Route::middleware('throttle:group.content.write')->group(function () {
+                        Route::post('/', [GroupIntegrationSettingsController::class, 'store'])->name('store');
+                        Route::put('/{integration}', [GroupIntegrationSettingsController::class, 'update'])->whereNumber('integration')->name('update');
+                        Route::delete('/{integration}', [GroupIntegrationSettingsController::class, 'destroy'])->whereNumber('integration')->name('destroy');
+                        Route::match(['post', 'delete'], '/{integration}/keys/{environment}', [GroupIntegrationSettingsController::class, 'key'])
+                            ->whereNumber('integration')->whereIn('environment', ['development', 'production'])->name('key');
+                        Route::post('/{integration}/mock-runs', [GroupIntegrationSettingsController::class, 'addMock'])->whereNumber('integration')->name('mock.store');
+                        Route::delete('/{integration}/mock-runs/{mock}', [GroupIntegrationSettingsController::class, 'removeMock'])
+                            ->whereNumber(['integration', 'mock'])->name('mock.destroy');
+                    });
+                });
+                Route::post('/settings/discord/link-token', [GroupDiscordIntegrationController::class, 'generateToken'])->name('groups.dashboard.discord-integration.link-token');
+                Route::put('/settings/discord', [GroupDiscordIntegrationController::class, 'updateSettings'])->name('groups.dashboard.discord-integration.settings.update');
+                Route::delete('/settings/discord', [GroupDiscordIntegrationController::class, 'destroy'])->name('groups.dashboard.discord-integration.destroy');
 
                 /*
                 |--------------------------------------------------------------------------
@@ -607,13 +711,14 @@ Route::prefix('{locale?}')
                 */
 
                 Route::get('/activities/create', [GroupActivityController::class, 'create'])->name('groups.dashboard.activities.create');
+                Route::get('/activities/create/encounters', [GroupActivityController::class, 'searchEncounters'])->name('groups.dashboard.activities.create.encounters');
                 Route::post('/activities', [GroupActivityController::class, 'store'])
                     ->middleware('throttle:run.create')
                     ->name('groups.dashboard.activities.store');
                 Route::get('/activities/{activity}', [GroupActivityController::class, 'show'])->name('groups.dashboard.activities.show');
                 Route::get('/activities/{activity}/edit', [GroupActivityController::class, 'edit'])->name('groups.dashboard.activities.edit');
-                Route::put('/activities/{activity}', [GroupActivityController::class, 'update'])->middleware('roster.write')->name('groups.dashboard.activities.update');
-                Route::delete('/activities/{activity}', [GroupActivityController::class, 'destroy'])->middleware('roster.write')->name('groups.dashboard.activities.destroy');
+                Route::put('/activities/{activity}', [GroupActivityController::class, 'update'])->middleware('roster.write:lifecycle')->name('groups.dashboard.activities.update');
+                Route::delete('/activities/{activity}', [GroupActivityController::class, 'destroy'])->middleware('roster.write:lifecycle')->name('groups.dashboard.activities.destroy');
 
                 /*
                 |--------------------------------------------------------------------------
@@ -623,8 +728,10 @@ Route::prefix('{locale?}')
 
                 // Full dashboard payloads, exports, and read-only queue details.
                 Route::get('/activities/{activity}/management-data', [GroupActivityManagementDataController::class, 'show'])->name('groups.dashboard.activities.management-data');
+                Route::get('/activities/{activity}/non-members', [GroupActivityManagementDataController::class, 'nonMembers'])->name('groups.dashboard.activities.non-members');
                 Route::get('/activities/{activity}/roster-discord-ids', [GroupActivityRosterDiscordController::class, 'show'])->name('groups.dashboard.activities.roster-discord-ids');
                 Route::delete('/activities/{activity}/management-warnings/{managementWarning}', [GroupActivityManagementWarningController::class, 'destroy'])->name('groups.dashboard.activities.management-warnings.destroy');
+                Route::get('/activities/{activity}/party-finder-info/characters', [GroupActivityPartyFinderInfoController::class, 'characters'])->name('groups.dashboard.activities.party-finder-info.characters');
                 Route::post('/activities/{activity}/party-finder-info', [GroupActivityPartyFinderInfoController::class, 'store'])->name('groups.dashboard.activities.party-finder-info.store');
                 Route::get('/activities/{activity}/export-roster', [GroupActivityRosterExportController::class, 'show'])->name('groups.dashboard.activities.export-roster');
                 Route::get('/activities/{activity}/applicant-queue', [GroupActivityApplicantQueueController::class, 'show'])->name('groups.dashboard.activities.applicant-queue');
@@ -656,6 +763,7 @@ Route::prefix('{locale?}')
 
                 // Modal bootstrap payloads for assignment flows.
                 Route::get('/activities/{activity}/slots/{slot}/assignment-context', [GroupActivitySlotAssignmentContextController::class, 'show'])->name('groups.dashboard.activities.slot-assignments.context');
+                Route::get('/activities/{activity}/slots/{slot}/class-progress', [GroupActivitySlotAssignmentContextController::class, 'classProgress'])->name('groups.dashboard.activities.slot-assignments.class-progress');
                 Route::get('/activities/{activity}/slots/{slot}/manual-assignment-options', [GroupActivityManualSlotAssignmentOptionsController::class, 'show'])->name('groups.dashboard.activities.slot-manual-assignment-options.show');
 
                 /*
@@ -670,6 +778,7 @@ Route::prefix('{locale?}')
                     ->name('groups.dashboard.activities.discord-participants.store');
                 Route::middleware('roster.write')->group(function (): void {
                     Route::post('/activities/{activity}/slot-swaps', [GroupActivitySlotSwapController::class, 'store'])->name('groups.dashboard.activities.slot-swaps.store');
+                    Route::patch('/activities/{activity}/slots/{slot}/reselection', GroupActivitySlotReselectionController::class)->name('groups.dashboard.activities.slot-assignments.reselect');
                     Route::post('/activities/{activity}/fill-ins', [GroupActivityFillInSlotController::class, 'store'])->name('groups.dashboard.activities.fill-ins.store');
                     Route::patch('/activities/{activity}/fill-ins/{slot}', [GroupActivityFillInSlotController::class, 'update'])->name('groups.dashboard.activities.fill-ins.update');
                     Route::post('/activities/{activity}/slots/{slot}/assign-application', [GroupActivitySlotAssignmentController::class, 'store'])->name('groups.dashboard.activities.slot-assignments.store');
@@ -699,13 +808,18 @@ Route::prefix('{locale?}')
                 |--------------------------------------------------------------------------
                 */
 
+                Route::post('/activities/{activity}/external-roster', [ExternalRunController::class, 'roster'])->name('groups.dashboard.activities.external-roster');
                 Route::post('/activities/{activity}/schedule', [GroupActivityController::class, 'schedule'])->name('groups.dashboard.activities.schedule');
+                Route::get('/activities/{activity}/series', [GroupActivitySeriesController::class, 'show'])->name('groups.dashboard.activities.series.show');
+                Route::patch('/activities/{activity}/series', [GroupActivitySeriesController::class, 'update'])
+                    ->middleware('throttle:run.create')->name('groups.dashboard.activities.series.update');
                 Route::post('/activities/{activity}/duplicate', [GroupActivityDuplicationController::class, 'store'])
                     ->middleware('throttle:run.create')
                     ->name('groups.dashboard.activities.duplicate');
                 Route::post('/activities/{activity}/publish-roster', [GroupActivityController::class, 'publishRoster'])->middleware('roster.write')->name('groups.dashboard.activities.publish-roster');
-                Route::post('/activities/{activity}/complete', [GroupActivityCompletionController::class, 'store'])->middleware('roster.write')->name('groups.dashboard.activities.complete');
-                Route::post('/activities/{activity}/cancel', [GroupActivityController::class, 'cancel'])->middleware('roster.write')->name('groups.dashboard.activities.cancel');
+                Route::post('/activities/{activity}/complete', [GroupActivityCompletionController::class, 'store'])->middleware('roster.write:lifecycle')->name('groups.dashboard.activities.complete');
+                Route::post('/activities/{activity}/complete/attendance', [GroupActivityCompletionController::class, 'confirmAttendance'])->middleware('roster.write')->name('groups.dashboard.activities.complete.attendance');
+                Route::post('/activities/{activity}/cancel', [GroupActivityController::class, 'cancel'])->middleware('roster.write:lifecycle')->name('groups.dashboard.activities.cancel');
             });
 
             /*
@@ -719,8 +833,16 @@ Route::prefix('{locale?}')
             Route::post('/settings/profile-picture', [UserController::class, 'changeProfilePicture'])->name('settings.profile-picture');
             Route::post('/settings/password', [UserController::class, 'changePassword'])->name('settings.password');
             Route::post('/settings/notifications', [UserController::class, 'changeNotificationSettings'])->name('settings.notifications');
+            Route::post('/settings/notifications/review', [SettingsController::class, 'reviewNotifications'])->name('settings.notifications.review');
+            Route::prefix('settings/notifications/push')->name('settings.push.')->middleware('throttle:30,1')->group(function () {
+                Route::get('/', [WebPushSubscriptionController::class, 'show'])->name('show');
+                Route::post('/', [WebPushSubscriptionController::class, 'store'])->name('store');
+                Route::post('/preview', [WebPushSubscriptionController::class, 'preview'])->middleware('throttle:3,1,push-preview')->name('preview');
+                Route::delete('/', [WebPushSubscriptionController::class, 'destroy'])->name('destroy');
+            });
             Route::patch('/settings/time-display', [UserController::class, 'changeTimeDisplayPreference'])->name('settings.time-display');
-            Route::patch('/settings/homepage', [UserController::class, 'changeHomepagePreference'])->name('settings.homepage');
+            Route::patch('/settings/page-transition', [UserController::class, 'changePageTransitionPreference'])->name('settings.page-transition');
+            Route::patch('/settings/seasonal-theme', [UserController::class, 'changeSeasonalThemePreference'])->name('settings.seasonal-theme');
             Route::post('/settings/discord-integration/link-token', [UserController::class, 'generateDiscordLinkToken'])->name('settings.discord-integration.link-token');
             Route::delete('/settings/discord-integration', [UserController::class, 'disconnectDiscordIntegration'])->name('settings.discord-integration.destroy');
             Route::delete('/settings/linked-sessions/{token}', [SettingsLinkedSessionController::class, 'destroy'])->name('settings.linked-sessions.destroy');
@@ -735,9 +857,10 @@ Route::prefix('{locale?}')
             */
 
             Route::get('/account/characters', [CharacterController::class, 'list'])->name('account.characters');
-            Route::get('/account/runs', MyRunsController::class)->name('account.runs.index');
+            Route::get('/account/flags', AccountFlagController::class)->middleware('throttle:60,1')->name('account.flags.index');
+            Route::get('/account/runs', MyCalendarController::class)->name('account.runs.index');
             Route::get('/account/applications', [AccountApplicationController::class, 'index'])->name('account.applications');
-            Route::get('/account/applications/history', [AccountApplicationController::class, 'history'])->name('account.applications.history');
+            Route::get('/account/applications/feed', [AccountApplicationController::class, 'feed'])->name('account.applications.feed');
             Route::delete('/account/applications/{application}', [AccountApplicationController::class, 'destroy'])->name('account.applications.destroy');
             Route::post('/groups/{group:slug}/run-list', [GroupRunListController::class, 'store'])->name('groups.run-list.store');
             Route::delete('/groups/{group:slug}/run-list', [GroupRunListController::class, 'destroy'])->name('groups.run-list.destroy');
@@ -752,6 +875,8 @@ Route::prefix('{locale?}')
             Route::get('/account/notifications/feed', [AccountNotificationController::class, 'feed'])->name('account.notifications.feed');
             Route::get('/account/notifications/summary', [AccountNotificationController::class, 'summary'])->name('account.notifications.summary');
             Route::post('/account/notifications/read-all', [AccountNotificationController::class, 'readAll'])->name('account.notifications.read-all');
+            Route::post('/account/notifications/{notification}/read', [AccountNotificationController::class, 'read'])->name('account.notifications.read');
+            Route::post('/account/notification-broadcasts/{broadcast}/read', [AccountNotificationController::class, 'readBroadcast'])->name('account.notifications.broadcasts.read');
             Route::get('/account/notifications/{notification}/open', [AccountNotificationController::class, 'open'])->name('account.notifications.open');
             Route::get('/account/notification-broadcasts/{broadcast}/open', [AccountNotificationController::class, 'openBroadcast'])->name('account.notifications.broadcasts.open');
 
@@ -761,6 +886,20 @@ Route::prefix('{locale?}')
             |--------------------------------------------------------------------------
             */
 
+            Route::get('/characters/add', V2CharacterCreateController::class)->name('characters.create');
+            Route::post('/characters/transfers/{transfer}/complete', [\App\Http\Controllers\CharacterTransferCompletionController::class, 'store'])
+                ->whereNumber('transfer')->middleware('throttle:external.lookup')->name('characters.transfer.complete');
+            Route::prefix('characters/add')->middleware('throttle:external.lookup')->name('characters.onboarding.')->group(function () {
+                Route::get('/search', [V2CharacterCreateController::class, 'search'])->name('search');
+                Route::get('/xivauth', [V2CharacterCreateController::class, 'xivAuthCharacters'])->name('xivauth');
+                Route::post('/', [V2CharacterCreateController::class, 'store'])->name('store');
+                Route::post('/{character}/refresh', [V2CharacterCreateController::class, 'refresh'])->whereNumber('character')->name('refresh');
+            });
+            Route::get('/characters/claim/{character}', [V2CharacterClaimController::class, 'show'])->whereNumber('character')->name('characters.claim');
+            Route::prefix('characters/claim/{character}')->whereNumber('character')->middleware('throttle:external.lookup')->name('characters.claim.')->group(function () {
+                Route::post('/code', [V2CharacterClaimController::class, 'code'])->name('code');
+                Route::post('/verify', [V2CharacterClaimController::class, 'verify'])->name('verify');
+            });
             Route::post('/characters/exists', [CharacterController::class, 'exists'])
                 ->middleware('throttle:external.lookup')
                 ->name('characters.exists');
@@ -809,9 +948,23 @@ Route::prefix('{locale?}')
                     Route::post('/{changelogEntry}/unpublish', [\App\Http\Controllers\AdminChangelogController::class, 'unpublish'])->middleware('throttle:admin.write')->whereNumber('changelogEntry')->name('unpublish');
                 });
                 Route::get('/', [AdminController::class, 'index'])->middleware('admin')->name('admin.index');
+
+                Route::prefix('approved-application-sites')->middleware(['admin', 'cache.headers:private;no_store'])->name('admin.application-sites.')->controller(AdminApprovedApplicationSiteController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::post('/', 'save')->middleware('throttle:admin.write')->name('store');
+                    Route::put('/{site}', 'save')->whereNumber('site')->middleware('throttle:admin.write')->name('update');
+                    Route::delete('/{site}', 'destroy')->whereNumber('site')->middleware('throttle:admin.write')->name('destroy');
+                });
                 // Admin dashboards and audit surfaces.
+                Route::prefix('character-transfer')->name('admin.character-transfer.')->middleware(['admin', 'cache.headers:private;no_store'])->group(function () {
+                    Route::get('/', [AdminCharacterTransferController::class, 'index'])->name('index');
+                    Route::get('/characters', [AdminCharacterTransferController::class, 'characters'])->name('characters');
+                    Route::get('/users', [AdminCharacterTransferController::class, 'users'])->name('users');
+                    Route::post('/{character}', [AdminCharacterTransferController::class, 'store'])->whereNumber('character')->middleware('throttle:admin.write')->name('store');
+                });
                 Route::get('/character-data', [AdminController::class, 'characterData'])->name('admin.character-data');
                 Route::get('/audit-log', [AdminController::class, 'auditLog'])->name('admin.audit-log');
+                Route::get('/audit-log/{auditLog}', [AdminController::class, 'auditEvent'])->whereNumber('auditLog')->name('admin.audit-log.show');
                 Route::get('/system-data', [AdminController::class, 'systemData'])->name('admin.system-data');
                 Route::get('/fflogs-playground', [AdminFflogsPlaygroundController::class, 'index'])->name('admin.fflogs-playground.index');
                 Route::post('/fflogs-playground/execute', [AdminFflogsPlaygroundController::class, 'execute'])->name('admin.fflogs-playground.execute');

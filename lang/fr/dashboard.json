@@ -1,7 +1,145 @@
 {
     "title": "Accueil",
+    "preview": {
+        "onboarding": "Prévisualiser le parcours d’accueil",
+        "onboarding_local": "Les modifications s’appliquent uniquement à cet aperçu.",
+        "title": "Commandes d'aperçu pour le développement",
+        "refresh": "Actualiser via Inertia",
+        "refresh_help": "Recharger les données de l'accueil et afficher les squelettes sans recharger la page du navigateur.",
+        "empty": "Simuler un compte vide",
+        "restore": "Rétablir les données du compte",
+        "empty_help": "Prévisualisez un compte vide sans enregistrer de modifications. Votre connexion reste inchangée."
+    },
+    "empty_states": {
+        "find_runs": "Trouver des sorties",
+        "explore_groups": "Explorer les groupes",
+        "upcoming": {
+            "title": "Votre agenda est libre",
+            "description": "Aucune sortie prévue pour le moment. Trouvez votre prochaine aventure."
+        },
+        "history": {
+            "title": "Vos aventures commencent ici",
+            "description": "Vos sorties passées apparaîtront ici. Trouvez une sortie pour commencer."
+        },
+        "groups": {
+            "guest": "Connectez-vous pour rejoindre un groupe",
+            "title": "À la recherche de compagnons de jeu ?",
+            "description": "Rejoignez un groupe qui partage vos envies de jeu."
+        },
+        "group_runs": {
+            "title": "Vos groupes sont calmes pour le moment",
+            "description": "Rien de prévu dans les 7 prochains jours. Découvrez d'autres sorties en attendant."
+        }
+    },
+    "character_selector": {
+        "add_your_character": "Ajoutez votre personnage",
+        "options": "Options du personnage. Sélection actuelle : {name}",
+        "primary_character": "Personnage principal",
+        "loading": "Chargement de vos personnages…",
+        "change": "Changer de personnage. Sélection actuelle : {name}",
+        "select": "Sélectionner {name}"
+    },
+    "runs_tabs": {
+        "upcoming": "À venir",
+        "history": "Historique"
+    },
+    "find_more_runs": "Trouver plus de runs",
+    "upcoming_runs": {
+        "title": "Vos prochains runs",
+        "loading": "Chargement de vos prochains runs…",
+        "empty": "Vous n’avez pas encore de run à venir."
+    },
+    "hosted_runs": {
+        "title": "Les runs que vous organisez"
+    },
+    "recommended_runs": {
+        "hosted_by": "Organisé par {name}",
+        "applicants": "{count} candidatures | {count} candidature | {count} candidatures"
+    },
+    "from_your_groups": {
+        "title": "Dans vos groupes",
+        "period": "Les 7 prochains jours",
+        "loading": "Chargement des sorties de vos groupes…",
+        "empty": "Vos groupes n'ont aucune sortie prévue dans les 7 prochains jours."
+    },
+    "group_panel": {
+        "view_all": "Tout voir",
+        "loading": "Chargement des groupes…",
+        "activity": "Mise à jour : {time}",
+        "no_activity": "Aucune activité récente",
+        "open_homepage": "Ouvrir {name} dans un nouvel onglet",
+        "open_runs": "Voir les sorties de {name}",
+        "open_settings": "Ouvrir les paramètres de {name}"
+    },
+    "character_applications": {
+        "view_all": "Voir toutes les candidatures",
+        "loading": "Chargement des sorties…",
+        "empty_upcoming": "Aucune sortie à venir pour ce personnage.",
+        "empty_history": "Aucune sortie passée pour ce personnage.",
+        "host": "Organisation : {name}",
+        "starts": "Début : {time}",
+        "now": "maintenant",
+        "statuses": {
+            "pending": "En file d’attente",
+            "on_bench": "En réserve",
+            "declined": "Refusée",
+            "withdrawn": "Retirée",
+            "cancelled": "Annulée",
+            "assigned": "Assigné",
+            "checked_in": "Présent",
+            "late": "En retard",
+            "missing": "Absent",
+            "filled_in": "Remplaçant"
+        }
+    },
     "welcome": "Bon retour, {name}",
     "welcome_subtitle": "Content de vous revoir.",
+    "onboarding_v2": {
+        "welcome": {
+            "title": "Bienvenue sur FullParty !",
+            "hint": "Prends place ! Trouve des partenaires pour ta première sortie en grand groupe ou retrouve ton équipe pour le clear de la semaine.",
+            "start": "Commencer"
+        },
+        "profile": {
+            "title": "Personnalise ton profil",
+            "hint": "Choisis ton nom affiché, ta photo de profil et ta bannière. Tu pourras y revenir plus tard."
+        },
+        "platforms": {
+            "title": "Tes plateformes",
+            "hint": "Sélectionne toutes les plateformes sur lesquelles tu joues."
+        },
+        "email": {
+            "title": "Notifications",
+            "hint": "Choisis comment recevoir les nouvelles de tes sorties et de tes groupes. Les notifications push sont désactivées par défaut et suivent tes préférences de notification sur le site."
+        },
+        "next": {
+            "title": "Prochaines étapes",
+            "hint": "Choisis une destination ou termine la configuration pour rester ici."
+        },
+        "actions": {
+            "discord": {
+                "label": "Connecter l’application Discord",
+                "hint": "Reçois un petit rappel sur Discord quand il est temps de te préparer pour une sortie."
+            },
+            "character": {
+                "label": "Ajouter un personnage",
+                "hint": "Inscris-toi aux sorties avec le personnage que ton équipe retrouvera en jeu."
+            },
+            "groups": {
+                "label": "Trouver des groupes",
+                "hint": "Trouve une équipe qui fait tes combats préférés les soirs où tu joues."
+            }
+        },
+        "receive_email": "Recevoir les notifications par e-mail",
+        "email_detail": "Tu peux modifier les sujets et les modes de réception dans les paramètres.",
+        "change_photo": "Changer la photo",
+        "change_cover": "Changer la bannière",
+        "skip": "Passer",
+        "complete": "Terminer",
+        "name_required": "Saisis un nom affiché ou passe cette étape.",
+        "stale": "Ta configuration a changé. Actualise la page pour continuer.",
+        "retry": "Impossible d’enregistrer cette étape. Réessaie."
+    },
     "onboarding": {
         "title": "Bienvenue sur FullParty",
         "eyebrow": "Configuration",
@@ -197,6 +335,10 @@
                 "title": "Connecter l'application Discord",
                 "description": "Recevez les rappels et mises à jour de groupe dans Discord."
             },
+            "platforms": {
+                "title": "Choisir tes plateformes",
+                "description": "Sélectionne les plateformes sur lesquelles tu joues."
+            },
             "notification_preferences_reviewed": {
                 "title": "Vérifier les préférences de notification",
                 "description": "Choisissez comment FullParty doit vous prévenir pour les runs, groupes et candidatures."
@@ -230,9 +372,8 @@
             "run_started": "Run commencé",
             "statuses": {
                 "assigned": "Assigné",
-                "pending": "En attente",
-                "waitlist": "Liste d'attente",
-                "accepted": "Accepté",
+                "pending": "En file d’attente",
+                "on_bench": "En réserve",
                 "declined": "Refusé",
                 "cancelled": "Annulé",
                 "withdrawn": "Retiré",
@@ -310,7 +451,7 @@
         "active_applications": "Candidatures actives",
         "active_applications_hint": "{count} encore en attente d'examen",
         "confirmed_runs": "Runs confirmés",
-        "confirmed_runs_hint": "Runs approuvés ou en remplaçant encore à venir",
+        "confirmed_runs_hint": "Runs à venir où vous avez une place dans le roster ou sur le banc",
         "groups": "Groupes",
         "groups_hint": "{count} dont vous êtes propriétaire"
     },

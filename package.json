@@ -4,7 +4,9 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "dev:lan": "node scripts/dev-lan.mjs",
+        "dev:lan:https": "node scripts/dev-lan.mjs --https"
     },
     "devDependencies": {
         "@laravel/echo-vue": "^2.3.4",
@@ -21,14 +23,17 @@
     },
     "dependencies": {
         "@floating-ui/dom": "1.7.6",
+        "@fontsource-variable/inter": "5.3.0",
+        "@fontsource-variable/roboto": "5.3.0",
         "@fontsource/geist": "^5.2.8",
         "@fontsource/ibm-plex-mono": "^5.1.0",
         "@fontsource/ibm-plex-sans": "^5.1.0",
+        "@fontsource/sansation": "5.3.0",
         "@iconify-json/lucide": "^1.2.131",
         "@iconify/vue": "^5.0.1",
         "@inertiajs/vue3": "^2.3.18",
         "@nuxt/ui": "^4.6.0",
-        "@scalar/api-reference": "1.73.0",
+        "@scalar/api-reference": "1.75.1",
         "@tanstack/vue-table": "^8.21.3",
         "@tiptap/core": "3.31.3",
         "@tiptap/extension-highlight": "3.31.3",
@@ -42,13 +47,13 @@
         "@tiptap/starter-kit": "3.31.3",
         "@tiptap/suggestion": "3.31.3",
         "@tiptap/vue-3": "3.31.3",
-        "@vee-validate/zod": "^4.15.1",
         "@vitejs/plugin-vue": "^6.0.5",
         "@vueuse/core": "^14.2.1",
         "apexcharts": "^5.13.0",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "embla-carousel-vue": "^8.6.0",
+        "fuse.js": "^7.5.0",
         "lucide-vue-next": "^0.577.0",
         "md-editor-v3": "^6.5.6",
         "pixi.js": "^8.19.0",
@@ -61,10 +66,13 @@
         "vue-input-otp": "^0.3.2",
         "vue-sonner": "^2.0.9",
         "vue3-apexcharts": "^1.11.1",
-        "zod": "^3.25.76"
+        "zod": "^4.6.6"
     },
     "overrides": {
         "@ai-sdk/provider-utils": "^4.0.33",
+        "engine.io-client": {
+            "ws": "^8.22.3"
+        },
         "esbuild": "^0.28.2",
         "shell-quote": "^1.12.0"
     }

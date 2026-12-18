@@ -1,3 +1,17 @@
+export const settingsSections = ['general', 'socials', 'notifications', 'privacy', 'discord', 'plugin', 'delete'] as const
+
+export type SettingsSection = typeof settingsSections[number]
+
+export type SettingsNavigationState = {
+    activeSection: SettingsSection
+    sectionOpen: boolean
+}
+
+export type SettingsNavigationGroup = {
+    key: 'account' | 'preferences' | 'external' | 'danger'
+    sections: { key: SettingsSection; icon: string }[]
+}
+
 export type SettingsSocialAccount = {
 	id: number
 	provider: string
@@ -24,16 +38,18 @@ export type SettingsLinkedSession = {
 	refresh_expires_at: string | null
 }
 
-export type SettingsHomepageGroup = {
-	id: number
-	name: string
-}
+export type PlayerPlatform = 'pc' | 'mac' | 'ps5' | 'steam' | 'xbox' | 'switch'
+export type ProfileVisibility = 'everyone' | 'signed_in' | 'private'
 
 export type SettingsUser = {
+    platforms: PlayerPlatform[]
 	name: string
 	email: string
 	avatar_url: string | null
-	public_profile: boolean
+	profile_visibility: ProfileVisibility
+	show_profile_achievements?: boolean
+	show_profile_groups: boolean
+	show_profile_activity: boolean
 	public_characters: boolean
 	application_notifications: boolean
 	run_and_reminder_notifications: boolean
@@ -45,7 +61,8 @@ export type SettingsUser = {
 	discord_notifications: boolean
 	notification_preferences: Record<string, Partial<Record<"in_app" | "email" | "discord", boolean>>>
 	time_display_mode: "local" | "server"
-	homepage_group_id: number | null
+	page_transition_enabled: boolean
+	seasonal_theme: boolean
 	discord_link_token_expires_at: string | null
 	notification_preferences_reviewed_at: string | null
 	discord_user_integration: SettingsDiscordUserIntegration | null

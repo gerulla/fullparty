@@ -1,4 +1,17 @@
 {
+  "dashboard_preview": {
+    "view": "Dashboard-Ansicht",
+    "user": "Nutzeransicht",
+    "staff": "Teamansicht"
+  },
+    "your_groups": {
+        "title": "Deine Gruppen",
+        "subtitle": "Alle Gruppen, denen du angehörst, an einem Ort.",
+        "empty": "Du bist noch keiner Gruppe beigetreten. Entdecke die Gruppen unten und finde passende Mitspieler.",
+        "last_active": "Zuletzt aktiv: {time}",
+        "view_all": "Alle anzeigen ({count})",
+        "show_less": "Weniger anzeigen"
+    },
     "title": "Gruppen",
     "subtitle": "Verwalte deine Raid-Gruppen und entdecke neue Communities",
     "tabs": {
@@ -25,6 +38,13 @@
         "discover": "Sichtbare Gruppen, sortiert nach ihrer letzten Aktivität"
     },
     "navigation": {
+    "edit_run": "Run bearbeiten",
+    "manage_run": "Run verwalten",
+    "switch_group": "Gruppe wechseln: {group}",
+    "create_group": "Gruppe erstellen",
+    "find_groups": "Gruppen finden",
+    "menu": "Gruppenmenü",
+    "back_to_groups": "Zurück zu den Gruppen",
         "general": "Allgemein",
         "home": "Start",
         "info": "Info",
@@ -36,10 +56,11 @@
         "members": "Mitglieder",
         "resources": "Ressourcen",
         "manage_resources": "Ressourcen verwalten",
+        "past_participants": "Frühere Teilnehmende",
         "availability": "Verfügbarkeit",
         "content": "Inhalte",
         "delubrum_reginae_savage": "Delubrum Reginae (episch)",
-        "forked_tower_blood": "Der Fork-Turm: Blut",
+        "forked_tower_blood": "Fork-Turm",
         "moderation": "Moderation",
         "configuration": "Konfiguration",
         "membership_applications": "Anfragen",
@@ -51,10 +72,46 @@
         "settings": "Einstellungen"
     },
     "content": {
+        "overview": {
+            "drs_description": "Bereitet die Prepop- und Nachfüll-Holster eurer Gruppe vor, mit klaren Anweisungen für jede Rolle.",
+            "forked_tower_title": "Fork-Turm",
+            "forked_tower_description": "Erstellt wiederverwendbare Phantomjob-Anforderungen für eure Gruppen und Seiten, gemeinsam für Blut und Magie.",
+            "open_holsters": "Holster öffnen",
+            "open_compositions": "Zusammenstellungen öffnen",
+            "holster_count": "0 Holster | 1 Holster | {count} Holster",
+            "composition_count": "0 Zusammenstellungen | 1 Zusammenstellung | {count} Zusammenstellungen",
+            "active_count": "{count} aktiv"
+        },
         "delubrum_reginae_savage": {
             "title": "Delubrum Reginae (episch)",
             "subtitle": "Plant und verwaltet die Delubrum-Reginae-Inhalte (episch) eurer Gruppe.",
             "holsters": {
+                "workspace": {
+                    "action_picker": "Aktionen auswählen",
+                    "back_to_details": "Zurück zu den Details",
+                    "library": "Holster-Bibliothek",
+                    "count": "{total} Holster · {active} aktiv",
+                    "filter": "Holster filtern",
+                    "default": "Standard-Holster",
+                    "no_matches": "Keine passenden Holster",
+                    "details": "Holster-Details",
+                    "locale_hint": "Wähle die Sprache des Namens, den du bearbeitest.",
+                    "unsaved": "Ungespeicherte Änderungen",
+                    "save": "Änderungen speichern",
+                    "loadout": "Ausrüstung",
+                    "inventory": "Inventar",
+                    "add_action": "Aktion hinzufügen",
+                    "decrease": "Menge verringern",
+                    "increase": "Menge erhöhen",
+                    "change_content": "Inhalt wechseln",
+                    "linked_refills": "Verknüpfte Nachfüllungen",
+                    "refills_hint": "Nachfüll-Holster, die mit diesem Vorbereitungs-Holster verknüpft sind.",
+                    "add_refill": "Nachfüllung hinzufügen",
+                    "no_refills": "Noch keine Nachfüllungen verknüpft.",
+                    "unsaved_title": "Ungespeicherte Änderungen verwerfen?",
+                    "unsaved_description": "Deine Änderungen wurden nicht gespeichert. Verlassen und verwerfen?",
+                    "discard": "Änderungen verwerfen"
+                },
                 "title": "Holster",
                 "create": "Neuen Holster erstellen",
                 "editor": "Holster-Editor",
@@ -150,6 +207,13 @@
             "title": "Der Fork-Turm: Blut",
             "subtitle": "Plant und verwaltet die Inhalte eurer Gruppe für den Fork-Turm: Blut.",
             "compositions": {
+        "workspace": {
+          "library": "Kompositionsbibliothek",
+          "metadata_tab": "Metadaten",
+          "count": "{total} Kompositionen · {active} aktiv",
+          "filter": "Kompositionen filtern",
+          "details": "Kompositionsdetails"
+        },
                 "title": "Kompositionen",
                 "create": "Neue Komposition",
                 "loading": "Kompositionen werden geladen...",
@@ -174,7 +238,26 @@
                 "reorder_hint": "Zum Sortieren ziehen",
                 "empty_title": "Keine Kompositionen gefunden",
                 "empty_description": "Passt die Suche an oder erstellt eine neue Komposition.",
-                "editor": {
+        "editor": {
+          "inbox": {
+            "job_importance": "Job & Wichtigkeit",
+            "count_requirement": "Anzahlanforderung",
+            "where_applies": "Geltungsbereich",
+            "edit_scope": "Seiten- oder Gruppenauswahl bearbeiten",
+            "edit_job": "Phantomjob ändern",
+            "all_rules": "Alle Regeln",
+            "search": "Regeln suchen...",
+            "filter": "Regeln filtern",
+            "no_results": "Keine Regeln entsprechen diesen Filtern.",
+            "select_rule": "Wähle eine Regel, um ihre Anforderungen zu bearbeiten.",
+            "edit_rule": "{name} bearbeiten",
+            "move_up": "Nach oben",
+            "move_down": "Nach unten",
+            "previous": "Vorherige Regel",
+            "next": "Nächste Regel",
+            "actions": "Regelaktionen",
+            "position": "{current} von {total}"
+          },
                     "title": "Kompositionseditor",
                     "new_title": "Neue Komposition",
                     "untitled": "Unbenannte Komposition",
@@ -435,6 +518,7 @@
             "size_placeholder": "Größe",
             "sort_placeholder": "Sortieren nach",
             "more_filters_open": "Weitere Filter",
+            "toggle": "Filter",
             "more_filters_close": "Zusatzfilter ausblenden",
             "clear_filters": "Filter zurücksetzen",
             "recruiting_method_label": "Recruiting-Methode",
@@ -529,7 +613,186 @@
                 "complete": "Abgeschlossen",
                 "cancelled": "Abgebrochen"
             }
+        },
+        "results": {
+            "management": "Leitung",
+            "statistics": "Statistik",
+            "active": "Aktiv"
         }
+    },
+    "create_flow": {
+        "subtitle": "Wähle zuerst, welche Art von Gruppe du aufbauen möchtest.",
+        "back_to_groups": "Zurück zu den Gruppen",
+        "change_type": "Gruppentyp ändern",
+        "continue_with": "Weiter mit {type}",
+        "identity": {
+            "title": {
+                "community": "Erzähle uns von deiner Community",
+                "static": "Erzähle uns von deiner Stammgruppe"
+            },
+            "subtitle": "Gib deiner Gruppe einen Namen und erzähle anderen Spielern, was euch ausmacht.",
+            "group_link": "Gruppenlink",
+            "optional": "Optional",
+            "edit_details": "Angaben bearbeiten"
+        },
+        "artwork": {
+            "title": {
+                "community": "Füge Bilder für deine Community hinzu",
+                "static": "Füge Bilder für deine Stammgruppe hinzu"
+            },
+            "subtitle": "Wähle ein Profilbild und ein Banner. Beide sind optional und können später geändert werden.",
+            "preview": "Vorschau der Gruppenkarte",
+            "profile_picture_upload": "Profilbild hier ablegen oder per Klick auswählen",
+            "banner_image_upload": "Banner hier ablegen oder per Klick auswählen",
+            "file_requirements": "JPG, PNG oder WebP · Bis zu {max} MB pro Bild",
+            "profile_picture_help": "Ein quadratisches Bild eignet sich am besten. Es wird wie in der Vorschau mittig zugeschnitten.",
+            "banner_image_help": "Verwende ein breites Bild und platziere wichtige Details in der Mitte. Der Ausschnitt hängt von der Breite der Karte ab.",
+            "unreadable_image": "Dieses Bild konnte nicht geöffnet werden. Versuche eine andere JPG-, PNG- oder WebP-Datei.",
+            "edit_images": "Bilder bearbeiten"
+        },
+        "choices": {
+            "single": "Wähle eine Option.",
+            "multiple": "Wähle eine oder mehrere Optionen."
+        },
+        "fit": {
+            "title": {
+                "community": "Wer passt zu deiner Community?",
+                "static": "Wer passt zu deiner Static?"
+            },
+            "subtitle": "Zeige Spielern, was sie bei euch erwartet.",
+            "edit_fit": "Erwartungen bearbeiten"
+        },
+        "focus": {
+            "title": {
+                "community": "Worauf konzentriert sich deine Community?",
+                "static": "Worauf konzentriert sich deine Static?"
+            },
+            "subtitle": "Wähle eure Hauptaktivitäten und ergänze Details, die eure Gruppe ausmachen.",
+            "tags_help": "Optional. Wähle beliebte Tags oder füge eigene hinzu. Bis zu {max} Tags.",
+            "other_tag": "Weitere Tags",
+            "tag_placeholder": "z. B. Nachtschwärmer oder Blind Prog",
+            "tag_count": "{count} / {max} ausgewählt",
+            "edit_focus": "Schwerpunkte & Tags"
+        },
+        "datacenter": {
+            "title": {
+                "community": "Wo spielt deine Community?",
+                "static": "Wo spielt deine Stammgruppe?"
+            },
+            "subtitle": "Wähle deine Region und anschließend das Datenzentrum, auf dem ihr Inhalte spielt.",
+            "region_label": "Region auswählen",
+            "regions": {
+                "NA": "Nordamerika",
+                "EU": "Europa",
+                "JP": "Japan",
+                "OCE": "Ozeanien"
+            },
+            "selected": "Ausgewählt: {datacenter}",
+            "select_prompt": "Wähle ein Datenzentrum, um fortzufahren.",
+            "change_datacenter": "Datenzentrum ändern"
+        },
+        "static_notice": {
+            "title": "In Entwicklung",
+            "info_label": "Über noch unfertige Static-Funktionen",
+            "description": "Du kannst Static wählen und die gemeinsamen Gruppen- und Run-Werkzeuge bereits nutzen. Spezielle Static-Rekrutierung, Kader-Werkzeuge und weitere Verbesserungen der Terminplanung sind für ein zukünftiges Update geplant. Diese Funktionen sind noch nicht verfügbar."
+        },
+        "types": {
+            "community": {
+                "description": "Für Freie Gesellschaften, Discord-Server und Raid-Communitys, in denen zu jedem Event unterschiedliche Spieler zusammenkommen.",
+                "benefits": {
+                    "roster": "Ein gemeinsamer Spielerpool für große Raids und Events",
+                    "activities": "Mehrere Hosts organisieren ihre eigenen Runs",
+                    "coordination": "Ein Zuhause für Neulinge, Stammspieler und Lerngruppen"
+                }
+            },
+            "static": {
+                "description": "Für ein festes Team, das Inhalte gemeinsam angeht – mit gemeinsamen Raidabenden, Rollen und Erwartungen.",
+                "benefits": {
+                    "roster": "Dieselbe Kernbesetzung von Raidabend zu Raidabend",
+                    "activities": "Progress mit Fokus auf den aktuellen Kampf des Teams",
+                    "coordination": "Terminplanung nach der Verfügbarkeit derselben Spieler"
+                }
+            }
+        },
+        "activity": {
+            "timezone": "Zeitzone",
+            "map_help": "Wähle einen Ort auf der Karte oder suche nach deiner Zeitzone.",
+            "search_timezone": "Stadt oder Zeitzone suchen…",
+            "timezone_help": "Tage und Uhrzeiten gelten in dieser Zeitzone, einschließlich der Sommerzeit. Die angezeigten UTC-Abstände gelten aktuell.",
+            "day_presets": {
+                "every_day": "Jeden Tag",
+                "weekends": "Wochenenden",
+                "custom": "Benutzerdefiniert"
+            },
+            "custom_days": "Wähle deine Tage",
+            "active_time": "Aktive Uhrzeit",
+            "time_help": "Wähle den Zeitraum, in dem ihr normalerweise spielt. Alle Uhrzeiten gelten in der gewählten Zeitzone.",
+            "next_day": "(Folgetag)",
+            "overnight_help": "Dieser Zeitraum beginnt an jedem ausgewählten Tag und endet am Folgetag um {end} Uhr.",
+            "edit_activity": "Aktivitätszeiten bearbeiten",
+            "time_presets": {
+                "all_day": "Ganztägig",
+                "morning": "Vormittag",
+                "evening": "Abend",
+                "late_night": "Späte Nacht",
+                "custom": "Benutzerdefiniert"
+            },
+            "custom_time": "Eigene Aktivitätszeiten",
+            "start": "Beginn",
+            "end": "Ende",
+            "slider_help": "Ziehe die Start- und Endmarkierungen in 15-Minuten-Schritten. Liegt das Ende vor dem Beginn, geht der Zeitraum über Mitternacht.",
+            "same_time": "Wähle unterschiedliche Start- und Endzeiten oder Ganztägig."
+        },
+        "progress_label": "Fortschritt der Gruppenerstellung",
+        "progress_value": "{percent}% abgeschlossen",
+        "joining": {
+            "title": "Beitritt und Auffindbarkeit",
+            "subtitle": "Lege fest, wie Spieler beitreten und ob sie deine Gruppe finden können.",
+            "join_label": "Wie Spieler beitreten",
+            "choices": {
+                "invite_only": {
+                    "title": "Nur auf Einladung",
+                    "description": "Spieler benötigen einen Einladungslink deiner Gruppe, um Mitglied zu werden.",
+                    "reason": "Nimm nur Personen auf, die du einlädst."
+                },
+                "open": {
+                    "title": "Offener Beitritt",
+                    "description": "Spieler können sofort Mitglied werden, ohne Einladung oder Genehmigung.",
+                    "reason": "Erleichtere neuen Spielern den Beitritt zu deiner Gruppe."
+                }
+            },
+            "discovery_label": "In der Gruppensuche sichtbar?",
+            "discovery_help": "Lass Spieler deine Gruppe beim Stöbern auf FullParty finden.",
+            "summary_title": "Was bedeutet das?",
+            "summary": {
+                "invite_only_visible": "{name} kann in der Gruppensuche erscheinen. Spieler benötigen jedoch einen Einladungslink, um Mitglied zu werden.",
+                "invite_only_hidden": "{name} erscheint nicht in der Gruppensuche. Mitglieder treten über Einladungslinks bei, die deine Gruppe teilt.",
+                "open_visible": "{name} kann in der Gruppensuche erscheinen. Spieler können sofort beitreten, ohne Einladung oder Genehmigung.",
+                "open_hidden": "{name} erscheint nicht in der Gruppensuche. Spieler mit einem Einladungslink können trotzdem sofort beitreten."
+            },
+            "run_access": "Runs haben eigene Zugangseinstellungen. Ob eine Mitgliedschaft für die Teilnahme nötig ist, wird für jeden Run einzeln festgelegt.",
+            "edit_joining": "Beitritt und Auffindbarkeit ändern"
+        },
+        "submission": {
+            "loading_title": "Deine Gruppe wird erstellt",
+            "uploading": "Profilbild und Banner werden hochgeladen…",
+            "creating": "Alles wird eingerichtet. Sobald deine Gruppe bereit ist, öffnet sich das Dashboard.",
+            "keep_open": "Bitte lass diese Seite geöffnet, bis wir fertig sind.",
+            "error_title": "Deine Gruppe konnte nicht fertig erstellt werden",
+            "validation_title": "Bitte prüfe diese Angaben",
+            "server_error": "Beim Erstellen deiner Gruppe ist ein Fehler aufgetreten. Deine Angaben sind noch vorhanden. Bitte versuche es gleich noch einmal.",
+            "network_error": "Wir konnten nicht bestätigen, dass deine Gruppe erstellt wurde. Prüfe deine Verbindung und versuche es erneut. Deine Angaben sind noch vorhanden.",
+            "upload_too_large": "Der Upload war für den Server zu groß. Wähle kleinere Bilder und versuche es erneut.",
+            "session_expired": "Deine Sitzung ist abgelaufen. Melde dich erneut an, bevor du die Gruppe erstellst.",
+            "forbidden": "Du hast keine Berechtigung, diese Gruppe zu erstellen. Bitte prüfe deinen Kontozugriff.",
+            "too_many_requests": "Es gab zu viele Anfragen. Bitte warte kurz, bevor du es erneut versuchst.",
+            "preview_loading": "Ladebildschirm der Erstellung ansehen",
+            "preview_error": "Fehler bei der Erstellung ansehen",
+            "close_preview": "Ladevorschau schließen"
+        }
+    },
+    "create_preview": {
+        "help": "Sieh dir die bisherigen Erstellungsschritte als Referenz an. Es werden keine Gruppen erstellt."
     },
     "create_modal": {
         "title": "Gruppe erstellen",

@@ -6,8 +6,10 @@ use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
+use App\Models\ActivitySlotFieldValue;
 use App\Models\Character;
 use App\Services\Notifications\AssignmentNotificationService;
+use App\Support\Activities\SlotOptionValue;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +27,7 @@ class ActivitySlotAssignmentService
         private readonly AssignmentNotificationService $assignmentNotificationService,
         private readonly BozjaHolsterPairService $bozjaHolsterPairService,
         private readonly ActivityRosterLock $rosterLock,
+        private readonly ActivityRosterSummaryPresetBuilder $rosterPresets,
         private readonly ActivitySlotStateTokenService $stateTokens,
         private readonly ActivityFillInSlotService $fillInSlotService,
     ) {}
@@ -38,7 +41,7 @@ class ActivitySlotAssignmentService
         ActivityApplication $application,
         array $fieldSelections,
         array $fieldDefinitions,
-        int $assignedByUserId,
+        ?int $assignedByUserId,
         ?ActivitySlot $sourceSlot = null,
         bool $ignoreApplicationChoices = false,
         ?string $filledGroupKey = null,
@@ -73,7 +76,7 @@ class ActivitySlotAssignmentService
         ActivityApplication $application,
         array $fieldSelections,
         array $fieldDefinitions,
-        int $assignedByUserId,
+        ?int $assignedByUserId,
         ?ActivitySlot $sourceSlot,
         bool $ignoreApplicationChoices,
         ?string $filledGroupKey,
@@ -111,7 +114,6 @@ class ActivitySlotAssignmentService
         $applicationAnswers = $application->answers->keyBy('question_key');
         $isTargetBench = $this->slotBench->isBench($targetSlot);
         $isSourceBench = $sourceSlot ? $this->slotBench->isBench($sourceSlot) : false;
-        $targetCanCarryDesignation = $this->slotKind->isMainRoster($targetSlot);
         $targetPreviousCharacterId = $targetSlot->assigned_character_id;
         $targetPreviousCharacterName = $targetSlot->assignedCharacter?->name;
         $targetKeepsCurrentAssignee = $targetPreviousCharacterId !== null
@@ -132,7 +134,6 @@ class ActivitySlotAssignmentService
             $applicationAnswers,
             $isTargetBench,
             $isSourceBench,
-            $targetCanCarryDesignation,
             $targetKeepsCurrentAssignee,
             $targetHadDifferentOccupant,
             $displacedApplication,
@@ -163,11 +164,15 @@ class ActivitySlotAssignmentService
                 $sourceSlot
                     ? $sourceDesignationState
                     : ($targetKeepsCurrentAssignee ? $targetDesignationState : $this->emptyDesignationState()),
-                $targetCanCarryDesignation,
             );
 
             if ($isTargetBench) {
                 $this->clearSlotFieldValues($targetSlot);
+            } elseif ($application->is_self_assignment) {
+                // Direct entrants choose roster fields, without an approval questionnaire.
+                $this->applyManualSlotFieldSelections(
+                    $targetSlot, $fieldSelections, $fieldDefinitions, $application->selectedCharacter,
+                );
             } else {
                 $this->applySlotFieldSelections(
                     $targetSlot,
@@ -180,7 +185,7 @@ class ActivitySlotAssignmentService
             }
 
             $application->update([
-                'status' => $isTargetBench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_APPROVED,
+                'status' => $isTargetBench ? ActivityApplication::STATUS_ON_BENCH : ActivityApplication::STATUS_ASSIGNED,
                 'reviewed_by_user_id' => $assignedByUserId,
                 'reviewed_at' => now(),
                 'review_reason' => null,
@@ -202,7 +207,7 @@ class ActivitySlotAssignmentService
                         'application_review_required_application_id' => null,
                         'application_review_required_at' => null,
                     ]);
-                    $this->applyDesignationState($sourceSlot, $targetDesignationState, false);
+                    $this->applyDesignationState($sourceSlot, $targetDesignationState);
                     $this->clearSlotFieldValues($sourceSlot);
 
                     $displacedApplication->update([
@@ -226,11 +231,11 @@ class ActivitySlotAssignmentService
                         'application_review_required_application_id' => null,
                         'application_review_required_at' => null,
                     ]);
-                    $this->applyDesignationState($sourceSlot, $this->emptyDesignationState(), false);
+                    $this->applyDesignationState($sourceSlot, $this->emptyDesignationState());
                     $this->clearSlotFieldValues($sourceSlot);
                 }
             } elseif ($displacedApplication && (int) $displacedApplication->id !== (int) $application->id) {
-                $this->applyDesignationState($targetSlot, $this->emptyDesignationState(), $targetCanCarryDesignation);
+                $this->applyDesignationState($targetSlot, $this->emptyDesignationState());
                 $displacedApplication->update([
                     'status' => ActivityApplication::STATUS_PENDING,
                     'reviewed_by_user_id' => null,
@@ -257,6 +262,7 @@ class ActivitySlotAssignmentService
 
         $metadata = [
             'application_status' => $application->fresh()?->status,
+            'self_assignment' => $application->is_self_assignment,
             'selected_character_name' => $application->selectedCharacter?->name,
             'source_slot_label' => $sourceSlot ? ($sourceSlot->slot_label['en'] ?? $sourceSlot->slot_key) : null,
             'source_group_label' => $sourceSlot ? ($sourceSlot->group_label['en'] ?? $sourceSlot->group_key) : null,
@@ -331,15 +337,25 @@ class ActivitySlotAssignmentService
         int $assignedByUserId,
         ?ActivitySlot $sourceSlot = null,
         ?string $filledGroupKey = null,
+        bool $selfAssignment = false,
     ): void {
         $expectedTarget = $this->stateTokens->generate($targetSlot);
         $expectedSource = $sourceSlot ? $this->stateTokens->generate($sourceSlot) : null;
 
         $this->rosterLock->run((int) $targetSlot->activity_id, function () use (
             $targetSlot, $sourceSlot, $character, $fieldSelections, $fieldDefinitions,
-            $assignedByUserId, $expectedTarget, $expectedSource, $filledGroupKey,
+            $assignedByUserId, $expectedTarget, $expectedSource, $filledGroupKey, $selfAssignment,
         ): void {
             $this->rosterLock->refreshSlot($targetSlot, $expectedTarget);
+            if ($selfAssignment) {
+                $character = Character::where('user_id', $assignedByUserId)->lockForUpdate()->findOrFail($character->id);
+                if ($targetSlot->activity->isArchived()) {
+                    throw ValidationException::withMessages(['activity' => __('errors.archived_activities_cannot_accept_self_assigned_roster_changes')]);
+                }
+                if ($targetSlot->activity->slots()->whereHas('assignedCharacter', fn ($query) => $query->where('user_id', $assignedByUserId))->exists()) {
+                    throw ValidationException::withMessages(['slot' => __('errors.you_are_already_assigned_to_this_run')]);
+                }
+            }
             if ($sourceSlot) {
                 abort_unless((int) $sourceSlot->activity_id === (int) $targetSlot->activity_id, 404);
                 $this->rosterLock->refreshSlot($sourceSlot, $expectedSource);
@@ -423,7 +439,6 @@ class ActivitySlotAssignmentService
         $originalTargetFieldValueSnapshot = $this->attendanceService->buildFieldValueSnapshot($targetSlot);
         $originalFilledGroupKey = $targetSlot->filled_group_key;
         $isTargetBench = $this->slotBench->isBench($targetSlot);
-        $targetCanCarryDesignation = $this->slotKind->isMainRoster($targetSlot);
 
         DB::transaction(function () use (
             $targetSlot,
@@ -433,7 +448,6 @@ class ActivitySlotAssignmentService
             $fieldDefinitions,
             $assignedByUserId,
             $isTargetBench,
-            $targetCanCarryDesignation,
             $activity,
             $targetPreviousCharacterId,
             $filledGroupKey,
@@ -456,11 +470,7 @@ class ActivitySlotAssignmentService
                 'application_review_required_application_id' => null,
                 'application_review_required_at' => null,
             ]);
-            $this->applyDesignationState(
-                $targetSlot,
-                $designationState,
-                $targetCanCarryDesignation,
-            );
+            $this->applyDesignationState($targetSlot, $designationState);
 
             if ($isTargetBench) {
                 $this->clearSlotFieldValues($targetSlot);
@@ -483,7 +493,7 @@ class ActivitySlotAssignmentService
                     'application_review_required_application_id' => null,
                     'application_review_required_at' => null,
                 ]);
-                $this->applyDesignationState($sourceSlot, $this->emptyDesignationState(), false);
+                $this->applyDesignationState($sourceSlot, $this->emptyDesignationState());
                 $this->clearSlotFieldValues($sourceSlot);
 
                 $sourceAssignment = ActivitySlotAssignment::query()
@@ -556,7 +566,7 @@ class ActivitySlotAssignmentService
             ?->applications()
             ->where('selected_character_id', $slot->assigned_character_id)
             ->whereIn('status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->latest('reviewed_at')
@@ -566,9 +576,7 @@ class ActivitySlotAssignmentService
     private function clearSlotFieldValues(ActivitySlot $slot): void
     {
         foreach ($slot->fieldValues as $fieldValue) {
-            $fieldValue->update([
-                'value' => null,
-            ]);
+            $fieldValue->clearSelection();
         }
     }
 
@@ -586,7 +594,7 @@ class ActivitySlotAssignmentService
             $definition = $fieldDefinitions[$fieldValue->field_key] ?? null;
 
             if (! $definition) {
-                $fieldValue->update(['value' => null]);
+                $fieldValue->clearSelection();
 
                 continue;
             }
@@ -633,12 +641,7 @@ class ActivitySlotAssignmentService
                 }
             }
 
-            $fieldValue->update([
-                'value' => $this->resolveStoredValue(
-                    $definition,
-                    count($normalizedSelection) > 1 ? $normalizedSelection : $normalizedSelection[0],
-                ),
-            ]);
+            $this->saveFieldSelection($slot, $fieldValue, $definition, $selectedValue, $normalizedSelection);
         }
     }
 
@@ -659,7 +662,7 @@ class ActivitySlotAssignmentService
             $definition = $fieldDefinitions[$fieldValue->field_key] ?? null;
 
             if (! $definition) {
-                $fieldValue->update(['value' => null]);
+                $fieldValue->clearSelection();
 
                 continue;
             }
@@ -718,13 +721,55 @@ class ActivitySlotAssignmentService
                 }
             }
 
-            $fieldValue->update([
-                'value' => $this->resolveStoredValue(
-                    $definition,
-                    count($normalizedSelection) > 1 ? $normalizedSelection : $normalizedSelection[0],
-                ),
+            $this->saveFieldSelection($slot, $fieldValue, $definition, $selectedValue, $normalizedSelection);
+        }
+    }
+
+    private function saveFieldSelection(
+        ActivitySlot $slot,
+        ActivitySlotFieldValue $field,
+        array $definition,
+        mixed $input,
+        array $keys,
+    ): void {
+        if (is_array($input) && array_key_exists('tentative_phantom_jobs', $input)) {
+            $candidates = $input['tentative_phantom_jobs'];
+            if (empty($definition['allows_tentative_jobs']) || $field->source !== 'phantom_jobs' || $field->field_type !== 'single_select'
+                || count($input) !== 1 || ! is_array($candidates) || ! array_is_list($candidates)
+                || array_diff($keys, $this->definedOptionKeys($definition))
+                || count($candidates) > 3 || count($candidates) !== count(array_unique($keys))
+                || ! in_array($slot->activity->status, [Activity::STATUS_DRAFT, Activity::STATUS_SCHEDULED], true)
+                || ! $this->rosterPresets->usesGroupPhantomCompositions($slot->activity)) {
+                throw ValidationException::withMessages([
+                    "field_values.{$field->field_key}" => __('errors.invalid_tentative_phantom_jobs'),
+                ]);
+            }
+
+            $options = collect($definition['options'])->keyBy('key');
+            $jobs = array_map(function (string $key) use ($definition, $options) {
+                $option = $options->get($key);
+                $meta = $option['meta'] ?? [];
+
+                return SlotOptionValue::from($definition['source'] ?? null, $option) + [
+                    'icon_url' => ($meta['transparent_icon_url'] ?? null) ?: ($meta['icon_url'] ?? $meta['sprite_url'] ?? null),
+                ];
+            }, $keys);
+
+            $field->update(['value' => null, 'tentative_phantom_jobs' => $jobs]);
+
+            return;
+        }
+
+        if ($field->source === 'phantom_jobs' && $field->field_type === 'single_select' && count($keys) > 1) {
+            throw ValidationException::withMessages([
+                "field_values.{$field->field_key}" => __('errors.selected_slot_values_must_be_valid_options_for_this_field'),
             ]);
         }
+
+        $field->update([
+            'value' => $this->resolveStoredValue($definition, count($keys) > 1 ? $keys : $keys[0]),
+            'tentative_phantom_jobs' => null,
+        ]);
     }
 
     /**
@@ -923,6 +968,13 @@ class ActivitySlotAssignmentService
      */
     private function normalizeSelection(mixed $value): array
     {
+        if (is_array($value) && array_key_exists('tentative_phantom_jobs', $value)) {
+            $value = $value['tentative_phantom_jobs'];
+            if (! is_array($value)) {
+                return [];
+            }
+        }
+
         if (is_array($value)) {
             return collect($value)
                 ->map(fn ($entry) => is_scalar($entry) ? (string) $entry : null)
@@ -948,54 +1000,13 @@ class ActivitySlotAssignmentService
 
         if (is_array($selection)) {
             return collect($selection)
-                ->map(fn (string $value) => $this->resolveSingleStoredValue($definition, $optionMap->get($value), $value))
+                ->map(fn (string $value) => SlotOptionValue::from($definition['source'] ?? null, $optionMap->get($value)))
                 ->filter()
                 ->values()
                 ->all();
         }
 
-        return $this->resolveSingleStoredValue($definition, $optionMap->get($selection), $selection);
-    }
-
-    /**
-     * @param  array<string, mixed>  $definition
-     * @param  array<string, mixed>|null  $option
-     * @return array<string, mixed>|null
-     */
-    private function resolveSingleStoredValue(array $definition, ?array $option, string $selection): ?array
-    {
-        if (! $option) {
-            return null;
-        }
-
-        $source = $definition['source'] ?? null;
-        $label = $option['label'] ?? null;
-        $meta = is_array($option['meta'] ?? null) ? $option['meta'] : [];
-
-        return match ($source) {
-            'character_classes' => [
-                'id' => (int) $selection,
-                'name' => is_array($label) ? ($label['en'] ?? reset($label) ?: '') : (string) $label,
-                'role' => $meta['role'] ?? null,
-                'shorthand' => $meta['shorthand'] ?? null,
-            ],
-            'phantom_jobs' => [
-                'id' => (int) $selection,
-                'name' => is_array($label) ? ($label['en'] ?? reset($label) ?: '') : (string) $label,
-            ],
-            'raid_positions' => [
-                'key' => $selection,
-                'label' => $label,
-            ],
-            'static_options' => [
-                'key' => $selection,
-                'label' => $label,
-            ],
-            default => [
-                'key' => $selection,
-                'label' => $label,
-            ],
-        };
+        return SlotOptionValue::from($definition['source'] ?? null, $optionMap->get($selection));
     }
 
     /**
@@ -1017,8 +1028,8 @@ class ActivitySlotAssignmentService
     /**
      * @param  array<string, bool>  $designationState
      */
-    private function applyDesignationState(ActivitySlot $slot, array $designationState, bool $canCarryDesignation): void
+    private function applyDesignationState(ActivitySlot $slot, array $designationState): void
     {
-        $slot->update($canCarryDesignation ? $designationState : ActivitySlot::emptyDesignationState());
+        $slot->update($this->slotKind->designationsForAssignee($slot, $designationState));
     }
 }

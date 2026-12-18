@@ -1,4 +1,45 @@
 {
+  "browse": {
+    "guest_access": {
+      "allowed": "Guests allowed",
+      "sign_in_required": "Sign-in required"
+    },
+    "bookmark_error": "Couldn’t update this bookmark. Try again.",
+    "title": "Find Runs",
+    "search_placeholder": "Search runs, groups or activities",
+    "loading": "Loading runs…",
+    "empty": "No upcoming runs in this section right now.",
+    "sections": {
+      "recommended": "Runs You May Like",
+      "recently_posted": "Recently Posted",
+      "almost_full": "Almost Full",
+      "more_activity": "More {activity}",
+      "latest_content": "Latest Content"
+    }
+  },
+  "participation": {
+    "preview": {
+      "run_state": "Run state",
+      "actual_run": "Actual run ({status})",
+      "how_to_join": "Preview How to Join",
+      "label": "Application state",
+      "live": "Actual application",
+      "not_applied": "Not applied",
+      "help": "Preview the application card for this run. Application links are inactive during preview."
+    },
+    "statuses": {
+      "pending": "In queue",
+      "assigned": "Assigned",
+      "on_bench": "On Bench",
+      "filled_in": "Fill-in",
+      "checked_in": "Checked in",
+      "late": "Late",
+      "missing": "Missing",
+      "declined": "Declined",
+      "cancelled": "Cancelled",
+      "withdrawn": "Withdrawn"
+    }
+  },
   "discovery": {
     "title": "Run Discovery",
     "subtitle": "Find public runs from groups across FullParty.",
@@ -175,8 +216,10 @@
         }
       },
       "sort_options": {
-        "starting_soonest": "Starting Soonest",
-        "newest_posted": "Newest Posted",
+        "starting_soonest": "Starting soonest",
+        "newest_posted": "Recently posted",
+        "most_full": "Closest to full",
+        "least_full": "Most room available",
         "recently_updated": "Recently Updated",
         "open_slots": "Most Open Slots"
       }

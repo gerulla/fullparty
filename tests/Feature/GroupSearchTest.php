@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Activity;
 use App\Models\Character;
 use App\Models\FeaturedGroup;
 use App\Models\Group;
@@ -38,7 +39,7 @@ it('returns the initial discovery results when the query is empty', function () 
         'slug' => 'hiddengp',
     ]);
 
-    $groups = Group::factory()->count(7)->open()->create()->values();
+    $groups = Group::factory()->count(16)->open()->create()->values();
 
     $groups->each(function (Group $group, int $index): void {
         $group->owner->update([
@@ -60,7 +61,7 @@ it('returns the initial discovery results when the query is empty', function () 
             'voice_expectation' => 'preferred',
             'preferred_languages' => ['en'],
             'tags' => ["Tag {$index}"],
-            'created_at' => now()->subMinutes(7 - $index),
+            'created_at' => now()->subMinutes(16 - $index),
         ])->save();
     });
 
@@ -69,17 +70,75 @@ it('returns the initial discovery results when the query is empty', function () 
 
     $response
         ->assertOk()
-        ->assertJsonCount(6, 'data')
+        ->assertJsonCount(15, 'data')
         ->assertJsonPath('meta.current_page', 1)
         ->assertJsonPath('meta.last_page', 2)
-        ->assertJsonPath('meta.per_page', 6)
-        ->assertJsonPath('meta.total', 8)
-        ->assertJsonPath('data.0.name', 'Search Group 6')
-        ->assertJsonPath('data.0.owner.name', 'Character 6')
-        ->assertJsonPath('data.0.owner.avatar_url', 'https://example.com/character-avatar-6.png')
-        ->assertJsonPath('data.0.badge_meta.tags.0.color', app(GroupDiscoveryBadgePalette::class)->tagColor('Tag 6'))
+        ->assertJsonPath('meta.per_page', 15)
+        ->assertJsonPath('meta.total', 17)
+        ->assertJsonPath('data.0.name', 'Search Group 15')
+        ->assertJsonPath('data.0.owner.name', 'Character 15')
+        ->assertJsonPath('data.0.owner.avatar_url', 'https://example.com/character-avatar-15.png')
+        ->assertJsonPath('data.0.badge_meta.tags.0.color', app(GroupDiscoveryBadgePalette::class)->tagColor('Tag 15'))
         ->assertJsonMissing(['name' => 'Hidden Group']);
+
+    $this->get(route('groups.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboard/Groups/Index')
+            ->has('discoverGroups.data', 15)
+            ->where('discoverGroups.meta.per_page', 15)
+            ->where('discoverGroups.meta.last_page', 2)
+            ->where('discoverGroups.data.0.name', 'Search Group 15')
+        );
+
+    $this->getJson(route('groups.search', ['page' => 2]))
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('meta.current_page', 2)
+        ->assertJsonPath('data.0.name', 'Search Group 0')
+        ->assertJsonPath('data.1.name', 'Joined Group');
 });
+
+it('paginates filtered discovery results using the requested grid page size', function (int $perPage) {
+    $user = User::factory()->create();
+    Group::factory()->count(19)->open()->create([
+        'name' => 'Matching Group',
+        'created_at' => now()->subDay(),
+        'updated_at' => now()->subDay(),
+    ]);
+    Group::factory()->open()->create(['name' => 'Different Group']);
+    Group::factory()->hidden()->create(['name' => 'Matching Group']);
+
+    $firstPage = $this->actingAs($user)
+        ->getJson(route('groups.search', ['query' => 'Matching', 'per_page' => $perPage]))
+        ->assertOk()
+        ->assertJsonCount($perPage, 'data')
+        ->assertJsonPath('meta.per_page', $perPage)
+        ->assertJsonPath('meta.total', 19)
+        ->assertJsonPath('meta.last_page', (int) ceil(19 / $perPage));
+
+    $secondPage = $this->getJson(route('groups.search', [
+        'query' => 'Matching',
+        'per_page' => $perPage,
+        'page' => 2,
+    ]))
+        ->assertOk()
+        ->assertJsonCount(min($perPage, 19 - $perPage), 'data')
+        ->assertJsonPath('meta.current_page', 2)
+        ->assertJsonPath('meta.per_page', $perPage);
+
+    expect(array_intersect(
+        array_column($firstPage->json('data'), 'id'),
+        array_column($secondPage->json('data'), 'id'),
+    ))->toBeEmpty();
+})->with([3, 6, 9, 12, 15, 18]);
+
+it('rejects invalid discovery page sizes', function (mixed $perPage) {
+    $this->actingAs(User::factory()->create())
+        ->getJson(route('groups.search', ['per_page' => $perPage]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('per_page');
+})->with([0, -1, 61, 1.5, 'invalid', [[3]]]);
 
 it('uses the owner primary character in the initial discovery page payload', function () {
     $user = User::factory()->create();
@@ -132,18 +191,20 @@ it('renders group embed meta when discovery opens a specific group', function ()
     expect(substr_count($response->getContent(), '<meta property="og:image"'))->toBe(1);
 });
 
-it('shares the sidebar group quick links as my and joined buckets', function () {
+it('shares only the users groups with avatars and membership roles for the group switcher', function () {
     $user = User::factory()->create();
 
     $ownedGroup = Group::factory()->open()->create([
         'owner_id' => $user->id,
         'name' => 'Owned Sidebar Group',
         'slug' => 'ownedsb',
+        'profile_picture_url' => '/storage/groups/owned.png',
     ]);
 
     $adminGroup = Group::factory()->open()->create([
         'name' => 'Admin Sidebar Group',
         'slug' => 'adminsb',
+        'profile_picture_url' => '/storage/groups/admin.png',
     ]);
     $adminGroup->memberships()->create([
         'user_id' => $user->id,
@@ -161,35 +222,72 @@ it('shares the sidebar group quick links as my and joined buckets', function () 
         'joined_at' => now(),
     ]);
 
+    $moderatorGroup = Group::factory()->open()->create([
+        'name' => 'Moderator Sidebar Group', 'slug' => 'modsb', 'profile_picture_url' => null,
+    ]);
+    $moderatorGroup->memberships()->create([
+        'user_id' => $user->id, 'role' => GroupMembership::ROLE_MODERATOR, 'joined_at' => now(),
+    ]);
+    $followedGroup = Group::factory()->open()->create(['name' => 'Followed but not joined']);
+    $user->runListGroups()->attach($followedGroup->id);
+    Group::factory()->hidden()->create(['name' => 'Another users private group']);
+
     $this->actingAs($user)
         ->get(route('groups.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard/Groups/Index')
+            ->has('navigation.group_quick_links.my', 3)
+            ->has('navigation.group_quick_links.joined', 1)
             ->where('navigation.group_quick_links.my.0.slug', 'adminsb')
-            ->where('navigation.group_quick_links.my.1.slug', 'ownedsb')
+            ->where('navigation.group_quick_links.my.0.role', 'admin')
+            ->where('navigation.group_quick_links.my.0.profile_picture_url', '/storage/groups/admin.png')
+            ->where('navigation.group_quick_links.my.1.slug', 'modsb')
+            ->where('navigation.group_quick_links.my.1.role', 'moderator')
+            ->where('navigation.group_quick_links.my.1.profile_picture_url', null)
+            ->where('navigation.group_quick_links.my.2.slug', 'ownedsb')
+            ->where('navigation.group_quick_links.my.2.role', 'owner')
+            ->where('navigation.group_quick_links.my.2.profile_picture_url', '/storage/groups/owned.png')
+            ->where('navigation.group_quick_links.my.2.href', route('groups.dashboard', $ownedGroup, false))
             ->where('navigation.group_quick_links.joined.0.slug', 'membersb')
+            ->where('navigation.group_quick_links.joined.0.role', 'member')
         );
 });
 
-it('includes groups the current user already belongs to in discovery results', function () {
+it('shares no group switcher memberships with public dashboard visitors', function () {
+    $group = Group::factory()->open()->create();
+
+    $this->get(route('groups.dashboard', $group))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('navigation.group_quick_links.my', [])
+            ->where('navigation.group_quick_links.joined', []));
+});
+
+it('includes joined groups and sorts discovery by run activity visible to the viewer', function () {
+    $this->travelTo(now()->startOfSecond());
     $user = User::factory()->create();
 
-    Group::factory()->open()->withMember($user)->create([
+    $joined = Group::factory()->open()->withMember($user)->create([
         'name' => 'Joined Group',
         'slug' => 'joingrp',
         'group_type' => Group::TYPE_STATIC,
+        'created_at' => now()->subMonth(),
+        'updated_at' => now()->subWeek(),
     ]);
+    $joined->memberships()->update(['joined_at' => now()->subWeek()]);
+    $other = Group::factory()->open()->create(['group_type' => Group::TYPE_STATIC, 'created_at' => now()->subMonth(), 'updated_at' => now()->subDays(3)]);
+    Activity::factory()->private()->for($joined)->create(['status' => Activity::STATUS_ASSIGNED, 'created_at' => now()->subDays(2), 'updated_at' => now()->subDay()]);
+    Activity::factory()->private()->for($other)->create(['status' => Activity::STATUS_SCHEDULED, 'updated_at' => now()]);
 
     $this->actingAs($user)
         ->getJson(route('groups.search', [
             'group_type' => Group::TYPE_STATIC,
+            'sort_by' => 'active_at_desc',
         ]))
         ->assertOk()
-        ->assertJsonFragment([
-            'name' => 'Joined Group',
-            'slug' => 'joingrp',
-        ]);
+        ->assertJsonPath('data.0.slug', 'joingrp')
+        ->assertJsonPath('data.0.stats.upcoming_run_count', 1)
+        ->assertJsonPath('data.1.stats.run_count', 0);
 });
 
 it('returns curated featured groups before active fallback groups', function () {
@@ -224,6 +322,15 @@ it('returns curated featured groups before active fallback groups', function () 
         'description' => 'Should not show in featured.',
         'banner_image_url' => null,
     ]);
+    $old = now()->subYear();
+    $dormant = Group::factory()->open()->create([
+        'description' => 'Dormant', 'banner_image_url' => '/groups/dormant.jpg',
+        'created_at' => $old, 'updated_at' => $old,
+    ]);
+    Activity::factory()->private()->for($dormant)->create(['updated_at' => now()]);
+    Activity::factory()->for($dormant)->create([
+        'is_public' => true, 'status' => Activity::STATUS_SCHEDULED, 'created_at' => $old, 'updated_at' => $old, 'starts_at' => now()->addMonth(),
+    ]);
 
     FeaturedGroup::factory()->create([
         'group_id' => $curated->id,
@@ -239,6 +346,7 @@ it('returns curated featured groups before active fallback groups', function () 
         ->assertOk()
         ->assertJsonPath('data.0.slug', 'curated1')
         ->assertJsonFragment(['slug' => 'fallback'])
+        ->assertJsonMissing(['slug' => $dormant->slug])
         ->assertJsonMissing(['slug' => 'hiddenfg'])
         ->assertJsonMissing(['slug' => 'nobanner']);
 
@@ -328,7 +436,7 @@ it('rejects hidden groups from featured curation', function () {
 it('applies discovery filters to the group search results', function () {
     $user = User::factory()->create();
 
-    $matchingGroup = Group::factory()->applicationBased()->create([
+    $matchingGroup = Group::factory()->inviteOnly()->create([
         'name' => 'Night Prog',
         'slug' => 'nightpro',
         'group_type' => Group::TYPE_STATIC,
@@ -343,7 +451,7 @@ it('applies discovery filters to the group search results', function () {
 
     attachAdditionalMembers($matchingGroup, 49);
 
-    Group::factory()->applicationBased()->create([
+    Group::factory()->inviteOnly()->create([
         'name' => 'Wrong Region',
         'slug' => 'wrongreg',
         'group_type' => Group::TYPE_STATIC,
@@ -356,7 +464,7 @@ it('applies discovery filters to the group search results', function () {
         'active_days' => ['fri'],
     ]);
 
-    Group::factory()->applicationBased()->create([
+    Group::factory()->inviteOnly()->create([
         'name' => 'Wrong Focus',
         'slug' => 'wrongfoc',
         'group_type' => Group::TYPE_STATIC,
@@ -369,7 +477,7 @@ it('applies discovery filters to the group search results', function () {
         'active_days' => ['fri'],
     ]);
 
-    Group::factory()->inviteOnly()->create([
+    Group::factory()->open()->create([
         'name' => 'Wrong Method',
         'slug' => 'wrongmet',
         'group_type' => Group::TYPE_STATIC,
@@ -385,7 +493,7 @@ it('applies discovery filters to the group search results', function () {
     $this->actingAs($user)
         ->getJson(route('groups.search', [
             'group_type' => Group::TYPE_STATIC,
-            'join_mode' => Group::JOIN_MODE_APPLICATION,
+            'join_mode' => Group::JOIN_MODE_INVITE_ONLY,
             'experience_expectation' => 'hardcore',
             'region' => 'EU',
             'size' => '50',

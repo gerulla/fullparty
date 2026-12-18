@@ -7,6 +7,9 @@ use App\Models\Group;
 use App\Models\GroupInvite;
 use App\Models\GroupMembership;
 use App\Services\AuditLogger;
+use App\Services\Groups\GroupDashboardHeaderPresenter;
+use App\Services\Groups\GroupHomeProfilePresenter;
+use App\Services\Groups\GroupPersonalInvitationService;
 use App\Services\Notifications\GroupUpdateNotificationService;
 use App\Services\Quotas\QuotaService;
 use App\Support\Audit\AuditScope;
@@ -27,18 +30,31 @@ class GroupInviteController extends Controller
         private readonly GroupUpdateNotificationService $groupUpdateNotificationService,
         private readonly ServerMeta $serverMeta,
         private readonly QuotaService $quotaService,
+        private readonly GroupPersonalInvitationService $personalInvitations,
     ) {}
 
-    public function show(string $token): Response
+    public function show(string $token, GroupHomeProfilePresenter $profile, GroupDashboardHeaderPresenter $header): Response|RedirectResponse
     {
-        $invite = GroupInvite::query()
-            ->with('group.owner')
-            ->where('token', $token)
-            ->firstOrFail();
+        $invite = GroupInvite::query()->where('token', $token)->firstOrFail();
 
-        $group = $invite->group->loadMissing('memberships');
+        if ($invite->isPersonal()) {
+            if (! auth()->check()) {
+                return redirect()->guest(route('login', ['invite' => $token]));
+            }
+            $this->personalInvitations->authorizeRecipient($invite, auth()->user());
+        }
+
+        $viewerId = auth()->id();
+        $invite->load([
+            'group' => fn ($query) => $query->withCount('memberships')->with([
+                'memberships' => fn ($query) => $query->where('user_id', $viewerId),
+                'bans' => fn ($query) => $query->where('user_id', $viewerId),
+            ]),
+        ]);
+        $group = $invite->group;
 
         return Inertia::render('Groups/Invite', [
+            'group_dashboard' => fn () => $header->forUser($group, auth()->user()),
             'invite' => [
                 'token' => $invite->token,
                 'is_system' => $invite->is_system,
@@ -46,22 +62,12 @@ class GroupInviteController extends Controller
                 'max_uses' => $invite->max_uses,
                 'expires_at' => $invite->expires_at,
                 'can_accept' => $this->canAcceptInvite($invite),
+                'is_personal' => $invite->isPersonal(),
+                'status' => $invite->status === GroupInvite::STATUS_PENDING && $invite->isExpired() ? GroupInvite::STATUS_EXPIRED : $invite->status,
             ],
             'group' => [
-                'id' => $group->id,
-                'name' => $group->name,
-                'description' => $group->description,
-                'profile_picture_url' => $group->profile_picture_url,
-                'datacenter' => $group->datacenter,
-                'is_visible' => $group->is_visible,
-                'slug' => $group->slug,
-                'group_type' => $group->group_type,
-                'member_count' => $group->memberships->count(),
-                'owner' => [
-                    'id' => $group->owner?->id,
-                    'name' => $group->owner?->name,
-                    'avatar_url' => $group->owner?->avatar_url,
-                ],
+                ...$profile->forGroup($group),
+                'member_count' => $group->memberships_count,
                 'current_user_is_banned' => $group->isBanned(auth()->id()),
                 'current_user_is_member' => $group->hasMember(auth()->id()),
             ],
@@ -139,6 +145,13 @@ class GroupInviteController extends Controller
     public function accept(string $token): RedirectResponse|JsonResponse
     {
         $user = auth()->user();
+        $personalInvite = GroupInvite::query()->where('token', $token)->whereNotNull('recipient_user_id')->first();
+        if ($personalInvite) {
+            $group = $this->personalInvitations->accept($personalInvite, $user);
+
+            return MemberApi::active() ? MemberApi::success(['group_slug' => $group->slug])
+                : redirect()->route('groups.dashboard', $group)->with('success', 'group_joined');
+        }
         $inviteGroupId = GroupInvite::query()
             ->where('token', $token)
             ->value('group_id');
@@ -253,6 +266,12 @@ class GroupInviteController extends Controller
             abort(404);
         }
 
+        if ($invite->isPersonal()) {
+            $this->personalInvitations->revoke($group, $invite, auth()->user());
+
+            return redirect()->back()->with('success', 'group_invite_deleted');
+        }
+
         if ($invite->is_system) {
             return redirect()->back()->withErrors([
                 'error' => 'group_system_invite_locked',
@@ -295,6 +314,9 @@ class GroupInviteController extends Controller
 
     private function canAcceptInvite(GroupInvite $invite): bool
     {
+        if ($invite->isPersonal() && (int) $invite->recipient_user_id !== (int) auth()->id()) {
+            return false;
+        }
         if ($invite->is_system && ! $invite->group->hasPermanentInvite()) {
             return false;
         }

@@ -53,6 +53,7 @@ test('preserves legacy holster selects and other summary answer types', () => {
     assert.deepEqual(format([1, '2'], 'multi_select'), { value: 'Melee Prepop, Melee Refill', isLongText: false });
     assert.equal(format('1', 'single_select').value, 'Melee Prepop');
     assert.equal(format(false, 'boolean').value, 'No');
+    assert.equal(format('0', 'boolean').value, 'No');
     assert.equal(format(true, 'boolean').value, 'Yes');
     assert.deepEqual(format('A note', 'textarea'), { value: 'A note', isLongText: true });
     assert.deepEqual(format(0, 'number'), { value: '0', isLongText: false });

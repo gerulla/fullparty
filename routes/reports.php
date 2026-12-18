@@ -6,6 +6,7 @@ use App\Http\Controllers\ReportFeedbackController;
 use App\Services\Moderation\ReportTargetRegistry;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/reports', [ContentReportController::class, 'index'])->name('reports.index');
 Route::post('/reports', [ContentReportController::class, 'store'])->middleware('throttle:reports.submit')->name('reports.store');
 Route::get('/reports/new/{type}/{id}', [ContentReportController::class, 'create'])
     ->whereIn('type', ReportTargetRegistry::TYPES)->whereNumber('id')->name('reports.create');

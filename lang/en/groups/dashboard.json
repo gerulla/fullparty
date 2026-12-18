@@ -1,4 +1,49 @@
 {
+  "navigation": {
+    "overview": "Overview",
+    "planning": "Planning",
+    "community": "Community",
+    "insights": "Insights",
+    "manage": "Manage",
+    "run_calendar": "Calendar",
+    "create_run": "Create Run",
+    "content_customization": "Content Customization",
+    "staff_only": "Staff only",
+    "descriptions": {
+      "activities": "View scheduled runs and the group calendar",
+      "members": "Browse group members and their roles",
+      "past_participants": "Review players who attended a group run",
+      "availability": "See when members are available to play",
+      "statistics": "Explore the group’s run history and activity",
+      "leaderboard": "See member rankings and contributions",
+      "legacy_leaderboard": "Browse earlier group rankings",
+      "create_run": "Schedule a new group run",
+      "manage_resources": "Create and organize guides and collections",
+      "content_customization": "Holsters, compositions and presets",
+      "audit_log": "Review changes and staff activity",
+      "settings": "Group details, features and integrations",
+      "membership_applications": "Review requests to join the group",
+      "application_form": "Customize the group’s membership form",
+      "resources": "Browse guides and collections"
+    }
+  },
+  "quick_links": {
+    "title": "Quick links",
+    "runs": "Runs",
+    "staff_workspace": "Staff workspace",
+    "explore": "Explore"
+  },
+  "staff_home": {
+    "hosted_runs": "Runs You Host",
+    "run_updates": "Run Updates",
+    "no_updates": "No updates for your hosted runs yet."
+  },
+  "user_home": {
+    "hide_participating": "Hide participating",
+    "no_matching_runs": "No runs match your filters.",
+    "your_upcoming_runs": "Your Upcoming Runs",
+    "view_run": "View Run"
+  },
   "actions": {
     "view_runs": "View Runs",
     "view_members": "View Members",
@@ -74,6 +119,9 @@
     "empty": "No runs are scheduled in the next 7 days."
   },
   "content": {
+    "runs_done": "{count} runs done | {count} run done | {count} runs done",
+    "find_runs": "Find runs",
+    "find_type_runs": "Find runs for {name}",
     "title": "What This Group Runs",
     "subtitle": "See the kinds of content this group keeps coming back to, along with their history for each one.",
     "total_runs": "{count} visible runs",

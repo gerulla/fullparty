@@ -9,15 +9,19 @@ use App\Models\ActivitySlotAssignment;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\GroupMembershipApplication;
-use App\Models\ScheduledRun;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Groups\ExternalRunRoster;
 use App\Services\Groups\FeaturedGroupService;
 use App\Services\Groups\GeneratedGroupImageService;
-use App\Services\Groups\MembershipApplicationFormSchemaService;
+use App\Services\Groups\GroupExtraTagPolicy;
+use App\Services\Groups\GroupRecentActivityService;
+use App\Services\Groups\PopularGroupTags;
+use App\Services\Groups\YourGroupsService;
 use App\Services\ManagedImageStorage;
 use App\Services\Notifications\NotificationPreferenceSettingsService;
 use App\Services\Quotas\QuotaService;
+use App\Services\Runs\RunAccessService;
 use App\Support\Audit\AuditScope;
 use App\Support\Audit\AuditSeverity;
 use App\Support\Groups\GroupDiscoveryBadgePalette;
@@ -25,11 +29,12 @@ use App\Support\Input\RequestTextInputSanitizer;
 use App\Support\Quotas\QuotaKey;
 use App\Support\Seo\ServerMeta;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -38,7 +43,7 @@ class GroupController extends Controller
 {
     private const IMAGE_DIRECTORY = 'groups';
 
-    private const DISCOVERY_PER_PAGE = 6;
+    private const DISCOVERY_PER_PAGE = 15;
 
     public function __construct(
         private readonly ManagedImageStorage $managedImageStorage,
@@ -46,49 +51,29 @@ class GroupController extends Controller
         private readonly RequestTextInputSanitizer $requestTextInputSanitizer,
         private readonly GroupDiscoveryBadgePalette $groupDiscoveryBadgePalette,
         private readonly GeneratedGroupImageService $generatedGroupImageService,
-        private readonly MembershipApplicationFormSchemaService $membershipApplicationFormSchemaService,
         private readonly FeaturedGroupService $featuredGroupService,
         private readonly NotificationPreferenceSettingsService $notificationPreferenceSettingsService,
         private readonly ServerMeta $serverMeta,
         private readonly QuotaService $quotaService,
+        private readonly RunAccessService $runAccess,
+        private readonly GroupRecentActivityService $recentActivity,
+        private readonly YourGroupsService $yourGroups,
     ) {}
 
     public function index(Request $request): Response
     {
         $user = auth()->user();
 
-        $ownedGroups = $user->ownedGroups()
-            ->with([
-                'owner.primaryCharacter',
-                'memberships.user.primaryCharacter',
-                'scheduledRuns',
-            ])
+        $listGroups = fn (Relation $groups) => $groups
+            ->tap(fn (Builder $query) => $this->withDiscoveryData($query, $user->id))
             ->get()
             ->sortBy('name')
             ->values()
             ->map(fn (Group $group) => $this->serializeGroupListItem($group, $user->id));
 
-        $moderatedGroups = $user->moderatedGroups()
-            ->with([
-                'owner.primaryCharacter',
-                'memberships.user.primaryCharacter',
-                'scheduledRuns',
-            ])
-            ->get()
-            ->sortBy('name')
-            ->values()
-            ->map(fn (Group $group) => $this->serializeGroupListItem($group, $user->id));
-
-        $memberGroups = $user->memberGroups()
-            ->with([
-                'owner.primaryCharacter',
-                'memberships.user.primaryCharacter',
-                'scheduledRuns',
-            ])
-            ->get()
-            ->sortBy('name')
-            ->values()
-            ->map(fn (Group $group) => $this->serializeGroupListItem($group, $user->id));
+        $ownedGroups = $listGroups($user->ownedGroups());
+        $moderatedGroups = $listGroups($user->moderatedGroups());
+        $memberGroups = $listGroups($user->memberGroups());
 
         $discoverGroups = $this->serializePaginatedGroups(
             $this->discoverGroupsQuery($user->id, 'created_at_desc')->paginate(
@@ -111,10 +96,20 @@ class GroupController extends Controller
             'ownedGroups' => $ownedGroups,
             'moderatedGroups' => $moderatedGroups,
             'memberGroups' => $memberGroups,
+            'yourGroups' => $this->yourGroups->forUser($user, $ownedGroups->concat($moderatedGroups)->concat($memberGroups)),
             'discoverGroups' => $discoverGroups,
         ])->withViewData('serverMeta', $metaGroup
             ? $this->serverMeta->group($metaGroup)
             : $this->serverMeta->groupDiscovery());
+    }
+
+    public function create(PopularGroupTags $popularGroupTags, GroupExtraTagPolicy $tagPolicy): Response
+    {
+        return Inertia::render('V2/Groups/Create', [
+            'datacenterWorlds' => config('datacenters.worlds', []),
+            'popularTags' => $popularGroupTags->suggestions(),
+            'reservedTagKeys' => $tagPolicy->reservedKeys(),
+        ]);
     }
 
     public function search(Request $request): JsonResponse
@@ -145,6 +140,7 @@ class GroupController extends Controller
             'active_days.*' => [Rule::in(config('group_discovery.active_days', []))],
             'extra_tags' => ['nullable', 'string', 'max:255'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:60'],
         ]);
 
         $user = $request->user();
@@ -152,7 +148,7 @@ class GroupController extends Controller
         $this->applyDiscoverySearchFilters($paginator, $validated);
 
         $paginator = $paginator->paginate(
-            perPage: self::DISCOVERY_PER_PAGE,
+            perPage: (int) ($validated['per_page'] ?? self::DISCOVERY_PER_PAGE),
             page: (int) ($validated['page'] ?? 1)
         );
 
@@ -175,10 +171,11 @@ class GroupController extends Controller
     {
         abort_unless($group->is_visible, 404);
 
-        $group->loadMissing(['owner.primaryCharacter', 'memberships.user.primaryCharacter', 'scheduledRuns']);
+        $currentUserId = (int) $request->user()->id;
+        $group = $this->withDiscoveryData(Group::query(), $currentUserId)->findOrFail($group->id);
 
         return response()->json([
-            'data' => $this->serializeGroupDiscoveryDetail($group, (int) $request->user()->id),
+            'data' => $this->serializeGroupDiscoveryDetail($group, $currentUserId),
         ]);
     }
 
@@ -247,7 +244,6 @@ class GroupController extends Controller
             }
 
             $group->save();
-            $this->membershipApplicationFormSchemaService->ensureDefaultForm($group);
 
             $group->memberships()->create([
                 'user_id' => auth()->id(),
@@ -276,7 +272,7 @@ class GroupController extends Controller
         return redirect()->route('groups.dashboard', $group)->with('success', 'group_created');
     }
 
-    public function destroy(Group $group): RedirectResponse
+    public function destroy(Group $group, ExternalRunRoster $externalRosters): RedirectResponse
     {
         if (! $group->isOwnedBy(auth()->id())) {
             abort(403);
@@ -290,7 +286,9 @@ class GroupController extends Controller
 
         $this->managedImageStorage->deleteManagedImage($group->profile_picture_url, self::IMAGE_DIRECTORY);
         $this->managedImageStorage->deleteManagedImage($group->banner_image_url, self::IMAGE_DIRECTORY);
+        $rosterImages = $group->activities()->whereNotNull('external_roster_image_path')->pluck('external_roster_image_path')->all();
         $group->delete();
+        $externalRosters->removeImages($rosterImages);
 
         $this->auditLogger->log(
             action: 'group.deleted',
@@ -338,26 +336,19 @@ class GroupController extends Controller
             'owner' => $this->serializeDiscoveryUserIdentity($group->owner),
             'stats' => [
                 'member_count' => $group->memberships->count(),
-                'upcoming_run_count' => $group->scheduledRuns
-                    ->whereIn('status', [
-                        ScheduledRun::STATUS_SCHEDULED,
-                        ScheduledRun::STATUS_UPCOMING,
-                        ScheduledRun::STATUS_ONGOING,
-                    ])
-                    ->count(),
-                'run_count' => $group->scheduledRuns->count(),
-                'completed_run_count' => $group->scheduledRuns
-                    ->where('status', ScheduledRun::STATUS_COMPLETE)
-                    ->count(),
+                'upcoming_run_count' => (int) $group->upcoming_run_count,
+                'run_count' => (int) $group->run_count,
+                'completed_run_count' => (int) $group->completed_run_count,
                 'latest_member_join_at' => $group->memberships->max('joined_at'),
-                'last_activity_at' => $this->resolveLastActivityAt($group),
+                'last_activity_at' => $group->last_activity_at?->toIso8601String(),
             ],
         ];
     }
 
     private function serializeGroupDiscoveryDetail(Group $group, int $currentUserId): array
     {
-        $discoverableRunsQuery = $group->activities();
+        $discoverableRunsQuery = $group->activities()
+            ->tap(fn ($query) => $this->runAccess->scopeVisibleTo($query, $currentUserId));
         $allDiscoverableRuns = (clone $discoverableRunsQuery)
             ->with('activityTypeVersion.activityType')
             ->orderByDesc('starts_at')
@@ -384,7 +375,7 @@ class GroupController extends Controller
 
         return array_merge($this->serializeGroupListItem($group, $currentUserId), [
             ...$this->serializeGroupInteractionState($group, $currentUserId, true),
-            'activity_summary' => $this->serializeGroupActivitySummary($discoverableRunsQuery, $recentRuns),
+            'activity_summary' => $this->serializeGroupActivitySummary($group, $currentUserId, $recentRuns),
             'recent_runs' => $recentRuns
                 ->map(fn (Activity $activity) => $this->serializeGroupRecentRun($activity))
                 ->values()
@@ -395,33 +386,8 @@ class GroupController extends Controller
         ]);
     }
 
-    private function resolveLastActivityAt(Group $group)
+    private function serializeGroupActivitySummary(Group $group, int $viewerId, Collection $recentRuns): array
     {
-        $runActivity = $group->scheduledRuns->max('updated_at');
-
-        if (! $runActivity) {
-            return $group->updated_at;
-        }
-
-        return $group->updated_at && $group->updated_at->gt($runActivity)
-            ? $group->updated_at
-            : $runActivity;
-    }
-
-    private function serializeGroupActivitySummary(Builder|HasMany $publicRunsQuery, $recentRuns): array
-    {
-        $completedRuns = (clone $publicRunsQuery)
-            ->where('status', Activity::STATUS_COMPLETE)
-            ->count();
-        $totalRuns = (clone $publicRunsQuery)->count();
-        $recentWindowRuns = (clone $publicRunsQuery)
-            ->where('starts_at', '>=', now()->subDays(28))
-            ->whereNotIn('status', [
-                Activity::STATUS_DRAFT,
-                Activity::STATUS_CANCELLED,
-            ])
-            ->count();
-
         $averageTurnout = $recentRuns
             ->where('status', Activity::STATUS_COMPLETE)
             ->map(fn (Activity $activity) => $this->resolveRunTurnoutCount($activity))
@@ -429,9 +395,9 @@ class GroupController extends Controller
             ->avg();
 
         return [
-            'completed_runs' => $completedRuns,
-            'total_runs' => $totalRuns,
-            'runs_per_week' => round($recentWindowRuns / 4, 1),
+            'completed_runs' => (int) $group->completed_run_count,
+            'total_runs' => (int) $group->run_count,
+            'runs_per_week' => $this->recentActivity->runsPerWeek($group, $viewerId),
             'average_turnout' => $averageTurnout !== null ? round((float) $averageTurnout, 1) : 0,
         ];
     }
@@ -692,22 +658,24 @@ class GroupController extends Controller
         return null;
     }
 
+    private function withDiscoveryData(Builder $groups, int $currentUserId): Builder
+    {
+        $visible = fn (Builder $runs) => $this->runAccess->scopeVisibleTo($runs, $currentUserId);
+
+        return $this->recentActivity->withLastActivity($groups->select('groups.*'), $currentUserId)
+            ->with(['owner.primaryCharacter', 'memberships.user.primaryCharacter'])
+            ->withCount([
+                'activities as run_count' => $visible,
+                'activities as completed_run_count' => fn (Builder $runs) => $visible($runs)->where('status', Activity::STATUS_COMPLETE),
+                'activities as upcoming_run_count' => fn (Builder $runs) => $visible($runs)->whereIn('status', [
+                    Activity::STATUS_SCHEDULED, Activity::STATUS_ASSIGNED, Activity::STATUS_UPCOMING, Activity::STATUS_ONGOING,
+                ]),
+            ]);
+    }
+
     private function discoverGroupsQuery(int $currentUserId, string $sortBy = 'created_at_desc'): Builder
     {
-        $latestRunActivity = ScheduledRun::query()
-            ->selectRaw('group_id, MAX(updated_at) as latest_run_activity_at')
-            ->groupBy('group_id');
-
-        $query = Group::query()
-            ->select('groups.*')
-            ->leftJoinSub($latestRunActivity, 'latest_run_activity', function ($join) {
-                $join->on('latest_run_activity.group_id', '=', 'groups.id');
-            })
-            ->with([
-                'owner.primaryCharacter',
-                'memberships.user.primaryCharacter',
-                'scheduledRuns',
-            ])
+        $query = $this->withDiscoveryData(Group::query(), $currentUserId)
             ->withCount('memberships')
             ->visible();
 
@@ -845,22 +813,15 @@ class GroupController extends Controller
 
     private function applyDiscoverySorting(Builder $query, string $sortBy): void
     {
-        $activityExpression = 'CASE
-            WHEN latest_run_activity.latest_run_activity_at IS NOT NULL
-                AND latest_run_activity.latest_run_activity_at > groups.updated_at
-                THEN latest_run_activity.latest_run_activity_at
-            ELSE groups.updated_at
-        END';
-
         match ($sortBy) {
             'created_at_asc' => $query
                 ->orderBy('groups.created_at')
                 ->orderBy('groups.name'),
             'active_at_desc' => $query
-                ->orderByRaw($activityExpression.' DESC')
+                ->orderByDesc('last_activity_at')
                 ->orderBy('groups.name'),
             'active_at_asc' => $query
-                ->orderByRaw($activityExpression.' ASC')
+                ->orderBy('last_activity_at')
                 ->orderBy('groups.name'),
             'member_count_desc' => $query
                 ->orderByDesc('memberships_count')
@@ -872,6 +833,9 @@ class GroupController extends Controller
                 ->orderByDesc('groups.created_at')
                 ->orderBy('groups.name'),
         };
+
+        // Keep page boundaries stable when groups share the same sort values.
+        $query->orderBy('groups.id');
     }
 
     /**
@@ -916,7 +880,7 @@ class GroupController extends Controller
         $currentMembership = $group->memberships->firstWhere('user_id', $currentUserId);
         $isMember = $currentMembership instanceof GroupMembership;
         $isBanned = $includeBanCheck ? $group->isBanned($currentUserId) : false;
-        $hasPendingMembershipApplication = $group->membershipApplications()
+        $hasPendingMembershipApplication = $group->usesMembershipApplications() && $group->membershipApplications()
             ->where('user_id', $currentUserId)
             ->where('status', GroupMembershipApplication::STATUS_PENDING)
             ->exists();

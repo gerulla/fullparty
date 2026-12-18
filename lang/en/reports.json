@@ -1,4 +1,23 @@
 {
+  "acknowledge": "Acknowledge",
+  "mine": {
+    "details": "Your explanation",
+    "title": "My Reports",
+    "description": "Track reports you’ve submitted and read moderation decisions.",
+    "pending": "Pending",
+    "resolved": "Resolved",
+    "load_more": "Load more reports",
+    "empty_pending": "You have no pending reports.",
+    "empty_resolved": "You have no resolved reports.",
+    "submitted": "Submitted {date}",
+    "decision": "Decision sent {date}",
+    "stage": {
+      "new": "Received",
+      "in_review": "Under review",
+      "awaiting_feedback": "Preparing a response",
+      "resolved": "Resolved"
+    }
+  },
   "banned_page": {
     "label": "Account access restricted",
     "title": "Your account has been banned",
@@ -87,7 +106,7 @@
     "feedback_mismatch": "Choose feedback that matches the recorded moderation action.",
     "rate_limit": "Too many reports. Please try again later.",
     "submit": "Your report could not be submitted. Check that the content is still available and try again.",
-    "acknowledge": "Your acknowledgement could not be saved. Please try closing this message again.",
+    "acknowledge": "Your acknowledgement could not be saved. Please try again.",
     "load": "Could not load this case. Please try again.",
     "action": "The action could not be completed. Reload the case and check your selection.",
     "session_expired": "Your session expired. Refresh this page and try again."

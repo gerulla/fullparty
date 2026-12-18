@@ -10,10 +10,13 @@ use App\Models\CharacterClass;
 use App\Models\Group;
 use App\Models\PhantomJob;
 use App\Models\User;
+use App\Services\Characters\CharacterTransferHistory;
 use Illuminate\Support\Collection;
 
 final class GroupMemberActivitySummaryService
 {
+    public function __construct(private readonly CharacterTransferHistory $transferHistory) {}
+
     /**
      * @return array{last_group_run: array<string, mixed>|null, last_run: array<string, mixed>|null, recent_runs: array<int, array<string, mixed>>}
      */
@@ -63,6 +66,18 @@ final class GroupMemberActivitySummaryService
             ->all();
     }
 
+    public function forAttendee(Group $group, Collection $assignmentIds): array
+    {
+        $assignments = ActivitySlotAssignment::query()->where('group_id', $group->id)->whereKey($assignmentIds)
+            ->with(['activity.group', 'activity.activityTypeVersion', 'character', 'slot.fieldValues'])->get()->keyBy('id');
+        $recent = $assignmentIds->map(fn ($id) => $assignments->get($id))->filter()
+            ->map(fn ($assignment) => $this->serializeRun($assignment->activity, $assignment->character,
+                $assignment->field_values_snapshot ?? $this->slotFieldValueSnapshot($assignment->slot), $group))
+            ->filter()->values();
+
+        return ['last_group_run' => $recent->first(), 'last_run' => $recent->first(), 'recent_runs' => $recent->all()];
+    }
+
     /**
      * @param  array<int, int>  $characterIds
      * @return Collection<int, array{activity_id: int, activity: Activity|null, character: Character|null, snapshot: array<string, mixed>, timestamp: int, source_priority: int, record_id: int}>
@@ -85,11 +100,14 @@ final class GroupMemberActivitySummaryService
             ->join('activity_slots', 'activity_slots.id', '=', 'activity_slot_assignments.activity_slot_id')
             ->with([
                 'activity.group:id,name,slug,is_visible',
-                'activity.activityTypeVersion:id,name,small_image_url,banner_image_url',
+                'activity.activityTypeVersion:id,name,small_image_url,banner_image_url,prog_points',
                 'character:id,user_id,name,world,datacenter,avatar_url',
                 'slot.fieldValues',
             ])
             ->whereIn('activity_slot_assignments.character_id', $characterIds)
+            ->withoutReleasedPlacements()
+            ->tap(fn ($query) => $this->transferHistory
+                ->excludeUnaccepted($query, 'activity_slot_assignments.character_id', 'activity_slot_assignments.activity_id'))
             ->whereIn('activity_slot_assignments.attendance_status', [
                 ActivitySlotAssignment::STATUS_ASSIGNED,
                 ActivitySlotAssignment::STATUS_CHECKED_IN,
@@ -136,11 +154,13 @@ final class GroupMemberActivitySummaryService
             ->join('activities', 'activities.id', '=', 'activity_slots.activity_id')
             ->with([
                 'activity.group:id,name,slug,is_visible',
-                'activity.activityTypeVersion:id,name,small_image_url,banner_image_url',
+                'activity.activityTypeVersion:id,name,small_image_url,banner_image_url,prog_points',
                 'assignedCharacter:id,user_id,name,world,datacenter,avatar_url',
                 'fieldValues',
             ])
             ->whereIn('activity_slots.assigned_character_id', $characterIds)
+            ->tap(fn ($query) => $this->transferHistory
+                ->excludeUnaccepted($query, 'activity_slots.assigned_character_id', 'activity_slots.activity_id'))
             ->where('activity_slots.group_key', '!=', ActivitySlotBench::GROUP_KEY)
             ->where(function ($query) {
                 $query
@@ -207,7 +227,8 @@ final class GroupMemberActivitySummaryService
             'id' => $activity->id,
             'title' => $activity->title,
             'activity_type_name' => $this->resolveLocalizedText($activity->activityTypeVersion?->name),
-            'activity_icon_url' => $activity->activityTypeVersion?->small_image_url
+            'activity_icon_url' => $activity->targetProgPointBannerUrl()
+                ?: $activity->activityTypeVersion?->small_image_url
                 ?: $activity->activityTypeVersion?->banner_image_url,
             'starts_at' => $activity->starts_at?->toIso8601String(),
             'completed_at' => $activity->completed_at?->toIso8601String(),

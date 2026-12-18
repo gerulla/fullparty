@@ -6,6 +6,8 @@ use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
+use App\Models\User;
+use App\Services\Characters\ParticipationVerification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +17,9 @@ class ActivitySlotAttendanceService
     public function __construct(
         private readonly ActivityRosterLock $rosterLock,
         private readonly ActivitySlotStateTokenService $stateTokens,
+        private readonly ParticipationVerification $verification,
+        private readonly ActivitySlotKind $slotKind,
+        private readonly GroupActivityAuditService $audit,
     ) {}
 
     /**
@@ -245,6 +250,7 @@ class ActivitySlotAttendanceService
                 'marked_missing_by_user_id' => $markedByUserId,
                 'ended_at' => now(),
             ]);
+            $this->verification->attendance($slot, $assignment, null);
 
             $slot->update([
                 'assigned_character_id' => null,
@@ -254,9 +260,7 @@ class ActivitySlotAttendanceService
             ]);
 
             foreach ($slot->fieldValues as $fieldValue) {
-                $fieldValue->update([
-                    'value' => null,
-                ]);
+                $fieldValue->clearSelection();
             }
 
             return $assignment->fresh(['character', 'slot']);
@@ -266,6 +270,44 @@ class ActivitySlotAttendanceService
     public function checkInSlot(ActivitySlot $slot, int $checkedInByUserId): ?ActivitySlotAssignment
     {
         return $this->markAttendance($slot, $checkedInByUserId, ActivitySlotAssignment::STATUS_CHECKED_IN);
+    }
+
+    /** @return Collection<int, ActivitySlot> */
+    public function unconfirmedRoster(Activity $activity): Collection
+    {
+        return $activity->slots()->whereNotNull('assigned_character_id')
+            ->with(['assignments' => fn ($query) => $query->whereNull('ended_at'), 'fieldValues'])
+            ->get()->filter(function (ActivitySlot $slot) use ($activity): bool {
+                $slot->setRelation('activity', $activity);
+                $status = $this->stateTokens->resolveActiveAssignment($slot)?->attendance_status;
+
+                return ! $this->slotKind->isBench($slot) && ($status === null || $status === ActivitySlotAssignment::STATUS_ASSIGNED);
+            })->values();
+    }
+
+    /** @param array<int, string> $expectedSlotStateTokens */
+    public function confirmRemainingForCompletion(Activity $activity, User $actor, array $expectedSlotStateTokens): int
+    {
+        return $this->rosterLock->run($activity->id, function () use ($activity, $actor, $expectedSlotStateTokens): int {
+            $activity->refresh();
+            abort_unless($activity->canBeCompleted(), 403);
+            $slots = $this->unconfirmedRoster($activity);
+            foreach ($slots as $slot) {
+                $this->stateTokens->assertMatches($slot, $expectedSlotStateTokens[$slot->id] ?? null);
+            }
+            foreach ($slots as $slot) {
+                $this->markCurrentSlotAttendance($slot, $actor->id, ActivitySlotAssignment::STATUS_CHECKED_IN);
+            }
+            foreach ($slots->groupBy('group_key') as $key => $party) {
+                $this->audit->logGroupAttendanceEvent('group_checked_in', $activity, $party->first()->group_label['en'] ?? $key, $actor, [
+                    'checked_in_count' => $party->count(),
+                    'character_ids' => $party->pluck('assigned_character_id')->all(),
+                    'source' => 'completion_review',
+                ]);
+            }
+
+            return $slots->count();
+        });
     }
 
     public function markLateSlot(ActivitySlot $slot, int $checkedInByUserId): ?ActivitySlotAssignment
@@ -322,6 +364,7 @@ class ActivitySlotAttendanceService
                 'checked_in_at' => null,
                 'checked_in_by_user_id' => null,
             ]);
+            $this->verification->attendance($slot, $assignment, null);
 
             return $assignment->fresh();
         });
@@ -370,6 +413,7 @@ class ActivitySlotAttendanceService
                 'checked_in_at' => now(),
                 'checked_in_by_user_id' => $checkedInByUserId,
             ]);
+            $this->verification->attendance($slot, $assignment, $checkedInByUserId);
 
             return $assignment->fresh();
         });
@@ -482,7 +526,7 @@ class ActivitySlotAttendanceService
 
             if ($slotBench->isBench($targetSlot)) {
                 foreach ($targetSlot->fieldValues as $fieldValue) {
-                    $fieldValue->update(['value' => null]);
+                    $fieldValue->clearSelection();
                 }
             } else {
                 foreach ($targetSlot->fieldValues as $fieldValue) {
@@ -505,7 +549,7 @@ class ActivitySlotAttendanceService
                 $assignment->application->update([
                     'status' => $slotBench->isBench($targetSlot)
                         ? ActivityApplication::STATUS_ON_BENCH
-                        : ActivityApplication::STATUS_APPROVED,
+                        : ActivityApplication::STATUS_ASSIGNED,
                     'reviewed_by_user_id' => $userId,
                     'reviewed_at' => now(),
                 ]);

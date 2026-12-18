@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\ActivityApplication;
 use App\Models\Group;
 use App\Models\User;
+use App\Services\Runs\RunAccessService;
 use App\Support\Activities\ActivityDisplayName;
 use App\Support\Notifications\NotificationCategory;
 use App\Support\Notifications\NotificationTopic;
@@ -17,6 +18,7 @@ class ApplicationNotificationService
         private readonly NotificationService $notificationService,
         private readonly ActivityNotificationPayloadBuilder $payloadBuilder,
         private readonly NotificationActionUrlService $actionUrls,
+        private readonly RunAccessService $runAccess,
     ) {}
 
     public function notifySubmitted(ActivityApplication $application, mixed $actor): void
@@ -82,16 +84,17 @@ class ApplicationNotificationService
             return;
         }
 
+        $applicationUrl = $this->moderatorActionUrl($application, openApplication: true);
         $event = $this->notificationService->createEvent(
             type: 'applications.updated',
             category: NotificationCategory::APPLICATIONS,
             titleKey: 'notifications.applications.updated.title',
             bodyKey: 'notifications.applications.updated.body',
             messageParams: $this->messageParams($application),
-            actionUrl: $this->moderatorActionUrl($application),
+            actionUrl: $applicationUrl,
             actor: $actor instanceof User ? $actor : null,
             subject: $application,
-            payload: $this->payload($application, $this->moderatorActionUrl($application)),
+            payload: $this->payload($application, $applicationUrl),
             topic: NotificationTopic::APPLICATIONS_HOST_UPDATES,
             groupId: $application->activity?->group?->id,
         );
@@ -114,16 +117,17 @@ class ApplicationNotificationService
             return;
         }
 
+        $applicationUrl = $this->moderatorActionUrl($application, openApplication: true);
         $event = $this->notificationService->createEvent(
             type: 'applications.withdrawn_for_review',
             category: NotificationCategory::APPLICATIONS,
             titleKey: 'notifications.applications.withdrawn.title',
             bodyKey: 'notifications.applications.withdrawn.body',
             messageParams: $this->messageParams($application),
-            actionUrl: $this->moderatorActionUrl($application),
+            actionUrl: $applicationUrl,
             actor: $actor instanceof User ? $actor : null,
             subject: $application,
-            payload: $this->payload($application, $this->moderatorActionUrl($application)),
+            payload: $this->payload($application, $applicationUrl),
             topic: NotificationTopic::APPLICATIONS_HOST_UPDATES,
             groupId: $application->activity?->group?->id,
         );
@@ -228,7 +232,7 @@ class ApplicationNotificationService
             return new EloquentCollection;
         }
 
-        return User::query()
+        $recipients = User::query()
             ->whereKey($hostId)
             ->when(
                 $application->user_id !== null,
@@ -237,6 +241,8 @@ class ApplicationNotificationService
             ->get()
             ->filter(fn (User $recipient) => $this->hasApplicationNotificationCandidatePreference($recipient, $topics))
             ->values();
+
+        return $this->runAccess->filterViewers($activity, $recipients);
     }
 
     /**
@@ -313,7 +319,7 @@ class ApplicationNotificationService
         ];
     }
 
-    private function moderatorActionUrl(ActivityApplication $application): ?string
+    private function moderatorActionUrl(ActivityApplication $application, bool $openApplication = false): ?string
     {
         $group = $application->activity?->group;
         $activity = $application->activity;
@@ -325,6 +331,7 @@ class ApplicationNotificationService
         return route('groups.dashboard.activities.show', [
             'group' => $group,
             'activity' => $activity,
+            'application' => $openApplication ? $application->id : null,
         ]);
     }
 

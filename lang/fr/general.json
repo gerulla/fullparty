@@ -1,4 +1,25 @@
 {
+  "guest_account": {
+    "title": "Votre compte invité",
+    "widget": "Compte invité",
+    "claim": "Récupérer le compte",
+    "notice": "Votre inscription est enregistrée dans ce navigateur sous le nom {name}. Récupérez votre compte pour conserver vos candidatures et les retrouver sur vos autres appareils.",
+    "register": "Pour récupérer {name}, inscrivez-vous avec de nouveaux identifiants ou utilisez un compte social encore inutilisé sur FullParty."
+  },
+  "account_flags": {
+    "preview": "Prévisualiser les alertes du compte",
+    "end_preview": "Afficher les vraies alertes",
+    "preview_info": "Aperçu : Information",
+    "preview_warning": "Aperçu : Avertissement",
+    "preview_error": "Aperçu : Erreur",
+    "preview_description": "Ceci est un aperçu visuel, pas un vrai problème de compte. Le bouton ouvre Mes personnages.",
+    "title": "Ton attention est requise",
+    "view_issue": "Voir le problème",
+    "summary": "{count} problèmes non résolus. Gravité maximale : {severity}.",
+    "severity": { "info": "Information", "warning": "Avertissement", "error": "Erreur" },
+    "transfer_title": "Termine le transfert de ton personnage",
+    "transfer_description": "Choisis de conserver ou d’abandonner l’historique et les runs à venir de {character}. Ce rappel reste affiché jusqu’à l’enregistrement de tes choix."
+  },
     "recommended": "Recommandé",
     "primary": "Principal",
     "verify_now": "Vérifier maintenant",

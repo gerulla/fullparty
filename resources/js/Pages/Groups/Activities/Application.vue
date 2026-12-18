@@ -1,18 +1,23 @@
 <script setup lang="ts">
-import type { ActivityApplicationCharacterOption, RememberedApplicationDefaults } from "@/Types/ActivityApplications";
+import type { ActivityApplicationCharacterOption, ActivityApplicationPermissions, RememberedApplicationDefaults } from "@/Types/ActivityApplications";
 import { computed, ref } from "vue";
 import { router, usePage } from "@inertiajs/vue3";
 import { route } from "ziggy-js";
 import { useI18n } from "vue-i18n";
 import { useToast } from "@nuxt/ui/composables";
+import RunOverviewLayout from "@/Layouts/RunOverviewLayout.vue";
 import SeoHead from "@/components/Shared/SeoHead.vue";
 import { localizedValue } from "@/utils/localizedValue";
 import { getActivityStatusMeta } from "@/utils/activityStatusMeta";
 import { canAcceptActivityApplications } from "@/utils/activityLifecycle";
 import ActivityApplicationForm from "@/components/Groups/Activities/ActivityApplicationForm.vue";
-import { createDateTimeFormatter } from "@/utils/dateTimeFormat";
 import { formatRelativeTime } from "@/utils/formatRelativeTime";
 import { useMinuteTicker } from "@/composables/useMinuteTicker";
+import { useDateTimeFormat } from "@/composables/useDateTimeFormat";
+
+defineOptions({ layout: RunOverviewLayout });
+
+const { formatDateTime } = useDateTimeFormat();
 
 const props = defineProps<{
 	group: {
@@ -75,6 +80,7 @@ const props = defineProps<{
 		selected_character_id: number | null
 		status: string
 		is_rostered: boolean
+		squad: string | null
 		notes: string | null
 		submitted_at: string | null
 		applicant_character?: {
@@ -87,6 +93,7 @@ const props = defineProps<{
 		answers: Record<string, unknown>
 	} | null
 	rememberedApplicationDefaults: RememberedApplicationDefaults | null
+	squadOptions: string[] | null
 	secretKey?: string
 	guestAccessToken?: string
 	guestCharacterSearch: {
@@ -96,17 +103,7 @@ const props = defineProps<{
 		}>
 	}
 	characters: ActivityApplicationCharacterOption[]
-	permissions: {
-		can_apply: boolean
-		can_apply_as_guest: boolean
-		can_edit_application: boolean
-		can_withdraw_application: boolean
-		can_manage: boolean
-		has_existing_application: boolean
-		requires_group_membership: boolean
-		can_join_group: boolean
-		can_request_group_membership: boolean
-	}
+	permissions: ActivityApplicationPermissions
 }>();
 
 const { t, locale } = useI18n();
@@ -135,11 +132,11 @@ const dateLabel = computed(() => {
 		return t('groups.activities.cards.no_time');
 	}
 
-	return createDateTimeFormatter(locale.value, {
+	return formatDateTime(new Date(props.activity.starts_at), {
 		year: 'numeric',
 		month: '2-digit',
 		day: '2-digit',
-	}).format(new Date(props.activity.starts_at));
+	});
 });
 
 const startsAtLabel = computed(() => {
@@ -147,12 +144,11 @@ const startsAtLabel = computed(() => {
 		return t('groups.activities.cards.no_time');
 	}
 
-	return createDateTimeFormatter(locale.value, {
+	return formatDateTime(new Date(props.activity.starts_at), {
 		hour: '2-digit',
 		minute: '2-digit',
-		timeZone: 'UTC',
 		timeZoneName: 'short',
-	}).format(new Date(props.activity.starts_at));
+	});
 });
 
 const timeDurationLabel = computed(() => {
@@ -272,7 +268,7 @@ const withdrawApplication = () => {
 </script>
 
 <template>
-	<div class="w-full">
+	<div class="mx-auto w-full max-w-[100rem] p-4 sm:p-6 lg:p-8">
 		<SeoHead
 			:title="activityTitle"
 			:description="seoDescription"
@@ -369,6 +365,7 @@ const withdrawApplication = () => {
 				:guest-access-token="guestAccessToken"
 				:characters="characters"
 				:questions="applicationSchema"
+				:squad-options="squadOptions"
 				:application="application"
 				:remembered-application-defaults="rememberedApplicationDefaults"
 				:accepts-applications="acceptsApplications"
@@ -376,11 +373,8 @@ const withdrawApplication = () => {
 				:can-apply-as-guest="permissions.can_apply_as_guest"
 				:can-edit-application="permissions.can_edit_application"
 				:can-withdraw-application="permissions.can_withdraw_application"
-				:requires-group-membership="permissions.requires_group_membership"
-				:can-join-group="permissions.can_join_group"
-				:can-request-group-membership="permissions.can_request_group_membership"
+				:requires-login="permissions.requires_login"
 				:guest-worlds="guestCharacterSearch.worlds"
-				@cancel="goBack"
 				@withdraw="openWithdrawalModal"
 			/>
 		</div>

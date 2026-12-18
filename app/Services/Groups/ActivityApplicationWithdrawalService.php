@@ -26,11 +26,15 @@ class ActivityApplicationWithdrawalService
     /**
      * @return array{slot: array<string, mixed>|null, pending_application_count: int}
      */
-    public function withdraw(ActivityApplication $application, mixed $actor): array
+    public function withdraw(ActivityApplication $application, mixed $actor, ?string $guestToken = null): array
     {
-        return $this->rosterLock->run((int) $application->activity_id, function () use ($application, $actor): array {
-            $application->setRelations([]);
-            $application->refresh();
+        return $this->rosterLock->run((int) $application->activity_id, function () use ($application, $actor, $guestToken): array {
+            if ($guestToken !== null) {
+                $application = ActivityApplication::whereKey($application->id)->whereNull('user_id')
+                    ->where('guest_access_token', $guestToken)->lockForUpdate()->firstOrFail();
+            } else {
+                $application->setRelations([])->refresh();
+            }
 
             return $this->withdrawCurrentApplication($application, $actor);
         });
@@ -52,7 +56,7 @@ class ActivityApplicationWithdrawalService
         $previousStatus = $application->status;
         $characterId = $assignedSlot?->assigned_character_id
             ? (int) $assignedSlot->assigned_character_id
-            : ($application->selected_character_id ? (int) $application->selected_character_id : null);
+            : (! $application->is_self_assignment && $application->selected_character_id ? (int) $application->selected_character_id : null);
         $managementWarning = null;
 
         DB::transaction(function () use ($application, $assignedSlot, $activity, $characterId, &$managementWarning): void {
@@ -69,9 +73,7 @@ class ActivityApplicationWithdrawalService
                 ]);
 
                 foreach ($assignedSlot->fieldValues as $fieldValue) {
-                    $fieldValue->update([
-                        'value' => null,
-                    ]);
+                    $fieldValue->clearSelection();
                 }
             }
 
@@ -114,6 +116,7 @@ class ActivityApplicationWithdrawalService
         $patch = [
             'pending_application_count' => $pendingApplicationCount,
             'queue_change_reason' => 'application_withdrawn',
+            'squad_member_change' => ['application_id' => $application->id, 'squad_id' => null],
             'queue_application_sync_ids' => [],
             'queue_application_remove_ids' => $previousStatus === ActivityApplication::STATUS_PENDING
                 ? [(int) $application->id]
@@ -143,7 +146,7 @@ class ActivityApplicationWithdrawalService
 
     public function applicationCanBeWithdrawn(Activity $activity, ActivityApplication $application): bool
     {
-        return $activity->needs_application
+        return ($activity->needs_application || $application->is_self_assignment)
             && ! Activity::isArchivedStatus($activity->status)
             && in_array($application->status, ActivityApplication::WITHDRAWABLE_STATUSES, true);
     }
@@ -165,6 +168,16 @@ class ActivityApplicationWithdrawalService
     {
         if (! $application->activity) {
             return null;
+        }
+
+        if ($application->is_self_assignment) {
+            // A guest token controls this registration, never a later placement of the same character.
+            return $application->activity->slots()
+                ->with(['assignedCharacter', 'fieldValues', 'assignments'])
+                ->where('assigned_character_id', $application->selected_character_id)
+                ->whereHas('assignments', fn ($query) => $query
+                    ->where('application_id', $application->id)->whereNull('ended_at'))
+                ->first();
         }
 
         $flaggedSlot = $application->activity

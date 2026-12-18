@@ -20,6 +20,7 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'guest_account' => ['nullable', 'string', 'max:14'],
             'username' => ['required', 'string', 'min:3', 'max:32', 'unique:users,name'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::defaults()],
@@ -28,6 +29,9 @@ class RegisterRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => strtolower(trim($this->input('email')))]);
+        }
         app(RequestTextInputSanitizer::class)->sanitize($this, [
             'username',
         ]);

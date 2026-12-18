@@ -9,7 +9,24 @@
         "error_title": "Impossible d'envoyer les infos PF",
         "error_description": "Vérifiez les informations et réessayez."
     },
+    "picker": {
+        "character": "Personnage de l’annonce",
+        "own": "Vos personnages",
+        "admins": "Administrateurs du groupe",
+        "moderators": "Modérateurs",
+        "members": "Membres",
+        "select": "Choisir un personnage",
+        "search": "Rechercher par nom ou par Monde",
+        "manual": "Saisir manuellement",
+        "choose": "Choisir un personnage",
+        "empty": "Aucun personnage correspondant",
+        "failed": "Impossible de charger les personnages",
+        "more": "Charger plus de personnages"
+    },
     "fields": {
+        "pin": "Code de l’annonce",
+        "pin_help": "Saisissez les quatre chiffres de l’annonce en jeu.",
+        "replace_pin": "Saisissez un nouveau code à quatre chiffres pour mettre à jour cette annonce.",
         "character_name": "Nom du personnage",
         "world": "Monde",
         "password": "Mot de passe",

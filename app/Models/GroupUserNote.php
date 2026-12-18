@@ -43,6 +43,11 @@ class GroupUserNote extends Model
         'is_shared_with_groups' => 'boolean',
     ];
 
+    public static function sharingEnabled(): bool
+    {
+        return (bool) config('group_notes.sharing_enabled');
+    }
+
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);

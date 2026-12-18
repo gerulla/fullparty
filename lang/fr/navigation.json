@@ -8,10 +8,12 @@
     "community": "Communauté"
   },
     "sidebar": {
+    "approved_application_sites": "Sites de candidature approuvés",
+    "character_transfer": "Transfert de personnage",
         "dashboard": "Accueil",
         "runs": "Runs",
         "find_runs": "Trouver des runs",
-        "my_runs": "Mes runs",
+        "my_runs": "Mon calendrier",
         "account": "Compte",
         "characters": "Mes personnages",
         "notifications": "Notifications",
@@ -50,18 +52,33 @@
         }
     },
     "topbar": {
+        "appearance": {
+            "preview": "Aperçu de l’apparence",
+            "mode": "Mode",
+            "theme": "Thème",
+            "light_label": "Clair",
+            "dark_label": "Sombre",
+            "base": "Base",
+            "medas": "Medas",
+            "light": "Passer au mode clair",
+            "dark": "Passer au mode sombre"
+        },
+        "language": "Langue",
         "search": "Rechercher",
         "search_bar": "Rechercher des runs, groupes ou activités...",
         "time_display": {
             "label": "Affichage de l'heure",
             "local": "Heure locale",
             "server": "Heure serveur",
+            "switch_local": "Passer à l’heure locale (LT)",
+            "switch_server": "Passer à l’heure serveur (ST)",
             "error_title": "Préférence d'heure non enregistrée",
             "error_description": "Essayez de changer l'affichage de l'heure à nouveau."
         },
         "global_search": {
             "sections": {
-                "runs": "Runs",
+                "runs": "Sorties à venir",
+                "past_runs": "Sorties passées",
                 "groups": "Groupes",
                 "activities": "Activités"
             },
@@ -73,12 +90,29 @@
             "show": "Afficher"
         },
         "menu": {
+            "label": "Menu du compte",
             "profile": "Profil",
             "settings": "Paramètres",
+            "my_characters": "Mes personnages",
+            "my_groups": "Mes groupes",
+            "my_requests": "Mes demandes",
             "logout": "Se déconnecter"
         }
     },
     "footer": {
+        "explore": "Explorer",
+        "community": "Communauté",
+        "legal": "Informations légales",
+        "api_documentation": "Documentation de l’API",
+        "cookie_policy": "Politique relative aux cookies",
+        "version": "Version {version}",
+        "game_assets": "Éléments du jeu FINAL FANTASY XIV © SQUARE ENIX.",
+        "independence": "FullParty est un projet communautaire indépendant, sans affiliation avec Square Enix ni approbation de sa part.",
+        "fflogs_credit": "Données de progression supplémentaires fournies par {provider}.",
+        "ui_art_credit": "Mogs et éléments graphiques de l’interface par {creator}.",
+        "creator_x": "Voir le profil de {creator} sur X",
+        "gpose_credit": "Toutes les images GPose présentées sur FullParty sont réalisées par {creator}.",
+        "creator_bluesky": "Voir {creator} sur Bluesky",
         "cookies": "Cookies",
         "privacy": "Politique de confidentialité",
         "github": "GitHub",

@@ -1,4 +1,5 @@
 {
+  "members": "メンバー{count}人",
     "title": "グループ招待",
     "subtitle": "このグループへの招待が届いています。",
     "states": {

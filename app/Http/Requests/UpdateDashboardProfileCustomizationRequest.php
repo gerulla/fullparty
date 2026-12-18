@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use App\Rules\SafeImageDimensions;
 use App\Support\Input\RequestTextInputSanitizer;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -13,7 +14,13 @@ class UpdateDashboardProfileCustomizationRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return true;
+        $profileUser = $this->route('user');
+        if ($profileUser !== null) {
+            $profileUserId = $profileUser instanceof User ? $profileUser->getKey() : $profileUser;
+            abort_unless((string) $this->user()?->getKey() === (string) $profileUserId, 404);
+        }
+
+        return $this->user() !== null;
     }
 
     /**
@@ -25,6 +32,7 @@ class UpdateDashboardProfileCustomizationRequest extends FormRequest
             'display_character_class_id' => ['nullable', 'integer', 'exists:character_classes,id'],
             'description' => ['nullable', 'string', 'max:'.self::DESCRIPTION_MAX_LENGTH],
             'background_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', new SafeImageDimensions],
+            'profile_picture' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', new SafeImageDimensions],
             'reset_background_image' => ['nullable', 'boolean'],
         ];
     }

@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'invalid_tentative_phantom_jobs' => 'Choisissez jusqu’à trois jobs fantômes disponibles pour une composition non publiée de la Tour fourchue.',
+    'resolve_tentative_phantom_jobs' => 'Choisissez un job fantôme définitif pour chaque affectation provisoire avant de publier la composition. (:slots)',
+    'guest_already_registered' => 'Ce compte invité a déjà une inscription pour cette sortie.',
+    'guest_identity_taken' => 'Ces identifiants sont déjà associés à un compte FullParty. Votre compte invité reste disponible.',
+    'guest_session_expired' => 'Cette session invitée a pris fin. Rouvrez la page dans le navigateur utilisé pour votre inscription.',
+    'guest_character_now_linked' => 'Un personnage de ce compte invité a depuis été associé à un compte FullParty. La récupération n’a pas pu aboutir.',
+    'guest_character_linked' => 'Ce personnage est associé à un compte FullParty. Connectez-vous pour l’utiliser.',
+    'run_access_settings_locked' => 'Le public et l’accès des invités ne peuvent être modifiés que si le run est encore un brouillon.',
     'image_dimensions_exceeded' => 'Les images ne doivent pas dépasser :dimension pixels par côté et :megapixels mégapixels au total.',
     'this_application_cannot_be_withdrawn' => 'Cette candidature ne peut pas être retirée.',
     'an_english_activity_type_name_is_required' => 'Un nom anglais est requis pour le type d’activité.',
@@ -87,7 +95,7 @@ return [
     'archived_activities_cannot_accept_self_assigned_roster_changes' => 'Les activités archivées ne permettent plus de modifier les affectations personnelles.',
     'only_free_slots_can_be_self_assigned' => 'Vous ne pouvez vous affecter qu’à un emplacement libre.',
     'you_are_already_assigned_to_this_run' => 'Vous êtes déjà affecté à cette sortie.',
-    'please_choose_one_of_your_verified_characters' => 'Veuillez choisir l’un de vos personnages vérifiés.',
+    'please_choose_one_of_your_characters' => 'Choisissez un de vos personnages pour continuer.',
     'only_filled_roster_slots_can_be_removed' => 'Seuls les emplacements occupés peuvent être retirés.',
     'only_self_assigned_roster_slots_can_be_removed_from_this_page' => 'Seules les affectations personnelles peuvent être retirées depuis cette page.',
     'archived_activities_cannot_review_roster_warnings' => 'Les activités archivées ne permettent plus de traiter les avertissements des effectifs.',
@@ -166,7 +174,7 @@ return [
     'the_original_slot_for_this_missing_assignment_could_not_be_found' => 'L’emplacement d’origine de cette affectation absente est introuvable.',
     'no_space_is_available_to_undo_this_missing_assignment_free_a_bench_slot_first' => 'Aucune place n’est disponible pour rétablir cette affectation absente. Libérez d’abord une place de réserve.',
     'only_assigned_roster_slots_can_be_marked_with_run_designations' => 'Seuls les emplacements affectés peuvent recevoir des fonctions de sortie.',
-    'only_main_roster_slots_can_be_marked_with_run_designations' => 'Seuls les emplacements principaux peuvent recevoir des fonctions de sortie.',
+    'slot_designation_unavailable' => 'Ce rôle ne peut pas être attribué à cet emplacement.',
     'this_slot_changed_while_you_were_editing_it_refresh_and_try_again' => 'Cet emplacement a changé pendant votre modification. Actualisez la page et réessayez.',
     'unable_to_create_the_destination_directory_for_the_downloaded_image' => 'Impossible de créer le dossier de destination de l’image téléchargée.',
     'unable_to_save_the_downloaded_image' => 'Impossible d’enregistrer l’image téléchargée.',

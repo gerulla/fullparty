@@ -8,6 +8,8 @@ import type { ManualAssignmentCharacter, QueueFilterField } from "@/Types/Activi
 import type { ActivitySlot } from "@/Types/ActivityRoster";
 import type { ActivitySlotFieldSelection, HolsterPairValue } from "@/Types/ActivityHolsters";
 import HolsterPairSelector from "@/components/Groups/Activities/HolsterPairSelector.vue";
+import GuestSlotCharacterPicker from './GuestSlotCharacterPicker.vue';
+import type { GuestSlotCharacter, GuestSlotSearch, SelfAssignmentSelection } from '@/Types/GuestSlot';
 import { availableHolsterPairs, holsterPairKey } from '@/utils/holsterPlanner';
 
 const props = defineProps<{
@@ -17,17 +19,19 @@ const props = defineProps<{
 	slotFieldDefinitions: QueueFilterField[]
 	isSubmitting?: boolean
 	initialCharacterId?: number | null
+	guestSearch?: GuestSlotSearch
 }>()
 
 const emit = defineEmits<{
 	"update:open": [value: boolean]
-	confirm: [payload: { characterId: number, slotId: number, fieldValues: Record<string, ActivitySlotFieldSelection> }]
+	confirm: [payload: SelfAssignmentSelection]
 }>()
 
 const { t, locale } = useI18n()
 const page = usePage()
 const fallbackLocale = computed(() => String(page.props.locale?.fallback ?? "en"))
 const selectedCharacterId = ref<number | null>(null)
+const guest = ref<GuestSlotCharacter | null>(null)
 const selections = ref<Record<string, ActivitySlotFieldSelection>>({})
 
 const isOpen = computed({
@@ -42,6 +46,7 @@ const localizedTextValue = (value: LocalizedText, fallback: string) => (
 const selectedCharacter = computed(() => (
 	props.characters.find((character) => character.id === selectedCharacterId.value) ?? null
 ))
+const characterReady = computed(() => props.guestSearch ? Boolean(guest.value) : Boolean(selectedCharacter.value))
 
 const characterItems = computed(() => props.characters.map((character) => ({
 	label: `${character.name}${character.world ? ` (${character.world})` : ""}`,
@@ -67,7 +72,7 @@ const compatibleOptionsByField = computed(() => {
 			continue
 		}
 
-		if (!selectedCharacter.value) {
+		if (!characterReady.value) {
 			map[field.key] = []
 			continue
 		}
@@ -75,10 +80,12 @@ const compatibleOptionsByField = computed(() => {
 		map[field.key] = field.options
 			.filter((option) => {
 				if (field.source === "character_classes") {
+					if (guest.value) return guest.value.jobs.character_classes?.includes(option.key) ?? true
 					return selectedCharacter.value?.character_class_ids.includes(option.key) ?? false
 				}
 
 				if (field.source === "phantom_jobs") {
+					if (guest.value) return guest.value.jobs.phantom_jobs?.includes(option.key) ?? true
 					return selectedCharacter.value?.phantom_job_ids.includes(option.key) ?? false
 				}
 
@@ -102,7 +109,7 @@ const hasCompatibleOptions = computed(() => targetFieldDefinitions.value.every((
 )))
 
 const canSubmit = computed(() => {
-	if (!props.slot || !selectedCharacter.value || !hasCompatibleOptions.value) {
+	if (!props.slot || !characterReady.value || !hasCompatibleOptions.value) {
 		return false
 	}
 
@@ -126,6 +133,7 @@ watch(
 	() => props.open,
 	(value) => {
 		if (!value) {
+			guest.value = null
 			selectedCharacterId.value = null
 			selections.value = {}
 			return
@@ -136,9 +144,9 @@ watch(
 )
 
 watch(
-	() => [props.open, selectedCharacterId.value, props.slot?.id] as const,
+	() => [props.open, selectedCharacterId.value, guest.value, props.slot?.id] as const,
 	() => {
-		if (!props.open || !props.slot || !selectedCharacter.value) {
+		if (!props.open || !props.slot || !characterReady.value) {
 			selections.value = {}
 			return
 		}
@@ -153,7 +161,8 @@ watch(
 
 			const compatibleOptions = compatibleOptionsByField.value[field.key] ?? []
 
-			if (compatibleOptions.length === 0) {
+			if (compatibleOptions.length === 0 || (guest.value && compatibleOptions.length > 1
+				&& (field.source === 'character_classes' || field.source === 'phantom_jobs'))) {
 				continue
 			}
 
@@ -184,15 +193,10 @@ const updateSelectedCharacter = (value: string | number | null | undefined) => {
 }
 
 const submit = () => {
-	if (!props.slot || !selectedCharacter.value || !canSubmit.value) {
-		return
-	}
-
-	emit("confirm", {
-		characterId: selectedCharacter.value.id,
-		slotId: props.slot.id,
-		fieldValues: selections.value,
-	})
+	if (!props.slot || !canSubmit.value || props.isSubmitting) return
+	const choice = { slotId: props.slot.id, fieldValues: selections.value }
+	if (guest.value) emit('confirm', { ...choice, guest: guest.value.character })
+	else if (selectedCharacter.value) emit('confirm', { ...choice, characterId: selectedCharacter.value.id })
 }
 </script>
 
@@ -201,11 +205,15 @@ const submit = () => {
 		v-model:open="isOpen"
 		:title="t('groups.activities.overview.self_signup.modal.title')"
 		:description="slot ? localizedTextValue(slot.slot_label, slot.slot_key) : undefined"
-		:ui="{ content: 'sm:max-w-2xl', body: 'max-h-[calc(100dvh-12rem)] overflow-y-auto' }"
+		:dismissible="!isSubmitting"
+		:close="!isSubmitting"
+		:ui="{ content: 'sm:max-w-2xl rounded-2xl dark:[--ui-primary:var(--color-brand-400)]', body: 'max-h-[calc(100dvh-12rem)] overflow-y-auto' }"
 	>
 		<template #body>
 			<div class="space-y-5">
-				<div class="grid gap-4 md:grid-cols-2">
+				<GuestSlotCharacterPicker v-if="guestSearch && open" :search="guestSearch" :disabled="isSubmitting"
+					:sources="targetFieldDefinitions.map(field => field.source)" @ready="guest = $event" />
+				<div v-if="!guestSearch" class="grid gap-4 md:grid-cols-2">
 					<div class="border border-default bg-default/60 p-4">
 						<p class="text-xs uppercase tracking-[0.12em] text-muted">
 							{{ t('groups.activities.overview.self_signup.modal.character') }}
@@ -231,7 +239,7 @@ const submit = () => {
 					</div>
 				</div>
 
-				<UFormField :label="t('groups.activities.overview.self_signup.modal.character')">
+				<UFormField v-if="!guestSearch" :label="t('groups.activities.overview.self_signup.modal.character')">
 					<USelectMenu
 						:model-value="selectedCharacterId"
 						:items="characterItems"
@@ -246,7 +254,7 @@ const submit = () => {
 				</UFormField>
 
 				<UAlert
-					v-if="!selectedCharacter"
+					v-if="!guestSearch && !selectedCharacter"
 					color="warning"
 					variant="soft"
 					:title="t('groups.activities.management.messages.warning_title')"
@@ -254,14 +262,14 @@ const submit = () => {
 				/>
 
 				<UAlert
-					v-else-if="!hasCompatibleOptions"
+					v-else-if="characterReady && !hasCompatibleOptions"
 					color="error"
 					variant="soft"
 					:title="t('general.error')"
 					:description="t('groups.activities.overview.self_signup.modal.incompatible_fields')"
 				/>
 
-				<div v-else-if="targetFieldDefinitions.length > 0" class="space-y-4">
+				<div v-else-if="characterReady && targetFieldDefinitions.length > 0" class="space-y-4">
 					<UFormField
 						v-for="field in targetFieldDefinitions"
 						:key="field.key"
@@ -296,6 +304,7 @@ const submit = () => {
 					color="neutral"
 					variant="ghost"
 					:label="t('general.cancel')"
+					:disabled="isSubmitting"
 					@click="isOpen = false"
 				/>
 				<UButton

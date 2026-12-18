@@ -58,6 +58,8 @@ it('includes shared notes but excludes private notes from other groups', functio
     expect(($this->summary)()['highest_severity'])->toBe('commendation');
     expect(($this->summary)()['severities'])->toBe(['commendation']);
     ($this->addNote)('warning', $otherGroup, true);
+    expect(($this->summary)()['severities'])->toBe(['commendation']);
+    config(['group_notes.sharing_enabled' => true]);
     expect(($this->summary)()['highest_severity'])->toBe('warning');
     expect(($this->summary)()['severities'])->toBe(['commendation', 'warning']);
     ($this->addNote)('critical', $otherGroup, true);

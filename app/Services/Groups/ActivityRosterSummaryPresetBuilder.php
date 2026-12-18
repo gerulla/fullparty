@@ -132,7 +132,7 @@ class ActivityRosterSummaryPresetBuilder
         );
     }
 
-    private function usesGroupPhantomCompositions(Activity $activity): bool
+    public function usesGroupPhantomCompositions(Activity $activity): bool
     {
         return in_array($activity->activityType?->slug, self::FORKED_TOWER_ACTIVITY_TYPE_SLUGS, true);
     }

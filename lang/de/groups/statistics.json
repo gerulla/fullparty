@@ -1,4 +1,10 @@
 {
+  "loading": {
+    "label": "Statistiken werden geladen…",
+    "error_title": "Statistiken konnten nicht geladen werden",
+    "error_description": "Bitte versuche erneut, die Statistiken zu laden.",
+    "retry": "Erneut versuchen"
+  },
     "title": "Statistiken",
     "subtitle": "Aktivität, Teilnahme, Bewerbungen und Loadout-Trends für {group}.",
     "common": {
@@ -56,8 +62,8 @@
         "empty_title": "Noch keine Bewerbungen",
         "empty_description": "Bewerbungsaktivitaet erscheint hier, sobald Spieler sich für Runs bewerben.",
         "statuses": {
-            "pending": "Ausstehend",
-            "approved": "Angenommen",
+            "pending": "In der Warteschlange",
+            "assigned": "Zugewiesen",
             "declined": "Abgelehnt",
             "cancelled": "Abgebrochen",
             "withdrawn": "Zurückgezogen"

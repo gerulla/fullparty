@@ -54,6 +54,9 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Used only by the separate local LAN preview process, never by production.
+    'lan_preview' => (bool) env('FULLPARTY_LAN_PREVIEW', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone
@@ -122,5 +125,8 @@ return [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
+
+    // Keep sample awards off profiles until the 1.7.1 artwork and progress data are ready.
+    'profile_achievements_enabled' => false,
 
 ];

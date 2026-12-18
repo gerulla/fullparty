@@ -1,3 +1,26 @@
+export type RadialMenuItem = {
+	key: string
+	label: string
+	shortLabel?: string
+	icon?: string
+	image?: string
+	color?: string
+	caption?: string
+	favorite?: boolean
+	applicationMatch?: boolean
+	description?: string
+	disabled?: boolean
+}
+
+export type RadialMenuRequest = {
+	x: number
+	y: number
+	label: string
+	items: RadialMenuItem[]
+	canGoBack?: boolean
+	loading?: boolean
+}
+
 export type ConfirmationModalSeverity = 'error' | 'warning' | 'info' | 'success' | 'neutral'
 
 export type ConfirmationModalInput = {

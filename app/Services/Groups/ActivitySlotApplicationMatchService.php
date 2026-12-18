@@ -7,6 +7,7 @@ use App\Models\ActivityApplicationAnswer;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
 use App\Models\ActivityTypeVersion;
+use App\Support\RaidPositionRoles;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -20,10 +21,31 @@ class ActivitySlotApplicationMatchService
         private readonly BozjaHolsterPairService $bozjaHolsterPairService,
     ) {}
 
+    /** Only expose answers used by the two drop pickers, from the application behind this placement. */
+    public function reselectionAnswers(?ActivitySlotAssignment $assignment, ?ActivityTypeVersion $version): ?object
+    {
+        if ($assignment?->assignment_source !== ActivitySlotAssignment::SOURCE_APPLICATION || ! $assignment->application_id) {
+            return null;
+        }
+
+        $application = $assignment->application()->first(['id', 'is_self_assignment']);
+        if (! $application || $application->is_self_assignment) {
+            return null;
+        }
+
+        $questionKeys = collect($version?->slot_schema ?? [])
+            ->filter(fn (array $field) => ($field['source'] ?? '') === 'character_classes' || RaidPositionRoles::isPositionField($field))
+            ->map(fn (array $field) => $this->fieldDefinitionBuilder->resolveApplicationQuestion($field, $version)['key'] ?? null)
+            ->filter()->unique()->values();
+
+        return (object) $application->answers()->whereIn('question_key', $questionKeys)
+            ->pluck('value', 'question_key')->all();
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function build(ActivitySlot $slot, ?ActivitySlotAssignment $assignment): array
+    public function build(ActivitySlot $slot, ?ActivitySlotAssignment $assignment, bool $forEditor = false): array
     {
         $assignment?->loadMissing('application.answers');
         $application = $assignment?->application;
@@ -86,7 +108,7 @@ class ActivitySlotApplicationMatchService
         $partyMatch = $application->answers
             ->first(fn (ActivityApplicationAnswer $answer): bool => ! $usedQuestionKeys->contains($answer->question_key)
                 && in_array($answer->question_type, ['single_select', 'multi_select'], true)
-                && Str::contains(Str::lower($answer->question_key), 'party'));
+                && Str::contains(Str::lower($answer->question_key), ['party', 'parties']));
 
         if ($partyMatch instanceof ActivityApplicationAnswer) {
             $answerValues = $this->normalizePartyValues($partyMatch->value);
@@ -95,13 +117,21 @@ class ActivitySlotApplicationMatchService
                 $slotPartyMatches = $this->isBenchSlot($slot)
                     ? $this->applicationAllowsBench($application->answers)
                     : in_array('any', $answerValues, true)
-                        || array_intersect($answerValues, $this->slotPartyValues($slot)) !== [];
+                        || $this->matchesParty($answerValues, $slot->group_key, $slot->group_label ?? []);
 
-                $matches->prepend($this->matchPayload(
+                $match = $this->matchPayload(
                     answer: $partyMatch,
                     abbreviation: 'P',
                     matches: $slotPartyMatches,
-                ));
+                );
+                if ($forEditor && $assignment->assignment_source === ActivitySlotAssignment::SOURCE_APPLICATION) {
+                    $groups = $slot->activity?->activityTypeVersion?->layout_schema['groups'] ?? [];
+                    $match['available_party_keys'] = collect($groups)
+                        ->filter(fn (array $group): bool => in_array('any', $answerValues, true)
+                            || $this->matchesParty($answerValues, $group['key'], $group['label'] ?? []))
+                        ->pluck('key')->values()->all();
+                }
+                $matches->prepend($match);
             }
         }
 
@@ -211,19 +241,8 @@ class ActivitySlotApplicationMatchService
             || $slot->group_key === ActivitySlotBench::GROUP_KEY;
     }
 
-    /**
-     * @return array<int, string>
-     */
-    private function slotPartyValues(ActivitySlot $slot): array
+    private function matchesParty(array $answers, string $key, array $label): bool
     {
-        return collect([
-            $slot->group_key,
-            ...array_values(is_array($slot->group_label) ? $slot->group_label : []),
-        ])
-            ->flatMap(fn (mixed $entry): array => [Str::lower(trim((string) $entry)), Str::slug((string) $entry)])
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        return array_intersect($answers, $this->normalizePartyValues([$key, ...array_values($label)])) !== [];
     }
 }

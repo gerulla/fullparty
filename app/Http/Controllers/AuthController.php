@@ -8,6 +8,8 @@ use App\Http\Requests\ResetPasswordRequest;
 use App\Http\Requests\SendPasswordResetLinkRequest;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Auth\GuestAccountClaimService;
+use App\Services\Auth\GuestAccountSession;
 use App\Services\Auth\PasswordLoginService;
 use App\Services\Auth\PendingSocialLinkStore;
 use App\Services\Auth\UserSessionRevocationService;
@@ -29,17 +31,26 @@ class AuthController extends Controller
         private readonly UserSessionRevocationService $sessionRevocationService,
         private readonly PasswordLoginService $passwordLogin,
         private readonly PendingSocialLinkStore $pendingLinks,
+        private readonly GuestAccountSession $guests,
     ) {}
 
-    public function register(RegisterRequest $request): RedirectResponse
+    public function register(RegisterRequest $request, GuestAccountClaimService $claims): RedirectResponse
     {
         $validated = $request->validated();
 
-        $user = User::forceCreate([
+        $guest = $this->guests->current($request);
+        if ($request->filled('guest_account') && $guest?->name !== $request->input('guest_account')) {
+            throw ValidationException::withMessages(['claim' => __('errors.guest_session_expired')]);
+        }
+        $attributes = [
             'name' => $validated['username'],
             'email' => strtolower($validated['email']),
             'password' => Hash::make($validated['password']),
-        ]);
+        ];
+        $user = $guest ? $claims->register($guest, $attributes) : User::forceCreate($attributes);
+        if ($guest) {
+            $this->guests->forget($request);
+        }
 
         $user->sendEmailVerificationNotification();
 
@@ -70,6 +81,9 @@ class AuthController extends Controller
         $password = $request->validated('password');
         $remember = (bool) $request->validated('remember', false);
         $user = $this->passwordLogin->authenticate($login, $password);
+        if ($this->guests->current($request)) {
+            throw ValidationException::withMessages(['login' => __('errors.guest_identity_taken')]);
+        }
 
         Auth::login($user, $remember);
 
@@ -94,6 +108,10 @@ class AuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        if ($guest = $this->guests->current($request)) {
+            $guest->forceFill(['ended_at' => now()])->save();
+            $this->guests->forget($request);
+        }
         Auth::logout();
 
         $request->session()->invalidate();

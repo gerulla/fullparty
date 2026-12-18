@@ -37,7 +37,7 @@ class GroupActivitySlotMissingController extends Controller
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
-        if ($activity->isArchived()) {
+        if ($activity->status === Activity::STATUS_CANCELLED) {
             throw ValidationException::withMessages([
                 'activity' => __('errors.archived_activities_cannot_be_updated_for_attendance'),
             ]);
@@ -84,7 +84,7 @@ class GroupActivitySlotMissingController extends Controller
             );
         }
 
-        $serializedSlot = $slotSerializer->serialize($slot);
+        $serializedSlot = $slotSerializer->serialize($slot, forEditor: true);
         $serializedMissingAssignment = $missingAssignment
             ? $activityManagementRealtimeService->serializeMissingAssignment($missingAssignment)
             : null;
@@ -116,7 +116,7 @@ class GroupActivitySlotMissingController extends Controller
     ): JsonResponse {
         $this->authorize('manageDashboard', [$activity, $group]);
 
-        if ($activity->isArchived()) {
+        if ($activity->status === Activity::STATUS_CANCELLED) {
             throw ValidationException::withMessages([
                 'activity' => __('errors.archived_activities_cannot_be_updated_for_attendance'),
             ]);
@@ -182,7 +182,7 @@ class GroupActivitySlotMissingController extends Controller
         }
 
         $serializedSlots = collect($result['slots'])
-            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot))
+            ->map(fn (ActivitySlot $slot) => $slotSerializer->serialize($slot, forEditor: true))
             ->values()
             ->all();
 

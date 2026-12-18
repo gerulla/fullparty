@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 144" preserveAspectRatio="none">
+    <defs>
+        <linearGradient id="rim" x2="0" y2="1">
+            <stop stop-color="#f1fdff" stop-opacity=".65"/>
+            <stop offset="1" stop-color="#9fddff" stop-opacity="0"/>
+        </linearGradient>
+        <g id="crystal" fill="none" stroke="#e2faff" stroke-linecap="round">
+            <path d="M0 0H44 M5 0L17 -10 M8 0L21 11 M15 0L25 -9 M19 0L29 8
+                M25 0L33 -7 M28 0L36 6 M33 0L39 -4 M36 0L41 3"/>
+            <path stroke-width=".7" d="M10 -4L13 -11 M14 -7L22 -8 M14 5L22 6
+                M18 8L20 13 M20 -4L23 -11 M23 3L30 4 M28 -3L30 -8 M32 3L38 4"/>
+        </g>
+        <g id="corner">
+            <path fill="url(#rim)" d="M0 0H104L61 8L40 6L34 14L10 21L0 43Z"/>
+            <path fill="#b9eaff" opacity=".24" d="M0 0L57 1L11 8L24 25L5 16L0 62Z"/>
+            <g opacity=".64">
+                <use href="#crystal" transform="translate(9 1) rotate(15) scale(1.3 .8)"/>
+                <use href="#crystal" transform="translate(2 5) rotate(67) scale(.9 .65)"/>
+                <use href="#crystal" transform="translate(60 0) rotate(11) scale(.56)"/>
+            </g>
+            <g fill="#fff" opacity=".7">
+                <circle cx="9" cy="48" r="1"/>
+                <circle cx="4" cy="53" r="1.2"/>
+                <circle cx="42" cy="16" r=".9"/>
+                <circle cx="51" cy="19" r="1.1"/>
+                <circle cx="77" cy="12" r=".9"/>
+            </g>
+        </g>
+    </defs>
+    <path fill="url(#rim)" opacity=".55" d="M0 0H360V13L271 6L238 12L181 4L134 8L105 5L0 13Z"/>
+    <use href="#corner"/>
+    <use href="#corner" transform="translate(360 0) scale(-1.25 1.15)"/>
+    <use href="#corner" transform="translate(0 144) scale(1.3 -1.2)"/>
+    <use href="#corner" transform="translate(360 144) scale(-1 -1)"/>
+    <g opacity=".5">
+        <use href="#crystal" transform="translate(186 0) rotate(12) scale(.8)"/>
+        <use href="#crystal" transform="translate(245 0) rotate(160) scale(.65)"/>
+        <use href="#crystal" transform="translate(0 117) rotate(-80) scale(1 .7)"/>
+        <use href="#crystal" transform="translate(360 43) rotate(102) scale(.85 .65)"/>
+    </g>
+</svg>

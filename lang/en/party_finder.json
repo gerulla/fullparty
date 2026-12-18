@@ -9,7 +9,24 @@
         "error_title": "Unable to send Party Finder info",
         "error_description": "Check the details and try again."
     },
+    "picker": {
+        "character": "Listing character",
+        "own": "Your characters",
+        "admins": "Group admins",
+        "moderators": "Moderators",
+        "members": "Members",
+        "select": "Choose a character",
+        "search": "Search by name or world",
+        "manual": "Enter manually",
+        "choose": "Choose a character",
+        "empty": "No matching characters",
+        "failed": "Couldn’t load characters",
+        "more": "Load more characters"
+    },
     "fields": {
+        "pin": "Party Finder PIN",
+        "pin_help": "Enter the four digits shown on the in-game listing.",
+        "replace_pin": "Enter a new four-digit PIN to update this listing.",
         "character_name": "Character Name",
         "world": "World",
         "password": "Password",

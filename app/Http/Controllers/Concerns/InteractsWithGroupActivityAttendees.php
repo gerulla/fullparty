@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Concerns;
 use App\Models\Activity;
 use App\Models\Group;
 use App\Services\Groups\ActivitySlotSerializer;
+use App\Services\Runs\ApprovedApplicationSites;
+use App\Services\Runs\RunAccessService;
 use Illuminate\Http\Request;
 
 trait InteractsWithGroupActivityAttendees
@@ -18,54 +20,13 @@ trait InteractsWithGroupActivityAttendees
 
     private function canAccessOverview(Request $request, Group $group, Activity $activity, ?string $secretKey): bool
     {
-        $userId = $request->user()?->id;
-
-        if ($group->isBanned($userId)) {
-            return false;
-        }
-
-        if (Activity::isModeratorOnlyStatus($activity->status)) {
-            return $group->hasModeratorAccess($userId)
-                || $this->isActivityOrganizer($activity, $userId);
-        }
-
-        if ($group->is_visible) {
-            return true;
-        }
-
-        return $group->hasMember($userId)
-            || $group->hasModeratorAccess($userId)
-            || $this->isActivityOrganizer($activity, $userId);
+        return app(RunAccessService::class)
+            ->canView($group, $activity, $request->user()?->id);
     }
 
     private function canUseActivityParticipationFlow(Group $group, Activity $activity, ?int $userId): bool
     {
-        if ($group->isBanned($userId)) {
-            return false;
-        }
-
-        if (Activity::isModeratorOnlyStatus($activity->status)) {
-            return $group->hasModeratorAccess($userId)
-                || $this->isActivityOrganizer($activity, $userId);
-        }
-
-        if ($this->isActivityOrganizer($activity, $userId)) {
-            return true;
-        }
-
-        if ($activity->is_public) {
-            return $group->is_visible
-                || $group->hasMember($userId)
-                || $group->hasModeratorAccess($userId);
-        }
-
-        return $userId !== null
-            && ($group->hasMember($userId) || $group->hasModeratorAccess($userId));
-    }
-
-    private function isActivityOrganizer(Activity $activity, ?int $userId): bool
-    {
-        return $userId !== null && (int) $activity->organized_by_user_id === $userId;
+        return app(RunAccessService::class)->canParticipate($group, $activity, $userId);
     }
 
     /**
@@ -115,7 +76,7 @@ trait InteractsWithGroupActivityAttendees
             'title' => $activity->title,
             'description' => $activity->description,
             'small_image_url' => $activity->activityTypeVersion?->small_image_url,
-            'banner_image_url' => $activity->activityTypeVersion?->banner_image_url,
+            'banner_image_url' => $activity->bannerImageUrl(),
             'notes' => $activity->notes,
             'status' => $activity->status,
             'cancellation_reason' => $activity->resolvedCancellationReason(),
@@ -135,6 +96,10 @@ trait InteractsWithGroupActivityAttendees
                 ? (float) $activity->furthest_progress_percent
                 : null,
             'needs_application' => $activity->needs_application,
+            'external_signup_url' => $activity->external_signup_url,
+            'approved_signup_rules' => app(ApprovedApplicationSites::class)->candidates($activity->group_id, $activity->external_signup_url),
+            'approved_roster_rules' => app(ApprovedApplicationSites::class)->candidates($activity->group_id, $activity->external_roster_url),
+            'external_roster' => \App\Services\Groups\ExternalRunRoster::present($activity),
             'allow_guest_applications' => $activity->allow_guest_applications,
             'progress_entry_mode' => $activity->progress_entry_mode,
             'progress_link_url' => $activity->progress_link_url,

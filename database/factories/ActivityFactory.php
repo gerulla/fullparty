@@ -114,7 +114,9 @@ class ActivityFactory extends Factory
 
                 $this->ensureOrganizerMembership($activity);
                 $this->ensurePublishedVersionIsLinked($activity);
-                $this->materializeSlots($activity);
+                if (! $activity->isExternal()) {
+                    $this->materializeSlots($activity);
+                }
                 $this->materializeProgressMilestones($activity);
             });
     }

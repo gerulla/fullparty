@@ -1,0 +1,16 @@
+{
+  "audit": "Discord-Freigabe für eine Gruppenintegration geändert",
+  "prompt": "Discord-Daten mit {name} teilen?",
+  "purpose": "{group} verwendet dieses Tool, um Mitglieder auf dem Discord-Server zuzuordnen.",
+  "fields": "Darf das Tool deine Discord-Benutzer-ID, deinen Benutzernamen und Anzeigenamen lesen? Deine E-Mail-Adresse bleibt privat.",
+  "control": "Du bleibst in jedem Fall in der Gruppe. Du kannst deine Wahl in den Gruppeneinstellungen ändern. Ein Widerruf beendet den künftigen Zugriff. Frühere Exporte können beim Tool verbleiben.",
+  "privacy": "Datenschutzerklärung lesen",
+  "decline": "Ablehnen",
+  "share": "Discord-Daten teilen",
+  "withdraw": "Zustimmung widerrufen",
+  "retry": "Deine Auswahl konnte nicht gespeichert oder geladen werden. Bitte versuche es erneut.",
+  "settings_help": "Lege fest, welche Tools von {group} zur Zuordnung deines Kontos deine Discord-Benutzer-ID, deinen Benutzernamen und Anzeigenamen lesen dürfen.",
+  "none": "Für diese Gruppe fordern keine Tools Discord-Daten an.",
+  "allowed": "Freigabe erteilt",
+  "private": "Nicht geteilt"
+}

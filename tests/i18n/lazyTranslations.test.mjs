@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createI18n } from 'vue-i18n';
 import { createTranslationLoader } from '../../resources/js/i18n/createTranslationLoader.js';
@@ -6,6 +7,30 @@ import { createPageResolver } from '../../resources/js/i18n/createPageResolver.j
 import { pageNamespaces } from '../../resources/js/i18n/pageNamespaces.js';
 
 const composer = () => createI18n({ legacy: false, locale: 'de', fallbackLocale: 'en', missingWarn: false, fallbackWarn: false, messages: {} }).global;
+
+test('fresh home and group dashboard loads resolve participation badges in every supported locale', async () => {
+    const dictionary = (locale, namespace) => JSON.parse(readFileSync(new URL(`../../lang/${locale}/${namespace}.json`, import.meta.url), 'utf8'));
+    for (const name of ['V2/Home', 'Dashboard/Groups/CommunityDashboard']) {
+        for (const locale of ['en', 'de', 'fr', 'ja']) {
+            const i18n = composer();
+            i18n.locale.value = locale;
+            const files = Object.fromEntries([...new Set(['en', locale])].flatMap(code => pageNamespaces(name).map(namespace => [
+                `../../lang/${code}/${namespace}.json`, async () => ({ default: dictionary(code, namespace) }),
+            ])));
+            const resolve = createPageResolver({
+                application: 'main', composer: i18n, getLocale: () => locale,
+                translations: createTranslationLoader(files),
+                pages: { [`./Pages/${name}.vue`]: async () => ({ default: {} }) },
+            });
+            await resolve(name);
+            for (const [status, label] of Object.entries(dictionary(locale, 'runs').participation.statuses)) {
+                const key = `runs.participation.statuses.${status}`;
+                assert.ok(i18n.te(key, locale), `${name}: ${locale} is missing ${key}`);
+                assert.equal(i18n.t(key), label);
+            }
+        }
+    }
+});
 
 test('loads only requested features in the selected language and English', async () => {
     const calls = [];
@@ -82,7 +107,7 @@ test('page resolution imports only the destination and waits for translations', 
     let layoutLoads = 0;
     const resolve = createPageResolver({
         application: 'main', composer: {}, getLocale: () => 'ja',
-        translations: { load: async (_, locale, namespaces) => { assert.equal(locale, 'ja'); assert.deepEqual(namespaces, ['general', 'meta', 'reports', 'auth']); await ready; } },
+        translations: { load: async (_, locale, namespaces) => { assert.equal(locale, 'ja'); assert.deepEqual(namespaces, ['general', 'meta', 'reports', 'group_api_consent', 'changelog', 'auth', 'xivplugin', 'navigation']); await ready; } },
         pages: {
             './Pages/auth/Login.vue': async () => { requested.push('login'); return login; },
             './Pages/Admin/Quotas.vue': async () => { requested.push('admin'); return {}; },
@@ -107,18 +132,18 @@ test('default layouts are loaded lazily and failed page imports remain retryable
     const layout = {};
     const resolve = createPageResolver({
         application: 'main', composer: {}, getLocale: () => 'en', translations: { load: async () => {} },
-        pages: { './Pages/Dashboard/Dashboard.vue': async () => { if (++attempts === 1) throw Error('offline'); return { default: component }; } },
-        loadDefaultLayout: async () => { layoutLoads++; return { default: layout }; },
+        pages: { './Pages/Profile/Show.vue': async () => { if (++attempts === 1) throw Error('offline'); return { default: component }; } },
+        loadDefaultLayout: async name => { assert.equal(name, 'Profile/Show'); layoutLoads++; return { default: layout }; },
     });
-    await assert.rejects(resolve('Dashboard/Dashboard'), /offline/);
-    await resolve('Dashboard/Dashboard');
-    await resolve('Dashboard/Dashboard');
+    await assert.rejects(resolve('Profile/Show'), /offline/);
+    await resolve('Profile/Show');
+    await resolve('Profile/Show');
     assert.equal(component.layout, layout);
     assert.equal(layoutLoads, 1);
 });
 
 test('admin, calculator and planner dictionaries stay out of ordinary page groups', () => {
-    for (const page of ['Home', 'auth/Login', 'Dashboard/Runs/MyRuns']) {
+    for (const page of ['Home', 'auth/Login', 'Dashboard/Account/MyCalendar']) {
         assert.ok(pageNamespaces(page).every(ns => !ns.startsWith('admin/') && !['calculator', 'planner'].includes(ns)));
     }
     assert.deepEqual(pageNamespaces('Home', 'calculator'), ['auth', 'calculator', 'navigation']);

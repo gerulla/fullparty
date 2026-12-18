@@ -10,13 +10,18 @@ import { router, usePage } from "@inertiajs/vue3"
 import { computed } from "vue"
 import { useI18n } from "vue-i18n"
 import { route } from "ziggy-js"
-import { createDateTimeFormatter, createRelativeTimeFormatter } from "@/utils/dateTimeFormat"
+import { createRelativeTimeFormatter } from "@/utils/dateTimeFormat"
 import { localizedValue } from "@/utils/localizedValue"
+import { getRunParticipationColor, getRunParticipationMeta, RUN_PARTICIPATION_META } from "@/utils/runParticipationMeta"
+import { getActivityStatusMeta } from "@/utils/activityStatusMeta"
 import {
 	formatNotificationTime,
 	resolveNotificationMeta,
 	resolveNotificationTitle,
 } from "@/utils/notificationPresentation"
+import { useDateTimeFormat } from '@/composables/useDateTimeFormat'
+
+const { formatDateTime } = useDateTimeFormat()
 
 const props = defineProps<{
 	overview?: DashboardActivityOverview
@@ -33,6 +38,17 @@ const recentGroups = computed(() => props.overview?.groups.slice(0, 3) ?? [])
 const recentGroupActivities = computed(() => props.overview?.notifications.slice(0, 20) ?? [])
 const skeletonRows = [1, 2, 3]
 const skeletonTimelineRows = [1, 2, 3, 4, 5]
+
+const runStatusMeta = (run: DashboardActivityOverviewRun) => {
+	// The classic homepage uses legacy labels for roster placement.
+	if (run.status_key === 'confirmed') return RUN_PARTICIPATION_META.assigned
+	if (run.status_key === 'benched') return RUN_PARTICIPATION_META.on_bench
+	if (run.status_key === 'pending' || run.status_key === 'cancelled') return RUN_PARTICIPATION_META[run.status_key]
+	return {
+		...getActivityStatusMeta(run.status_key === 'completed' ? 'complete' : run.status_key),
+		color: run.status_color,
+	}
+}
 
 const groupAccentClasses = [
 	"from-violet-500 to-fuchsia-500",
@@ -108,13 +124,13 @@ const formatStartsAt = (value: string | null) => {
 		return t("groups.activities.cards.no_time")
 	}
 
-	return createDateTimeFormatter(locale.value, {
+	return formatDateTime(new Date(value), {
 		weekday: "short",
 		day: "numeric",
 		month: "short",
 		hour: "2-digit",
 		minute: "2-digit",
-	}).format(new Date(value))
+	})
 }
 
 const formatRelativeTime = (value: string | null) => {
@@ -286,7 +302,8 @@ const notificationCategoryLabel = (notification: NotificationRecord) => {
 
 							<div class="shrink-0 text-right">
 								<UBadge
-									:color="run.status_color"
+									:color="runStatusMeta(run).color"
+									:icon="runStatusMeta(run).icon"
 									variant="soft"
 									:label="t(`dashboard.home_sections.runs.statuses.${run.status_key}`)"
 								/>
@@ -372,7 +389,8 @@ const notificationCategoryLabel = (notification: NotificationRecord) => {
 							</div>
 
 							<UBadge
-								:color="application.status_color"
+								:color="getRunParticipationColor(application.status_key)"
+								:icon="getRunParticipationMeta(application.status_key)?.icon"
 								variant="soft"
 								:label="t(`dashboard.home_sections.applications.statuses.${application.status_key}`)"
 								class="shrink-0"

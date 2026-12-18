@@ -1,0 +1,22 @@
+{
+  "subtitle": "Recherchez un personnage et transférez-le vers un autre compte FullParty.",
+  "character": "Personnage",
+  "search_character": "Rechercher par identifiant Lodestone ou nom du personnage",
+  "current_owner": "Propriétaire actuel",
+  "unowned": "Aucun compte lié",
+  "new_owner": "Nouveau propriétaire",
+  "search_user": "Rechercher par nom de compte, adresse e-mail ou identifiant",
+  "effects": "Le personnage conserve son statut de vérification et son historique. Ses inscriptions et ses places pour les sorties à venir sont transférées. Les réponses privées aux candidatures et les notes de groupe restent associées aux comptes d’origine.",
+  "review": "{character} · {from} → {to}",
+  "submit": "Transférer le personnage",
+  "success": "{character} appartient désormais à {user}.",
+  "no_matches": "Aucun résultat.",
+  "lookup_failed": "La recherche a échoué. Réessayez.",
+  "errors": {
+    "ownership_changed": "Le propriétaire a changé. Recherchez à nouveau le personnage pour vérifier le compte actuel.",
+    "invalid_recipient": "Choisissez un autre compte actif.",
+    "duplicate": "Le compte destinataire est déjà inscrit ou placé pour la sortie nº {run}. Réglez ce conflit avant de réessayer.",
+    "ineligible": "Le compte destinataire ne peut pas participer à la sortie nº {run}. Vérifiez ses droits d’accès avant de réessayer.",
+    "generic": "Le transfert n’a pas pu être confirmé. Recherchez à nouveau le personnage pour vérifier son propriétaire."
+  }
+}

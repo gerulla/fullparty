@@ -1,6 +1,7 @@
 <?php
 
 use App\Events\ActivityManagementUpdated;
+use App\Jobs\DeliverAssignmentNotification;
 use App\Jobs\DispatchRosterPublishedAssignmentNotificationJob;
 use App\Models\Activity;
 use App\Models\ActivityApplication;
@@ -128,7 +129,7 @@ function createFillInGroupMemberCharacter(Group $group): array
 }
 
 it('includes the covered party in fill-in notifications and updates it without duplicate notifications', function (bool $manual, bool $publishLater) {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
     Event::fake([ActivityManagementUpdated::class]);
     Http::preventStrayRequests();
     Http::fake(['https://integration.fullparty.test/events' => Http::response(['ok' => true])]);
@@ -207,7 +208,7 @@ it('includes the covered party in fill-in notifications and updates it without d
 })->with([false, true])->with([false, true]);
 
 it('does not save the covered party or send a notification when the assignment fails validation', function (bool $manual) {
-    Queue::fake();
+    Queue::fake()->except([DeliverAssignmentNotification::class]);
     Event::fake([ActivityManagementUpdated::class]);
     Http::preventStrayRequests();
     $schema = [['key' => 'role', 'label' => ['en' => 'Role'], 'type' => 'single_select', 'options' => []]];
@@ -381,7 +382,7 @@ it('assigns an existing application to a fill-in slot', function () {
 
     expect($fillInSlot->refresh()->assigned_character_id)->toBe($character->id)
         ->and($fillInSlot->filled_group_key)->toBe('party-b')
-        ->and($application->refresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+        ->and($application->refresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 
     $this->assertDatabaseHas('activity_slot_assignments', [
         'activity_id' => $activity->id,
@@ -515,7 +516,7 @@ it('moves benched application assignments into fill-in slots', function () {
     expect($fillInSlot->refresh()->assigned_character_id)->toBe($character->id)
         ->and($fillInSlot->filled_group_key)->toBe('party-a')
         ->and($benchSlot->refresh()->assigned_character_id)->toBeNull()
-        ->and($application->refresh()->status)->toBe(ActivityApplication::STATUS_APPROVED);
+        ->and($application->refresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 
     $this->assertDatabaseHas('activity_slot_assignments', [
         'activity_id' => $activity->id,

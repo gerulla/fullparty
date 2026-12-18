@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { spawnSync } from 'node:child_process'
+import { execSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { Editor } from '@tiptap/core'
@@ -52,8 +52,13 @@ test('already-pasted Discord styles can be saved without asking the user to rewr
     editor.destroy()
 })
 
+// Herd exposes php.bat on Windows. Resolve the executable once so spawnSync can pass the document directly.
+const phpBinary = process.env.PHP_BINARY || (process.platform === 'win32'
+    ? execSync('php -r "echo PHP_BINARY;"', { encoding: 'utf8' }).trim()
+    : 'php')
+
 function backendDocument(document) {
-    const result = spawnSync(process.env.PHP_BINARY || 'php', ['-r', `require 'vendor/autoload.php'; $app = require 'bootstrap/app.php'; $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); $service = app(App\\Services\\RichText\\RichTextDocument::class); $document = $service->validate(json_decode(stream_get_contents(STDIN), true)); echo json_encode(['document' => $document, 'html' => $service->html($document)]);`], { input: JSON.stringify(document), encoding: 'utf8', cwd: new URL('../../', import.meta.url) })
+    const result = spawnSync(phpBinary, ['-r', `require 'vendor/autoload.php'; $app = require 'bootstrap/app.php'; $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); $service = app(App\\Services\\RichText\\RichTextDocument::class); $document = $service->validate(json_decode(stream_get_contents(STDIN), true)); echo json_encode(['document' => $document, 'html' => $service->html($document)]);`], { input: JSON.stringify(document), encoding: 'utf8', cwd: new URL('../../', import.meta.url) })
     assert.equal(result.status, 0, String(result.error ?? '') + result.stderr + result.stdout)
     return JSON.parse(result.stdout)
 }

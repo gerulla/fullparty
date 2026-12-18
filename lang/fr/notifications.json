@@ -4,12 +4,24 @@
         "empty": "Aucune notification pour le moment.",
         "view_all": "Voir toutes les notifications",
         "mark_all_as_read": "Tout marquer comme lu",
+        "mark_as_read": "Marquer comme lu",
         "new_badge": "Nouveau",
         "important_badge": "Important",
         "fallback_title": "Notification",
         "just_now": "À l'instant"
     },
     "page": {
+        "search": "Rechercher dans les notifications",
+        "all_categories": "Toutes les catégories",
+        "category": "Catégorie",
+        "read_status": "État de lecture",
+        "all": "Toutes",
+        "read": "Lue | Lues",
+        "unread": "Non lue | Non lues",
+        "matches": "Notifications correspondantes · {count}",
+        "no_matches": "Aucune notification correspondante",
+        "clear_filters": "Effacer les filtres",
+        "load_error": "Impossible de charger les notifications. Réessayez.",
         "title": "Notifications",
         "subtitle": "Retrouvez les mises à jour de compte, de runs et de groupes de la plus récente à la plus ancienne.",
         "empty_title": "Aucune notification pour le moment",
@@ -144,6 +156,21 @@
         }
     },
     "runs": {
+        "external_roster": {
+            "published": "Composition publiée",
+            "updated": "Composition mise à jour",
+            "body": "Consultez la composition publiée pour {activity} dans {group}."
+        },
+        "joining": {
+            "at_start": "Rendez-vous au début du run",
+            "early": "Rendez-vous {count} min avant le début",
+            "discord_required": "Discord requis",
+            "discord_optional": "Discord facultatif",
+            "none": "Vocal facultatif",
+            "listen": "Écoute en vocal requise",
+            "mic": "Micro requis",
+            "join_discord": "Rejoindre le Discord"
+        },
         "cancelled": {
             "title": "Run annulé",
             "body": "{activity} a été annulé.",

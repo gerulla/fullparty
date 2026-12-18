@@ -9,7 +9,10 @@ use App\Models\ActivitySlotAssignment;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\User;
+use App\Services\Characters\CharacterTransferHistory;
+use App\Services\Groups\ActivitySlotKind;
 use App\Services\Notifications\NotificationInboxService;
+use App\Services\Runs\RunAccessService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -18,6 +21,9 @@ final class HomeActivityOverviewDataService
 {
     public function __construct(
         private readonly NotificationInboxService $notificationInboxService,
+        private readonly CharacterTransferHistory $transferHistory,
+        private readonly RunAccessService $runAccess,
+        private readonly ActivitySlotKind $slotKind,
     ) {}
 
     /**
@@ -50,8 +56,8 @@ final class HomeActivityOverviewDataService
 
         return collect([
             ...$this->applicationRuns($user),
-            ...$this->assignmentRuns($characterIds),
-            ...$this->currentSlotRuns($characterIds),
+            ...$this->assignmentRuns($characterIds, $user->id),
+            ...$this->currentSlotRuns($characterIds, $user->id),
         ])
             ->sortByDesc(fn (array $run) => $this->timestampFor($run['starts_at']))
             ->unique('activity_id')
@@ -69,12 +75,13 @@ final class HomeActivityOverviewDataService
             ->select('activity_applications.*')
             ->join('activities', 'activities.id', '=', 'activity_applications.activity_id')
             ->with([
-                'activity.group',
+                'activity.group.memberships',
+                'activity.group.bans',
                 'activity.activityTypeVersion',
             ])
             ->where('activity_applications.user_id', $user->id)
             ->whereIn('activity_applications.status', [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ])
             ->whereNotNull('activities.starts_at')
@@ -84,6 +91,7 @@ final class HomeActivityOverviewDataService
             ->map(fn (ActivityApplication $application) => $this->serializeUserActivity(
                 $application->activity,
                 $application->status === ActivityApplication::STATUS_ON_BENCH ? 'benched' : 'confirmed',
+                $user->id,
             ))
             ->filter()
             ->values()
@@ -94,7 +102,7 @@ final class HomeActivityOverviewDataService
      * @param  array<int, int>  $characterIds
      * @return array<int, array<string, mixed>>
      */
-    private function assignmentRuns(array $characterIds): array
+    private function assignmentRuns(array $characterIds, int $userId): array
     {
         if ($characterIds === []) {
             return [];
@@ -104,10 +112,13 @@ final class HomeActivityOverviewDataService
             ->select('activity_slot_assignments.*')
             ->join('activities', 'activities.id', '=', 'activity_slot_assignments.activity_id')
             ->with([
-                'activity.group',
+                'activity.group.memberships',
+                'activity.group.bans',
                 'activity.activityTypeVersion',
             ])
             ->whereIn('activity_slot_assignments.character_id', $characterIds)
+            ->tap(fn ($query) => $this->transferHistory
+                ->excludeUnaccepted($query, 'activity_slot_assignments.character_id', 'activity_slot_assignments.activity_id'))
             ->whereNull('activity_slot_assignments.ended_at')
             ->whereIn('activity_slot_assignments.attendance_status', [
                 ActivitySlotAssignment::STATUS_ASSIGNED,
@@ -121,6 +132,7 @@ final class HomeActivityOverviewDataService
             ->map(fn (ActivitySlotAssignment $assignment) => $this->serializeUserActivity(
                 $assignment->activity,
                 'confirmed',
+                $userId,
             ))
             ->filter()
             ->values()
@@ -131,20 +143,22 @@ final class HomeActivityOverviewDataService
      * @param  array<int, int>  $characterIds
      * @return array<int, array<string, mixed>>
      */
-    private function currentSlotRuns(array $characterIds): array
+    private function currentSlotRuns(array $characterIds, int $userId): array
     {
         if ($characterIds === []) {
             return [];
         }
 
         return Activity::query()
-            ->with(['group', 'activityTypeVersion'])
-            ->whereHas('slots', fn ($query) => $query->whereIn('assigned_character_id', $characterIds))
+            ->with(['group.memberships', 'group.bans', 'activityTypeVersion'])
+            ->whereHas('slots', fn ($query) => $query->whereIn('assigned_character_id', $characterIds)
+                ->tap(fn ($slots) => $this->transferHistory
+                    ->excludeUnaccepted($slots, 'activity_slots.assigned_character_id', 'activity_slots.activity_id')))
             ->whereNotNull('starts_at')
             ->orderByDesc('starts_at')
             ->limit(40)
             ->get()
-            ->map(fn (Activity $activity) => $this->serializeUserActivity($activity, 'confirmed'))
+            ->map(fn (Activity $activity) => $this->serializeUserActivity($activity, 'confirmed', $userId))
             ->values()
             ->all();
     }
@@ -152,7 +166,7 @@ final class HomeActivityOverviewDataService
     /**
      * @return array<string, mixed>|null
      */
-    private function serializeUserActivity(?Activity $activity, string $participationStatusKey): ?array
+    private function serializeUserActivity(?Activity $activity, string $participationStatusKey, int $userId): ?array
     {
         if (! $activity) {
             return null;
@@ -176,7 +190,8 @@ final class HomeActivityOverviewDataService
             'datacenter' => $activity->datacenter,
             'run_style' => $activity->run_style,
             'difficulty' => $activity->activityTypeVersion?->difficulty,
-            'href' => $this->activityOverviewUrl($activity),
+            'href' => $activity->group && $this->runAccess->canView($activity->group, $activity, $userId)
+                ? $this->activityOverviewUrl($activity) : null,
         ];
     }
 
@@ -202,7 +217,8 @@ final class HomeActivityOverviewDataService
     {
         return ActivityApplication::query()
             ->with([
-                'activity.group',
+                'activity.group.memberships',
+                'activity.group.bans',
                 'activity.activityTypeVersion',
                 'selectedCharacter',
             ])
@@ -211,7 +227,7 @@ final class HomeActivityOverviewDataService
             ->orderByDesc('id')
             ->limit(20)
             ->get()
-            ->map(fn (ActivityApplication $application) => $this->serializeApplication($application))
+            ->map(fn (ActivityApplication $application) => $this->serializeApplication($application, $user->id))
             ->values()
             ->all();
     }
@@ -219,7 +235,7 @@ final class HomeActivityOverviewDataService
     /**
      * @return array<string, mixed>
      */
-    private function serializeApplication(ActivityApplication $application): array
+    private function serializeApplication(ActivityApplication $application, int $userId): array
     {
         $activity = $application->activity;
         $status = $this->applicationDisplayStatus($application);
@@ -233,7 +249,8 @@ final class HomeActivityOverviewDataService
             'title' => $activity?->title,
             'activity_type_name' => $activity?->activityTypeVersion?->name,
             'image_url' => $activity ? $this->activityImageUrl($activity) : null,
-            'href' => $activity ? $this->applicationUrl($application, $activity) : null,
+            'href' => $activity?->group && $this->runAccess->canView($activity->group, $activity, $userId)
+                ? $this->applicationUrl($application, $activity) : null,
             'group' => [
                 'name' => $activity?->group?->name,
                 'slug' => $activity?->group?->slug,
@@ -253,31 +270,27 @@ final class HomeActivityOverviewDataService
      */
     private function applicationDisplayStatus(ActivityApplication $application): array
     {
-        if ($this->applicationIsRostered($application)) {
-            return ['key' => 'assigned', 'color' => 'info'];
+        if (in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true)) {
+            $slot = $application->selected_character_id
+                ? $application->activity?->slots()->where('assigned_character_id', $application->selected_character_id)
+                    ->first(['slot_kind', 'group_key'])
+                : null;
+
+            if ($slot === null) {
+                return ['key' => 'pending', 'color' => 'warning'];
+            }
+
+            return $this->slotKind->isBench($slot)
+                ? ['key' => 'on_bench', 'color' => 'primary']
+                : ['key' => 'assigned', 'color' => 'info'];
         }
 
         return match ($application->status) {
-            ActivityApplication::STATUS_PENDING => ['key' => 'pending', 'color' => 'warning'],
-            ActivityApplication::STATUS_APPROVED => ['key' => 'accepted', 'color' => 'success'],
-            ActivityApplication::STATUS_ON_BENCH => ['key' => 'waitlist', 'color' => 'primary'],
             ActivityApplication::STATUS_DECLINED => ['key' => 'declined', 'color' => 'error'],
             ActivityApplication::STATUS_CANCELLED => ['key' => 'cancelled', 'color' => 'neutral'],
             ActivityApplication::STATUS_WITHDRAWN => ['key' => 'withdrawn', 'color' => 'neutral'],
             default => ['key' => 'unknown', 'color' => 'neutral'],
         };
-    }
-
-    private function applicationIsRostered(ActivityApplication $application): bool
-    {
-        if (! $application->selected_character_id || ! $application->activity) {
-            return false;
-        }
-
-        return $application->activity
-            ->slots()
-            ->where('assigned_character_id', $application->selected_character_id)
-            ->exists();
     }
 
     private function applicationUrl(ActivityApplication $application, Activity $activity): string
@@ -532,7 +545,8 @@ final class HomeActivityOverviewDataService
 
     private function activityImageUrl(Activity $activity): ?string
     {
-        return $activity->activityTypeVersion?->small_image_url
+        return $activity->targetProgPointBannerUrl()
+            ?: $activity->activityTypeVersion?->small_image_url
             ?: $activity->activityTypeVersion?->banner_image_url;
     }
 

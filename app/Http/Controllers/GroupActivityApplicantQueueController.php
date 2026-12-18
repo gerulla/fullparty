@@ -29,6 +29,7 @@ class GroupActivityApplicantQueueController extends Controller
                 ->where('status', 'pending')
                 ->with([
                     'user',
+                    'squad:id,name',
                     'selectedCharacter.occultProgress',
                     'selectedCharacter.classes',
                     'selectedCharacter.phantomJobs',

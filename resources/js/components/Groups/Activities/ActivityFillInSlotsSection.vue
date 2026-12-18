@@ -3,6 +3,8 @@ import type { SlotDesignation } from "@/Types/ActivityRoster";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import ActivityRosterSlotCard from "@/components/Groups/Activities/ActivityRosterSlotCard.vue";
+import RosterSectionCard from "./RosterSectionCard.vue";
+import { useRosterWallTone } from "@/composables/useRosterWallComposition";
 import type { QueueApplication } from "@/Types/ActivityQueue";
 import type { ActivitySlot, ActivitySlotCompositionHintInput } from "@/Types/ActivityRoster";
 
@@ -29,7 +31,7 @@ const emit = defineEmits<{
 	dragEnd: []
 	dragEnter: [slotId: number]
 	dragLeave: [slotId: number]
-	dropSlot: [slotId: number]
+	dropSlot: [slotId: number, event: DragEvent]
 	dropApplication: [payload: { slotId: number, application: QueueApplication }]
 	clickSlot: [slotId: number]
 	viewApplication: [slotId: number]
@@ -51,40 +53,19 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const wall = useRosterWallTone();
 
 const sortedSlots = computed(() => [...props.slots].sort((left, right) => left.sort_order - right.sort_order));
 const assignedCount = computed(() => props.slots.filter((slot) => slot.assigned_character_id !== null).length);
 </script>
 
 <template>
-	<section class="border border-default bg-muted shadow-sm transition-all duration-300 ease-in-out dark:bg-elevated/50">
-		<header class="border-b border-default px-5 py-4">
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex items-center gap-3">
-					<div class="flex h-9 w-9 items-center justify-center rounded-sm bg-info text-inverted">
-						<UIcon name="i-lucide-user-plus" class="size-4" />
-					</div>
-
-					<div class="flex flex-wrap items-center gap-3">
-						<h3 class="font-semibold text-lg text-toned">
-							{{ t("groups.activities.management.roster.fill_ins.title") }}
-						</h3>
-
-						<UBadge
-							color="neutral"
-							variant="outline"
-							:label="`${assignedCount}/${slots.length}`"
-						/>
-					</div>
-				</div>
-			</div>
-		</header>
-
-		<div class="grid grid-cols-1 gap-3 px-5 py-5 transition-all duration-300 ease-in-out md:grid-cols-2 xl:grid-cols-4">
+	<RosterSectionCard kind="fill-ins" :count="assignedCount" :total="slots.length" :legacy="!wall">
+		<div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4" :class="{ 'auto-rows-fr': wall }">
 			<div
 				v-for="slot in sortedSlots"
 				:key="slot.id"
-				class="flex min-w-0 flex-col gap-2"
+				class="min-w-0" :class="wall ? 'grid' : 'flex flex-col gap-2'"
 			>
 				<ActivityRosterSlotCard
 					:slot="slot"
@@ -103,7 +84,7 @@ const assignedCount = computed(() => props.slots.filter((slot) => slot.assigned_
 					@drag-end="emit('dragEnd')"
 					@drag-enter="emit('dragEnter', $event)"
 					@drag-leave="emit('dragLeave', $event)"
-					@drop-slot="emit('dropSlot', $event)"
+					@drop-slot="(slotId, event) => emit('dropSlot', slotId, event)"
 					@drop-application="emit('dropApplication', $event)"
 					@cut-slot="emit('cutSlot', $event)"
 					@paste-cut-slot="emit('pasteCutSlot', $event)"
@@ -127,17 +108,17 @@ const assignedCount = computed(() => props.slots.filter((slot) => slot.assigned_
 
 			<button
 				type="button"
-				class="flex min-h-36 items-center justify-center border border-dashed border-default bg-elevated/60 text-muted transition hover:border-primary hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
+				class="flex items-center justify-center border border-dashed border-default bg-elevated/60 text-muted transition hover:border-primary hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
+				:class="wall ? 'min-h-22 rounded-lg' : 'min-h-36'"
 				:disabled="!canCreate || isSwapPending || isCreating"
 				:aria-label="t('groups.activities.management.roster.fill_ins.add')"
 				@click="emit('createFillInSlot')"
 			>
 				<UIcon
 					:name="isCreating ? 'i-lucide-loader-circle' : 'i-lucide-plus'"
-					class="size-8"
-					:class="isCreating ? 'animate-spin' : ''"
+					:class="[wall ? 'size-5' : 'size-8', { 'animate-spin': isCreating }]"
 				/>
 			</button>
 		</div>
-	</section>
+	</RosterSectionCard>
 </template>

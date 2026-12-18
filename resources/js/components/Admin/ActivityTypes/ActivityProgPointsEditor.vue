@@ -2,6 +2,7 @@
 import type { ActivityTypeProgPoint } from "@/Types/AdminActivityTypes";
 import ActivityTypeSectionCard from "@/components/Admin/ActivityTypes/ActivityTypeSectionCard.vue";
 import LocalizedTextFields from "@/components/Admin/ActivityTypes/LocalizedTextFields.vue";
+import ProgPointBannerField from "@/components/Admin/ActivityTypes/ProgPointBannerField.vue";
 import { slugify } from "@/utils/slugify";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
@@ -9,6 +10,7 @@ import { useI18n } from "vue-i18n";
 const props = defineProps<{
 	modelValue: ActivityTypeProgPoint[]
 	locales: string[]
+	errors: Record<string, string>
 }>();
 
 const emit = defineEmits<{
@@ -92,23 +94,24 @@ const updateProgPointLabel = (index: number, label: Record<string, string>) => {
 		</template>
 
 		<div class="flex flex-col gap-4">
-			<UCard
+			<section
 				v-for="(progPoint, index) in progPoints"
 				:key="`prog-point-${index}`"
-				class="border border-default"
+				class="admin-inset min-w-0 p-3 sm:p-4"
 			>
 				<div class="flex flex-col gap-4">
-					<div class="flex items-center justify-between gap-3">
+					<div class="flex flex-wrap items-start justify-between gap-3">
 						<div>
 							<h3 class="font-semibold">{{ t('admin.activity_types.prog_points.item_title', { index: index + 1 }) }}</h3>
 							<p class="text-sm text-muted">{{ t('admin.activity_types.prog_points.item_hint') }}</p>
 						</div>
 
-						<div class="flex items-center gap-2">
+						<div class="flex flex-wrap items-center gap-2">
 							<UButton
 								color="neutral"
 								variant="ghost"
 								icon="i-lucide-arrow-up"
+								:aria-label="t('forms.move_up')"
 								:disabled="index === 0"
 								@click="moveProgPoint(index, -1)"
 							/>
@@ -116,6 +119,7 @@ const updateProgPointLabel = (index: number, label: Record<string, string>) => {
 								color="neutral"
 								variant="ghost"
 								icon="i-lucide-arrow-down"
+								:aria-label="t('forms.move_down')"
 								:disabled="index === progPoints.length - 1"
 								@click="moveProgPoint(index, 1)"
 							/>
@@ -139,6 +143,7 @@ const updateProgPointLabel = (index: number, label: Record<string, string>) => {
 					</UFormField>
 
 					<LocalizedTextFields
+						rounded
 						:model-value="progPoint.label"
 						:locales="locales"
 						:label="t('admin.activity_types.prog_points.label')"
@@ -146,8 +151,16 @@ const updateProgPointLabel = (index: number, label: Record<string, string>) => {
 						:placeholder-prefix="t('admin.activity_types.prog_points.label_placeholder')"
 						@update:model-value="(value) => updateProgPointLabel(index, value)"
 					/>
+
+					<ProgPointBannerField
+						:file="progPoint.banner_image"
+						:image-url="progPoint.banner_image_url"
+						:error="errors[`draft_prog_points.${index}.banner_image`] || errors[`draft_prog_points.${index}.banner_image_url`]"
+						@select="file => updateProgPoint(index, { banner_image: file })"
+						@remove="updateProgPoint(index, { banner_image: null, banner_image_url: null })"
+					/>
 				</div>
-			</UCard>
+			</section>
 
 			<UAlert
 				v-if="progPoints.length === 0"

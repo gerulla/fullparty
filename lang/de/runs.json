@@ -1,4 +1,45 @@
 {
+  "browse": {
+    "guest_access": {
+      "allowed": "Gäste willkommen",
+      "sign_in_required": "Anmeldung nötig"
+    },
+    "bookmark_error": "Das Lesezeichen konnte nicht aktualisiert werden. Versuche es erneut.",
+    "title": "Runs finden",
+    "search_placeholder": "Runs, Gruppen oder Aktivitäten suchen",
+    "loading": "Runs werden geladen…",
+    "empty": "Derzeit gibt es hier keine bevorstehenden Runs.",
+    "sections": {
+      "recommended": "Runs für dich",
+      "recently_posted": "Kürzlich veröffentlicht",
+      "almost_full": "Fast voll",
+      "more_activity": "Mehr {activity}",
+      "latest_content": "Neueste Inhalte"
+    }
+  },
+  "participation": {
+    "preview": {
+      "run_state": "Run-Status",
+      "actual_run": "Aktueller Run ({status})",
+      "how_to_join": "Teilnahmehinweise ansehen",
+      "label": "Bewerbungsstatus",
+      "live": "Tatsächliche Bewerbung",
+      "not_applied": "Nicht beworben",
+      "help": "Zeigt die Bewerbungskarte für diesen Run. Bewerbungslinks sind in der Vorschau inaktiv."
+    },
+    "statuses": {
+      "pending": "In der Warteschlange",
+      "assigned": "Zugewiesen",
+      "on_bench": "Auf der Ersatzbank",
+      "filled_in": "Aushilfe",
+      "checked_in": "Eingecheckt",
+      "late": "Verspätet",
+      "missing": "Fehlend",
+      "declined": "Abgelehnt",
+      "cancelled": "Abgesagt",
+      "withdrawn": "Zurückgezogen"
+    }
+  },
     "discovery": {
         "title": "Runs entdecken",
         "subtitle": "Finde öffentliche Runs von Gruppen auf FullParty.",
@@ -176,7 +217,9 @@
             },
             "sort_options": {
                 "starting_soonest": "Startet am frühesten",
-                "newest_posted": "Neueste zuerst",
+                "newest_posted": "Zuletzt veröffentlicht",
+                "most_full": "Höchste Auslastung",
+                "least_full": "Geringste Auslastung",
                 "recently_updated": "Kürzlich aktualisiert",
                 "open_slots": "Meiste freie Slots"
             }

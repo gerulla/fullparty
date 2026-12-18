@@ -15,6 +15,7 @@ class ActivityDuplicationService
 {
     public function __construct(
         private readonly ActivitySlotAttendanceService $attendanceService,
+        private readonly ActivitySlotKind $slotKind,
         private readonly GroupActivityAuditService $activityAuditService,
         private readonly QuotaService $quotaService,
         private readonly DiscordGuildRunsChangedService $discordRunsChanged,
@@ -28,6 +29,9 @@ class ActivityDuplicationService
         string $status,
         bool $copyBench,
         bool $copyFillIns,
+        ?bool $isPublic = null,
+        ?bool $allowGuests = null,
+        bool $copyRoster = false,
     ): Activity {
         $source->load([
             'group',
@@ -48,8 +52,11 @@ class ActivityDuplicationService
             $title,
             $startsAt,
             $status,
+            $copyRoster,
             $copyBench,
             $copyFillIns,
+            $isPublic,
+            $allowGuests,
         ): Activity {
             $duplicate = $source->group()->firstOrFail()->activities()->create([
                 'activity_type_id' => $source->activity_type_id,
@@ -66,11 +73,13 @@ class ActivityDuplicationService
                 'intensity' => $source->intensity,
                 'min_item_level' => $source->min_item_level,
                 'beginner_friendly' => $source->beginner_friendly,
+                'joining_instructions' => $source->joining_instructions,
                 'run_style' => $source->run_style,
                 'target_prog_point_key' => $source->target_prog_point_key,
-                'is_public' => $source->is_public,
+                'is_public' => $isPublic ?? $source->is_public,
                 'needs_application' => $source->needs_application,
-                'allow_guest_applications' => $source->allow_guest_applications,
+                'external_signup_url' => $source->external_signup_url,
+                'allow_guest_applications' => ! $source->isExternal() && ($isPublic ?? $source->is_public) && ($allowGuests ?? $source->allow_guest_applications),
                 'secret_key' => null,
                 'settings' => [],
                 'progress_entry_mode' => null,
@@ -90,10 +99,10 @@ class ActivityDuplicationService
                 }
 
                 $copyAssignment = $sourceSlot->assigned_character_id !== null
-                    && match ($sourceSlot->slot_kind) {
-                        ActivitySlot::SLOT_KIND_BENCH => $copyBench,
-                        ActivitySlot::SLOT_KIND_FILL_IN => $copyFillIns,
-                        default => true,
+                    && match (true) {
+                        $this->slotKind->isBench($sourceSlot) => $copyBench,
+                        $this->slotKind->isFillIn($sourceSlot) => $copyFillIns,
+                        default => $copyRoster,
                     };
 
                 $targetSlot = $duplicate->slots()->create([
@@ -118,6 +127,7 @@ class ActivityDuplicationService
                         'field_type' => $sourceFieldValue->field_type,
                         'source' => $sourceFieldValue->source,
                         'value' => $copyAssignment ? $sourceFieldValue->value : null,
+                        'tentative_phantom_jobs' => $copyAssignment ? $sourceFieldValue->tentative_phantom_jobs : null,
                     ]);
                 }
 

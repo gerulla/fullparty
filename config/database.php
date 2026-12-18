@@ -32,6 +32,12 @@ return [
 
     'connections' => [
 
+        'group_api_sandbox' => [
+            'driver' => 'sqlite',
+            'database' => env('GROUP_API_SANDBOX_PATH', storage_path('app/private/group-api/sandbox.sqlite')),
+            'busy_timeout' => 5000,
+        ],
+
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),

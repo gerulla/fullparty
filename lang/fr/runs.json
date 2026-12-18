@@ -1,4 +1,45 @@
 {
+  "browse": {
+    "guest_access": {
+      "allowed": "Invités acceptés",
+      "sign_in_required": "Connexion requise"
+    },
+    "bookmark_error": "Impossible de modifier ce favori. Réessayez.",
+    "title": "Trouver des runs",
+    "search_placeholder": "Rechercher des runs, groupes ou activités",
+    "loading": "Chargement des runs…",
+    "empty": "Aucun run à venir dans cette section pour le moment.",
+    "sections": {
+      "recommended": "Des runs pour vous",
+      "recently_posted": "Récemment publiés",
+      "almost_full": "Presque complets",
+      "more_activity": "Plus de {activity}",
+      "latest_content": "Contenu récent"
+    }
+  },
+  "participation": {
+    "preview": {
+      "run_state": "État de la sortie",
+      "actual_run": "Sortie actuelle ({status})",
+      "how_to_join": "Aperçu des consignes pour rejoindre la sortie",
+      "label": "État de la candidature",
+      "live": "Candidature réelle",
+      "not_applied": "Aucune candidature",
+      "help": "Aperçu de la carte de candidature pour cette sortie. Les liens de candidature sont inactifs dans cet aperçu."
+    },
+    "statuses": {
+      "pending": "En file d’attente",
+      "assigned": "Assigné",
+      "on_bench": "En réserve",
+      "filled_in": "Remplaçant",
+      "checked_in": "Présent",
+      "late": "En retard",
+      "missing": "Absent",
+      "declined": "Refusé",
+      "cancelled": "Annulé",
+      "withdrawn": "Retiré"
+    }
+  },
     "discovery": {
         "title": "Découverte des runs",
         "subtitle": "Trouvez des runs publics proposés par les groupes de FullParty.",
@@ -176,7 +217,9 @@
             },
             "sort_options": {
                 "starting_soonest": "Début le plus proche",
-                "newest_posted": "Plus récents",
+                "newest_posted": "Publiés récemment",
+                "most_full": "Les plus remplis",
+                "least_full": "Les moins remplis",
                 "recently_updated": "Mis à jour récemment",
                 "open_slots": "Le plus de places libres"
             }

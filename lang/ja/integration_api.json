@@ -1,7 +1,7 @@
 {
     "docs": {
-        "title": "APIリファレンス",
-        "description": "FullParty連携API、メンバー操作、Discord Webhookのリファレンス。",
+        "title": "グループAPI",
+        "description": "FullPartyのグループ向け連携を作成します。模擬ランで動作を確認し、読み取り権限を設定して、グループ、ラン、メンバー、応募の各APIを利用できます。",
         "navigation": "ドキュメントナビゲーション",
         "download": "OpenAPI仕様",
         "website": "FullPartyに戻る",

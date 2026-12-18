@@ -9,6 +9,8 @@ use Illuminate\Support\Collection;
 
 class GroupUserNoteVisibilityService
 {
+    public function __construct(private readonly GroupPastParticipants $participants) {}
+
     public function canViewNote(GroupUserNote $note, User $viewer): bool
     {
         if ($note->user_id === $viewer->id) {
@@ -17,11 +19,11 @@ class GroupUserNoteVisibilityService
         if (! $note->group->isBanned($viewer->id) && $note->group->hasModeratorAccess($viewer->id)) {
             return true;
         }
-        if (! $note->is_shared_with_groups) {
+        if (! GroupUserNote::sharingEnabled() || ! $note->is_shared_with_groups) {
             return false;
         }
 
-        // Shared notes appear only when reviewing a member, banned member, or applicant
+        // Shared notes appear only when reviewing a member, banned member, applicant or attendee
         // in another group the viewer moderates. Knowing a note ID grants no access.
         return Group::query()
             ->where(fn ($query) => $query->where('owner_id', $viewer->id)
@@ -30,7 +32,8 @@ class GroupUserNoteVisibilityService
             ->where(fn ($query) => $query->where('owner_id', $note->user_id)
                 ->orWhereHas('memberships', fn ($memberships) => $memberships->where('user_id', $note->user_id))
                 ->orWhereHas('bans', fn ($bans) => $bans->where('user_id', $note->user_id))
-                ->orWhereHas('activities.applications', fn ($applications) => $applications->where('user_id', $note->user_id)))
+                ->orWhereHas('activities.applications', fn ($applications) => $applications->where('user_id', $note->user_id))
+                ->orWhereIn('groups.id', $this->participants->attendance()->where('attendance.user_id', $note->user_id)->select('attendance.group_id')))
             ->exists();
     }
 
@@ -54,14 +57,17 @@ class GroupUserNoteVisibilityService
             ->get()
             ->groupBy('user_id');
 
-        $sharedNotesByUserId = GroupUserNote::query()
-            ->with(['author', 'group', 'addenda.author'])
-            ->where('group_id', '!=', $group->id)
-            ->where('is_shared_with_groups', true)
-            ->whereIn('user_id', $targetUserIds)
-            ->latest()
-            ->get()
-            ->groupBy('user_id');
+        $sharedNotesByUserId = collect();
+        if (GroupUserNote::sharingEnabled()) {
+            $sharedNotesByUserId = GroupUserNote::query()
+                ->with(['author', 'group', 'addenda.author'])
+                ->where('group_id', '!=', $group->id)
+                ->where('is_shared_with_groups', true)
+                ->whereIn('user_id', $targetUserIds)
+                ->latest()
+                ->get()
+                ->groupBy('user_id');
+        }
 
         return [
             'group_notes_by_user_id' => $groupNotesByUserId,
@@ -133,6 +139,7 @@ class GroupUserNoteVisibilityService
         return [
             'can_view' => true,
             'can_add' => true,
+            'can_share' => GroupUserNote::sharingEnabled(),
             'current_group_count' => count($currentGroupNotes),
             'shared_count' => count($sharedNotes),
             'current_group' => $currentGroupNotes,
@@ -157,13 +164,14 @@ class GroupUserNoteVisibilityService
     }
 
     /**
-     * @return array{can_view: bool, can_add: bool, current_group_count: int, shared_count: int, highest_severity: ?string, severities: list<string>, current_group: array<int, array<string, mixed>>, shared: array<int, array<string, mixed>>}
+     * @return array{can_view: bool, can_add: bool, can_share: bool, current_group_count: int, shared_count: int, highest_severity: ?string, severities: list<string>, current_group: array<int, array<string, mixed>>, shared: array<int, array<string, mixed>>}
      */
     public function emptyVisibleNotes(): array
     {
         return [
             'can_view' => false,
             'can_add' => false,
+            'can_share' => false,
             'current_group_count' => 0,
             'shared_count' => 0,
             'current_group' => [],
@@ -202,7 +210,7 @@ class GroupUserNoteVisibilityService
             'id' => $note->id,
             'severity' => $note->severity,
             'body' => $note->body,
-            'is_shared_with_groups' => $note->is_shared_with_groups,
+            'is_shared_with_groups' => GroupUserNote::sharingEnabled() && $note->is_shared_with_groups,
             'created_at' => $note->created_at?->toIso8601String(),
             'permissions' => [
                 'can_edit_body' => ! $includeSourceGroup && $note->author_user_id === $currentUserId,

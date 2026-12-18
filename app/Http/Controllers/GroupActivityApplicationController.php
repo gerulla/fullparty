@@ -14,18 +14,25 @@ use App\Models\BozjaItem;
 use App\Models\Character;
 use App\Models\CharacterClass;
 use App\Models\Group;
+use App\Models\GuestAccount;
 use App\Models\PhantomJob;
 use App\Models\RaidPosition;
 use App\Models\UserActivityApplicationDefault;
+use App\Services\Auth\GuestAccountSession;
 use App\Services\Groups\ActivityApplicationCharacterRefreshService;
 use App\Services\Groups\ActivityApplicationReviewSlotStateService;
 use App\Services\Groups\ActivityApplicationWithdrawalService;
 use App\Services\Groups\ActivityManagementRealtimeService;
+use App\Services\Groups\ApplicationSquads;
 use App\Services\Groups\BozjaHolsterPairService;
 use App\Services\Groups\GroupActivityAuditService;
+use App\Services\Groups\GuestActivityCharacterService;
 use App\Services\Lodestone\LodestoneCharacterSearchService;
 use App\Services\Notifications\ApplicationNotificationService;
 use App\Services\Quotas\QuotaService;
+use App\Services\Runs\RunAccessService;
+use App\Services\Runs\RunOverviewParticipation;
+use App\Services\Runs\RunParticipationService;
 use App\Support\Input\RequestTextInputSanitizer;
 use App\Support\Input\TextInputSanitizer;
 use App\Support\Integrations\MemberApi;
@@ -58,46 +65,82 @@ class GroupActivityApplicationController extends Controller
         private readonly ActivityApplicationCharacterRefreshService $applicationCharacterRefreshService,
         private readonly ActivityApplicationReviewSlotStateService $applicationReviewSlotStateService,
         private readonly ActivityManagementRealtimeService $activityManagementRealtimeService,
+        private readonly ApplicationSquads $applicationSquads,
         private readonly BozjaHolsterPairService $bozjaHolsterPairService,
         private readonly QuotaService $quotaService,
+        private readonly RunAccessService $runAccess,
+        private readonly RunOverviewParticipation $overviewParticipation,
+        private readonly RunParticipationService $participation,
+        private readonly GuestActivityCharacterService $guestCharacters,
+        private readonly GuestAccountSession $guestSessions,
     ) {}
 
-    public function show(Request $request, Group $group, Activity $activity, ?string $secretKey = null): Response|JsonResponse
+    public function show(Request $request, Group $group, Activity $activity, ?string $secretKey = null): Response|JsonResponse|RedirectResponse
     {
         $group->loadMissing('memberships');
-        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowParticipationBlocked: true);
+        $memberApi = MemberApi::active($request);
+        $fieldsOnly = ! $memberApi && $request->wantsJson() && ! $request->inertia();
+        $browserVisit = ! $memberApi && ! $fieldsOnly;
+        $viewStatus = ! $memberApi && $request->query('view') === 'status';
+        $this->ensureApplicationPageAccessible(
+            $request, $group, $activity, $secretKey,
+            allowedArchivedStatuses: ($viewStatus || $browserVisit) ? Activity::ARCHIVED_STATUSES : [],
+            allowParticipationBlocked: true,
+        );
 
-        $activity->load(array_merge($this->attendeeActivityRelations(), [
-            'applications.answers',
-        ]));
-        $activity->loadCount([
-            'slots' => fn ($query) => $query->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN),
-            'applications as pending_application_count' => fn ($query) => $query->where('status', ActivityApplication::STATUS_PENDING),
-        ]);
-        $activity->setAttribute('assigned_slot_count', $activity->slots()
-            ->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN)
-            ->whereNotNull('assigned_character_id')
-            ->count());
+        if ($browserVisit && ! $viewStatus) {
+            return redirect()->route('groups.activities.overview', [$group, $activity, 'view' => 'apply']);
+        }
 
-        $existingApplication = $request->user()
-            ? $activity->applications
-                ->where('user_id', $request->user()->id)
-                ->first(fn (ActivityApplication $application) => $application->status !== ActivityApplication::STATUS_WITHDRAWN)
-            : null;
+        $existingApplication = $request->user() ? $activity->latestApplicationForUser($request->user()->id) : null;
+        if ($fieldsOnly || $viewStatus) {
+            $activity->loadMissing('activityTypeVersion');
+        } else {
+            $activity->load($this->attendeeActivityRelations());
+            $activity->loadCount([
+                'slots' => fn ($query) => $query->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN),
+                'applications as pending_application_count' => fn ($query) => $query->where('status', ActivityApplication::STATUS_PENDING),
+            ]);
+            $activity->setAttribute('assigned_slot_count', $activity->slots()
+                ->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN)
+                ->whereNotNull('assigned_character_id')
+                ->count());
+            $existingApplication?->loadMissing('answers');
+        }
+
+        if ($viewStatus) {
+            abort_unless($existingApplication, 404);
+
+            $selected = $request->query->has('application_id')
+                ? $activity->applications()->where('user_id', $request->user()->id)->findOrFail($request->integer('application_id'))
+                : $existingApplication;
+
+            return $fieldsOnly
+                ? $this->renderApplicationStatus($group, $activity, $selected, historical: ! $selected->is($existingApplication))
+                : $this->overviewWithApplication($request, $group, $activity, $selected);
+        }
 
         return $this->renderApplicationPage(
             request: $request,
             group: $group,
             activity: $activity,
-            application: $existingApplication,
+            application: $existingApplication?->status === ActivityApplication::STATUS_WITHDRAWN ? null : $existingApplication,
             secretKey: $secretKey,
+            fieldsOnly: $fieldsOnly,
         );
     }
 
-    public function editGuest(Request $request, Group $group, Activity $activity, string $accessToken, ?string $secretKey = null): Response|RedirectResponse
+    public function editGuest(Request $request, Group $group, Activity $activity, string $accessToken, ?string $secretKey = null): Response|RedirectResponse|JsonResponse
     {
         $group->loadMissing('memberships');
-        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowArchivedGuestAccess: true);
+        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowedArchivedStatuses: [Activity::STATUS_CANCELLED]);
+
+        $application = $this->findGuestApplicationByAccessToken($activity, $accessToken);
+        if ($request->wantsJson() && ! $request->inertia()) {
+            abort_unless($application->isEditableFor($activity), 403);
+
+            return $this->renderApplicationPage($request, $group, $activity, $application, $secretKey, $accessToken, fieldsOnly: true);
+        }
 
         $activity->load(array_merge($this->attendeeActivityRelations(), [
             'applications.answers',
@@ -111,9 +154,7 @@ class GroupActivityApplicationController extends Controller
             ->whereNotNull('assigned_character_id')
             ->count());
 
-        $application = $this->findGuestApplicationByAccessToken($activity, $accessToken);
-
-        if (! $this->applicationIsEditable($activity, $application)) {
+        if (! $application->isEditableFor($activity)) {
             return redirect()->route('groups.activities.application.status', [
                 ...$this->activityAttendeeRouteParameters($group, $activity, $secretKey),
                 'accessToken' => $accessToken,
@@ -130,103 +171,96 @@ class GroupActivityApplicationController extends Controller
         );
     }
 
-    public function confirmation(Request $request, Group $group, Activity $activity, ?string $secretKey = null): Response|RedirectResponse
+    public function confirmation(Request $request, Group $group, Activity $activity, ?string $secretKey = null): RedirectResponse
     {
         $group->loadMissing('memberships');
-        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey);
-
+        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowedArchivedStatuses: Activity::ARCHIVED_STATUSES, allowParticipationBlocked: true);
         $confirmation = $request->session()->get($this->confirmationSessionKey($activity->id));
+        $application = $activity->applications()->find($confirmation['application_id'] ?? null)
+            ?? ($request->user() ? $activity->latestApplicationForUser($request->user()->id) : null);
 
-        if (! is_array($confirmation) || blank($confirmation['application_id'] ?? null)) {
-            return redirect()->route('groups.activities.application', $this->activityAttendeeRouteParameters($group, $activity, $secretKey));
+        if (! $application) {
+            return redirect()->route('groups.activities.overview', [$group, $activity, 'view' => 'application']);
         }
+        abort_if($application->user_id !== null && $application->user_id !== $request->user()?->id, 403);
 
-        $activity->load($this->attendeeActivityRelations());
-        $activity->loadCount([
-            'slots' => fn ($query) => $query->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN),
-            'applications as pending_application_count' => fn ($query) => $query->where('status', ActivityApplication::STATUS_PENDING),
-        ]);
-        $activity->setAttribute('assigned_slot_count', $activity->slots()
-            ->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN)
-            ->whereNotNull('assigned_character_id')
-            ->count());
-
-        $application = $activity->applications()
-            ->with('answers')
-            ->find($confirmation['application_id']);
-
-        if (! $application instanceof ActivityApplication) {
-            return redirect()->route('groups.activities.application', $this->activityAttendeeRouteParameters($group, $activity, $secretKey));
-        }
-
-        if ($application->user_id !== null && $application->user_id !== $request->user()?->id) {
-            abort(403);
-        }
-
-        return Inertia::render('Groups/Activities/ApplicationConfirmation', [
-            'group' => $this->serializePublicGroup($group),
-            'activity' => $this->serializeAttendeeActivity($activity),
-            'applicationSchema' => $this->serializeApplicationSchema($activity->activityTypeVersion, $group->id),
-            'application' => $this->serializeExistingApplication($application),
-            'secretKey' => null,
-            'guestAccessToken' => null,
-            'confirmation' => [
-                'view' => 'confirmation',
-                'mode' => ($confirmation['mode'] ?? 'submitted') === 'updated' ? 'updated' : 'submitted',
-                'can_edit' => $application->user_id !== null
-                    && $application->user_id === $request->user()?->id
-                    && $this->applicationIsEditable($activity, $application),
-                'can_withdraw' => $application->user_id !== null
-                    && $application->user_id === $request->user()?->id
-                    && $this->applicationWithdrawalService->applicationCanBeWithdrawn($activity, $application),
-            ],
-        ]);
+        return $this->overviewWithApplication($request, $group, $activity, $application);
     }
 
-    public function status(Request $request, Group $group, Activity $activity, string $accessToken, ?string $secretKey = null): Response
+    public function status(Request $request, Group $group, Activity $activity, string $accessToken, ?string $secretKey = null): RedirectResponse|JsonResponse
     {
         $group->loadMissing('memberships');
-        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowArchivedGuestAccess: true);
+        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowedArchivedStatuses: [Activity::STATUS_CANCELLED]);
+        $application = $this->findGuestApplicationByAccessToken($activity, $accessToken);
+        abort_if($request->query->has('application_id') && $request->integer('application_id') !== $application->id, 404);
 
-        $activity->load($this->attendeeActivityRelations());
-        $activity->loadCount([
-            'slots' => fn ($query) => $query->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN),
-            'applications as pending_application_count' => fn ($query) => $query->where('status', ActivityApplication::STATUS_PENDING),
-        ]);
-        $activity->setAttribute('assigned_slot_count', $activity->slots()
-            ->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN)
-            ->whereNotNull('assigned_character_id')
-            ->count());
+        return $request->wantsJson() && ! $request->inertia()
+            ? $this->renderApplicationStatus($group, $activity, $application, $accessToken)
+            : $this->overviewWithApplication($request, $group, $activity, $application);
+    }
 
-        $application = $activity->applications()
-            ->with('answers')
-            ->whereNull('user_id')
-            ->where('guest_access_token', $accessToken)
-            ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)
-            ->firstOrFail();
+    private function overviewWithApplication(Request $request, Group $group, Activity $activity, ActivityApplication $application): RedirectResponse
+    {
+        if ($application->user_id === null && $application->guest_access_token !== null) {
+            $key = $request->user() ? 'guest_links_for_'.$request->user()->id : 'guest_applications';
+            $request->session()->put("activities.{$activity->id}.{$key}.{$application->id}", $application->guest_access_token);
+        }
 
-        return Inertia::render('Groups/Activities/ApplicationConfirmation', [
-            'group' => $this->serializePublicGroup($group),
-            'activity' => $this->serializeAttendeeActivity($activity),
+        return redirect()->route('groups.activities.overview', [
+            'group' => $group, 'activity' => $activity, 'view' => 'application', 'application_id' => $application->id,
+        ])->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
+    }
+
+    private function renderApplicationStatus(
+        Group $group,
+        Activity $activity,
+        ActivityApplication $application,
+        ?string $guestAccessToken = null,
+        bool $historical = false,
+    ): JsonResponse {
+        $application->loadMissing(['answers', 'user:id,platforms']);
+        $details = [
             'applicationSchema' => $this->serializeApplicationSchema($activity->activityTypeVersion, $group->id),
-            'application' => $this->serializeExistingApplication($application),
-            'secretKey' => null,
-            'guestAccessToken' => $accessToken,
+            'application' => [
+                ...$this->serializeExistingApplication($application),
+                'platforms' => $application->user?->platforms ?? [],
+            ],
             'confirmation' => [
                 'view' => 'status',
                 'mode' => 'submitted',
-                'can_edit' => $this->applicationIsEditable($activity, $application),
-                'can_withdraw' => $this->applicationWithdrawalService->applicationCanBeWithdrawn($activity, $application),
+                'show_edit' => ! $activity->isArchived() && $application->status !== ActivityApplication::STATUS_WITHDRAWN,
+                'can_edit' => ! $historical && $application->isEditableFor($activity),
+                'can_withdraw' => ! $historical && $this->applicationWithdrawalService->applicationCanBeWithdrawn($activity, $application),
             ],
-        ]);
+        ];
+
+        if ($historical) {
+            $details['participationStatus'] = $application->status;
+        } elseif ($guestAccessToken !== null) {
+            $activity->load([
+                'slots' => fn ($query) => $query->where('assigned_character_id', $application->selected_character_id),
+                'slotAssignments' => fn ($query) => $query->where('application_id', $application->id),
+            ]);
+            $application->setRelation('activity', $activity);
+            $details['participationStatus'] = $this->participation->applicationStatus($application, $activity->starts_at?->isPast() ?? false);
+        } else {
+            $statuses = $this->participation->statusesFor($activity->newCollection([$activity]), $application->user_id);
+            $details['participationStatus'] = $statuses[$activity->id] ?? null;
+        }
+
+        return response()->json($details)->header('Cache-Control', 'private, no-store');
     }
 
     public function searchCharacters(Request $request, Group $group, Activity $activity, ?string $secretKey = null): JsonResponse
     {
         $group->loadMissing('memberships');
-        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey);
+        if ($activity->needs_application) {
+            $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey);
+        } else {
+            abort_unless($this->runAccess->canSelfAssign($group, $activity, $request->user()?->id), 404);
+        }
 
-        if (! $activity->allow_guest_applications) {
+        if (! $this->runAccess->canParticipate($group, $activity, null)) {
             abort(404);
         }
 
@@ -247,24 +281,21 @@ class GroupActivityApplicationController extends Controller
         $results = $this->lodestoneCharacterSearchService->search(
             (string) $validated['name'],
             (string) $validated['world'],
+            limit: PHP_INT_MAX,
         );
 
-        $verifiedLodestoneIds = Character::query()
+        $protectedLodestoneIds = $this->guestCharacters->protectedCharacters()
             ->whereIn('lodestone_id', collect($results)->map(fn ($result) => $result->lodestoneId)->all())
-            ->whereNotNull('verified_at')
             ->pluck('lodestone_id')
             ->all();
 
-        $results = array_values(array_filter(
-            $results,
-            fn ($result): bool => ! in_array($result->lodestoneId, $verifiedLodestoneIds, true),
-        ));
+        $eligibleResults = collect($results)
+            ->reject(fn ($result): bool => in_array($result->lodestoneId, $protectedLodestoneIds, true))
+            ->take(10)
+            ->values();
 
         return response()->json([
-            'data' => array_map(
-                fn ($result) => $result->toArray(),
-                $results,
-            ),
+            'data' => $eligibleResults->map(fn ($result) => $result->toArray())->all(),
         ]);
     }
 
@@ -283,18 +314,7 @@ class GroupActivityApplicationController extends Controller
             ->first() : null;
 
         if ($existingUserApplication) {
-            return $this->redirectToApplicationConfirmation(
-                $request,
-                $group,
-                $activity,
-                $secretKey,
-                $existingUserApplication,
-                'submitted',
-            );
-        }
-
-        if (! $user && ! $activity->allow_guest_applications) {
-            abort(403);
+            return $this->submittedApplicationResponse($request, $group, $activity, $existingUserApplication);
         }
 
         $validated = $this->validateApplicationPayload($request, $activity, $user?->id);
@@ -307,13 +327,29 @@ class GroupActivityApplicationController extends Controller
             $this->ensureSelectedCharacterIsNotAlreadyAssigned($activity, (int) $validated['selected_character_id']);
         }
 
-        $operation = function () use ($activity, $user, $validated) {
+        $guestKey = $user ? null : $this->guestSessions->submissionKey($request);
+        $operation = function () use ($activity, $user, $validated, $guestKey) {
+            if ($user) {
+                // The quota transaction now holds the account lock, including against a submission using another character.
+                $existing = $activity->applications()->where('user_id', $user->id)
+                    ->where('status', '!=', ActivityApplication::STATUS_WITHDRAWN)->first();
+                if ($existing) {
+                    return $existing;
+                }
+                if (isset($validated['selected_character_id']) && ! Character::where('user_id', $user->id)
+                    ->whereKey($validated['selected_character_id'])->lockForUpdate()->first(['id'])) {
+                    throw ValidationException::withMessages(['selected_character_id' => __('errors.invalid_application_character')]);
+                }
+            }
+            $guest = $guestKey === null ? null : GuestAccount::forSubmission(hash('sha256', $guestKey), $activity);
             $selectedCharacterId = $user
                 ? ($validated['selected_character_id'] ?? null)
                 : $this->resolveGuestApplicantCharacter($validated['applicant'])->id;
 
             $application = $activity->applications()->create([
+                ...$this->applicationSquads->selection($activity, $validated),
                 'user_id' => $user?->id,
+                'guest_account_id' => $guest?->id,
                 'selected_character_id' => $selectedCharacterId,
                 'applicant_lodestone_id' => $validated['applicant']['lodestone_id'],
                 'applicant_character_name' => $validated['applicant']['name'],
@@ -353,8 +389,14 @@ class GroupActivityApplicationController extends Controller
             ], $operation)
             : DB::transaction($operation);
 
+        if (! $application->wasRecentlyCreated) {
+            return $this->submittedApplicationResponse($request, $group, $activity, $application);
+        }
+
         if ($user) {
             $this->refreshApplicationCharacterForApplicant($application);
+        } else {
+            $this->guestSessions->remember($request, $guestKey);
         }
 
         $this->applicationNotificationService->notifySubmitted(
@@ -363,42 +405,39 @@ class GroupActivityApplicationController extends Controller
         );
         $this->broadcastApplicantQueueChanged($activity, $application, 1);
 
-        if (! $user) {
-            return redirect()->route('groups.activities.application.status', [
-                ...$this->activityAttendeeRouteParameters($group, $activity, $secretKey),
-                'accessToken' => $application->guest_access_token,
-            ]);
-        }
-
-        return $this->redirectToApplicationConfirmation(
-            $request,
-            $group,
-            $activity,
-            $secretKey,
-            $application,
-            'submitted',
-        );
+        return $this->submittedApplicationResponse($request, $group, $activity, $application);
     }
 
-    private function redirectToApplicationConfirmation(
+    private function submittedApplicationResponse(
         Request $request,
         Group $group,
         Activity $activity,
-        ?string $secretKey,
         ActivityApplication $application,
-        string $mode,
     ): RedirectResponse|JsonResponse {
         if (MemberApi::active($request)) {
             return MemberApi::success(['data' => $this->serializeExistingApplication($application->loadMissing('answers'))]);
         }
 
-        $request->session()->put($this->confirmationSessionKey($activity->id), [
-            'application_id' => $application->id,
-            'mode' => $mode,
-        ]);
+        $destination = ['group' => $group, 'activity' => $activity, 'view' => 'application'];
+        if ($application->user_id === null) {
+            $request->session()->put("activities.{$activity->id}.guest_applications.{$application->id}", $application->guest_access_token);
+            $destination['application_id'] = $application->id;
+        }
 
-        return redirect()
-            ->route('groups.activities.application.confirmation', $this->activityAttendeeRouteParameters($group, $activity, $secretKey));
+        if ($request->wantsJson() && ! $request->inertia()) {
+            $guest = $this->guestSessions->current($request);
+
+            return response()->json([
+                'application_id' => $application->id,
+                'viewer_participation' => $this->overviewParticipation->forViewer(
+                    $group, $activity, $request->user()?->id, $application->guest_access_token, $guest, $application->id,
+                ),
+                'pending_application_count' => $activity->applications()->where('status', ActivityApplication::STATUS_PENDING)->count(),
+                'guestAccount' => $guest?->name,
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
+        return redirect()->route('groups.activities.overview', $destination);
     }
 
     public function update(Request $request, Group $group, Activity $activity, ?string $secretKey = null): RedirectResponse|JsonResponse
@@ -426,9 +465,12 @@ class GroupActivityApplicationController extends Controller
             abort(404);
         }
 
-        if (! $this->applicationIsEditable($activity, $application)) {
+        if (! $application->isEditableFor($activity)) {
             abort(403);
         }
+
+        // A withdrawn application can be replaced while an editor is still open.
+        abort_if($request->has('application_id') && $request->integer('application_id') !== $application->id, 409);
 
         $validated = $this->validateApplicationPayload($request, $activity, $user->id);
 
@@ -450,6 +492,7 @@ class GroupActivityApplicationController extends Controller
             $updatedSlotIds = $this->applicationReviewSlotStateService->markAssignedSlotsForReview($activity, $application);
 
             $application->update([
+                ...$this->applicationSquads->selection($activity, $validated),
                 'selected_character_id' => $validated['selected_character_id'] ?? null,
                 'applicant_lodestone_id' => $validated['applicant']['lodestone_id'],
                 'applicant_character_name' => $validated['applicant']['name'],
@@ -482,6 +525,10 @@ class GroupActivityApplicationController extends Controller
 
         if (MemberApi::active($request)) {
             return MemberApi::success(['data' => $this->serializeExistingApplication($application->fresh('answers'))]);
+        }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['updated' => true]);
         }
 
         $request->session()->put($this->confirmationSessionKey($activity->id), [
@@ -520,6 +567,12 @@ class GroupActivityApplicationController extends Controller
             'queue_updated_application_names' => $updatedApplicationNames,
         ];
 
+        if ($application) {
+            $patch['squad_member_change'] = $application->squad_id
+                ? $this->applicationSquads->rosterMember($application)
+                : ['application_id' => $application->id, 'squad_id' => null];
+        }
+
         if ($updatedSlots !== []) {
             $patch['updated_slots'] = $updatedSlots;
         }
@@ -555,16 +608,16 @@ class GroupActivityApplicationController extends Controller
         }
     }
 
-    public function updateGuest(Request $request, Group $group, Activity $activity, string $accessToken, ?string $secretKey = null): RedirectResponse
+    public function updateGuest(Request $request, Group $group, Activity $activity, string $accessToken, ?string $secretKey = null): RedirectResponse|JsonResponse
     {
         $group->loadMissing('memberships');
-        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowArchivedGuestAccess: true);
+        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowedArchivedStatuses: [Activity::STATUS_CANCELLED]);
 
         $activity->loadMissing('activityTypeVersion');
         $this->ensureActivityAcceptsApplications($activity);
         $application = $this->findGuestApplicationByAccessToken($activity, $accessToken);
 
-        if (! $this->applicationIsEditable($activity, $application)) {
+        if (! $application->isEditableFor($activity)) {
             abort(403);
         }
 
@@ -580,11 +633,13 @@ class GroupActivityApplicationController extends Controller
 
         $updatedSlots = [];
 
-        DB::transaction(function () use ($activity, $application, $validated, &$updatedSlots) {
+        DB::transaction(function () use ($activity, $accessToken, $validated, &$updatedSlots) {
+            $application = $this->findGuestApplicationByAccessToken($activity, $accessToken, lock: true);
             $updatedSlotIds = $this->applicationReviewSlotStateService->markAssignedSlotsForReview($activity, $application);
             $selectedCharacter = $this->resolveGuestApplicantCharacter($validated['applicant']);
 
             $application->update([
+                ...$this->applicationSquads->selection($activity, $validated),
                 'selected_character_id' => $selectedCharacter->id,
                 'applicant_lodestone_id' => $validated['applicant']['lodestone_id'],
                 'applicant_character_name' => $validated['applicant']['name'],
@@ -611,6 +666,10 @@ class GroupActivityApplicationController extends Controller
             updatedSlots: $updatedSlots,
         );
 
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['updated' => true]);
+        }
+
         return redirect()->route('groups.activities.application.status', [
             ...$this->activityAttendeeRouteParameters($group, $activity, $secretKey),
             'accessToken' => $application->guest_access_token,
@@ -620,10 +679,10 @@ class GroupActivityApplicationController extends Controller
     public function destroyGuest(Request $request, Group $group, Activity $activity, string $accessToken, ?string $secretKey = null): RedirectResponse
     {
         $group->loadMissing('memberships');
-        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowArchivedGuestAccess: true);
+        $this->ensureApplicationPageAccessible($request, $group, $activity, $secretKey, allowedArchivedStatuses: [Activity::STATUS_CANCELLED]);
 
         $application = $this->findGuestApplicationByAccessToken($activity, $accessToken);
-        $this->applicationWithdrawalService->withdraw($application, null);
+        $this->applicationWithdrawalService->withdraw($application, null, guestToken: $accessToken);
 
         return redirect()
             ->route('groups.activities.application', $this->activityAttendeeRouteParameters($group, $activity, $secretKey))
@@ -635,7 +694,7 @@ class GroupActivityApplicationController extends Controller
         Group $group,
         Activity $activity,
         ?string $secretKey,
-        bool $allowArchivedGuestAccess = false,
+        array $allowedArchivedStatuses = [],
         bool $allowParticipationBlocked = false,
     ): void {
         $this->ensureActivityBelongsToGroup($group, $activity);
@@ -645,7 +704,7 @@ class GroupActivityApplicationController extends Controller
             abort(404);
         }
 
-        if (! $activity->needs_application) {
+        if (! $activity->needs_application || $activity->isExternal()) {
             abort(404);
         }
 
@@ -653,13 +712,10 @@ class GroupActivityApplicationController extends Controller
             ! $allowParticipationBlocked
             && ! $this->canUseActivityParticipationFlow($group, $activity, $request->user()?->id)
         ) {
-            abort(404);
+            abort($request->user() === null ? 403 : 404);
         }
 
-        if (
-            $activity->isArchived()
-            && ! ($allowArchivedGuestAccess && $activity->status === Activity::STATUS_CANCELLED)
-        ) {
+        if ($activity->isArchived() && ! in_array($activity->status, $allowedArchivedStatuses, true)) {
             abort(404);
         }
     }
@@ -671,24 +727,22 @@ class GroupActivityApplicationController extends Controller
         ?ActivityApplication $application,
         ?string $secretKey = null,
         ?string $guestAccessToken = null,
+        bool $fieldsOnly = false,
     ): Response|JsonResponse {
         $acceptsApplications = $activity->acceptsApplications();
-        $canUseParticipationFlow = $this->canUseActivityParticipationFlow(
-            $group,
-            $activity,
-            $request->user()?->id,
+        $participationPermissions = $this->runAccess->participationPermissions(
+            $group, $activity, $guestAccessToken === null ? $request->user()?->id : null,
         );
-        $requiresGroupMembership = $acceptsApplications
-            && $guestAccessToken === null
-            && $application === null
-            && $request->user() !== null
-            && ! $canUseParticipationFlow;
+
+        if ($participationPermissions['requires_login'] && ! MemberApi::active($request)) {
+            $request->session()->put('url.intended', route('groups.activities.application', [$group, $activity]));
+        }
 
         $payload = [
-            'group' => $this->serializePublicGroup($group),
-            'activity' => $this->serializeAttendeeActivity($activity),
+            'squadOptions' => $participationPermissions['can_apply'] || $participationPermissions['can_apply_as_guest']
+                ? $this->applicationSquads->options($activity)
+                : null,
             'applicationSchema' => $this->serializeApplicationSchema($activity->activityTypeVersion, $group->id),
-            'application' => $this->serializeExistingApplication($application),
             'rememberedApplicationDefaults' => $this->serializeRememberedApplicationDefaults(
                 userId: $request->user()?->id,
                 activity: $activity,
@@ -702,28 +756,25 @@ class GroupActivityApplicationController extends Controller
             'guestCharacterSearch' => [
                 'worlds' => $this->lodestoneCharacterSearchService->worldOptions(),
             ],
-            'secretKey' => null,
-            'guestAccessToken' => $guestAccessToken,
             'permissions' => [
-                'can_apply' => $acceptsApplications
-                    && $guestAccessToken === null
-                    && $request->user() !== null
-                    && $canUseParticipationFlow,
-                'can_apply_as_guest' => $acceptsApplications
-                    && $activity->is_public
-                    && $canUseParticipationFlow
-                    && (($request->user() === null && $activity->allow_guest_applications) || $guestAccessToken !== null),
-                'can_edit_application' => $application ? $this->applicationIsEditable($activity, $application) : $acceptsApplications,
+                ...$participationPermissions,
+                'can_edit_application' => $application ? $application->isEditableFor($activity) : $acceptsApplications,
                 'can_withdraw_application' => $application ? $this->applicationWithdrawalService->applicationCanBeWithdrawn($activity, $application) : false,
                 'can_manage' => $group->hasModeratorAccess($request->user()?->id),
                 'has_existing_application' => $application !== null,
-                'requires_group_membership' => $requiresGroupMembership,
-                'can_join_group' => $requiresGroupMembership && $group->allowsOpenJoin(),
-                'can_request_group_membership' => $requiresGroupMembership
-                    && $group->usesMembershipApplications()
-                    && $group->is_visible,
             ],
         ];
+
+        if ($fieldsOnly) {
+            return response()->json([...$payload, 'application' => $this->serializeExistingApplication($application), 'acceptsApplications' => $acceptsApplications])
+                ->header('Cache-Control', 'private, no-store');
+        }
+
+        $payload['group'] = $this->serializePublicGroup($group);
+        $payload['activity'] = $this->serializeAttendeeActivity($activity);
+        $payload['application'] = $this->serializeExistingApplication($application);
+        $payload['secretKey'] = null;
+        $payload['guestAccessToken'] = $guestAccessToken;
 
         if (MemberApi::active($request)) {
             unset($payload['guestCharacterSearch'], $payload['secretKey'], $payload['guestAccessToken']);
@@ -747,6 +798,7 @@ class GroupActivityApplicationController extends Controller
                 'type' => (string) ($question['type'] ?? 'text'),
                 'source' => $question['source'] ?? null,
                 'required' => (bool) ($question['required'] ?? false),
+                ...(isset($question['integer_range']) ? ['integer_range' => $question['integer_range']] : []),
                 'help_text' => is_array($question['help_text'] ?? null) ? $question['help_text'] : null,
                 'accepts_any' => (bool) ($question['accepts_any'] ?? false) || $this->supportsAnyOption($question),
                 'any_label' => is_array($question['any_label'] ?? null) ? $question['any_label'] : null,
@@ -895,6 +947,7 @@ class GroupActivityApplicationController extends Controller
             'status' => $application->status,
             'is_rostered' => $this->applicationWithdrawalService->applicationIsRostered($application),
             'notes' => $application->notes,
+            'squad' => $application->squad?->name,
             'submitted_at' => $application->submitted_at?->toIso8601String(),
             'review_reason' => $application->localizedReviewReason(),
             'applicant_character' => $application->applicant_lodestone_id ? [
@@ -935,7 +988,6 @@ class GroupActivityApplicationController extends Controller
 
         $characterIds = Character::query()
             ->where('user_id', $userId)
-            ->whereNotNull('verified_at')
             ->pluck('id')
             ->all();
 
@@ -982,6 +1034,10 @@ class GroupActivityApplicationController extends Controller
                 'name' => $character->name,
                 'avatar_url' => $character->avatar_url,
                 'world' => $character->world,
+                'datacenter' => $character->datacenter,
+                'is_primary' => (bool) $character->is_primary,
+                'verified_at' => $character->verified_at?->toIso8601String(),
+                'claimed_at' => $character->claimed_at?->toIso8601String(),
                 'preferred_character_class_ids' => $character->classes
                     ->filter(fn (CharacterClass $characterClass) => (bool) $characterClass->pivot?->is_preferred)
                     ->pluck('id')
@@ -1041,17 +1097,18 @@ class GroupActivityApplicationController extends Controller
     {
         $this->requestTextInputSanitizer->sanitize(
             $request,
-            ['guest_applicant.name', 'guest_applicant.world', 'guest_applicant.datacenter'],
+            ['guest_applicant.name', 'guest_applicant.world', 'guest_applicant.datacenter', 'squad'],
             ['notes'],
         );
 
         $validated = $request->validate([
             'selected_character_id' => [$userId ? 'sometimes' : 'prohibited', 'nullable', 'integer', 'exists:characters,id'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:'.ActivityApplication::NOTES_MAX_LENGTH],
+            'squad' => [$this->applicationSquads->supported($activity) ? 'sometimes' : 'prohibited', 'nullable', 'string', 'max:64'],
             'answers' => ['sometimes', 'array'],
             'remember_application_defaults' => [$userId ? 'sometimes' : 'prohibited', 'boolean'],
             'guest_applicant' => [$userId ? 'prohibited' : 'required', 'array'],
-            'guest_applicant.lodestone_id' => [$userId ? 'prohibited' : 'required', 'string', 'max:255'],
+            'guest_applicant.lodestone_id' => [$userId ? 'prohibited' : 'required', 'string', 'regex:/\A[1-9][0-9]{0,19}\z/'],
             'guest_applicant.name' => [$userId ? 'prohibited' : 'required', 'string', 'max:255'],
             'guest_applicant.world' => [$userId ? 'prohibited' : 'required', 'string', 'max:255'],
             'guest_applicant.datacenter' => [$userId ? 'prohibited' : 'required', 'string', 'max:255'],
@@ -1059,7 +1116,7 @@ class GroupActivityApplicationController extends Controller
         ]);
 
         if (MemberApi::active($request)) {
-            $request->validate(['selected_character_id' => ['required', 'integer', Rule::exists('characters', 'id')->where('user_id', $userId)->whereNotNull('verified_at')]]);
+            $request->validate(['selected_character_id' => ['required', 'integer', Rule::exists('characters', 'id')->where('user_id', $userId)]]);
         }
 
         $characterId = $validated['selected_character_id'] ?? null;
@@ -1136,83 +1193,28 @@ class GroupActivityApplicationController extends Controller
      */
     private function ensureGuestApplicantCanBeUsed(array $applicant): void
     {
-        $verifiedCharacterExists = Character::query()
-            ->where('lodestone_id', $applicant['lodestone_id'])
-            ->whereNotNull('verified_at')
-            ->exists();
-
-        if ($verifiedCharacterExists) {
-            throw ValidationException::withMessages([
-                'guest_applicant.lodestone_id' => __('errors.this_character_is_already_claimed_by_a_verified_fullparty_account'),
-            ]);
-        }
+        $this->guestCharacters->ensureEligible($applicant);
     }
 
-    /**
-     * @param  array{lodestone_id: string, name: string, world: string, datacenter: string, avatar_url: ?string}  $applicant
-     */
     private function resolveGuestApplicantCharacter(array $applicant): Character
     {
-        $character = Character::query()
-            ->where('lodestone_id', $applicant['lodestone_id'])
-            ->lockForUpdate()
-            ->first();
-
-        if (! $character) {
-            return Character::query()->create([
-                'user_id' => null,
-                'is_primary' => false,
-                'name' => $applicant['name'],
-                'world' => $applicant['world'],
-                'datacenter' => $applicant['datacenter'],
-                'lodestone_id' => $applicant['lodestone_id'],
-                'avatar_url' => $applicant['avatar_url'],
-                'token' => null,
-                'expires_at' => null,
-                'verified_at' => null,
-                'add_method' => 'guest_application',
-            ]);
-        }
-
-        if ($character->verified_at !== null) {
-            throw ValidationException::withMessages([
-                'guest_applicant.lodestone_id' => __('errors.this_character_is_already_claimed_by_a_verified_fullparty_account'),
-            ]);
-        }
-
-        $character->fill([
-            'name' => $applicant['name'],
-            'world' => $applicant['world'],
-            'datacenter' => $applicant['datacenter'],
-            'avatar_url' => $applicant['avatar_url'],
-        ]);
-
-        if ($character->isDirty(['name', 'world', 'datacenter', 'avatar_url'])) {
-            $character->save();
-        }
-
-        return $character;
+        return $this->guestCharacters->resolve($applicant);
     }
 
-    private function findGuestApplicationByAccessToken(Activity $activity, string $accessToken): ActivityApplication
+    private function findGuestApplicationByAccessToken(Activity $activity, string $accessToken, bool $lock = false): ActivityApplication
     {
         return $activity->applications()
             ->with('answers')
             ->whereNull('user_id')
             ->where('guest_access_token', $accessToken)
             ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->firstOrFail();
     }
 
     private function confirmationSessionKey(int $activityId): string
     {
         return sprintf('activities.%d.application_confirmation', $activityId);
-    }
-
-    private function applicationIsEditable(Activity $activity, ActivityApplication $application): bool
-    {
-        return $activity->acceptsApplications()
-            && in_array($application->status, ActivityApplication::ACTIVE_STATUSES, true);
     }
 
     private function ensureSelectedCharacterIsNotAlreadyAssigned(
@@ -1248,7 +1250,7 @@ class GroupActivityApplicationController extends Controller
         }
 
         if (! in_array($application->status, [
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ], true)) {
             return null;
@@ -1350,6 +1352,14 @@ class GroupActivityApplicationController extends Controller
             ->map(function ($value, string $key) use ($questionDefinitions) {
                 /** @var array<string, mixed> $question */
                 $question = $questionDefinitions->get($key);
+
+                if (($question['type'] ?? null) === 'number' && isset($question['integer_range']) && $value !== null && $value !== '') {
+                    [$min, $max] = $question['integer_range'];
+                    validator(['answers' => [$key => $value]], ["answers.$key" => ['integer', "between:$min,$max"]], [], [
+                        "answers.$key" => $question['label'][app()->getLocale()] ?? $question['label']['en'] ?? $key,
+                    ])->validate();
+                    $value = (int) $value;
+                }
 
                 return [
                     'question_key' => $key,

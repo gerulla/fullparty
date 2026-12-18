@@ -23,6 +23,7 @@ class Group extends Model
 
     public const JOIN_MODE_INVITE_ONLY = 'invite_only';
 
+    /** Legacy value retained for historical records and migration fixtures. */
     public const JOIN_MODE_APPLICATION = 'application';
 
     public const TYPES = [
@@ -33,19 +34,11 @@ class Group extends Model
     public const JOIN_MODES = [
         self::JOIN_MODE_OPEN,
         self::JOIN_MODE_INVITE_ONLY,
-        self::JOIN_MODE_APPLICATION,
     ];
 
-    public const COMMUNITY_JOIN_MODES = [
-        self::JOIN_MODE_OPEN,
-        self::JOIN_MODE_INVITE_ONLY,
-        self::JOIN_MODE_APPLICATION,
-    ];
+    public const COMMUNITY_JOIN_MODES = self::JOIN_MODES;
 
-    public const STATIC_JOIN_MODES = [
-        self::JOIN_MODE_INVITE_ONLY,
-        self::JOIN_MODE_APPLICATION,
-    ];
+    public const STATIC_JOIN_MODES = self::JOIN_MODES;
 
     protected $fillable = [
         'owner_id',
@@ -54,6 +47,7 @@ class Group extends Model
         'profile_picture_url',
         'banner_image_url',
         'discord_invite_url',
+        'default_joining_instructions',
         'discord_link_token_hash',
         'discord_link_token_expires_at',
         'datacenter',
@@ -73,7 +67,10 @@ class Group extends Model
         'active_end_time',
     ];
 
+    protected $hidden = ['default_joining_instructions'];
+
     protected $casts = [
+        'default_joining_instructions' => 'array',
         'is_visible' => 'boolean',
         'membership_application_schema' => 'array',
         'primary_focuses' => 'array',
@@ -146,11 +143,6 @@ class Group extends Model
     public function systemInvite(): HasOne
     {
         return $this->hasOne(GroupInvite::class)->where('is_system', true);
-    }
-
-    public function scheduledRuns(): HasMany
-    {
-        return $this->hasMany(ScheduledRun::class);
     }
 
     public function activities(): HasMany
@@ -359,19 +351,28 @@ class Group extends Model
 
     public function allowsOpenJoin(): bool
     {
-        return $this->usesCommunityJoinFlow()
-            && $this->join_mode === self::JOIN_MODE_OPEN;
+        return $this->join_mode === self::JOIN_MODE_OPEN;
     }
 
     public function usesMembershipApplications(): bool
     {
-        return $this->join_mode === self::JOIN_MODE_APPLICATION;
+        // Keep legacy routes and permission payloads closed, including before migration.
+        return false;
     }
 
     public function allowsPublicDashboardAccess(): bool
     {
         return $this->is_visible
-            && ($this->allowsOpenJoin() || $this->usesMembershipApplications());
+            && ($this->allowsOpenJoin() || $this->join_mode === self::JOIN_MODE_APPLICATION);
+    }
+
+    public function profileUrlFor(?int $viewerId): ?string
+    {
+        return match (true) {
+            $this->allowsPublicDashboardAccess(), $this->hasMember($viewerId) => route('groups.dashboard', $this, false),
+            (bool) $this->is_visible => route('groups.index', ['group' => $this->slug], false),
+            default => null,
+        };
     }
 
     public function hasPermanentInvite(): bool

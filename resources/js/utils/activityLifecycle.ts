@@ -1,3 +1,14 @@
+import type { ActivityStatus } from '@/Types/ActivityCore';
+
+// Match the one-hour starting-soon reminder. Only published rosters enter the timed stages.
+export function rosterEditorStage(status: ActivityStatus, startsAt: string | null, now: number): ActivityStatus {
+	if ((status !== 'assigned' && status !== 'upcoming') || !startsAt) return status;
+	const untilStart = Date.parse(startsAt) - now;
+	if (untilStart <= 0) return 'ongoing';
+	if (untilStart <= 60 * 60 * 1000) return 'upcoming';
+	return status;
+}
+
 export const ARCHIVED_ACTIVITY_STATUSES = ['complete', 'cancelled'] as const;
 export const APPLICATION_OPEN_ACTIVITY_STATUSES = ['draft', 'scheduled', 'assigned', 'upcoming'] as const;
 export const SCHEDULABLE_ACTIVITY_STATUSES = ['draft'] as const;

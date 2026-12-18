@@ -9,7 +9,24 @@
         "error_title": "Party-Finder-Info konnte nicht gesendet werden",
         "error_description": "Überprüfe die Angaben und versuche es erneut."
     },
+    "picker": {
+        "character": "Charakter des Gesuchs",
+        "own": "Deine Charaktere",
+        "admins": "Gruppenadmins",
+        "moderators": "Moderatoren",
+        "members": "Mitglieder",
+        "select": "Charakter auswählen",
+        "search": "Nach Name oder Welt suchen",
+        "manual": "Manuell eingeben",
+        "choose": "Charakter auswählen",
+        "empty": "Keine passenden Charaktere",
+        "failed": "Charaktere konnten nicht geladen werden",
+        "more": "Weitere Charaktere laden"
+    },
     "fields": {
+        "pin": "PIN der Gruppensuche",
+        "pin_help": "Gib die vier Ziffern aus dem Gesuch im Spiel ein.",
+        "replace_pin": "Gib eine neue vierstellige PIN ein, um das Gesuch zu aktualisieren.",
         "character_name": "Charaktername",
         "world": "Welt",
         "password": "Passwort",

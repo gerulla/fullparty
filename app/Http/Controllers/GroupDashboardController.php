@@ -8,9 +8,13 @@ use App\Models\ActivitySlot;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\GroupMembershipApplication;
-use App\Models\User;
+use App\Services\Groups\GroupHomeProfilePresenter;
+use App\Services\Groups\GroupHostedRunUpdatesService;
+use App\Services\Groups\GroupRecentActivityService;
 use App\Services\Notifications\NotificationPreferenceSettingsService;
-use App\Support\Groups\GroupDiscoveryBadgePalette;
+use App\Services\Runs\RunAccessService;
+use App\Services\Runs\RunBookmarkState;
+use App\Services\Runs\RunParticipationService;
 use App\Support\Seo\ServerMeta;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -19,9 +23,13 @@ use Inertia\Response;
 class GroupDashboardController extends Controller
 {
     public function __construct(
-        private readonly GroupDiscoveryBadgePalette $groupDiscoveryBadgePalette,
+        private readonly RunAccessService $runAccess,
+        private readonly RunParticipationService $participation,
+        private readonly GroupHomeProfilePresenter $profile,
         private readonly NotificationPreferenceSettingsService $notificationPreferenceSettingsService,
         private readonly ServerMeta $serverMeta,
+        private readonly GroupHostedRunUpdatesService $hostedRunUpdates,
+        private readonly GroupRecentActivityService $recentActivity,
     ) {}
 
     public function show(Group $group): Response
@@ -31,22 +39,22 @@ class GroupDashboardController extends Controller
         $group->load([
             'owner.primaryCharacter',
             'memberships.user',
+            'bans',
             'features',
             'activities' => fn ($query) => $query
+                ->tap(fn ($query) => $this->runAccess->scopeVisibleTo($query, $currentUserId))
                 ->with([
                     'organizer',
                     'organizerCharacter',
                     'applications' => fn ($applicationQuery) => $applicationQuery
-                        ->select(['id', 'activity_id', 'user_id', 'status'])
-                        ->when(
-                            $currentUserId !== null,
-                            fn ($query) => $query->where('user_id', $currentUserId),
-                            fn ($query) => $query->whereRaw('1 = 0'),
-                        )
-                        ->where('status', '!=', ActivityApplication::STATUS_WITHDRAWN),
+                        ->select(['id', 'activity_id', 'user_id', 'applicant_avatar_url'])
+                        ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)
+                        ->orderBy('created_at')->orderBy('id')->limit(3),
+                    'applications.user:id,public_profile,public_characters',
                     'activityType',
                     'activityTypeVersion.activityType',
                 ])
+                ->withExists(RunBookmarkState::existsRelations($currentUserId))
                 ->withCount([
                     'slots' => fn ($query) => $query->where('slot_kind', '!=', ActivitySlot::SLOT_KIND_FILL_IN),
                     'applications' => fn ($query) => $query->whereIn('status', ActivityApplication::ACTIVE_STATUSES),
@@ -61,10 +69,12 @@ class GroupDashboardController extends Controller
             abort(404);
         }
 
+        $participationStatuses = $this->participation->statusesFor($group->activities, $currentUserId);
         $currentMembership = $group->memberships->firstWhere('user_id', $currentUserId);
         $isBanned = $group->isBanned($currentUserId);
         $hasPendingMembershipApplication = $currentUserId !== null
             && ! $isMember
+            && $group->usesMembershipApplications()
             && $group->membershipApplications()
                 ->where('user_id', $currentUserId)
                 ->where('status', GroupMembershipApplication::STATUS_PENDING)
@@ -74,11 +84,16 @@ class GroupDashboardController extends Controller
         $weekStart = $now->copy()->startOfDay();
         $weekEnd = $weekStart->copy()->addDays(6)->endOfDay();
         $activities = $group->activities
-            ->when(
-                ! $canManageActivities,
-                fn ($activities) => $activities->reject(fn (Activity $activity) => Activity::isModeratorOnlyStatus($activity->status))
-            )
             ->sortByDesc('updated_at')
+            ->values();
+        $hostedActivities = $activities
+            ->filter(fn (Activity $activity) => $canManageActivities
+                && (int) $activity->organized_by_user_id === $currentUserId
+                && $activity->starts_at !== null
+                && $activity->starts_at->gte($now)
+                && ! $activity->is_completed
+                && ! Activity::isArchivedStatus($activity->status))
+            ->sortBy(fn (Activity $activity) => [$activity->starts_at?->getTimestamp() ?? PHP_INT_MAX, $activity->id])
             ->values();
         $upcomingActivities = $activities
             ->filter(fn (Activity $activity) => ! Activity::isArchivedStatus($activity->status)
@@ -114,42 +129,28 @@ class GroupDashboardController extends Controller
                 return $left->id <=> $right->id;
             })
             ->values();
+        // Include the adjacent UTC days so the browser can render seven local
+        // calendar days without dropping runs at either timezone boundary.
+        $calendarStart = $weekStart->copy()->subDay();
+        $calendarEnd = $weekEnd->copy()->addDay();
+        $calendarActivities = $activities
+            ->filter(fn (Activity $activity) => $activity->starts_at !== null
+                && $activity->starts_at->betweenIncluded($calendarStart, $calendarEnd))
+            ->sortBy('starts_at')
+            ->values();
         $statusCounts = collect(Activity::STATUSES)
             ->mapWithKeys(fn (string $status) => [$status => $activities->where('status', $status)->count()]);
         $memberRoleBreakdown = collect(GroupMembership::ROLES)
             ->mapWithKeys(fn (string $role) => [
                 $role => $isMember ? $group->memberships->where('role', $role)->count() : 0,
             ]);
-        $lastActivityAt = $activities->first()?->updated_at?->toIso8601String();
         $latestMemberJoinAt = $isMember
             ? $group->memberships->sortByDesc('joined_at')->first()?->joined_at?->toIso8601String()
             : null;
 
         return Inertia::render('Dashboard/Groups/CommunityDashboard', [
             'group' => [
-                'id' => $group->id,
-                'name' => $group->name,
-                'description' => $group->description,
-                'profile_picture_url' => $group->profile_picture_url,
-                'banner_image_url' => $group->banner_image_url,
-                'discord_invite_url' => $group->discord_invite_url,
-                'datacenter' => $group->datacenter,
-                'region' => $group->inferredRegion(),
-                'is_visible' => $group->is_visible,
-                'slug' => $group->slug,
-                'group_type' => $group->group_type,
-                'join_mode' => $group->join_mode,
-                'primary_focuses' => $group->primary_focuses ?? [],
-                'experience_expectation' => $group->experience_expectation,
-                'voice_expectation' => $group->voice_expectation,
-                'preferred_languages' => $group->preferred_languages ?? [],
-                'tags' => $group->tags ?? [],
-                'active_timezone' => $group->active_timezone,
-                'active_days' => $group->active_days ?? [],
-                'active_start_time' => $group->active_start_time,
-                'active_end_time' => $group->active_end_time,
-                'badge_meta' => $this->groupDiscoveryBadgePalette->badgeMetaForGroup($group),
-                'owner' => $this->serializeGroupUserIdentity($group->owner),
+                ...$this->profile->forGroup($group),
                 'is_in_my_runs' => $isInMyRuns,
                 'current_user_role' => $group->memberships
                     ->firstWhere('user_id', $currentUserId)
@@ -209,7 +210,7 @@ class GroupDashboardController extends Controller
                     'public_activity_count' => $activities
                         ->where('is_public', true)
                         ->count(),
-                    'last_activity_at' => $lastActivityAt,
+                    'last_activity_at' => $this->recentActivity->forGroup($group, $currentUserId)?->toIso8601String(),
                     'latest_member_join_at' => $latestMemberJoinAt,
                 ],
                 'member_role_breakdown' => [
@@ -246,13 +247,24 @@ class GroupDashboardController extends Controller
                     'end_date' => $weekEnd->toDateString(),
                 ],
                 'current_week_activities' => $currentWeekActivities
-                    ->map(fn (Activity $activity) => $this->serializeDashboardActivity($activity, $group, $canManageActivities)),
+                    ->map(fn (Activity $activity) => $this->serializeDashboardActivity($activity, $group, $canManageActivities, $participationStatuses[$activity->id] ?? null)),
+                'calendar_activities' => $calendarActivities
+                    ->map(fn (Activity $activity) => $this->serializeDashboardActivity($activity, $group, $canManageActivities, $participationStatuses[$activity->id] ?? null)),
+                'applied_activities' => $upcomingActivities
+                    ->filter(fn (Activity $activity) => ! $activity->is_completed
+                        && in_array($activity->status, [Activity::STATUS_SCHEDULED, Activity::STATUS_ASSIGNED, Activity::STATUS_UPCOMING], true)
+                        && in_array($participationStatuses[$activity->id] ?? null, RunParticipationService::ACTIVE_STATUSES, true))
+                    ->values()
+                    ->map(fn (Activity $activity) => $this->serializeDashboardActivity($activity, $group, $canManageActivities, $participationStatuses[$activity->id])),
+                'hosted_activities' => $hostedActivities
+                    ->map(fn (Activity $activity) => $this->serializeDashboardActivity($activity, $group, $canManageActivities, $participationStatuses[$activity->id] ?? null)),
+                'hosted_run_notifications' => $this->hostedRunUpdates->forHost($group, auth()->user(), $hostedActivities),
                 'upcoming_activities' => $upcomingActivities
                     ->take(8)
-                    ->map(fn (Activity $activity) => $this->serializeDashboardActivity($activity, $group, $canManageActivities)),
+                    ->map(fn (Activity $activity) => $this->serializeDashboardActivity($activity, $group, $canManageActivities, $participationStatuses[$activity->id] ?? null)),
                 'history_activities' => $historyActivities
                     ->take(6)
-                    ->map(fn (Activity $activity) => $this->serializeDashboardActivity($activity, $group, $canManageActivities)),
+                    ->map(fn (Activity $activity) => $this->serializeDashboardActivity($activity, $group, $canManageActivities, $participationStatuses[$activity->id] ?? null)),
             ],
         ])->withViewData('serverMeta', $this->serverMeta->group($group));
     }
@@ -305,8 +317,10 @@ class GroupDashboardController extends Controller
     /**
      * @return array<int, array{
      *     key: string,
+     *     activity_type_id: int|null,
      *     activity_name: string,
      *     activity_image_url: string|null,
+     *     activity_banner_image_url: string|null,
      *     total_runs: int,
      *     completed_runs: int,
      *     active_runs: int,
@@ -353,8 +367,11 @@ class GroupDashboardController extends Controller
 
                 return [
                     'key' => $key,
+                    'activity_type_id' => $representativeRun->activity_type_id
+                        ?? $representativeRun->activityTypeVersion?->activity_type_id,
                     'activity_name' => $this->resolveDashboardActivityDisplayName($representativeRun),
                     'activity_image_url' => $representativeRun->activityTypeVersion?->small_image_url,
+                    'activity_banner_image_url' => $representativeRun->activityTypeVersion?->banner_image_url,
                     'total_runs' => (int) $runs->count(),
                     'completed_runs' => (int) $runs->where('status', Activity::STATUS_COMPLETE)->count(),
                     'active_runs' => (int) $runs->whereIn('status', [
@@ -394,11 +411,11 @@ class GroupDashboardController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function serializeDashboardActivity(Activity $activity, Group $group, bool $canManageActivities): array
+    private function serializeDashboardActivity(Activity $activity, Group $group, bool $canManageActivities, ?string $participationStatus): array
     {
-        $canViewOverview = $this->canViewActivityOverview($activity, $group, $canManageActivities);
-        $hasExistingApplication = $activity->applications->isNotEmpty();
-        $viewLink = $canManageActivities
+        $canViewOverview = $this->runAccess->canView($group, $activity, auth()->id());
+        $hasExistingApplication = auth()->check() && (bool) $activity->has_existing_application;
+        $viewLink = $canManageActivities && ! $activity->isExternal()
             ? route('groups.dashboard.activities.show', [
                 'group' => $group,
                 'activity' => $activity,
@@ -409,9 +426,7 @@ class GroupDashboardController extends Controller
                     'group' => $group,
                 ], false));
         $canApply = ! $hasExistingApplication
-            && $activity->needs_application
-            && $activity->acceptsApplications()
-            && $canViewOverview;
+            && $this->runAccess->canApply($group, $activity, auth()->id());
 
         return [
             'id' => $activity->id,
@@ -420,8 +435,9 @@ class GroupDashboardController extends Controller
                 'slug' => $activity->activityType?->slug,
                 'draft_name' => $activity->activityType?->draft_name,
             ],
-            'small_image_url' => $activity->activityTypeVersion?->small_image_url,
-            'banner_image_url' => $activity->activityTypeVersion?->banner_image_url,
+            'small_image_url' => $activity->targetProgPointBannerUrl() ?? $activity->activityTypeVersion?->small_image_url,
+            'banner_image_url' => $activity->bannerImageUrl(),
+            'image_urls' => $activity->cardImageUrls(),
             'title' => $activity->title,
             'status' => $activity->status,
             'starts_at' => $activity->starts_at?->toIso8601String(),
@@ -429,9 +445,14 @@ class GroupDashboardController extends Controller
             'target_prog_point_key' => $activity->target_prog_point_key,
             'target_prog_point_label' => $this->resolveTargetProgPointLabel($activity),
             'is_public' => $activity->is_public,
+            'beginner_friendly' => (bool) $activity->beginner_friendly,
+            'is_recurring' => $activity->activity_series_id !== null,
+            'is_external' => $activity->isExternal(),
             'secret_key' => null,
             'can_view_overview' => $canViewOverview,
             'has_existing_application' => $hasExistingApplication,
+            ...RunBookmarkState::forVisibleRun($activity, auth()->id()),
+            'participation_status' => $participationStatus,
             'can_apply' => $canApply,
             'needs_application' => $activity->needs_application,
             'allow_guest_applications' => $activity->allow_guest_applications,
@@ -448,6 +469,11 @@ class GroupDashboardController extends Controller
             ] : null,
             'slot_count' => (int) ($activity->slots_count ?? 0),
             'application_count' => (int) ($activity->applications_count ?? 0),
+            // Match home-page previews: private profiles and guests remain anonymous.
+            'applicant_avatars' => $activity->applications
+                ->map(fn (ActivityApplication $application): ?string => $application->user?->public_profile
+                    && $application->user?->public_characters ? $application->applicant_avatar_url : null)
+                ->all(),
             'created_at' => $activity->created_at?->toIso8601String(),
             'updated_at' => $activity->updated_at?->toIso8601String(),
             'links' => [
@@ -461,14 +487,7 @@ class GroupDashboardController extends Controller
 
     private function resolveTargetProgPointLabel(Activity $activity): ?array
     {
-        if (blank($activity->target_prog_point_key)) {
-            return null;
-        }
-
-        $progPoint = collect($activity->activityTypeVersion?->prog_points ?? [])
-            ->firstWhere('key', $activity->target_prog_point_key);
-
-        $label = is_array($progPoint) ? ($progPoint['label'] ?? null) : null;
+        $label = $activity->targetProgPoint()['label'] ?? null;
 
         return is_array($label) ? $label : null;
     }
@@ -482,15 +501,6 @@ class GroupDashboardController extends Controller
             'group' => $group,
             'activity' => $activity,
         ];
-    }
-
-    private function canViewActivityOverview(Activity $activity, Group $group, bool $canManageActivities): bool
-    {
-        if (Activity::isModeratorOnlyStatus($activity->status)) {
-            return $canManageActivities;
-        }
-
-        return $group->is_visible || $group->hasMember(auth()->id()) || $canManageActivities;
     }
 
     private function resolveDashboardActivityDisplayName(Activity $activity): string
@@ -523,19 +533,5 @@ class GroupDashboardController extends Controller
         }
 
         return null;
-    }
-
-    /**
-     * @return array{id: int|null, name: string|null, avatar_url: string|null}
-     */
-    private function serializeGroupUserIdentity(?User $user): array
-    {
-        $primaryCharacter = $user?->primaryCharacter;
-
-        return [
-            'id' => $user?->id,
-            'name' => $primaryCharacter?->name ?? $user?->name,
-            'avatar_url' => $primaryCharacter?->avatar_url ?? $user?->avatar_url,
-        ];
     }
 }

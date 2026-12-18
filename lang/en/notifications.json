@@ -4,12 +4,24 @@
     "empty": "No notifications yet.",
     "view_all": "View all notifications",
     "mark_all_as_read": "Mark all as read",
+    "mark_as_read": "Mark as read",
     "new_badge": "New",
     "important_badge": "Important",
     "fallback_title": "Notification",
     "just_now": "Just now"
   },
   "page": {
+    "search": "Search notifications",
+    "all_categories": "All categories",
+    "category": "Category",
+    "read_status": "Read status",
+    "all": "All",
+    "read": "Read",
+    "unread": "Unread",
+    "matches": "Matching notifications · {count}",
+    "no_matches": "No matching notifications",
+    "clear_filters": "Clear filters",
+    "load_error": "Couldn’t load notifications. Try again.",
     "title": "Notifications",
     "subtitle": "Catch up on account, run, and group updates from newest to oldest.",
     "empty_title": "No notifications yet",
@@ -144,6 +156,21 @@
     }
   },
   "runs": {
+    "external_roster": {
+      "published": "Roster published",
+      "updated": "Roster updated",
+      "body": "View the published roster for {activity} in {group}."
+    },
+    "joining": {
+      "at_start": "Gather at run start",
+      "early": "Gather {count} min early",
+      "discord_required": "Discord required",
+      "discord_optional": "Discord optional",
+      "none": "Voice chat optional",
+      "listen": "Listen in voice chat",
+      "mic": "Microphone required",
+      "join_discord": "Join Discord"
+    },
     "cancelled": {
       "title": "Run cancelled",
       "body": "{activity} was cancelled.",

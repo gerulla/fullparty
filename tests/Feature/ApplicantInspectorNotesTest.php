@@ -28,7 +28,7 @@ beforeEach(function () {
     ]);
 });
 
-it('shows group and explicitly shared notes with addenda for a nonmember applicant', function () {
+it('shows only the reviewing group’s notes and addenda for a nonmember applicant while sharing is disabled', function () {
     $this->group->memberships()->where('user_id', $this->applicant->id)->delete();
     $note = GroupUserNote::create([
         'group_id' => $this->group->id, 'user_id' => $this->applicant->id,
@@ -48,9 +48,8 @@ it('shows group and explicitly shared notes with addenda for a nonmember applica
         ->assertJsonPath('notes.can_view', true)
         ->assertJsonCount(1, 'notes.current_group')
         ->assertJsonPath('notes.current_group.0.addenda.0.body', 'Follow-up context')
-        ->assertJsonCount(1, 'notes.shared')
-        ->assertJsonPath('notes.shared.0.body', 'Shared context')
-        ->assertJsonPath('notes.shared.0.source_group.id', $otherGroup->id)
+        ->assertJsonCount(0, 'notes.shared')
+        ->assertJsonMissing(['body' => 'Shared context'])
         ->assertJsonMissing(['body' => 'Private context']);
 });
 

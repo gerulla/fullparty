@@ -6,14 +6,14 @@ import { useI18n } from "vue-i18n";
 import { getActivityStatusMeta } from "@/utils/activityStatusMeta";
 import type { ActivitySlot } from "@/Types/ActivityRoster";
 import type { ActivityCompletionSummary } from "@/Types/ActivityProgression";
-import { createDateTimeFormatter } from "@/utils/dateTimeFormat";
 import { formatRelativeTime } from "@/utils/formatRelativeTime";
 import { useMinuteTicker } from "@/composables/useMinuteTicker";
-import { useTimeDisplayMode } from "@/composables/useTimeDisplayMode";
+import { useDateTimeFormat } from "@/composables/useDateTimeFormat";
 
 const props = defineProps<{
 	title: string
 	status: string
+	canManageSeries?: boolean
 	canEdit: boolean
 	canSchedule: boolean
 	canComplete: boolean
@@ -74,6 +74,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+	recurring: []
 	edit: []
 	viewOverview: []
 	goToApplication: []
@@ -95,18 +96,18 @@ const emit = defineEmits<{
 const { t, locale } = useI18n();
 const statusMeta = computed(() => getActivityStatusMeta(props.status));
 const relativeTimeTick = useMinuteTicker();
-const { withDisplayTimeZone } = useTimeDisplayMode();
+const { formatDateTime } = useDateTimeFormat();
 
 const dateLabel = computed(() => {
 	if (!props.startsAt) {
 		return t('groups.activities.cards.no_time');
 	}
 
-	return createDateTimeFormatter(locale.value, withDisplayTimeZone({
+	return formatDateTime(new Date(props.startsAt), {
 		year: 'numeric',
 		month: '2-digit',
 		day: '2-digit',
-	})).format(new Date(props.startsAt));
+	});
 });
 
 const timeLabel = computed(() => {
@@ -114,11 +115,11 @@ const timeLabel = computed(() => {
 		return t('groups.activities.cards.no_time');
 	}
 
-	return createDateTimeFormatter(locale.value, withDisplayTimeZone({
+	return formatDateTime(new Date(props.startsAt), {
 		hour: '2-digit',
 		minute: '2-digit',
 		timeZoneName: 'short',
-	})).format(new Date(props.startsAt));
+	});
 });
 
 const durationLabel = computed(() => {
@@ -247,6 +248,14 @@ const rosterViewOptions = computed(() => ([
 						:label="t('party_finder.publish.button')"
 						:disabled="!canPublishPartyFinderInfo"
 						@click="emit('publishPartyFinderInfo')"
+					/>
+					<UButton v-if="canManageSeries"
+						color="neutral"
+						variant="outline"
+						class="bg-background shadow-sm"
+						icon="i-lucide-repeat-2"
+						:label="t('groups.activities.management.recurring_options')"
+						@click="emit('recurring')"
 					/>
 					<UButton
 						color="neutral"
@@ -422,7 +431,7 @@ const rosterViewOptions = computed(() => ([
 				</div>
 			</div>
 
-			<div class="hidden xl:block">
+			<div v-if="rosterSummaryPresets.length" class="hidden xl:block">
 				<ActivityRosterSummaryPanel
 					v-if="rosterSummaryPresets.length > 0"
 					:presets="rosterSummaryPresets"

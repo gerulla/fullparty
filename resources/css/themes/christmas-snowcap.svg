@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 24" preserveAspectRatio="none">
+    <defs>
+        <linearGradient id="snow" x2="0" y2="1">
+            <stop stop-color="#fff"/>
+            <stop offset=".54" stop-color="#f6fcff"/>
+            <stop offset=".84" stop-color="#d8efff"/>
+            <stop offset="1" stop-color="#accfe9"/>
+        </linearGradient>
+    </defs>
+    <path fill="url(#snow)" stroke="#a2cbe4" stroke-width=".8" d="
+        M1 18 Q2 9 15 10 Q28 1 48 5 C71 -4 88 10 110 9
+        S135 5 152 10 Q173 7 193 11 C218 14 236 5 251 8
+        Q265 3 282 7 C294 2 314 1 330 7 Q350 5 362 10
+        Q395 4 399 17 Q401 24 392 21 Q385 16 373 17
+        Q351 19 339 16 Q330 15 324 20 Q316 25 308 19
+        C299 13 277 19 256 16 Q228 14 207 17 Q182 19 163 16
+        Q151 15 146 18 Q139 22 133 18 C117 13 94 18 76 16
+        C58 14 59 23 48 23 C39 23 42 17 30 17 Q17 15 9 21
+        Q0 25 1 18Z"/>
+    <path fill="#fff" d="M12 13 Q24 4 50 7 Q74 0 94 10 Q68 6 54 11 Q28 8 12 13
+        M259 10 Q269 6 283 9 Q306 1 333 10 Q315 6 301 11 Q284 8 259 10"/>
+    <path fill="#b4d9f3" d="M37 16 Q51 19 65 15 Q58 17 53 20 Q45 23 41 18Z
+        M304 16 Q315 19 327 16 Q317 25 311 19Z"/>
+    <g fill="#fff">
+        <circle cx="23" cy="5" r="1.3"/>
+        <circle cx="123" cy="4" r="1.1"/>
+        <circle cx="218" cy="8" r="1.5"/>
+        <circle cx="224" cy="5" r=".8"/>
+        <circle cx="364" cy="6" r="1.4"/>
+    </g>
+</svg>

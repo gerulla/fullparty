@@ -4,9 +4,11 @@ use App\Http\Requests\GroupDetailsRequest;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\User;
+use App\Services\Audit\AuditLogFeedService;
 use App\Services\Groups\GroupAvailabilityScheduleService;
 use App\Support\Groups\GroupDiscoveryBadgePalette;
 use App\Support\Input\TextInputSanitizer;
+use Carbon\CarbonImmutable;
 use Database\Seeders\GroupAvailabilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -180,6 +182,8 @@ it('allows admins to update general group settings but forbids moderators', func
         ->assertInertia(fn (Assert $page) => $page
             ->where('group.permissions.can_manage_group', false)
             ->where('group.permissions.can_update_group_settings', true)
+            ->where('group.permissions.can_manage_discovery', true)
+            ->has('group.quick_create_shortcuts', 3)
         );
 
     $this->actingAs($admin)
@@ -201,6 +205,8 @@ it('allows admins to update general group settings but forbids moderators', func
         ->assertInertia(fn (Assert $page) => $page
             ->where('group.permissions.can_manage_group', false)
             ->where('group.permissions.can_update_group_settings', false)
+            ->where('group.permissions.can_manage_discovery', false)
+            ->where('group.quick_create_shortcuts', [])
         );
 
     $this->actingAs($moderator)
@@ -218,6 +224,10 @@ it('allows admins to update general group settings but forbids moderators', func
 });
 
 it('includes group feature settings when viewing settings', function () {
+    $this->mock(AuditLogFeedService::class, function ($mock) {
+        $mock->shouldNotReceive('paginate');
+        $mock->shouldNotReceive('options');
+    });
     $owner = User::factory()->create();
     $group = Group::factory()->create([
         'owner_id' => $owner->id,
@@ -227,7 +237,7 @@ it('includes group feature settings when viewing settings', function () {
     expect($group->features()->exists())->toBeTrue();
 
     $this->actingAs($owner)
-        ->get(route('groups.dashboard.settings', $group))
+        ->get(route('groups.dashboard.settings', ['group' => $group, 'section' => 'audit_log']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('group.features.availability_scheduler_enabled', false)
@@ -235,6 +245,9 @@ it('includes group feature settings when viewing settings', function () {
             ->where('group.features.leaderboard_enabled', true)
             ->where('group.features.calendar_sync_enabled', false)
             ->where('group.features.resource_hub_enabled', false)
+            ->has('group.quick_create_shortcuts', 3)
+            ->missing('auditLogs')
+            ->missing('filters')
         );
 });
 
@@ -705,6 +718,40 @@ it('evaluates selected availability ranges in each member schedule timezone', fu
         ->assertJsonPath('data.members.0.name', $owner->name);
 });
 
+it('validates and returns availability exceptions using the schedule date and keeps ongoing overnight exceptions', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-07-14T00:30:00Z'));
+    $owner = User::factory()->create();
+    $group = Group::factory()->create(['owner_id' => $owner->id, 'group_type' => Group::TYPE_COMMUNITY]);
+    $group->features()->update(['availability_scheduler_enabled' => true]);
+    $payload = [
+        'cycle_weeks' => 1, 'repeats' => true, 'lock_weekends' => false, 'on_hiatus' => false,
+        'starts_on' => '2026-07-13', 'timezone' => 'America/Los_Angeles', 'windows' => [],
+        'exceptions' => [['date' => '2026-07-13', 'starts_at' => null, 'ends_at' => null]],
+    ];
+    $endpoint = route('groups.dashboard.availability.schedule.update', $group);
+    $this->actingAs($owner)->put($endpoint, $payload)->assertSessionHasNoErrors();
+    $this->get(route('groups.dashboard.availability', $group))->assertInertia(fn (Assert $page) => $page
+        ->has('schedule.exceptions', 1)->where('schedule.exceptions.0.date', '2026-07-13'));
+
+    // This date is still today on the UTC server, but already yesterday in Tokyo.
+    $payload['timezone'] = 'Asia/Tokyo';
+    $payload['exceptions'][0]['date'] = '2026-07-14';
+    $this->travelTo(CarbonImmutable::parse('2026-07-14T23:30:00Z'));
+    $this->put($endpoint, $payload)->assertSessionHasErrors('exceptions.0.date');
+
+    // Yesterday's exception is still active until 05:00 in Los Angeles.
+    $payload['timezone'] = 'America/Los_Angeles';
+    $payload['exceptions'] = [['date' => '2026-07-13', 'starts_at' => '22:00', 'ends_at' => '05:00']];
+    $this->travelTo(CarbonImmutable::parse('2026-07-14T11:30:00Z'));
+    $this->put($endpoint, $payload)->assertSessionHasNoErrors();
+    $this->get(route('groups.dashboard.availability', $group))->assertInertia(fn (Assert $page) => $page
+        ->has('schedule.exceptions', 1)->where('schedule.exceptions.0.ends_at', '05:00'));
+    $this->travelTo(CarbonImmutable::parse('2026-07-14T12:00:00Z'));
+    $this->get(route('groups.dashboard.availability', $group))->assertInertia(fn (Assert $page) => $page
+        ->has('schedule.exceptions', 0));
+    $this->put($endpoint, $payload)->assertSessionHasErrors('exceptions.0.date');
+});
+
 it('uses the leaderboard feature toggle to gate the legacy leaderboard', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->create([
@@ -720,37 +767,20 @@ it('uses the leaderboard feature toggle to gate the legacy leaderboard', functio
         ->assertNotFound();
 });
 
-it('allows owners and admins to view the discovery settings page', function () {
+it('returns not found for retired standalone settings pages', function () {
     $owner = User::factory()->create();
-    $admin = User::factory()->create();
-    $moderator = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
+    $group = Group::factory()->create(['owner_id' => $owner->id]);
+    $dashboard = route('groups.dashboard', ['locale' => 'en', 'group' => $group]);
 
-    $group->memberships()->create([
-        'user_id' => $admin->id,
-        'role' => GroupMembership::ROLE_ADMIN,
-        'joined_at' => now(),
-    ]);
-    $group->memberships()->create([
-        'user_id' => $moderator->id,
-        'role' => GroupMembership::ROLE_MODERATOR,
-        'joined_at' => now(),
-    ]);
+    $this->actingAs($owner);
+    foreach (['discovery-settings', 'shortcuts', 'audit-log', 'discord-integration'] as $path) {
+        $this->get($dashboard.'/'.$path)->assertNotFound();
+        $this->getJson($dashboard.'/'.$path)->assertNotFound();
+    }
 
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.discovery-settings', $group))
-        ->assertOk();
-
-    $this->actingAs($admin)
-        ->get(route('groups.dashboard.discovery-settings', $group))
-        ->assertOk();
-
-    $this->actingAs($moderator)
-        ->get(route('groups.dashboard.discovery-settings', $group))
-        ->assertForbidden();
+    $this->get(route('groups.dashboard.settings', ['group' => $group, 'section' => 'discovery']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Dashboard/Groups/Settings/Index'));
 });
 
 it('stores discovery metadata when updating discovery settings', function () {
@@ -769,7 +799,7 @@ it('stores discovery metadata when updating discovery settings', function () {
             'experience_expectation' => 'casual',
             'voice_expectation' => 'optional',
             'preferred_languages' => ['de', 'fr'],
-            'tags' => ['Weekend', 'weekend', 'Maps'],
+            'tags' => ['Weekend', 'weekend', 'Treasure Hunters'],
             'active_timezone' => 'Europe/Berlin',
             'active_days' => ['sat', 'sun'],
             'active_start_time' => '18:00',
@@ -784,14 +814,14 @@ it('stores discovery metadata when updating discovery settings', function () {
         ->and($group->experience_expectation)->toBe('casual')
         ->and($group->voice_expectation)->toBe('optional')
         ->and($group->preferred_languages)->toBe(['de', 'fr'])
-        ->and($group->tags)->toBe(['Weekend', 'Maps'])
+        ->and($group->tags)->toBe(['Weekend', 'Treasure Hunters'])
         ->and($group->active_timezone)->toBe('Europe/Berlin')
         ->and($group->active_days)->toBe(['sat', 'sun'])
         ->and($group->active_start_time)->toBe('18:00')
         ->and($group->active_end_time)->toBe('23:00');
 
     $this->actingAs($owner)
-        ->get(route('groups.dashboard.discovery-settings', $group))
+        ->get(route('groups.dashboard.settings', ['group' => $group, 'section' => 'discovery']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('group.region', 'NA')
@@ -799,7 +829,7 @@ it('stores discovery metadata when updating discovery settings', function () {
             ->where('group.experience_expectation', 'casual')
             ->where('group.voice_expectation', 'optional')
             ->where('group.preferred_languages', ['de', 'fr'])
-            ->where('group.tags', ['Weekend', 'Maps'])
+            ->where('group.tags', ['Weekend', 'Treasure Hunters'])
             ->where('group.active_timezone', 'Europe/Berlin')
             ->where('group.active_days', ['sat', 'sun'])
             ->where('group.active_start_time', '18:00')

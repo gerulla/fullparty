@@ -1,3 +1,5 @@
+import type { VisibleJoiningInstructions } from '@/Types/RunJoiningInstructions'
+
 export type NotificationRecord = {
 	id: string
 	type: string | null
@@ -8,9 +10,10 @@ export type NotificationRecord = {
 	title_key: string | null
 	body_key: string | null
 	message_params: Record<string, unknown> | null
-	payload: Record<string, unknown> | null
+	payload: (Record<string, unknown> & { joining_instructions?: VisibleJoiningInstructions }) | null
 	action_url: string | null
 	open_url: string
+	read_url: string
 	created_at: string | null
 	read_at: string | null
 	is_unread: boolean
@@ -21,6 +24,7 @@ export type NotificationTranslator = (key: string, params?: Record<string, unkno
 export type NotificationDisplayMeta = {
 	icon: string
 	iconColor: string
+	surfaceClass?: string
 }
 
 export type NotificationPageData = {
@@ -32,6 +36,12 @@ export type NotificationPageData = {
 		per_page: number
 		total: number
 	}
+}
+
+export type NotificationHistoryFilters = {
+	q?: string | null
+	status?: 'read' | 'unread' | null
+	category?: string | null
 }
 
 export type SystemNotificationHistoryItem = Pick<

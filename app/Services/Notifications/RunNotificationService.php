@@ -10,7 +10,9 @@ use App\Models\Group;
 use App\Models\IntegrationClient;
 use App\Models\NotificationEvent;
 use App\Models\User;
+use App\Services\Groups\RunJoiningInstructions;
 use App\Services\Integrations\IntegrationWebhookDispatcher;
+use App\Services\Runs\RunAccessService;
 use App\Support\Activities\ActivityDisplayName;
 use App\Support\Notifications\NotificationCategory;
 use App\Support\Notifications\NotificationChannel;
@@ -34,6 +36,7 @@ class RunNotificationService
         private readonly ActivityNotificationPayloadBuilder $payloadBuilder,
         private readonly PartyFinderNotificationPayloadBuilder $partyFinderPayloadBuilder,
         private readonly RunReminderContactPayloadBuilder $reminderContacts,
+        private readonly RunAccessService $runAccess,
     ) {}
 
     /**
@@ -56,7 +59,7 @@ class RunNotificationService
 
         $this->sendRunNotification(
             activity: $activity,
-            recipients: $recipients,
+            recipients: $activity->isExternal() ? $activity->followers()->get() : $recipients,
             type: 'runs.cancelled',
             titleKey: 'notifications.runs.cancelled.title',
             bodyKey: filled($reason)
@@ -70,11 +73,23 @@ class RunNotificationService
         $this->sendDiscordGuildRunCancelled($activity, $placedApplications, $reason);
     }
 
+    public function notifyExternalRoster(Activity $activity, User $actor, bool $published): void
+    {
+        $this->sendRunNotification(
+            activity: $activity,
+            recipients: $activity->followers()->get(),
+            type: 'runs.external_roster',
+            titleKey: $published ? 'notifications.runs.external_roster.published' : 'notifications.runs.external_roster.updated',
+            bodyKey: 'notifications.runs.external_roster.body',
+            actor: $actor,
+        );
+    }
+
     public function notifyCompleted(Activity $activity, mixed $actor): void
     {
         $this->sendRunNotification(
             activity: $activity,
-            recipients: $this->placedRunRecipients($activity),
+            recipients: $activity->isExternal() ? $activity->followers()->get() : $this->placedRunRecipients($activity),
             type: 'runs.completed',
             titleKey: 'notifications.runs.completed.title',
             bodyKey: 'notifications.runs.completed.body',
@@ -84,7 +99,12 @@ class RunNotificationService
             ],
         );
 
-        $this->sendDiscordGuildRunCompleted($activity);
+        // A rolled-back completion must not reach the external Discord bot.
+        if (DB::transactionLevel() > 0) {
+            DB::afterCommit(fn () => $this->sendDiscordGuildRunCompleted($activity));
+        } else {
+            $this->sendDiscordGuildRunCompleted($activity);
+        }
     }
 
     public function notifyPartyFinderPublished(
@@ -137,7 +157,7 @@ class RunNotificationService
                     return;
                 }
 
-                $this->notifyStartingSoon($activity);
+                $this->sendStartingReminder($activity, 'starting_soon');
                 $startingSoonCount++;
             });
 
@@ -159,7 +179,7 @@ class RunNotificationService
                     return;
                 }
 
-                $this->notifyStartingNow($activity);
+                $this->sendStartingReminder($activity, 'starting_now');
                 $startingNowCount++;
             });
 
@@ -169,34 +189,27 @@ class RunNotificationService
         ];
     }
 
-    private function notifyStartingSoon(Activity $activity): void
+    private function sendStartingReminder(Activity $activity, string $stage): void
     {
-        $recipients = $this->placedRunRecipients($activity);
+        $type = 'runs.'.$stage;
+        $instructions = $activity->joining_instructions;
+        $recipients = $activity->isExternal() ? $activity->followers()->get() : $this->placedRunRecipients($activity);
+        // A placement can have recorded attendance after the player leaves their slot.
+        // Keep private joining details out of its shared inbox/email/Discord event.
+        $placedIds = $activity->slots->pluck('assignedCharacter.user_id')->filter()->flip();
+        $audiences = $recipients->groupBy(fn (User $user) => $instructions !== null && $placedIds->has($user->id));
+        foreach ($audiences as $placed => $users) {
+            $this->sendRunNotification(
+                activity: $activity,
+                recipients: $users,
+                type: $type,
+                titleKey: 'notifications.'.$type.'.title',
+                bodyKey: 'notifications.'.$type.'.body',
+                payload: $instructions === null ? [] : ['joining_instructions' => RunJoiningInstructions::forOverview($instructions, (bool) $placed)],
+            );
+        }
 
-        $this->sendRunNotification(
-            activity: $activity,
-            recipients: $recipients,
-            type: 'runs.starting_soon',
-            titleKey: 'notifications.runs.starting_soon.title',
-            bodyKey: 'notifications.runs.starting_soon.body',
-        );
-
-        $this->sendDiscordGuildRunReminder($activity, 'runs.starting_soon');
-    }
-
-    private function notifyStartingNow(Activity $activity): void
-    {
-        $recipients = $this->placedRunRecipients($activity);
-
-        $this->sendRunNotification(
-            activity: $activity,
-            recipients: $recipients,
-            type: 'runs.starting_now',
-            titleKey: 'notifications.runs.starting_now.title',
-            bodyKey: 'notifications.runs.starting_now.body',
-        );
-
-        $this->sendDiscordGuildRunReminder($activity, 'runs.starting_now');
+        $this->sendDiscordGuildRunReminder($activity, $type);
     }
 
     private function createEvent(
@@ -209,10 +222,11 @@ class RunNotificationService
         array $payload = [],
     ): NotificationEvent {
         $activity->loadMissing('group');
+        $topic = NotificationTopic::forType($type, NotificationCategory::RUNS_AND_REMINDERS);
 
         return $this->notificationService->createEvent(
             type: $type,
-            category: NotificationCategory::RUNS_AND_REMINDERS,
+            category: NotificationTopic::categoryForTopic($topic),
             titleKey: $titleKey,
             bodyKey: $bodyKey,
             messageParams: array_merge([
@@ -231,7 +245,7 @@ class RunNotificationService
                 'status' => $activity->status,
                 'starts_at' => $activity->starts_at?->toIso8601String(),
             ], $payload),
-            topic: NotificationTopic::forType($type, NotificationCategory::RUNS_AND_REMINDERS),
+            topic: $topic,
             groupId: $activity->group?->id,
         )->setRelation('subject', $activity);
     }
@@ -249,6 +263,8 @@ class RunNotificationService
         array $messageParams = [],
         array $payload = [],
     ): void {
+        $recipients = $this->runAccess->filterViewers($activity, $recipients);
+
         if ($recipients->isEmpty()) {
             return;
         }
@@ -335,6 +351,7 @@ class RunNotificationService
                 'run' => [
                     'id' => $activity->id,
                     'display_name' => $this->activityTitle($activity),
+                    ...($activity->joining_instructions !== null ? ['joining_instructions' => $activity->joining_instructions] : []),
                     'status' => $activity->status,
                     'starts_at' => $activity->starts_at?->toIso8601String(),
                     'url' => $this->activityOverviewUrl($activity),
@@ -525,7 +542,7 @@ class RunNotificationService
     {
         return $this->applicantRecipientsForStatuses($activity, [
             ActivityApplication::STATUS_PENDING,
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ]);
     }
@@ -547,7 +564,7 @@ class RunNotificationService
     private function placedApplicantRecipients(Activity $activity): EloquentCollection
     {
         return $this->applicantRecipientsForStatuses($activity, [
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ]);
     }
@@ -570,7 +587,7 @@ class RunNotificationService
     {
         return $this->mergeUsers(
             $this->applicantUsersForStatuses($activity, [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ]),
             $this->assignedSlotUsers($activity),
@@ -596,7 +613,7 @@ class RunNotificationService
 
         $activity->applications
             ->filter(fn (ActivityApplication $application): bool => in_array($application->status, [
-                ActivityApplication::STATUS_APPROVED,
+                ActivityApplication::STATUS_ASSIGNED,
                 ActivityApplication::STATUS_ON_BENCH,
             ], true))
             ->filter(fn (ActivityApplication $application): bool => $application->user instanceof User)

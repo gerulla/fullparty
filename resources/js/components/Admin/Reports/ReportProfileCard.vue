@@ -16,7 +16,7 @@ const { t, locale } = useI18n()
             <div class="flex flex-wrap gap-2">
                 <UBadge :color="profile.banned_at ? 'error' : 'success'" variant="subtle" size="sm">{{ t('reports.admin.' + (profile.banned_at ? 'banned' : 'active')) }}</UBadge>
                 <UBadge v-if="profile.is_admin" color="primary" variant="subtle" size="sm">{{ t('reports.admin.administrator') }}</UBadge>
-                <UBadge color="neutral" variant="subtle" size="sm">{{ t('reports.admin.' + (profile.public_profile ? 'public_profile' : 'private_profile')) }}</UBadge>
+                <UBadge color="neutral" variant="subtle" size="sm">{{ t('settings.privacy.profile_visibility') }} · {{ t('settings.privacy.audience.' + profile.profile_visibility) }}</UBadge>
             </div>
             <p v-if="profile.created_at" class="text-xs text-muted">{{ t('reports.admin.joined', { date: new Date(profile.created_at).toLocaleDateString(locale) }) }}</p>
             <p v-if="profile.description" class="text-sm whitespace-pre-wrap break-words">{{ profile.description }}</p>
@@ -34,7 +34,7 @@ const { t, locale } = useI18n()
         </template>
         <div v-else-if="guestReference" class="space-y-2">
             <p class="font-semibold flex items-center gap-2"><UIcon name="i-lucide-user-round" />{{ t('reports.admin.guest_reporter') }}</p>
-            <code class="text-xs text-muted">{{ guestReference }}</code>
+            <code class="admin-inset inline-block max-w-full break-all px-2 py-1 text-xs text-muted">{{ guestReference }}</code>
             <p class="text-xs text-muted">{{ t('reports.admin.guest_reference_help') }}</p>
         </div>
         <p v-else class="text-sm text-muted">{{ t('reports.admin.deleted_user') }}</p>

@@ -5,17 +5,23 @@ namespace App\Services\Groups;
 use App\Models\Activity;
 use App\Models\FeaturedGroup;
 use App\Models\Group;
+use App\Services\Runs\RunAccessService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class FeaturedGroupService
 {
-    private const CACHE_KEY = 'groups:featured:v2';
+    private const CACHE_KEY = 'groups:featured:v3';
 
     private const FEATURED_LIMIT = 8;
 
     private const FALLBACK_CANDIDATE_LIMIT = 64;
+
+    public function __construct(
+        private readonly GroupRecentActivityService $recentActivity,
+        private readonly RunAccessService $runAccess,
+    ) {}
 
     /**
      * @return Collection<int, Group>
@@ -43,24 +49,7 @@ class FeaturedGroupService
 
     public function isFeatureable(Group $group): bool
     {
-        if (! $group->is_visible) {
-            return false;
-        }
-
-        if (blank($group->description) || blank($group->banner_image_url)) {
-            return false;
-        }
-
-        return $group->updated_at === null
-            || $group->updated_at->greaterThanOrEqualTo(now()->subMonths(6))
-            || $group->activities()
-                ->where(function (Builder $query): void {
-                    $query
-                        ->where('updated_at', '>=', now()->subMonths(6))
-                        ->orWhere('starts_at', '>=', now()->subMonths(6))
-                        ->orWhere('completed_at', '>=', now()->subMonths(6));
-                })
-                ->exists();
+        return $this->eligibleGroupsQuery()->whereKey($group->id)->exists();
     }
 
     /**
@@ -71,20 +60,10 @@ class FeaturedGroupService
         return Group::query()
             ->visible()
             ->whereNotNull('description')
-            ->where('description', '!=', '')
+            ->whereRaw("TRIM(description) <> ''")
             ->whereNotNull('banner_image_url')
-            ->where('banner_image_url', '!=', '')
-            ->where(function (Builder $query): void {
-                $query
-                    ->where('groups.updated_at', '>=', now()->subMonths(6))
-                    ->orWhereHas('activities', fn (Builder $activityQuery) => $activityQuery
-                        ->where(function (Builder $recentActivityQuery): void {
-                            $recentActivityQuery
-                                ->where('updated_at', '>=', now()->subMonths(6))
-                                ->orWhere('starts_at', '>=', now()->subMonths(6))
-                                ->orWhere('completed_at', '>=', now()->subMonths(6));
-                        }));
-            });
+            ->whereRaw("TRIM(banner_image_url) <> ''")
+            ->where($this->recentActivity->timestampQuery(null), '>=', now()->subMonths(6));
     }
 
     /**
@@ -141,17 +120,14 @@ class FeaturedGroupService
      */
     private function fallbackGroups(array $excludedGroupIds): Collection
     {
-        return $this->eligibleGroupsQuery()
+        return $this->recentActivity->withLastActivity($this->eligibleGroupsQuery(), null)
             ->when($excludedGroupIds !== [], fn (Builder $query) => $query->whereNotIn('groups.id', $excludedGroupIds))
             ->withCount([
                 'memberships',
                 'activities as upcoming_public_activity_count' => fn (Builder $query) => $this->upcomingPublicActivityFilter($query),
                 'activities as recent_public_activity_count' => fn (Builder $query) => $this->recentPublicActivityFilter($query),
             ])
-            ->withMax([
-                'activities as latest_public_activity_at',
-            ], 'updated_at')
-            ->orderByDesc('groups.updated_at')
+            ->orderByDesc('last_activity_at')->orderBy('groups.id')
             ->limit(self::FALLBACK_CANDIDATE_LIMIT)
             ->get()
             ->sortByDesc(fn (Group $group): int => $this->fallbackScore($group))
@@ -167,7 +143,7 @@ class FeaturedGroupService
 
     private function upcomingPublicActivityFilter(Builder $query): void
     {
-        $query
+        $this->runAccess->scopeVisibleTo($query, null)
             ->where('starts_at', '>=', now())
             ->whereNotIn('status', [
                 Activity::STATUS_DRAFT,
@@ -178,23 +154,20 @@ class FeaturedGroupService
 
     private function recentPublicActivityFilter(Builder $query): void
     {
-        $query
-            ->where(function (Builder $query): void {
-                $query
-                    ->where('starts_at', '>=', now()->subDays(60))
-                    ->orWhere('completed_at', '>=', now()->subDays(60))
-                    ->orWhere('updated_at', '>=', now()->subDays(60));
+        $window = [now()->subDays(60), now()];
+        $this->runAccess->scopeVisibleTo($query, null)
+            ->where(function (Builder $runs) use ($window): void {
+                $runs->whereBetween('created_at', $window)
+                    ->orWhereBetween('updated_at', $window)
+                    ->orWhereBetween('starts_at', $window)
+                    ->orWhere(fn (Builder $completed) => $completed->where('status', Activity::STATUS_COMPLETE)
+                        ->whereBetween('completed_at', $window));
             });
     }
 
     private function fallbackScore(Group $group): int
     {
-        $latestActivityAt = $group->latest_public_activity_at
-            ? strtotime((string) $group->latest_public_activity_at)
-            : null;
-        $recencyBonus = $latestActivityAt !== null && $latestActivityAt >= now()->subDays(30)->getTimestamp()
-            ? 20
-            : 0;
+        $recencyBonus = $group->last_activity_at?->gte(now()->subDays(30)) ? 20 : 0;
 
         return ((int) ($group->upcoming_public_activity_count ?? 0) * 100)
             + ((int) ($group->recent_public_activity_count ?? 0) * 25)

@@ -94,9 +94,7 @@ class ActivityApplicationReviewSlotStateService
             ]);
 
             foreach ($slot->fieldValues as $fieldValue) {
-                $fieldValue->update([
-                    'value' => null,
-                ]);
+                $fieldValue->clearSelection();
             }
 
             if ($characterId !== null) {
@@ -145,7 +143,7 @@ class ActivityApplicationReviewSlotStateService
         }
 
         if (! $application->selected_character_id || ! in_array($application->status, [
-            ActivityApplication::STATUS_APPROVED,
+            ActivityApplication::STATUS_ASSIGNED,
             ActivityApplication::STATUS_ON_BENCH,
         ], true)) {
             return new EloquentCollection;
@@ -189,7 +187,7 @@ class ActivityApplicationReviewSlotStateService
             ->map(function (ActivitySlot $slot): array {
                 $slot->load(['assignedCharacter', 'fieldValues', 'assignments']);
 
-                return $this->slotSerializer->serialize($slot);
+                return $this->slotSerializer->serialize($slot, forEditor: true);
             })
             ->values()
             ->all();

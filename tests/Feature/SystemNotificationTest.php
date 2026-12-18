@@ -9,14 +9,21 @@ use App\Models\NotificationEvent;
 use App\Models\SystemBanner;
 use App\Models\SystemNotificationBroadcast;
 use App\Models\User;
-use App\Services\Notifications\NotificationDeliveryDispatcher;
 use App\Services\Notifications\NotificationInboxService;
-use App\Services\Notifications\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
+
+function deliverQueuedSystemNotificationChunks(SystemNotificationBroadcast $broadcast): void
+{
+    $chunks = Queue::pushed(DispatchSystemNotificationBroadcastChunkJob::class, fn ($job) => $job->broadcastId === $broadcast->id);
+    expect($chunks)->not->toBeEmpty();
+    foreach ($chunks as $chunk) {
+        app()->call([$chunk, 'handle']);
+    }
+}
 
 it('allows admins to view the system notifications page', function () {
     $admin = User::factory()->create([
@@ -122,12 +129,7 @@ it('sends mandatory maintenance notifications in app and off site regardless of 
 
     (new DispatchSystemNotificationBroadcastJob($broadcast->id))->handle();
 
-    Queue::assertPushed(DispatchSystemNotificationBroadcastChunkJob::class, 1);
-
-    (new DispatchSystemNotificationBroadcastChunkJob($broadcast->id, 1, $recipient->id))->handle(
-        app(NotificationService::class),
-        app(NotificationDeliveryDispatcher::class),
-    );
+    deliverQueuedSystemNotificationChunks($broadcast);
 
     expect($recipient->fresh()->inAppNotifications)->toHaveCount(0)
         ->and(app(NotificationInboxService::class)->unreadCount($recipient))->toBe(1);
@@ -194,12 +196,7 @@ it('only sends optional update announcements to users who have system notices en
 
     (new DispatchSystemNotificationBroadcastJob($broadcast->id))->handle();
 
-    Queue::assertPushed(DispatchSystemNotificationBroadcastChunkJob::class, 1);
-
-    (new DispatchSystemNotificationBroadcastChunkJob($broadcast->id, 1, $optedOutUser->id))->handle(
-        app(NotificationService::class),
-        app(NotificationDeliveryDispatcher::class),
-    );
+    deliverQueuedSystemNotificationChunks($broadcast);
 
     expect($optedInUser->fresh()->inAppNotifications)->toHaveCount(0)
         ->and($optedOutUser->fresh()->inAppNotifications)->toHaveCount(0);
@@ -238,7 +235,7 @@ it('allows admins to save and clear the active system banner', function () {
         ->and($banner->action_label)->toBe('View status');
 
     $this->actingAs($user)
-        ->get(route('dashboard'))
+        ->get(route('profile.show', ['user' => $user->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('system_banner.title', 'Service degradation')
@@ -253,7 +250,7 @@ it('allows admins to save and clear the active system banner', function () {
     expect(SystemBanner::query()->count())->toBe(0);
 
     $this->actingAs($user)
-        ->get(route('dashboard'))
+        ->get(route('profile.show', ['user' => $user->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('system_banner', null)

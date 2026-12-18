@@ -75,11 +75,6 @@ it('returns a Discord connection error to settings when the provider is unreacha
 it('stores a user install from the discord app callback without reopening finished onboarding', function () {
     $user = User::factory()->create();
 
-    $user->onboardingState()->create([
-        'current_step' => 'next',
-        'completed_at' => now(),
-    ]);
-
     Http::fake([
         'https://discord.com/api/oauth2/token' => Http::response([
             'access_token' => 'discord-access-token',

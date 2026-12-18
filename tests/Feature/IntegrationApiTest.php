@@ -828,7 +828,7 @@ it('links a discord user to the account matching a generated token', function ()
         ]);
 
     $linkToken = 'FULLPARTY-LINK';
-    $user = User::factory()->create([
+    $user = User::factory()->pendingOnboarding()->create([
         'discord_link_token_hash' => hash('sha256', $linkToken),
         'discord_link_token_expires_at' => now()->addMinutes(10),
     ]);

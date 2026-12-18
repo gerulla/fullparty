@@ -9,10 +9,10 @@ use Inertia\Testing\AssertableInertia as Assert;
 uses(RefreshDatabase::class);
 
 it('sends each account to just its required setup and releases it before the optional tour', function () {
-    $existing = User::factory()->create(['medas_tour_pending' => true]);
+    $existing = User::factory()->pendingOnboarding()->create(['medas_tour_pending' => true]);
     $existing->onboardingState()->create(['current_step' => 'profile']);
-    $other = User::factory()->create(['medas_tour_pending' => true]);
-    $new = User::factory()->create();
+    $other = User::factory()->pendingOnboarding()->create(['medas_tour_pending' => true]);
+    $new = User::factory()->pendingOnboarding()->create();
     $complete = route('onboarding.medas.complete');
     $document = ['Accept' => 'text/html'];
 
@@ -36,7 +36,7 @@ it('sends each account to just its required setup and releases it before the opt
 });
 
 it('finishes onboarding with multiple platforms and an explicit email choice', function (bool $optIn) {
-    $user = User::factory()->create(['name' => 'Original name', 'email_notifications' => false]);
+    $user = User::factory()->pendingOnboarding()->create(['name' => 'Original name', 'email_notifications' => false]);
     $this->actingAs($user);
     $move = fn (string $from, string $to, array $fields = []) => $this->patchJson(route('onboarding.update'), [
         'from_step' => $from, 'current_step' => $to, ...$fields,
@@ -66,7 +66,7 @@ it('finishes onboarding with multiple platforms and an explicit email choice', f
 
 it('saves the optional account name, photo and cover together and preserves the rest of the profile', function () {
     Storage::fake('public');
-    $user = User::factory()->create();
+    $user = User::factory()->pendingOnboarding()->create();
     $user->homeProfile()->create(['description' => 'My existing bio']);
     $user->onboardingState()->create(['current_step' => 'profile']);
     $this->actingAs($user)->post(route('onboarding.update'), [

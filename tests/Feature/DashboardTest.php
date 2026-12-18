@@ -24,6 +24,7 @@ uses(RefreshDatabase::class);
 it('renders the home banner eagerly and loads home activity data as deferred props', function () {
     $user = User::factory()->create([
         'name' => 'Dashboard User',
+        'platforms' => [],
     ]);
 
     $character = Character::factory()->primary()->create([
@@ -847,6 +848,7 @@ it('credits the first notification review without completing it on unrelated set
 it('counts discord account setup only after the discord app is installed', function () {
     $user = User::factory()->create([
         'notification_preferences_reviewed_at' => now(),
+        'platforms' => [],
     ]);
 
     Character::factory()->primary()->create([

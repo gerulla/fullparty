@@ -3,6 +3,8 @@ import { computed, defineAsyncComponent } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import { route } from 'ziggy-js'
+import drsHeader from '@/assets/content/drs.webp'
+import forkedTowerHeader from '@/assets/content/forked-tower.webp'
 import type { GroupNavigationContext } from '@/Types/GroupNavigation'
 import type { DrsWorkspaceData } from '@/Types/Bozja'
 import type { ForkedTowerWorkspaceData, GroupContentSummary } from '@/Types/GroupContent'
@@ -20,6 +22,7 @@ const title = computed(() => t(props.forkedtower ? 'groups.index.content.overvie
 const cards = computed(() => [
     {
         key: 'drs',
+        header: drsHeader,
         title: t('groups.index.content.delubrum_reginae_savage.title'),
         description: t('groups.index.content.overview.drs_description'),
         action: t('groups.index.content.overview.open_holsters'),
@@ -29,6 +32,7 @@ const cards = computed(() => [
     },
     {
         key: 'forked_tower',
+        header: forkedTowerHeader,
         title: t('groups.index.content.overview.forked_tower_title'),
         description: t('groups.index.content.overview.forked_tower_description'),
         action: t('groups.index.content.overview.open_compositions'),
@@ -50,6 +54,7 @@ const cards = computed(() => [
                 :aria-labelledby="`content-choice-${card.key}`"
                 class="group flex min-w-0 flex-col rounded-xl border border-elevation-3 bg-elevation-1 text-left shadow-sm ring-0 transition-colors hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand motion-reduce:transition-none dark:border-elevation-7 dark:bg-elevation-3 dark:shadow-none dark:hover:border-brand-400"
                 :ui="{ body: 'flex flex-1 flex-col p-5 sm:p-6' }">
+                <img :src="card.header" alt="" width="2560" height="1440" class="mb-5 h-auto w-full rounded-lg" />
                 <h2 :id="`content-choice-${card.key}`" class="text-lg font-semibold text-highlighted">
                     {{ card.title }}
                 </h2>

@@ -858,6 +858,7 @@ it('dispatches a guild discord run reminder event for linked group runs', functi
         'webhook_signing_secret' => 'guild-reminder-secret',
         'allowed_events' => [
             IntegrationClient::EVENT_DISCORD_GUILD_RUN_STARTING_SOON,
+            IntegrationClient::EVENT_DISCORD_GUILD_RUN_STARTING_NOW,
         ],
     ]);
 
@@ -926,6 +927,21 @@ it('dispatches a guild discord run reminder event for linked group runs', functi
             'applicant_character_name' => $character->name,
         ]);
     }
+
+    ActivityApplication::factory()->guest()->assigned($owner)->create([
+        'activity_id' => $activity->id,
+        'applicant_character_name' => 'Guest Raider',
+        'applicant_world' => 'Excalibur',
+        'applicant_datacenter' => 'Primal',
+    ]);
+    ActivityApplication::factory()->guest()->create([
+        'activity_id' => $activity->id,
+        'status' => ActivityApplication::STATUS_ON_BENCH,
+        'applicant_character_name' => 'Guest Bench',
+        'applicant_world' => 'Lich',
+        'applicant_datacenter' => 'Light',
+    ]);
+    ActivityApplication::factory()->guest()->create(['activity_id' => $activity->id]);
 
     $this->artisan('notifications:dispatch-run-reminders')->assertExitCode(0);
 
@@ -1039,7 +1055,18 @@ it('dispatches a guild discord run reminder event for linked group runs', functi
                 ],
             ])
             ->and($payload['data']['unlinked_count'])->toBe(1)
-            ->and($payload['data']['total_placed_count'])->toBe(3)
+            ->and($payload['data']['guest_participants'])->toEqualCanonicalizing([
+                [
+                    'source' => 'application',
+                    'character' => ['name' => 'Guest Raider', 'world' => 'Excalibur', 'datacenter' => 'Primal'],
+                ],
+                [
+                    'source' => 'application',
+                    'character' => ['name' => 'Guest Bench', 'world' => 'Lich', 'datacenter' => 'Light'],
+                ],
+            ])
+            ->and($payload['data']['guest_count'])->toBe(2)
+            ->and($payload['data']['total_placed_count'])->toBe(5)
             ->and($payload['data']['run']['display_name'])->toBe('Guild Reminder Run')
             ->and($payload['data']['run']['activity_type']['id'])->toBe($activity->activity_type_id)
             ->and($payload['data']['run']['activity_type']['version_id'])->toBe($activity->activity_type_version_id)
@@ -1052,4 +1079,14 @@ it('dispatches a guild discord run reminder event for linked group runs', functi
     });
 
     Http::assertSentCount(1);
+
+    $guestRun = createRunNotificationActivity($owner, $group, ['starts_at' => now()->subMinute()]);
+    ActivityApplication::factory()->guest()->assigned($owner)->create(['activity_id' => $guestRun->id]);
+    $this->artisan('notifications:dispatch-run-reminders')->assertExitCode(0);
+
+    Http::assertSent(fn (HttpRequest $request): bool => $request['data']['run_id'] === $guestRun->id
+        && $request['data']['reminder_type'] === 'starting_now'
+        && $request['data']['guest_count'] === 1
+        && $request['data']['discord_user_ids'] === []
+        && $request['data']['unlinked_participants'] === []);
 });

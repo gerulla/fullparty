@@ -609,6 +609,34 @@ it('returns role assignment participants with discord ids and an unlinked count 
         'sort_order' => 2,
     ]);
 
+    $guest = ActivityApplication::factory()->guest()->assigned()->create([
+        'activity_id' => $activity->id,
+        'applicant_character_name' => 'Guest Raider',
+        'applicant_world' => 'Excalibur',
+        'applicant_datacenter' => 'Primal',
+    ]);
+    $guestSlot = ActivitySlot::factory()->assignedTo($guest->selectedCharacter)->create([
+        'activity_id' => $activity->id,
+        'slot_key' => 'party-a-slot-3',
+        'sort_order' => 3,
+    ]);
+    $guestSlot->assignments()->create([
+        'activity_id' => $activity->id,
+        'group_id' => $group->id,
+        'character_id' => $guest->selected_character_id,
+        'application_id' => $guest->id,
+        'assigned_at' => now(),
+    ]);
+    // Claiming the character alone must not grant its owner a run role.
+    $claimant = User::factory()->create();
+    $guest->selectedCharacter->update(['user_id' => $claimant->id]);
+    DiscordUserIntegration::query()->create([
+        'user_id' => $claimant->id,
+        'discord_user_id' => '900000000000000003',
+        'username' => 'guest-claimant',
+        'user_app_installed_at' => now(),
+    ]);
+
     $response = $this->getJson(route('api.integrations.discord-guilds.runs.role-assignment', [
         'discordGuildId' => '133700000000000002',
         'activity' => $activity,
@@ -621,6 +649,7 @@ it('returns role assignment participants with discord ids and an unlinked count 
         ->assertJsonPath('data.run.id', $activity->id)
         ->assertJsonPath('data.run.display_name', 'Role Run')
         ->assertJsonPath('data.discord_guild.id', '133700000000000002')
+        ->assertJsonCount(2, 'data.discord_user_ids')
         ->assertJsonPath('data.discord_user_ids.0', '900000000000000001')
         ->assertJsonPath('data.discord_user_ids.1', '900000000000000002')
         ->assertJsonPath('data.participants.0.discord_user_id', '900000000000000001')
@@ -645,7 +674,12 @@ it('returns role assignment participants with discord ids and an unlinked count 
         ->assertJsonPath('data.unlinked_participants.0.character.name', 'No Discord')
         ->assertJsonPath('data.unlinked_participants.0.character.world', 'Omega')
         ->assertJsonPath('data.unlinked_count', 1)
-        ->assertJsonPath('data.total_placed_count', 3);
+        ->assertJsonPath('data.guest_participants', [[
+            'source' => 'slot',
+            'character' => ['name' => 'Guest Raider', 'world' => 'Excalibur', 'datacenter' => 'Primal'],
+        ]])
+        ->assertJsonPath('data.guest_count', 1)
+        ->assertJsonPath('data.total_placed_count', 4);
 });
 
 it('does not return role assignment data for a run outside the linked guild group', function () {

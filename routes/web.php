@@ -13,6 +13,8 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminDiscordGuildIntegrationController;
 use App\Http\Controllers\AdminFflogsPlaygroundController;
 use App\Http\Controllers\AdminQuotaController;
+use App\Http\Controllers\AdminSiteEventController;
+use App\Http\Controllers\SiteEventController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BannedAccountController;
 use App\Http\Controllers\BozjaItemController;
@@ -232,7 +234,7 @@ Route::middleware(['auth', 'verified'])->prefix('auth/discord-app')->group(funct
 Route::get('/forms/{surveyForm:slug}', [\App\Http\Controllers\SurveyFormController::class, 'show'])->middleware('cache.headers:private;no_store')->where('surveyForm', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('forms.show');
 Route::post('/forms/{surveyForm:slug}', [\App\Http\Controllers\SurveyFormController::class, 'store'])->middleware('throttle:forms.submit')->where('surveyForm', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('forms.submit');
 
-foreach (['auth', 'dashboard', 'runs', 'groups', 'invite', 'settings', 'account', 'characters', 'profile', 'admin'] as $prefix) {
+foreach (['auth', 'dashboard', 'runs', 'events', 'groups', 'invite', 'settings', 'account', 'characters', 'profile', 'admin'] as $prefix) {
     Route::get("/{$prefix}/{path?}", fn (Request $request, ?string $path = null) => $redirectToLocalizedPath($request, trim($prefix.'/'.($path ?? ''), '/')))
         ->where('path', '.*');
 }
@@ -244,6 +246,8 @@ Route::prefix('{locale?}')
             $request->user() || $guests->current($request) ? 'dashboard' : 'dashboard.runs.index'
         ))->name('home');
         Route::get('/home', V2HomeController::class)->middleware(VerifyEmailIfAuthenticated::class)->name('dashboard');
+        Route::get('/events/{siteEvent:slug}', [SiteEventController::class, 'show'])->name('events.show');
+        Route::get('/events/{siteEvent:slug}/images/{key}', [SiteEventController::class, 'image'])->name('events.image');
         Route::get('/profile/{user}', [UserProfileController::class, 'show'])->whereNumber('user')
             ->middleware('cache.headers:private;no_store')->name('profile.show');
         Route::get('/profile/{user}/runs', [UserProfileController::class, 'history'])->whereNumber('user')
@@ -927,6 +931,18 @@ Route::prefix('{locale?}')
             */
 
             Route::prefix('admin')->group(function () {
+                Route::prefix('events')->middleware(['admin', 'cache.headers:private;no_store'])->name('admin.events.')->controller(AdminSiteEventController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/create', 'editor')->name('create');
+                    Route::get('/groups', 'groups')->name('groups');
+                    Route::get('/{siteEvent}/edit', 'editor')->whereNumber('siteEvent')->name('edit');
+                    Route::middleware('throttle:admin.write')->group(function () {
+                        Route::post('/', 'store')->name('store');
+                        Route::put('/{siteEvent}', 'update')->whereNumber('siteEvent')->name('update');
+                        Route::post('/{siteEvent}/{action}', 'transition')->whereNumber('siteEvent')->whereIn('action', ['publish', 'unpublish'])->name('transition');
+                        Route::delete('/{siteEvent}', 'transition')->whereNumber('siteEvent')->defaults('action', 'delete')->name('destroy');
+                    });
+                });
                 Route::prefix('forms')->middleware(['admin', 'cache.headers:private;no_store'])->name('admin.forms.')->group(function () {
                     Route::get('/', [\App\Http\Controllers\AdminSurveyFormController::class, 'index'])->name('index');
                     Route::get('/create', [\App\Http\Controllers\AdminSurveyFormController::class, 'create'])->name('create');

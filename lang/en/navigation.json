@@ -1,5 +1,6 @@
 {
   "admin_panel": {
+    "events": "Events",
     "title": "Admin Panel",
     "description": "Manage moderation, community settings, game data, and integrations.",
     "overview": "Overview",

@@ -10,10 +10,10 @@ use App\Models\DiscordGuildIntegration;
 use App\Models\Group;
 use App\Models\User;
 use App\Services\Groups\ActivitySlotKind;
+use App\Services\Integrations\DiscordRunParticipants;
 use App\Support\Activities\ActivityDisplayName;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 class IntegrationGuildController extends Controller
@@ -22,6 +22,7 @@ class IntegrationGuildController extends Controller
 
     public function __construct(
         private readonly ActivitySlotKind $slotKind,
+        private readonly DiscordRunParticipants $discordParticipants,
     ) {}
 
     public function link(Request $request): JsonResponse
@@ -164,14 +165,9 @@ class IntegrationGuildController extends Controller
             'organizer.discordUserIntegration:id,user_id,discord_user_id,user_app_installed_at',
             'organizer.primaryCharacter:id,user_id,avatar_url',
             'organizerCharacter:id,name,world,datacenter,avatar_url',
-            'slots.assignedCharacter.user.discordUserIntegration',
-            'slots.assignedCharacter.user.primaryCharacter',
-            'applications.user.discordUserIntegration',
-            'applications.user.primaryCharacter',
-            'applications.selectedCharacter:id,user_id,name,world,datacenter,avatar_url',
         ]);
 
-        $placedUsers = $this->placedRunUsers($activity);
+        ['users' => $placedUsers, 'guests' => $guests] = $this->discordParticipants->forRun($activity);
         $group = $activity->group;
         $participants = $placedUsers
             ->map(fn (array $entry): ?array => $this->serializeRoleAssignmentParticipant($entry, $group))
@@ -201,7 +197,9 @@ class IntegrationGuildController extends Controller
                 'participants' => $participants->all(),
                 'unlinked_participants' => $unlinkedParticipants->all(),
                 'unlinked_count' => $unlinkedParticipants->count(),
-                'total_placed_count' => $placedUsers->count(),
+                'guest_participants' => $guests,
+                'guest_count' => count($guests),
+                'total_placed_count' => $placedUsers->count() + count($guests),
             ],
         ]);
     }
@@ -427,47 +425,6 @@ class IntegrationGuildController extends Controller
                 ))
                 ->count(),
         ];
-    }
-
-    /**
-     * @return Collection<int, array{user: User|null, character: mixed, source: string, slot: ActivitySlot|null, application: ActivityApplication|null}>
-     */
-    private function placedRunUsers(Activity $activity): Collection
-    {
-        $entries = collect();
-
-        $activity->slots
-            ->filter(fn (ActivitySlot $slot): bool => $slot->assignedCharacter?->user instanceof User)
-            ->each(function (ActivitySlot $slot) use ($entries): void {
-                $entries->push([
-                    'user' => $slot->assignedCharacter?->user,
-                    'character' => $slot->assignedCharacter,
-                    'source' => 'slot',
-                    'slot' => $slot,
-                    'application' => null,
-                ]);
-            });
-
-        $activity->applications
-            ->filter(fn (ActivityApplication $application): bool => in_array($application->status, [
-                ActivityApplication::STATUS_ASSIGNED,
-                ActivityApplication::STATUS_ON_BENCH,
-            ], true))
-            ->filter(fn (ActivityApplication $application): bool => $application->user instanceof User)
-            ->each(function (ActivityApplication $application) use ($entries): void {
-                $entries->push([
-                    'user' => $application->user,
-                    'character' => $application->selectedCharacter,
-                    'source' => 'application',
-                    'slot' => null,
-                    'application' => $application,
-                ]);
-            });
-
-        return $entries
-            ->sortBy(fn (array $entry): int => $entry['source'] === 'slot' ? 0 : 1)
-            ->unique(fn (array $entry): ?int => $entry['user']?->id)
-            ->values();
     }
 
     /**

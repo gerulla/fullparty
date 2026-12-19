@@ -1,5 +1,18 @@
 # FullParty Agent Guidelines
 
+## Hard rule — tests and builds are forbidden
+
+**Never run tests or builds unless the user explicitly requests that specific
+run in the current task.** This rule applies to every agent in this repository.
+It covers individual tests, filtered suites, smoke tests, ad hoc test scripts,
+and all builds, including builds in temporary directories.
+
+Do not trigger them indirectly through wrappers, background jobs, CI, or other
+agents. Do not ask for permission to run them. Prior requests, routine
+verification, risk level, and project conventions never grant permission.
+Review the source and diff instead. Writing or editing tests does not authorize
+running them.
+
 This file defines the default expectations for AI agents working in this repository.
 It is intentionally specific to FullParty. Prefer these instructions over generic
 Laravel, Vue, or Inertia advice when they conflict.
@@ -21,8 +34,7 @@ to stay consistent with each other.
    orchestrate, components render focused UI, composables own reusable reactive
    state, utilities stay pure.
 5. Treat permissions, audit logs, notifications, guest access tokens, and roster
-   state as high-risk areas. Changes there need tests or a clear reason why tests
-   were not run.
+   state as high-risk areas. Review affected paths and side effects carefully.
 6. Do not hide uncertainty. If a change touches behavior that depends on queues,
    Reverb, FF Logs, Lodestone, XIVAuth, Discord, or mail delivery, call out what
    was and was not verified.
@@ -53,24 +65,6 @@ Run the Laravel Herd oriented stack on Windows:
 composer run dev:herd
 ```
 
-Build frontend assets:
-
-```bash
-npm run build
-```
-
-Run the default backend suite, which uses SQLite in memory:
-
-```bash
-php artisan test
-```
-
-Run the PostgreSQL-targeted suite:
-
-```bash
-php vendor/bin/pest --configuration=phpunit.pgsql.xml
-```
-
 Format PHP when PHP files change:
 
 ```bash
@@ -87,9 +81,6 @@ php artisan route:list
 
 Notes:
 
-- The repository currently has no configured npm lint, typecheck, or frontend test
-  scripts. Use `npm run build` for frontend validation unless the user asks you to
-  add a proper frontend quality tool.
 - `composer run dev:herd` starts queue, scheduler, Reverb, and Vite for Herd users.
   It does not start a Laravel HTTP server because Herd handles that.
 - Do not commit generated `public/build` output unless the user explicitly asks
@@ -605,14 +596,10 @@ The legal pages depend on environment-configured controller/contact values.
 Do not make bundled legal text more generic or definitive without checking the
 self-hosting notes in `README.md` and `LocalDevelopment.md`.
 
-## Testing Expectations
+## Writing Tests
 
 **Be VERY careful about test bloat. Keep the suite small and useful. Test count
 and coverage percentages are not goals.**
-
-Backend behavior changes should use relevant Pest coverage. Existing tests may
-already provide sufficient coverage; a code change does not automatically need
-new tests.
 
 ### Avoid Test Bloat
 
@@ -622,7 +609,6 @@ new tests.
   duplicating the same behavior across unit, component, and feature tests.
 - Do not add tests for cosmetic changes, spacing, CSS classes, static copy,
   component placement, trivial prop forwarding, or implementation structure.
-  Use the build, relevant existing checks, and visual review as appropriate.
 - Test observable behavior and important domain rules. Avoid tests that merely
   repeat the implementation, verify framework behavior, or mainly test mocks.
 - Keep cases representative. Add boundary or error cases only when they protect
@@ -637,9 +623,7 @@ new tests.
 - For new tests, be able to explain the coverage gap and why the maintenance
   cost is justified. Default to the smallest useful addition, including none.
 
-### Existing Conventions And Validation
-
-Existing test conventions:
+### Existing Test Conventions
 
 - Feature tests use `uses(RefreshDatabase::class);` in each file.
 - Factories live in `database/factories`.
@@ -649,17 +633,6 @@ Existing test conventions:
 - Default test config uses SQLite, sync queues, array mail, array session, and
   disabled broadcasting.
 - CI runs both SQLite and PostgreSQL suites.
-
-What to run:
-
-- For backend-only logic, run the specific Pest test file or filtered test first.
-- For migrations, database constraints, query behavior, or JSON/index behavior,
-  run the PostgreSQL config as well.
-- For frontend changes, run `npm run build`.
-- For cross-stack Inertia changes, run relevant backend tests plus `npm run build`.
-- If no relevant test exists and the change is risky, add one.
-
-Do not claim tests passed unless you actually ran them.
 
 ## Current Architecture Debt And Cleanup Warnings
 
@@ -774,10 +747,8 @@ Before finishing a task, check the relevant items:
 - `git diff --stat` is scoped to the request.
 - No unrelated user changes were reverted.
 - No temporary debug output remains.
-- Backend behavior changes have targeted Pest coverage or a clear explanation.
 - Any new tests cover a meaningful gap without redundant cases or new harnesses.
-- Frontend changes build with `npm run build`, unless not run for a stated reason.
-- Migrations were considered against both SQLite tests and PostgreSQL intent.
+- Migrations were reviewed for SQLite and PostgreSQL compatibility.
 - Permissions, audit logs, notifications, queues, and realtime updates were
   considered for touched workflows.
 - Locale keys were added for user-visible text.

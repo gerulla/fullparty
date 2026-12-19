@@ -202,7 +202,7 @@ class ManagedImageStorage
         return $path;
     }
 
-    private function storeUploadedFile(UploadedFile $file, string $directory): string
+    public function storeUploadedFile(UploadedFile $file, string $directory, string $disk = 'public'): string
     {
         $source = $this->decodeUploadedImage($file, 'image');
         $sourceWidth = imagesx($source);
@@ -222,7 +222,9 @@ class ManagedImageStorage
         imagedestroy($source);
 
         $path = trim($directory, '/').'/'.Str::uuid().'.webp';
-        Storage::disk('public')->put($path, $this->encodeWebp($canvas, 'image'));
+        if (! Storage::disk($disk)->put($path, $this->encodeWebp($canvas, 'image'))) {
+            throw ValidationException::withMessages(['image' => __('errors.unable_to_save_the_processed_image')]);
+        }
         imagedestroy($canvas);
 
         return $path;

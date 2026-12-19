@@ -1,5 +1,6 @@
 {
   "admin_panel": {
+    "events": "イベント",
     "title": "管理パネル",
     "description": "モデレーション、コミュニティ設定、ゲームデータ、外部連携を管理します。",
     "overview": "概要",

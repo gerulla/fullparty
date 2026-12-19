@@ -36,6 +36,7 @@ export function useAdminNavigation() {
                 link('navigation.sidebar.character_transfer', 'admin.character-transfer.index', 'i-lucide-arrow-right-left'),
                 link('navigation.sidebar.system_notifications', 'admin.system-notifications.index', 'i-lucide-megaphone', ['admin.system-notifications.*']),
                 link('changelog.title', 'admin.changelog.index', 'i-lucide-scroll-text', ['admin.changelog.*']),
+                link('navigation.admin_panel.events', 'admin.events.index', 'i-lucide-calendar-days', ['admin.events.*']),
                 link('forms.title', 'admin.forms.index', 'i-lucide-clipboard-list', ['admin.forms.*']),
                 link('navigation.sidebar.featured_groups', 'admin.featured-groups.index', 'i-lucide-sparkles', ['admin.featured-groups.*']),
             ],

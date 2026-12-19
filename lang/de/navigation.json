@@ -1,5 +1,6 @@
 {
   "admin_panel": {
+    "events": "Veranstaltungen",
     "title": "Adminbereich",
     "description": "Verwalte Moderation, Community-Einstellungen, Spieldaten und Integrationen.",
     "overview": "Übersicht",

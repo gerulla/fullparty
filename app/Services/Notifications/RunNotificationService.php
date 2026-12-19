@@ -11,6 +11,7 @@ use App\Models\IntegrationClient;
 use App\Models\NotificationEvent;
 use App\Models\User;
 use App\Services\Groups\RunJoiningInstructions;
+use App\Services\Integrations\DiscordRunParticipants;
 use App\Services\Integrations\IntegrationWebhookDispatcher;
 use App\Services\Runs\RunAccessService;
 use App\Support\Activities\ActivityDisplayName;
@@ -36,6 +37,7 @@ class RunNotificationService
         private readonly ActivityNotificationPayloadBuilder $payloadBuilder,
         private readonly PartyFinderNotificationPayloadBuilder $partyFinderPayloadBuilder,
         private readonly RunReminderContactPayloadBuilder $reminderContacts,
+        private readonly DiscordRunParticipants $discordParticipants,
         private readonly RunAccessService $runAccess,
     ) {}
 
@@ -294,11 +296,6 @@ class RunNotificationService
             'activityTypeVersion',
             'group.activeDiscordGuildIntegration',
             'group.memberships',
-            'slots.assignedCharacter.user.discordUserIntegration',
-            'slots.assignedCharacter.user.primaryCharacter',
-            'applications.user.discordUserIntegration',
-            'applications.user.primaryCharacter',
-            'applications.selectedCharacter',
         ]);
 
         $group = $activity->group;
@@ -308,7 +305,12 @@ class RunNotificationService
             return;
         }
 
-        $rosterParticipants = $this->placedRunParticipantEntries($activity)
+        ['users' => $placedUsers, 'guests' => $guests] = $this->discordParticipants->forRun($activity);
+        if ($placedUsers->isEmpty() && $guests === []) {
+            return;
+        }
+
+        $rosterParticipants = $placedUsers
             ->map(fn (array $entry): array => [
                 ...$this->serializeDiscordGuildParticipant($entry, $group),
                 ...$this->reminderContacts->forRecipient($activity, $entry['user']->id),
@@ -321,10 +323,6 @@ class RunNotificationService
         $unlinkedParticipants = $rosterParticipants
             ->filter(fn (array $participant): bool => blank($participant['discord_user_id'] ?? null))
             ->values();
-
-        if ($rosterParticipants->isEmpty()) {
-            return;
-        }
 
         $this->webhookDispatcher->dispatchDiscordBotEvent(
             IntegrationClient::EVENT_DISCORD_GUILD_RUN_REMINDER,
@@ -347,7 +345,9 @@ class RunNotificationService
                 'participants' => $participants->all(),
                 'unlinked_participants' => $unlinkedParticipants->all(),
                 'unlinked_count' => $unlinkedParticipants->count(),
-                'total_placed_count' => $rosterParticipants->count(),
+                'guest_participants' => $guests,
+                'guest_count' => count($guests),
+                'total_placed_count' => $placedUsers->count() + count($guests),
                 'run' => [
                     'id' => $activity->id,
                     'display_name' => $this->activityTitle($activity),
@@ -592,43 +592,6 @@ class RunNotificationService
             ]),
             $this->assignedSlotUsers($activity),
         );
-    }
-
-    /**
-     * @return Collection<int, array{user: User, character: mixed, source: string}>
-     */
-    private function placedRunParticipantEntries(Activity $activity): Collection
-    {
-        $entries = collect();
-
-        $activity->slots
-            ->filter(fn (ActivitySlot $slot): bool => $slot->assignedCharacter?->user instanceof User)
-            ->each(function (ActivitySlot $slot) use ($entries): void {
-                $entries->push([
-                    'user' => $slot->assignedCharacter->user,
-                    'character' => $slot->assignedCharacter,
-                    'source' => 'slot',
-                ]);
-            });
-
-        $activity->applications
-            ->filter(fn (ActivityApplication $application): bool => in_array($application->status, [
-                ActivityApplication::STATUS_ASSIGNED,
-                ActivityApplication::STATUS_ON_BENCH,
-            ], true))
-            ->filter(fn (ActivityApplication $application): bool => $application->user instanceof User)
-            ->each(function (ActivityApplication $application) use ($entries): void {
-                $entries->push([
-                    'user' => $application->user,
-                    'character' => $application->selectedCharacter,
-                    'source' => 'application',
-                ]);
-            });
-
-        return $entries
-            ->sortBy(fn (array $entry): int => $entry['source'] === 'slot' ? 0 : 1)
-            ->unique(fn (array $entry): int => $entry['user']->id)
-            ->values();
     }
 
     /**

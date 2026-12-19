@@ -8628,6 +8628,26 @@
           }
         }
       },
+      "GuestParticipant": {
+        "type": "object",
+        "description": "A roster or bench guest. Display the character for hosts and skip Discord role and nickname changes.",
+        "required": ["source", "character"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": ["slot", "application"]
+          },
+          "character": {
+            "type": "object",
+            "required": ["name", "world", "datacenter"],
+            "properties": {
+              "name": { "type": ["string", "null"] },
+              "world": { "type": ["string", "null"] },
+              "datacenter": { "type": ["string", "null"] }
+            }
+          }
+        }
+      },
       "RoleAssignment": {
         "type": "object",
         "properties": {
@@ -8659,10 +8679,21 @@
             }
           },
           "unlinked_count": {
+            "type": "integer",
+            "description": "Registered players without a linked Discord account."
+          },
+          "guest_participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GuestParticipant"
+            }
+          },
+          "guest_count": {
             "type": "integer"
           },
           "total_placed_count": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Total placed players, including guests."
           }
         }
       },
@@ -10695,10 +10726,21 @@
                         }
                       },
                       "unlinked_count": {
+                        "type": "integer",
+                        "description": "Registered players without a linked Discord account."
+                      },
+                      "guest_participants": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/GuestParticipant"
+                        }
+                      },
+                      "guest_count": {
                         "type": "integer"
                       },
                       "total_placed_count": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Total placed players, including guests."
                       },
                       "cancellation_reason": {
                         "type": [

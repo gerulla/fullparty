@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 use Tests\Support\UsesPostgresConcurrencyDatabase;
 
-uses(UsesPostgresConcurrencyDatabase::class);
+uses(UsesPostgresConcurrencyDatabase::class)->group('postgres-concurrency');
 
 it('serializes guest bookings without duplicate characters or overwriting an occupant', function (bool $sameSlot) {
     Queue::fake();

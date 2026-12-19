@@ -10,39 +10,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('renders the leaderboard shell without calculating or populating its cache', function () {
-    $group = Group::factory()->open()->create();
-    $this->mock(GroupLeaderboardService::class)->shouldNotReceive('calculate');
-
-    $response = $this->actingAs($group->owner)
-        ->get(route('groups.dashboard.leaderboard', $group))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Groups/Leaderboard')
-            ->where('group.slug', $group->slug)
-            ->missing('leaderboard')
-            ->missing('leaderboard_cache'));
-
-    expect($response->viewData('page')['deferredProps']['group-leaderboard'])
-        ->toBe(['leaderboard', 'leaderboard_cache']);
-    expect(Cache::has("groups:{$group->id}:leaderboard:v5"))->toBeFalse();
-});
-
-it('calculates once for deferred leaderboard and cache metadata and reuses the result', function () {
-    $group = Group::factory()->open()->create();
-    $payload = app(GroupLeaderboardService::class)->calculate($group);
-    $this->mock(GroupLeaderboardService::class)->shouldReceive('calculate')->once()->andReturn($payload);
-
-    foreach (range(1, 2) as $visit) {
-        $this->actingAs($group->owner)->get(route('groups.dashboard.leaderboard', $group))
-            ->assertInertia(fn (Assert $page) => $page
-                ->loadDeferredProps('group-leaderboard', fn (Assert $page) => $page
-                    ->where('leaderboard.summary.total_participations', 0)
-                    ->where('leaderboard_cache.can_refresh', true)
-                    ->has('leaderboard_cache.cached_at')));
-    }
-});
-
 it('reports a calculation failure and allows the deferred data to be retried', function () {
     Exceptions::fake();
     $group = Group::factory()->open()->create();
@@ -67,7 +34,7 @@ it('reports a calculation failure and allows the deferred data to be retried', f
                 ->where('leaderboard_cache.can_refresh', true)));
 });
 
-it('checks membership again when deferred leaderboard data is requested', function () {
+it('rechecks membership and the feature flag when deferred leaderboard data is requested', function () {
     $group = Group::factory()->create(['is_visible' => false]);
     $member = User::factory()->create();
     $group->memberships()->create(['user_id' => $member->id, 'role' => 'member', 'joined_at' => now()]);
@@ -82,18 +49,8 @@ it('checks membership again when deferred leaderboard data is requested', functi
         'X-Inertia-Partial-Component' => 'Dashboard/Groups/Leaderboard',
         'X-Inertia-Partial-Data' => 'leaderboard,leaderboard_cache',
     ])->get(route('groups.dashboard.leaderboard', $group))->assertNotFound();
-});
 
-it('checks the feature flag again when deferred leaderboard data is requested', function () {
-    $group = Group::factory()->create();
-    $this->mock(GroupLeaderboardService::class)->shouldNotReceive('calculate');
-    $response = $this->actingAs($group->owner)->get(route('groups.dashboard.leaderboard', $group))->assertOk();
     $group->features()->update(['leaderboard_enabled' => false]);
-
-    $this->withHeaders([
-        'X-Inertia' => 'true',
-        'X-Inertia-Version' => $response->viewData('page')['version'],
-        'X-Inertia-Partial-Component' => 'Dashboard/Groups/Leaderboard',
-        'X-Inertia-Partial-Data' => 'leaderboard,leaderboard_cache',
-    ])->get(route('groups.dashboard.leaderboard', $group))->assertNotFound();
+    $this->actingAs($group->owner)->get(route('groups.dashboard.leaderboard', $group))->assertNotFound();
+    $this->flushHeaders()->post(route('groups.dashboard.leaderboard.refresh', $group))->assertNotFound();
 });

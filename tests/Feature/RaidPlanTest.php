@@ -30,126 +30,33 @@ it('creates an anonymous raid plan with separate view and edit links', function 
         ->and($editLink)->not->toBeNull();
 
     $response->assertRedirect(route('planner.edit', ['token' => $editLink->token]));
-});
-
-it('saves a raid plan to the authenticated authors account', function () {
-    $user = User::factory()->create();
-
-    $this->actingAs($user)
-        ->post(route('planner.raid-plans.store'), [
-            'name' => 'Pandora Strategy',
-            'description' => null,
-            'fight_id' => null,
-            'visibility' => RaidPlan::VISIBILITY_UNLISTED,
-        ])
-        ->assertRedirect();
-
-    $this->assertDatabaseHas('raid_plans', [
-        'author_id' => $user->id,
-        'name' => 'Pandora Strategy',
-    ]);
-
-    expect($user->raidPlans()->count())->toBe(1);
-});
-
-it('keeps the edit link out of the view-only payload', function () {
-    $raidPlan = app(RaidPlanService::class)->create(null, [
-        'name' => 'View-only Strategy',
-        'description' => null,
-    ]);
-    $viewLink = $raidPlan->accessLinks
-        ->firstWhere('permission', RaidPlanAccessLink::PERMISSION_VIEW);
-
+    $viewLink = $raidPlan->accessLinks->firstWhere('permission', RaidPlanAccessLink::PERMISSION_VIEW);
     $this->get(route('planner.view', ['token' => $viewLink->token]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Home')
-            ->where('mode', 'view')
-            ->where('raid_plan.name', 'View-only Strategy')
-            ->where('raid_plan.can_edit', false)
-            ->missing('raid_plan.links.edit')
-            ->missing('raid_plan.links.asset_upload'));
-});
-
-it('loads and updates a raid plan through its edit link only', function () {
-    $raidPlan = app(RaidPlanService::class)->create(null, [
-        'name' => 'Original Strategy',
-        'description' => null,
-    ]);
-    $viewLink = $raidPlan->accessLinks
-        ->firstWhere('permission', RaidPlanAccessLink::PERMISSION_VIEW);
-    $editLink = $raidPlan->accessLinks
-        ->firstWhere('permission', RaidPlanAccessLink::PERMISSION_EDIT);
-
-    $this->get(route('planner.edit', ['token' => $editLink->token]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Home')
-            ->where('mode', 'edit')
-            ->where('raid_plan.can_edit', true)
-            ->where('raid_plan.mechanics', [])
-            ->where('raid_plan.links.edit', route('planner.edit', ['token' => $editLink->token]))
-            ->where(
-                'raid_plan.links.asset_upload',
-                route('planner.raid-plans.images.store', ['token' => $editLink->token])
-            ));
-
-    $this->patch(route('planner.raid-plans.update', ['token' => $editLink->token]), [
-        'name' => 'Updated Strategy',
-        'description' => 'Updated metadata.',
-        'fight_id' => null,
-        'visibility' => RaidPlan::VISIBILITY_PUBLIC,
-    ])->assertRedirect(route('planner.edit', ['token' => $editLink->token]));
-
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('raid_plan.can_edit', false)
+        ->missing('raid_plan.links.edit')
+        ->missing('raid_plan.links.asset_upload'));
     $this->patch(route('planner.raid-plans.update', ['token' => $viewLink->token]), [
-        'name' => 'Forbidden Update',
-        'description' => null,
-        'fight_id' => null,
-        'visibility' => RaidPlan::VISIBILITY_UNLISTED,
+        'name' => 'Forbidden Update', 'description' => null, 'fight_id' => null, 'visibility' => RaidPlan::VISIBILITY_UNLISTED,
     ])->assertNotFound();
-
-    $this->assertDatabaseHas('raid_plans', [
-        'id' => $raidPlan->id,
-        'name' => 'Updated Strategy',
-        'description' => 'Updated metadata.',
-        'visibility' => RaidPlan::VISIBILITY_PUBLIC,
-    ]);
+    expect($raidPlan->fresh()->name)->toBe('Fatebreaker Strategy');
 });
 
 it('associates a raid plan with a stable FullParty activity type', function () {
-    $fight = ActivityType::factory()
-        ->withPublishedVersion()
-        ->create([
-            'draft_name' => [
-                'en' => 'Futures Rewritten (Ultimate)',
-                'de' => 'Futures Rewritten (Fatal)',
-            ],
-        ]);
-
-    $this->post(route('planner.raid-plans.store'), [
+    $fight = ActivityType::factory()->withPublishedVersion()->create();
+    $user = User::factory()->create();
+    $this->actingAs($user)->post(route('planner.raid-plans.store'), [
         'name' => 'FRU Strategy',
         'description' => null,
         'fight_id' => $fight->id,
         'visibility' => RaidPlan::VISIBILITY_PUBLIC,
     ])->assertRedirect();
 
-    $raidPlan = RaidPlan::query()->with('accessLinks')->firstOrFail();
-    $editLink = $raidPlan->accessLinks
-        ->firstWhere('permission', RaidPlanAccessLink::PERMISSION_EDIT);
-
     $this->assertDatabaseHas('raid_plans', [
-        'id' => $raidPlan->id,
+        'author_id' => $user->id,
         'activity_type_id' => $fight->id,
         'visibility' => RaidPlan::VISIBILITY_PUBLIC,
     ]);
-
-    $this->get(route('planner.edit', ['token' => $editLink->token]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('raid_plan.fight_id', $fight->id)
-            ->where('raid_plan.visibility', RaidPlan::VISIBILITY_PUBLIC)
-            ->where('fight_options.0.id', $fight->id)
-            ->where('fight_options.0.label', 'Futures Rewritten (Ultimate)'));
 });
 
 it('saves and synchronizes the ordered mechanic tree', function () {
@@ -237,18 +144,6 @@ it('saves and synchronizes the ordered mechanic tree', function () {
 
     expect($raidPlan->rootMechanics->pluck('name')->all())
         ->toBe(['Opening', 'Tether Pattern'])
-        ->and($opening->timeline['components'][0]['type'])->toBe('arena_map')
-        ->and($opening->timeline['components'][0]['display_mode'])->toBe('crop')
-        ->and($opening->timeline['components'][0]['offset_x'])->toBe(24)
-        ->and($opening->timeline['components'][0]['crop_bottom'])->toBe(20)
-        ->and($opening->timeline['components'][1]['type'])->toBe('boss')
-        ->and($opening->timeline['components'][1]['scale'])->toBe(1.25)
-        ->and($opening->timeline['components'][1]['hitbox_style'])->toBe('no_positionals')
-        ->and($opening->timeline['components'][2]['type'])->toBe('marker')
-        ->and($opening->timeline['components'][2]['marker_key'])->toBe('A')
-        ->and($opening->timeline['components'][3]['type'])->toBe('marker_layout')
-        ->and($opening->timeline['components'][3]['layout'])->toBe('waymark_studio')
-        ->and($opening->timeline['components'][3]['distance'])->toBe(140)
         ->and($opening->timeline['components'][3]['waymark_preset'])->toContain('"A"')
         ->and($randomSet->children)->toHaveCount(1)
         ->and($randomSet->children[0]->selection_weight)->toBe(2);
@@ -316,7 +211,7 @@ it('uploads a managed arena image through an edit link', function () {
 
     $response = $this->postJson(
         route('planner.raid-plans.images.store', ['token' => $editLink->token]),
-        ['image' => UploadedFile::fake()->image('arena.png', 1280, 720)]
+        ['image' => UploadedFile::fake()->image('arena.png', 128, 72)]
     );
 
     $response

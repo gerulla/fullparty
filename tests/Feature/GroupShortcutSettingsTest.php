@@ -9,32 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('shows the existing calendar quick-create times as the default shortcuts', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-
-    expect($group->quickCreateShortcuts()->exists())->toBeFalse();
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.settings', ['group' => $group, 'section' => 'shortcuts']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Groups/Settings/Index')
-            ->has('group.quick_create_shortcuts', 3)
-            ->where('group.quick_create_shortcuts.0.time', '18:00')
-            ->where('group.quick_create_shortcuts.0.time_mode', GroupQuickCreateShortcut::TIME_MODE_SERVER)
-            ->where('group.quick_create_shortcuts.1.time', '20:00')
-            ->where('group.quick_create_shortcuts.2.time', '22:00'));
-
-    $this->get(route('groups.dashboard.activities.index', $group))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('quickCreateShortcuts', 3)
-            ->where('quickCreateShortcuts.0.time', '18:00')
-            ->where('quickCreateShortcuts.0.time_mode', GroupQuickCreateShortcut::TIME_MODE_SERVER));
-});
-
-it('allows group admins to replace and reorder quick-create shortcuts', function () {
+it('restricts shortcut changes to admins and preserves the chosen order', function () {
     $owner = User::factory()->create();
     $admin = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $owner->id]);
@@ -44,14 +19,21 @@ it('allows group admins to replace and reorder quick-create shortcuts', function
         'joined_at' => now(),
     ]);
 
-    $this->actingAs($admin)
-        ->put(route('groups.dashboard.shortcuts.update', $group), [
-            'shortcuts' => [
-                ['time' => '19:30', 'time_mode' => GroupQuickCreateShortcut::TIME_MODE_LOCAL],
-                ['time' => '21:00', 'time_mode' => GroupQuickCreateShortcut::TIME_MODE_SERVER],
-            ],
-        ])
-        ->assertRedirect();
+    $moderator = User::factory()->create();
+    $group->memberships()->create(['user_id' => $moderator->id, 'role' => GroupMembership::ROLE_MODERATOR]);
+    $url = route('groups.dashboard.shortcuts.update', $group);
+    $payload = ['shortcuts' => [
+        ['time' => '19:30', 'time_mode' => GroupQuickCreateShortcut::TIME_MODE_LOCAL],
+        ['time' => '21:00', 'time_mode' => GroupQuickCreateShortcut::TIME_MODE_SERVER],
+    ]];
+
+    $this->actingAs($moderator)->put($url, $payload)->assertForbidden();
+    $this->actingAs($admin)->put($url, ['shortcuts' => array_fill(0, 2, $payload['shortcuts'][0])])
+        ->assertSessionHasErrors('shortcuts');
+    expect($group->quickCreateShortcuts()->exists())->toBeFalse();
+    $times = array_map(fn (int $hour) => ['time' => $hour.':00', 'time_mode' => 'server'], range(17, 22));
+    $this->put($url, ['shortcuts' => $times])->assertSessionHasErrors('shortcuts');
+    $this->put($url, $payload)->assertRedirect();
 
     expect($group->quickCreateShortcuts()->count())->toBe(2);
 
@@ -72,55 +54,4 @@ it('allows group admins to replace and reorder quick-create shortcuts', function
             ->where('quickCreateShortcuts.0.time', '19:30')
             ->where('quickCreateShortcuts.0.time_mode', GroupQuickCreateShortcut::TIME_MODE_LOCAL)
             ->where('quickCreateShortcuts.1.time', '21:00'));
-});
-
-it('forbids moderators from changing group shortcuts', function () {
-    $owner = User::factory()->create();
-    $moderator = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-    $group->memberships()->create([
-        'user_id' => $moderator->id,
-        'role' => GroupMembership::ROLE_MODERATOR,
-        'joined_at' => now(),
-    ]);
-
-    $this->actingAs($moderator)->put(route('groups.dashboard.shortcuts.update', $group), [
-        'shortcuts' => [
-            ['time' => '19:00', 'time_mode' => GroupQuickCreateShortcut::TIME_MODE_SERVER],
-        ],
-    ])->assertForbidden();
-});
-
-it('validates the shortcut limit and rejects exact duplicates', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-    $shortcutsPage = route('groups.dashboard.settings', ['group' => $group, 'section' => 'shortcuts']);
-    $updateRoute = route('groups.dashboard.shortcuts.update', $group);
-
-    $this->actingAs($owner)
-        ->from($shortcutsPage)
-        ->put($updateRoute, [
-            'shortcuts' => [
-                ['time' => '18:00', 'time_mode' => 'server'],
-                ['time' => '18:00', 'time_mode' => 'server'],
-            ],
-        ])
-        ->assertRedirect($shortcutsPage)
-        ->assertSessionHasErrors('shortcuts');
-
-    $this->from($shortcutsPage)
-        ->put($updateRoute, [
-            'shortcuts' => [
-                ['time' => '17:00', 'time_mode' => 'server'],
-                ['time' => '18:00', 'time_mode' => 'server'],
-                ['time' => '19:00', 'time_mode' => 'server'],
-                ['time' => '20:00', 'time_mode' => 'server'],
-                ['time' => '21:00', 'time_mode' => 'server'],
-                ['time' => '22:00', 'time_mode' => 'server'],
-            ],
-        ])
-        ->assertRedirect($shortcutsPage)
-        ->assertSessionHasErrors('shortcuts');
-
-    expect($group->quickCreateShortcuts()->exists())->toBeFalse();
 });

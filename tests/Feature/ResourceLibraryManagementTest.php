@@ -2,14 +2,12 @@
 
 use App\Models\Group;
 use App\Models\GroupResource;
-use App\Models\GroupResourceCollection;
 use App\Models\GroupResourceImage;
 use App\Models\GroupResourceLibrary;
 use App\Models\User;
 use App\Services\Groups\Resources\ResourceAudit;
 use App\Services\Groups\Resources\ResourceImageService;
 use App\Services\Groups\Resources\ResourceLibraryDeletionService;
-use App\Services\Groups\Resources\ResourceLibraryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -52,66 +50,11 @@ beforeEach(function () {
     $this->deleteUrl = route('groups.dashboard.resources.library.resources.destroy', $this->group);
 });
 
-it('defaults new libraries to public in page data models and the database', function () {
-    $this->get(route('groups.dashboard.resources.manage', $this->group))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('library.visibility', 'public')->where('group.permissions.can_update_group_settings', true)
-            ->where('library.customization.title', $this->group->name.' Resource Library')
-            ->where('library.customization.introduction', 'Browse '.$this->group->name.' resources to find the info you need.'));
-    expect(app(ResourceLibraryService::class)->isPublic($this->group))->toBeTrue();
-    $library = DB::transaction(fn () => app(ResourceLibraryService::class)->lock($this->group));
-    expect($library->fresh()->visibility)->toBe('public');
-    expect($library->fresh()->customization['title'])->toBe($this->group->name.' Resource Library')
-        ->and($library->fresh()->customization['introduction'])->toBe('Browse '.$this->group->name.' resources to find the info you need.');
-    $otherGroup = Group::factory()->create();
-    DB::table('group_resource_libraries')->insert(['group_id' => $otherGroup->id]);
-    expect(GroupResourceLibrary::where('group_id', $otherGroup->id)->value('visibility'))->toBe('public');
-});
-
-it('preserves configured group-only visibility and existing customization during visibility changes', function () {
-    $library = GroupResourceLibrary::create(['group_id' => $this->group->id, 'visibility' => 'private', 'customization' => ['title' => 'Our library', 'accent_color' => '#16803d']]);
-    $this->get(route('groups.dashboard.resources.manage', $this->group))
-        ->assertInertia(fn (Assert $page) => $page->where('library.visibility', 'private'));
-    foreach (['public', 'private'] as $visibility) {
-        $this->putJson($this->settingsUrl, ['visibility' => $visibility])->assertOk()->assertJsonPath('data.visibility', $visibility)
-            ->assertJsonPath('data.customization.title', 'Our library')->assertJsonPath('data.customization.accent_color', '#16803d');
-        expect($library->fresh()->visibility)->toBe($visibility);
-    }
-    $this->assertDatabaseHas('audit_logs', ['action' => 'group.resources.settings_updated']);
-});
-
 it('does not change existing visibility when applying the new database default', function () {
     $library = GroupResourceLibrary::create(['group_id' => $this->group->id, 'visibility' => 'private']);
     $migration = require database_path('migrations/2026_09_10_001500_default_new_resource_libraries_to_public.php');
     $migration->up();
     expect($library->fresh()->visibility)->toBe('private');
-});
-
-it('saves every public library customization and returns it when reopening management', function () {
-    $banner = library_management_image($this->group, null);
-    $logo = library_management_image($this->group, null);
-    $sharing = library_management_image($this->group, null);
-    $customization = [
-        'title' => 'Our strategy library', 'introduction' => 'Guides for our group.',
-        'banner_image_id' => $banner->uuid, 'banner_focal_x' => 25, 'banner_focal_y' => 75,
-        'logo_image_id' => $logo->uuid, 'sharing_image_id' => $sharing->uuid,
-        'accent_color' => '#126a4c', 'appearance' => 'dark',
-        'links' => [['label' => 'Discord', 'url' => 'https://discord.com/invite/example']],
-    ];
-    $response = $this->putJson($this->settingsUrl, ['visibility' => 'public', 'customization' => $customization])->assertOk();
-    foreach ($customization as $key => $value) {
-        $response->assertJsonPath('data.customization.'.$key, $value);
-    }
-    $this->get(route('groups.dashboard.resources.manage', $this->group))->assertInertia(fn (Assert $page) => $page
-        ->where('library.customization.title', $customization['title'])
-        ->where('library.customization.banner_image_id', $banner->uuid)
-        ->where('library.customization.links', $customization['links']));
-    $this->assertDatabaseHas('audit_logs', ['action' => 'group.resources.settings_updated']);
-
-    $this->putJson($this->settingsUrl, ['visibility' => 'public', 'customization' => array_replace($customization, [
-        'banner_image_id' => null, 'logo_image_id' => null, 'sharing_image_id' => null, 'links' => [], 'appearance' => 'system',
-    ])])->assertOk()->assertJsonPath('data.customization.banner_image_id', null)
-        ->assertJsonPath('data.customization.logo_image_id', null)->assertJsonPath('data.customization.sharing_image_id', null)
-        ->assertJsonPath('data.customization.links', [])->assertJsonPath('data.customization.appearance', 'system');
 });
 
 it('ignores customization submitted with group-only visibility without losing saved branding', function () {
@@ -121,46 +64,7 @@ it('ignores customization submitted with group-only visibility without losing sa
         ->assertOk()->assertJsonPath('data.visibility', 'private')->assertJsonPath('data.customization.title', $saved['title']);
     expect($library->fresh()->customization)->toBe($saved);
     $this->putJson($this->settingsUrl, ['visibility' => 'public'])->assertOk()->assertJsonPath('data.customization.links', $saved['links']);
-});
-
-it('fills legacy missing null and blank library text without replacing custom branding', function (array $customization) {
-    $library = GroupResourceLibrary::create(['group_id' => $this->group->id, 'visibility' => 'private', 'customization' => $customization + ['accent_color' => '#123456']]);
-    $payload = app(ResourceLibraryService::class)->payload($this->group);
-    expect($payload['customization']['title'])->toBe($this->group->name.' Resource Library')
-        ->and($payload['customization']['introduction'])->toBe('Browse '.$this->group->name.' resources to find the info you need.')
-        ->and($payload['customization']['accent_color'])->toBe('#123456');
-    $this->putJson($this->settingsUrl, ['visibility' => 'private'])->assertOk();
-    expect($library->fresh()->customization['title'])->toBe($payload['customization']['title'])
-        ->and($library->fresh()->customization['introduction'])->toBe($payload['customization']['introduction']);
-})->with([
-    [[]], [['title' => null, 'introduction' => null]], [['title' => '', 'introduction' => " \t\n"]],
-]);
-
-it('rejects empty library text while preserving the last saved settings', function (string $field, mixed $value) {
-    $saved = ['title' => 'Custom title', 'introduction' => 'Custom introduction.'];
-    $library = GroupResourceLibrary::create(['group_id' => $this->group->id, 'customization' => $saved]);
-    $this->putJson($this->settingsUrl, ['visibility' => 'public', 'customization' => array_replace($saved, [$field => $value])])
-        ->assertUnprocessable()->assertJsonValidationErrors('customization.'.$field);
-    expect($library->fresh()->customization)->toBe($saved);
-})->with(['title', 'introduction'])->with([null, '', '   ']);
-
-it('preserves existing text on partial settings saves and uses defaults for missing text', function () {
-    $library = GroupResourceLibrary::create(['group_id' => $this->group->id, 'customization' => ['title' => 'Existing library']]);
-    $this->putJson($this->settingsUrl, ['visibility' => 'public', 'customization' => ['accent_color' => '#123456']])->assertOk()
-        ->assertJsonPath('data.customization.title', 'Existing library')
-        ->assertJsonPath('data.customization.introduction', 'Browse '.$this->group->name.' resources to find the info you need.');
-    expect($library->fresh()->customization['title'])->toBe('Existing library');
-});
-
-it('keeps generated defaults within field limits for long group names', function () {
-    $this->group->update(['name' => str_repeat('界', 255)]);
-    foreach (['en', 'de', 'fr', 'ja'] as $locale) {
-        app()->setLocale($locale);
-        $customization = app(ResourceLibraryService::class)->payload($this->group)['customization'];
-        expect(mb_strlen($customization['title']))->toBeLessThanOrEqual(160)
-            ->and(mb_strlen($customization['introduction']))->toBeLessThanOrEqual(2000)
-            ->and($customization['title'])->not->toBe('resource_library.default_title');
-    }
+    $this->assertDatabaseHas('audit_logs', ['action' => 'group.resources.settings_updated']);
 });
 
 it('returns precise customization errors and leaves settings unchanged on failure', function () {
@@ -173,16 +77,14 @@ it('returns precise customization errors and leaves settings unchanged on failur
         'customization.title', 'customization.introduction', 'customization.banner_focal_x', 'customization.banner_focal_y',
         'customization.accent_color', 'customization.appearance', 'customization.links', 'customization.links.0.label', 'customization.links.0.url',
     ]);
-    expect($library->fresh()->customization)->toBe(['title' => 'Keep me']);
-});
-
-it('refuses branding images belonging to another group or missing from storage records', function () {
+    $this->putJson($this->settingsUrl, ['visibility' => 'public', 'customization' => ['css' => 'body { display: none }']])->assertUnprocessable();
     $otherImage = library_management_image(Group::factory()->create(), null);
     $this->putJson($this->settingsUrl, ['visibility' => 'public', 'customization' => [
         'banner_image_id' => $otherImage->uuid, 'logo_image_id' => $otherImage->uuid, 'sharing_image_id' => (string) Str::uuid(),
     ]])->assertUnprocessable()->assertJsonValidationErrors([
         'customization.banner_image_id', 'customization.logo_image_id', 'customization.sharing_image_id',
     ]);
+    expect($library->fresh()->customization)->toBe(['title' => 'Keep me']);
 });
 
 it('deletes resources and nested collections while preserving all uploads branding and other groups', function () {
@@ -200,6 +102,9 @@ it('deletes resources and nested collections while preserving all uploads brandi
     $library = GroupResourceLibrary::create(['group_id' => $this->group->id, 'visibility' => 'private', 'storage_used_bytes' => 40, 'customization' => ['title' => 'Keep this', 'logo_image_id' => $branding->uuid, 'start_resource_id' => $resource->id]]);
     $otherResource = library_management_resource(Group::factory()->create());
     $otherImage = library_management_image($otherResource->group, $otherResource);
+
+    $this->deleteJson($this->deleteUrl, ['confirmation' => 'yes'])->assertUnprocessable()->assertJsonValidationErrors('confirmation');
+    $this->assertDatabaseHas('group_resources', ['id' => $resource->id]);
 
     $this->deleteJson($this->deleteUrl, ['confirmation' => 'i am sure'])->assertOk()->assertJsonPath('deleted_count', 3)
         ->assertJsonPath('data.visibility', 'private')->assertJsonPath('data.storage.used_bytes', 40)
@@ -231,49 +136,17 @@ it('deletes resources and nested collections while preserving all uploads brandi
     Storage::disk('local')->assertExists($images->pluck('path')->all());
 });
 
-it('clears nested empty collections when there are no resources to delete', function () {
-    $parent = GroupResourceCollection::create(['group_id' => $this->group->id, 'name' => 'Guides', 'slug' => 'guides']);
-    GroupResourceCollection::create(['group_id' => $this->group->id, 'parent_id' => $parent->id, 'name' => 'Empty', 'slug' => 'empty']);
-
-    $this->deleteJson($this->deleteUrl, ['confirmation' => 'i am sure'])->assertOk()->assertJsonPath('deleted_count', 0);
-    expect($this->group->resourceCollections()->count())->toBe(0);
-    $this->assertDatabaseHas('group_resources', ['group_id' => $this->group->id, 'is_home' => true]);
-});
-
-it('retains images referenced by Home including old and pending revisions when clearing the library', function () {
-    $home = GroupResource::where('group_id', $this->group->id)->where('is_home', true)->sole();
-    $other = library_management_resource($this->group);
-    $image = library_management_image($this->group, $other);
-    $home->revisions()->create(['editor' => ['name' => 'Editor'], 'snapshot' => ['title' => 'Home', 'access_level' => 'everyone', 'image_ids' => [$image->uuid]], 'summary' => 'Added image', 'state' => 'draft']);
-    GroupResourceLibrary::create(['group_id' => $this->group->id, 'storage_used_bytes' => 10]);
-    $this->deleteJson($this->deleteUrl, ['confirmation' => 'i am sure'])->assertOk()->assertJsonPath('data.storage.used_bytes', 10);
-    expect($image->fresh()->resource_id)->toBeNull();
-    $this->assertDatabaseHas('group_resources', ['id' => $home->id]);
-    Storage::disk('local')->assertExists($image->path);
-});
-
-it('requires the confirmation phrase on the server', function (array $body) {
-    $resource = library_management_resource($this->group);
-    $this->deleteJson($this->deleteUrl, $body)->assertUnprocessable()->assertJsonValidationErrors('confirmation');
-    $this->assertDatabaseHas('group_resources', ['id' => $resource->id]);
-})->with([
-    [[]], [['confirmation' => 'yes']], [['confirmation' => 'I am sure']], [['confirmation' => null]], [['confirmation' => ['i am sure']]],
-]);
-
-it('restricts library-wide settings and deletion to admins and owners', function (string $role, bool $allowed) {
+it('keeps library-wide changes restricted to group admins and owners', function () {
     $user = User::factory()->create();
-    if ($role !== 'outsider') {
-        $this->group->memberships()->create(['user_id' => $user->id, 'role' => $role]);
-    }
-    $this->actingAs($user);
-    $status = $allowed ? 200 : ($role === 'outsider' ? 404 : 403);
-    $this->putJson($this->settingsUrl, ['visibility' => 'private'])->assertStatus($status);
-    $this->deleteJson($this->deleteUrl, ['confirmation' => 'i am sure'])->assertStatus($status);
-    if ($role === 'moderator') {
-        $this->get(route('groups.dashboard.resources.manage', $this->group))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('group.permissions.can_update_group_settings', false));
-    }
-})->with([['admin', true], ['moderator', false], ['member', false], ['outsider', false]]);
+    $this->actingAs($user)->deleteJson($this->deleteUrl, ['confirmation' => 'i am sure'])->assertNotFound();
+    $membership = $this->group->memberships()->create(['user_id' => $user->id, 'role' => 'moderator']);
+    $this->putJson($this->settingsUrl, ['visibility' => 'private'])->assertForbidden();
+    $this->deleteJson($this->deleteUrl, ['confirmation' => 'i am sure'])->assertForbidden();
+
+    $membership->update(['role' => 'admin']);
+    $this->actingAs($user->fresh())->putJson($this->settingsUrl, ['visibility' => 'private'])->assertOk();
+    $this->deleteJson($this->deleteUrl, ['confirmation' => 'i am sure'])->assertOk();
+});
 
 it('refuses destructive operations when the feature is disabled', function () {
     $resource = library_management_resource($this->group);

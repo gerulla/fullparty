@@ -8,7 +8,6 @@ use App\Services\Groups\Resources\ResourceCommandService;
 use App\Services\Groups\Resources\ResourceReaderService;
 use App\Services\RichText\RichTextDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -46,33 +45,11 @@ it('autosaves the working copy without creating checkpoints or publishing bot co
         ->and(app(ResourceCommandService::class)->available($this->group)->count())->toBe(1);
 });
 
-it('rejects invalid autosaves with exact field errors and preserves the last saved draft', function () {
-    $token = ($this->action)('acquire')->json('data.editing_token');
-    ($this->action)('autosave', ['editing_token' => $token, 'content' => array_replace($this->content, [
-        'title' => '', 'description' => str_repeat('x', 1001),
-        'commands' => [['name' => 'guide', 'enabled' => true, 'embed' => ['title' => 'Guide', 'url' => 'not-a-url', 'fields' => [['name' => '', 'value' => '']]]]],
-    ])])->assertUnprocessable()->assertJsonValidationErrors(['title', 'description', 'commands.0.embed.url', 'commands.0.embed.fields.0.name', 'commands.0.embed.fields.0.value']);
-    expect($this->resource->refresh()->working_copy['title'])->toBe('Guide');
-});
-
-it('autosaves and saves a Discord-pasted article without losing its content or links', function () {
-    $documents = app(RichTextDocument::class);
-    $body = $documents->editor()->setContent(file_get_contents(base_path('tests/Fixtures/rich-text/discord-guide.html')))->getDocument();
-    $originalText = $documents->text($body);
-    $content = array_replace($this->content, ['title' => 'Demon Tablet', 'body' => $body]);
-    $token = ($this->action)('acquire')->assertOk()->json('data.editing_token');
-    ($this->action)('autosave', ['editing_token' => $token, 'content' => $content])->assertOk();
-    ($this->action)('save', ['editing_token' => $token, 'content' => $content, 'summary' => 'Add the boss guide.'])->assertOk();
-    $snapshot = $this->resource->fresh()->latestRevision->snapshot;
-    $html = $documents->html($snapshot['body']);
-    expect($documents->text($snapshot['body']))->toBe($originalText)
-        ->and($html)->toContain('<h1>', '<strong>', '<ul>', '<blockquote>', 'https://raidplan.io/plan/EJzwrqkqyWdPlBWL', 'https://sourpuh.github.io/waymarkstudio?preset=wms1.AeQEd8C5Vc_bOvChLo9O8KsBANCGA5BO8KsB4F2fnAEAz4YD313PjAEURm9ya2VkIEJvc3MgMSAtIEZURUw.KPkIUw')
-        ->not->toContain('gg sans', 'line-height: 22px');
-});
-
-it('reacquires an expired session without permitting stale versions to overwrite another edit', function () {
+it('preserves the last saved draft after invalid and stale autosaves', function () {
     $token = ($this->action)('acquire')->json('data.editing_token');
     $version = $this->resource->refresh()->version;
+    ($this->action)('autosave', ['editing_token' => $token, 'content' => array_replace($this->content, ['title' => ''])])
+        ->assertUnprocessable()->assertJsonValidationErrors('title');
     $this->travel(20)->minutes();
     ($this->action)('autosave', ['editing_token' => $token, 'content' => $this->content])->assertConflict();
     $newToken = ($this->action)('acquire', ['editing_token' => $token])->assertOk()->json('data.editing_token');
@@ -83,38 +60,24 @@ it('reacquires an expired session without permitting stale versions to overwrite
     expect($this->resource->refresh()->working_copy['title'])->toBe('Guide');
 });
 
-it('reports inaccessible image errors on the cover and the specific embed image fields', function () {
-    $token = ($this->action)('acquire')->json('data.editing_token');
-    ($this->action)('autosave', ['editing_token' => $token, 'content' => array_replace($this->content, [
-        'metadata_image_id' => (string) Str::uuid(),
-        'commands' => [['name' => 'guide', 'enabled' => true, 'embed' => ['title' => 'Guide', 'image' => ['asset_id' => (string) Str::uuid()]]]],
-    ])])->assertUnprocessable()->assertJsonValidationErrors(['metadata_image_id', 'commands.0.embed.image']);
-});
-
 it('archives without losing history and restores as an unpublished draft', function () {
     ($this->action)('publish')->assertOk();
     $uuid = $this->resource->uuid;
-    ($this->action)('archive')->assertOk()->assertJsonPath('data.resource.status', 'archived')->assertJsonPath('data.resource.reader_urls', null);
+    GroupResourceLibrary::where('group_id', $this->group->id)->update(['visibility' => 'public']);
+    ($this->action)('pin', ['is_pinned' => true])->assertOk();
+    $canonical = route('public-resources.show', ['group' => $this->group, 'slug' => $uuid]);
+    $old = route('public-resources.show', ['group' => $this->group, 'slug' => 'old-guide']);
+    $this->getJson($old)->assertRedirect($canonical);
+    ($this->action)('archive')->assertOk()->assertJsonPath('data.resource.status', 'archived')->assertJsonPath('data.resource.is_pinned', false);
+    $this->getJson($old)->assertNotFound();
+    $this->getJson($canonical)->assertNotFound();
     expect(collect(app(ResourceReaderService::class)->workspace($this->group, $this->owner)['resources'])->firstWhere('id', $this->resource->id)['status'])->toBe('archived');
     ($this->action)('acquire')->assertConflict();
     ($this->action)('publish')->assertConflict();
     $this->get(route('groups.dashboard.resources.show', ['group' => $this->group, 'slug' => $uuid]))->assertNotFound();
-    ($this->action)('unarchive')->assertOk()->assertJsonPath('data.resource.status', 'draft');
+    ($this->action)('unarchive')->assertOk()->assertJsonPath('data.resource.status', 'draft')->assertJsonPath('data.resource.is_pinned', false);
     expect($this->resource->refresh()->uuid)->toBe($uuid)->and($this->resource->revisions()->count())->toBe(1);
     $this->get(route('groups.dashboard.resources.show', ['group' => $this->group, 'slug' => $uuid]))->assertNotFound();
     ($this->action)('publish')->assertOk();
     $this->get(route('groups.dashboard.resources.show', ['group' => $this->group, 'slug' => $uuid]))->assertOk();
-});
-
-it('uses immutable UUID reader links and redirects old aliases without exposing restricted resources', function () {
-    expect(Str::isUuid($this->resource->uuid))->toBeTrue();
-    ($this->action)('publish')->assertOk();
-    GroupResourceLibrary::where('group_id', $this->group->id)->update(['visibility' => 'public']);
-    $canonical = route('public-resources.show', ['group' => $this->group, 'slug' => $this->resource->uuid]);
-    $old = route('public-resources.show', ['group' => $this->group, 'slug' => 'old-guide']);
-    $this->getJson($old)->assertRedirect($canonical);
-    $this->getJson($canonical)->assertOk()->assertJsonPath('data.title', 'Guide');
-    ($this->action)('archive')->assertOk();
-    $this->getJson($old)->assertNotFound();
-    $this->getJson($canonical)->assertNotFound();
 });

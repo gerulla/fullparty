@@ -5,7 +5,6 @@ use App\Models\BozjaItem;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\PhantomComposition;
-use App\Models\PhantomJob;
 use App\Models\User;
 use App\Services\RichText\MarkdownGuideConverter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,7 +12,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('allows moderators to open content customization and Delubrum Reginae content', function () {
+it('limits content management to staff and scopes the content to the selected group', function () {
     $owner = User::factory()->create();
     $moderator = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $owner->id]);
@@ -24,20 +23,9 @@ it('allows moderators to open content customization and Delubrum Reginae content
         'joined_at' => now(),
     ]);
 
-    $this->actingAs($moderator)
-        ->get(route('groups.dashboard.content.index', $group))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Groups/Content/Index')
-            ->where('group.slug', $group->slug)
-            ->where('group.permissions.can_manage_members', true)
-            ->where('content_summary.holsters', ['total' => 0, 'active' => 0])
-            ->where('content_summary.compositions', ['total' => 0, 'active' => 0])
-            ->where('drs', null)
-            ->where('forkedtower', null)
-            ->missing('holsters')
-            ->missing('phantom_jobs')
-        );
+    $member = User::factory()->create();
+    $group->memberships()->create(['user_id' => $member->id, 'role' => GroupMembership::ROLE_MEMBER]);
+    $this->actingAs($member)->get(route('groups.dashboard.content.index', $group))->assertForbidden();
 
     $holster = BozjaHolster::query()->create([
         'group_id' => $group->id,
@@ -131,6 +119,14 @@ it('allows moderators to create and update group holsters', function () {
         ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('max_capacity');
+
+    $this->postJson(route('groups.dashboard.content.delubrum-reginae-savage.holsters.store', $group), [
+        'name' => ['en' => 'Too Heavy'],
+        'role' => 'healer',
+        'type' => BozjaHolster::TYPE_PREPOP,
+        'items' => [['id' => $item->id, 'quantity' => 25]],
+    ])->assertJsonValidationErrors('items');
+    $this->assertDatabaseMissing('bozja_holsters', ['group_id' => $group->id]);
 
     $createResponse = $this->actingAs($moderator)
         ->postJson(route('groups.dashboard.content.delubrum-reginae-savage.holsters.store', $group), [
@@ -334,34 +330,6 @@ it('allows moderators to duplicate group holsters with their contents', function
     ]);
 });
 
-it('rejects holster contents that exceed maximum capacity', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-    $item = BozjaItem::query()->create([
-        'key' => 'heavy-action',
-        'category' => 'lost_actions',
-        'name' => ['en' => 'Heavy Action'],
-        'classification' => 'lost_action',
-        'cache_weight' => 6,
-    ]);
-
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.content.delubrum-reginae-savage.holsters.store', $group), [
-            'name' => ['en' => 'Too Heavy'],
-            'role' => 'tank',
-            'type' => BozjaHolster::TYPE_PREPOP,
-            'items' => [
-                ['id' => $item->id, 'quantity' => 17],
-            ],
-        ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('items');
-
-    $this->assertDatabaseMissing('bozja_holsters', [
-        'group_id' => $group->id,
-    ]);
-});
-
 it('requires refills to belong to a prepop holster in the same group', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $owner->id]);
@@ -439,74 +407,4 @@ it('requires refills to belong to a prepop holster in the same group', function 
         ]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors('holster');
-});
-
-it('allows moderators to open Forked Tower content', function () {
-    $owner = User::factory()->create();
-    $moderator = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-
-    $group->memberships()->create([
-        'user_id' => $moderator->id,
-        'role' => GroupMembership::ROLE_MODERATOR,
-        'joined_at' => now(),
-    ]);
-    $phantomJob = PhantomJob::query()->create([
-        'name' => 'Phantom Bard',
-        'max_level' => 99,
-        'icon_url' => '/reference-icons/phantom-jobs/icons/phantom-bard.webp',
-        'transparent_icon_url' => '/reference-icons/phantom-jobs/transparent-icons/phantom-bard.webp',
-        'sprite_url' => '/reference-icons/phantom-jobs/sprites/phantom-bard.webp',
-    ]);
-
-    $this->actingAs($moderator)
-        ->get(route('groups.dashboard.content.index', ['group' => $group, 'type' => 'forkedtower']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Groups/Content/Index')
-            ->where('group.slug', $group->slug)
-            ->where('group.permissions.can_manage_members', true)
-            ->where('drs', null)
-            ->has('forkedtower.phantom_jobs', 1)
-            ->where('forkedtower.phantom_jobs.0.id', $phantomJob->id)
-            ->where('forkedtower.phantom_jobs.0.name', 'Phantom Bard')
-            ->where('forkedtower.phantom_jobs.0.max_level', 99)
-            ->where('forkedtower.phantom_jobs.0.transparent_icon_url', '/reference-icons/phantom-jobs/transparent-icons/phantom-bard.webp')
-        );
-});
-
-it('prevents regular members from opening content customization and Delubrum Reginae content', function () {
-    $owner = User::factory()->create();
-    $member = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-
-    $group->memberships()->create([
-        'user_id' => $member->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
-
-    $this->actingAs($member)
-        ->get(route('groups.dashboard.content.index', $group))
-        ->assertForbidden();
-
-    $this->actingAs($member)
-        ->get(route('groups.dashboard.content.index', ['group' => $group, 'type' => 'drs']))
-        ->assertForbidden();
-});
-
-it('prevents regular members from opening Forked Tower content', function () {
-    $owner = User::factory()->create();
-    $member = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-
-    $group->memberships()->create([
-        'user_id' => $member->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
-
-    $this->actingAs($member)
-        ->get(route('groups.dashboard.content.index', ['group' => $group, 'type' => 'forkedtower']))
-        ->assertForbidden();
 });

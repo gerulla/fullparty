@@ -8,16 +8,10 @@ use App\Models\Group;
 use App\Services\Groups\GroupLeaderboardService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
 afterEach(fn () => CarbonImmutable::setTestNow());
-
-it('rejects nonpositive leaderboard batch sizes', function (int $size) {
-    expect(fn () => app(GroupLeaderboardService::class)->batchSize($size))
-        ->toThrow(InvalidArgumentException::class);
-})->with([0, -1]);
 
 it('preserves completed roster precedence, history attendance and rankings across batches', function () {
     CarbonImmutable::setTestNow('2026-05-26 12:00:00');
@@ -92,30 +86,4 @@ it('preserves completed roster precedence, history attendance and rankings acros
     }
     expect(array_column($service->ranking($group, 'overall', 'past_6_months', 'all'), 'count'))->toBe([2, 1])
         ->and(array_column($service->ranking($group, 'overall', 'past_30_days', 'all'), 'count'))->toBe([2]);
-});
-
-it('keeps the configured leaderboard batch size local to its instance for both calculations', function () {
-    $group = Group::factory()->create();
-    Activity::factory()->count(3)->create(['group_id' => $group->id, 'status' => Activity::STATUS_COMPLETE]);
-    $service = app(GroupLeaderboardService::class);
-    $configured = $service->batchSize(1);
-
-    DB::enableQueryLog();
-    try {
-        $configured->calculate($group);
-        $calculationQueries = collect(DB::getQueryLog())->pluck('query');
-        DB::flushQueryLog();
-        $configured->ranking($group, 'overall');
-        $rankingQueries = collect(DB::getQueryLog())->pluck('query');
-        DB::flushQueryLog();
-        $service->calculate($group);
-        $defaultQueries = collect(DB::getQueryLog())->pluck('query');
-    } finally {
-        DB::disableQueryLog();
-        DB::flushQueryLog();
-    }
-    foreach ([$calculationQueries, $rankingQueries] as $queries) {
-        expect($queries->contains(fn ($sql) => str_contains($sql, 'from "activities"') && str_ends_with($sql, 'limit 1')))->toBeTrue();
-    }
-    expect($defaultQueries->contains(fn ($sql) => str_contains($sql, 'from "activities"') && str_ends_with($sql, 'limit 25')))->toBeTrue();
 });

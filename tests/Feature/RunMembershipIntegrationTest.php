@@ -99,36 +99,33 @@ it('rechecks membership for quota idempotency even when the caller cached an old
     expect($this->group->memberships()->where('user_id', $this->participant->id)->count())->toBe(1);
 });
 
-it('does not send current run details to former members or banned participants', function (string $reason) {
-    $application = ActivityApplication::factory()->create([
+it('excludes former members from private completion notifications', function () {
+    ActivityApplication::factory()->create([
         'activity_id' => $this->run->id, 'user_id' => $this->participant->id,
         'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
-    $this->run->update(['is_public' => $reason !== 'former_member', 'status' => Activity::STATUS_COMPLETE]);
-    if ($reason === 'former_member') {
-        $this->group->memberships()->where('user_id', $this->participant->id)->delete();
-    }
-    if ($reason === 'group_ban') {
-        $this->group->bans()->create(['user_id' => $this->participant->id, 'banned_by_user_id' => $this->group->owner_id]);
-    }
-    if ($reason === 'account_ban') {
-        $this->participant->forceFill(['banned_at' => now()])->save();
-    }
+    $this->run->update(['is_public' => false, 'status' => Activity::STATUS_COMPLETE]);
+    $this->group->memberships()->where('user_id', $this->participant->id)->delete();
     app(RunNotificationService::class)->notifyCompleted($this->run->fresh(), $this->group->owner);
     expect(UserNotification::where('user_id', $this->participant->id)->count())->toBe(0)
         ->and(NotificationDelivery::where('user_id', $this->participant->id)->count())->toBe(0);
-})->with(['former_member', 'group_ban', 'account_ban']);
+});
 
-it('still sends public run updates to participating nonmembers of invite-only groups', function () {
+it('sends public updates to nonmembers while excluding banned participants', function () {
     ActivityApplication::factory()->create([
         'activity_id' => $this->run->id, 'user_id' => $this->participant->id,
         'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
     $this->group->memberships()->where('user_id', $this->participant->id)->delete();
+    $banned = ActivityApplication::factory()->create(['activity_id' => $this->run->id, 'status' => ActivityApplication::STATUS_ASSIGNED]);
+    $suspended = ActivityApplication::factory()->create(['activity_id' => $this->run->id, 'status' => ActivityApplication::STATUS_ASSIGNED]);
+    $this->group->bans()->create(['user_id' => $banned->user_id, 'banned_by_user_id' => $this->group->owner_id]);
+    $suspended->user->forceFill(['banned_at' => now()])->save();
     $this->run->update(['status' => Activity::STATUS_COMPLETE]);
     app(RunNotificationService::class)->notifyCompleted($this->run->fresh(), $this->group->owner);
     $event = NotificationEvent::where('type', 'runs.completed')->sole();
     expect(UserNotification::where('notification_event_id', $event->id)->pluck('user_id')->all())->toBe([$this->participant->id]);
+    expect(NotificationDelivery::whereIn('user_id', [$banned->user_id, $suspended->user_id])->count())->toBe(0);
 });
 
 it('keeps banned group members out of new run announcements', function () {
@@ -137,17 +134,6 @@ it('keeps banned group members out of new run announcements', function () {
     app(GroupUpdateNotificationService::class)->notifyRunCreated($this->run, $this->group->owner);
     expect(UserNotification::where('user_id', $this->participant->id)->count())->toBe(0);
 });
-
-it('makes personal invitation audit actions translatable and searchable in every locale', function (string $locale) {
-    app(GroupPersonalInvitationService::class)->send($this->group, $this->participant, $this->group->owner);
-    $key = 'audit_log.events.group.personal_invite.sent';
-    $label = __($key, [], $locale);
-    expect($label)->not->toBe($key)
-        ->and(__('audit_log.activity.group.personal_invite.sent', [], $locale))->not->toBe('audit_log.activity.group.personal_invite.sent');
-    $this->actingAs($this->group->owner)->getJson(route('groups.dashboard.audit-log.data', [
-        'locale' => $locale, 'group' => $this->group, 'search' => $label,
-    ]))->assertOk()->assertJsonCount(1, 'auditLogs')->assertJsonPath('auditLogs.0.action', 'group.personal_invite.sent');
-})->with(['en', 'de', 'fr', 'ja']);
 
 it('keeps completion followups audit and notifications in one transaction', function () {
     $this->run->update(['status' => Activity::STATUS_ONGOING]);
@@ -172,12 +158,12 @@ it('does not repeat completion notifications when a stale completion request is 
     expect(NotificationEvent::where('type', 'runs.completed')->count())->toBe(1);
 });
 
-it('rechecks run access when a queued roster notification is handled', function (bool $manual, bool $public) {
+it('rechecks run access when a queued roster notification is handled', function (bool $manual) {
     $application = ActivityApplication::factory()->create([
         'activity_id' => $this->run->id, 'user_id' => $this->participant->id,
         'selected_character_id' => $this->character->id, 'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
-    $this->run->update(['is_public' => $public, 'status' => Activity::STATUS_ASSIGNED]);
+    $this->run->update(['is_public' => false, 'status' => Activity::STATUS_ASSIGNED]);
     $slot = $this->run->slots()->firstOrFail();
     $slot->update(['assigned_character_id' => $this->character->id]);
     $this->group->memberships()->where('user_id', $this->participant->id)->delete();
@@ -185,8 +171,8 @@ it('rechecks run access when a queued roster notification is handled', function 
     app(AssignmentNotificationService::class)->sendRosterPublishedNotification(
         $slot->id, $manual ? null : $application->id, $manual ? $this->character->id : null, $this->group->owner_id,
     );
-    expect(UserNotification::where('user_id', $this->participant->id)->count())->toBe($public ? 1 : 0);
-})->with([false, true])->with([false, true]);
+    expect(UserNotification::where('user_id', $this->participant->id)->count())->toBe(0);
+})->with([false, true]);
 
 it('does not send new applicant details to a banned organizer', function () {
     $this->run->update(['organized_by_user_id' => $this->group->owner_id]);

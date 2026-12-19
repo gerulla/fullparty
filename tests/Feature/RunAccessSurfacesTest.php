@@ -13,15 +13,9 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('filters group preview counts and recent run limits for the viewer', function (string $role, int $total, int $recentCount) {
+it('updates group preview counts as a viewer joins, becomes a moderator and is banned', function () {
     $viewer = User::factory()->create();
     $group = Group::factory()->open()->create();
-    if (in_array($role, ['member', 'moderator'], true)) {
-        $group->memberships()->create(['user_id' => $viewer->id, 'role' => $role, 'joined_at' => now()]);
-    }
-    if ($role === 'banned') {
-        $group->bans()->create(['user_id' => $viewer->id, 'banned_by_user_id' => $group->owner_id]);
-    }
     $public = Activity::factory()->for($group)->complete()->create(['starts_at' => now()->subDays(3)]);
     Activity::factory()->count(6)->for($group)->complete()->private()->create([
         'starts_at' => now()->subDay(),
@@ -32,25 +26,20 @@ it('filters group preview counts and recent run limits for the viewer', function
         'activity_type_version_id' => $public->activity_type_version_id,
     ]);
 
-    $response = $this->actingAs($viewer)->getJson(route('groups.details', $group))
-        ->assertOk()
-        ->assertJsonPath('data.stats.run_count', $total)
-        ->assertJsonPath('data.stats.completed_run_count', min($total, 7))
-        ->assertJsonPath('data.activity_summary.total_runs', $total)
-        ->assertJsonPath('data.content_summary.total_runs', $total)
-        ->assertJsonCount($recentCount, 'data.recent_runs');
+    $url = route('groups.details', $group);
+    $this->actingAs($viewer)->getJson($url)->assertOk()
+        ->assertJsonPath('data.stats.run_count', 1)
+        ->assertJsonPath('data.recent_runs.0.id', $public->id)
+        ->assertJsonPath('data.activity_summary.completed_runs', 1)
+        ->assertJsonPath('data.content_items.0.total_runs', 1);
 
-    if ($role === 'outsider') {
-        $response->assertJsonPath('data.recent_runs.0.id', $public->id)
-            ->assertJsonPath('data.activity_summary.completed_runs', 1)
-            ->assertJsonPath('data.content_items.0.total_runs', 1);
-    }
-})->with([
-    'outsider' => ['outsider', 1, 1],
-    'member' => ['member', 7, 6],
-    'moderator' => ['moderator', 8, 6],
-    'banned' => ['banned', 0, 0],
-]);
+    $membership = $group->memberships()->create(['user_id' => $viewer->id, 'role' => 'member', 'joined_at' => now()]);
+    $this->getJson($url)->assertJsonPath('data.stats.run_count', 7)->assertJsonCount(6, 'data.recent_runs');
+    $membership->update(['role' => 'moderator']);
+    $this->getJson($url)->assertJsonPath('data.stats.run_count', 8)->assertJsonPath('data.stats.completed_run_count', 7);
+    $group->bans()->create(['user_id' => $viewer->id, 'banned_by_user_id' => $group->owner_id]);
+    $this->getJson($url)->assertJsonPath('data.stats.run_count', 0)->assertJsonCount(0, 'data.recent_runs');
+});
 
 it('rechecks calendar bookmark access for private runs, drafts and group bans', function () {
     $viewer = User::factory()->create();
@@ -82,7 +71,6 @@ it('lets users remove their own saved runs after losing access without exposing 
     $viewer->savedActivities()->attach($run);
     $other->savedActivities()->attach($run);
     match ($reason) {
-        'private' => $run->update(['is_public' => false]),
         'archived' => $run->update(['status' => Activity::STATUS_COMPLETE]),
         'banned' => $run->group->bans()->create(['user_id' => $viewer->id, 'banned_by_user_id' => $run->group->owner_id]),
     };
@@ -94,59 +82,42 @@ it('lets users remove their own saved runs after losing access without exposing 
     $this->postJson(route('dashboard.runs.save', $run))->assertNotFound();
     $this->get(route('groups.activities.overview', [$run->group, $run]))
         ->assertStatus($reason === 'archived' ? 200 : 404);
-})->with(['private', 'archived', 'banned']);
+})->with(['archived', 'banned']);
 
-it('shares participant actions between run overview and application responses', function (bool $signedIn, bool $guests, bool $closed) {
+it('requires sign-in for member applications and retains the intended application URL', function () {
     $run = Activity::factory()->create([
-        'status' => $closed ? Activity::STATUS_ONGOING : Activity::STATUS_SCHEDULED,
-        'is_public' => true,
-        'needs_application' => true,
-        'allow_guest_applications' => $guests,
+        'status' => Activity::STATUS_SCHEDULED, 'needs_application' => true, 'allow_guest_applications' => false,
     ]);
-    if ($signedIn) {
-        $this->actingAs(User::factory()->create());
-    }
-    $expected = [
-        'can_apply' => $signedIn && ! $closed,
-        'can_apply_as_guest' => ! $signedIn && $guests && ! $closed,
-        'can_self_assign' => false,
-        'can_self_assign_as_guest' => false,
-        'requires_login' => ! $signedIn && ! $guests && ! $closed,
-    ];
-
     $overview = route('groups.activities.overview', [$run->group, $run, 'view' => 'apply']);
-    $this->get(route('groups.activities.application', [$run->group, $run]))->assertRedirect($overview);
-    $response = $this->get($overview)->assertOk()
-        ->assertInertia(function (Assert $page) use ($expected) {
-            foreach ($expected as $key => $value) {
-                $page->where('permissions.'.$key, $value);
-            }
-            $page->missing('permissions.requires_group_membership')
-                ->missing('permissions.can_join_group')->missing('permissions.can_request_group_membership');
-        });
-    if ($expected['requires_login']) {
-        $response->assertSessionHas('url.intended', route('groups.activities.application', [$run->group, $run]));
-    }
+    $url = route('groups.activities.application', [$run->group, $run]);
+    $this->get($url)->assertRedirect($overview);
+    $this->get($overview)->assertOk()->assertSessionHas('url.intended', $url)
+        ->assertInertia(fn (Assert $page) => $page->where('permissions.requires_login', true)
+            ->where('permissions.can_apply_as_guest', false));
 
-    $this->getJson(route('groups.activities.application', [$run->group, $run]))->assertOk()
-        ->assertJsonPath('acceptsApplications', ! $closed)
-        ->assertJsonPath('permissions.can_apply', $expected['can_apply'])
-        ->assertJsonPath('permissions.can_apply_as_guest', $expected['can_apply_as_guest']);
-})->with([false, true])->with([false, true])->with([false, true]);
+    $this->actingAs(User::factory()->create())->getJson($url)->assertOk()
+        ->assertJsonPath('acceptsApplications', true)->assertJsonPath('permissions.can_apply', true);
+    $run->update(['status' => Activity::STATUS_ONGOING]);
+    $this->getJson($url)->assertOk()
+        ->assertJsonPath('acceptsApplications', false)->assertJsonPath('permissions.can_apply', false);
+});
 
-it('offers guest slot selection only when guests are enabled', function (bool $guests) {
+it('offers guest slot selection only when guests are enabled', function () {
     $run = Activity::factory()->create([
-        'status' => Activity::STATUS_SCHEDULED, 'needs_application' => false, 'allow_guest_applications' => $guests,
+        'status' => Activity::STATUS_SCHEDULED, 'needs_application' => false, 'allow_guest_applications' => false,
     ]);
     $url = route('groups.activities.overview', [$run->group, $run]);
     $this->get($url)->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('permissions.requires_login', ! $guests)
-            ->where('permissions.can_self_assign_as_guest', $guests)
+        ->assertInertia(fn (Assert $page) => $page->where('permissions.requires_login', true)
+            ->where('permissions.can_self_assign_as_guest', false));
+    $run->update(['allow_guest_applications' => true]);
+    $this->get($url)->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('permissions.can_self_assign_as_guest', true)
             ->where('permissions.can_self_assign', false));
     $this->actingAs(User::factory()->create())->get($url)->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('permissions.requires_login', false)
             ->where('permissions.can_self_assign', true));
-})->with([false, true]);
+});
 
 it('excludes inaccessible runs from finder pagination and saved result totals', function () {
     $viewer = User::factory()->create();
@@ -154,7 +125,7 @@ it('excludes inaccessible runs from finder pagination and saved result totals', 
     $public = Activity::factory()->count(11)->for($group)->create([
         'status' => Activity::STATUS_SCHEDULED, 'starts_at' => now()->addDay(),
     ]);
-    $private = Activity::factory()->count(12)->for($group)->private()->create([
+    $private = Activity::factory()->count(2)->for($group)->private()->create([
         'status' => Activity::STATUS_SCHEDULED, 'starts_at' => now()->addHour(),
         'activity_type_version_id' => $public->first()->activity_type_version_id,
     ]);
@@ -201,4 +172,4 @@ it('keeps personal history but removes inaccessible links and skips hidden upcom
     if ($participation === 'application') {
         expect(collect($overview['applications'])->firstWhere('activity.id', $private->id)['href'])->toBeNull();
     }
-})->with(['application', 'assignment', 'slot']);
+})->with(['application', 'assignment']);

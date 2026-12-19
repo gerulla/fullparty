@@ -13,17 +13,21 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
-it('rejects audience and guest setting changes atomically once scheduled', function (string $field, bool $initial, string $status) {
-    $run = Activity::factory()->create(['status' => $status, 'is_public' => true, $field => $initial]);
+it('rejects audience and guest setting changes atomically once scheduled', function () {
+    $run = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED, 'is_public' => true, 'allow_guest_applications' => false]);
     $title = $run->title;
-    $this->actingAs($run->group->owner)->putJson(route('groups.dashboard.activities.update', [$run->group, $run]), [
-        'title' => 'Should not be saved', $field => ! $initial,
-    ])->assertUnprocessable()->assertJsonValidationErrors($field);
-    expect($run->fresh()->{$field})->toBe($initial)
-        ->and($run->fresh()->title)->toBe($title)
+    $url = route('groups.dashboard.activities.update', [$run->group, $run]);
+    $this->actingAs($run->group->owner)->putJson($url, ['title' => 'Should not be saved', 'is_public' => false])
+        ->assertUnprocessable()->assertJsonValidationErrors('is_public');
+    $this->putJson($url, ['allow_guest_applications' => true])->assertUnprocessable()->assertJsonValidationErrors('allow_guest_applications');
+    expect($run->refresh()->is_public)->toBeTrue()
+        ->and($run->allow_guest_applications)->toBeFalse()
+        ->and($run->title)->toBe($title)
         ->and(AuditLog::where('action', 'group.activity.updated')->count())->toBe(0);
-})->with(['is_public', 'allow_guest_applications'])->with([true, false])
-    ->with([Activity::STATUS_SCHEDULED, Activity::STATUS_ASSIGNED, Activity::STATUS_ONGOING]);
+
+    $this->putJson($url, ['title' => 'Updated title', 'is_public' => '1'])->assertRedirect();
+    expect($run->refresh()->title)->toBe('Updated title')->and($run->allow_guest_applications)->toBeFalse();
+});
 
 it('inherits access on duplication and lets a moderator change the draft copy until it is scheduled', function () {
     $source = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED, 'is_public' => true, 'allow_guest_applications' => true]);
@@ -47,27 +51,16 @@ it('inherits access on duplication and lets a moderator change the draft copy un
         ->and($source->refresh()->is_public)->toBeTrue()->and($source->allow_guest_applications)->toBeTrue();
 });
 
-it('accepts unchanged or omitted settings while editing other fields', function (bool $include, bool $initial) {
-    $run = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED, 'is_public' => $initial, 'allow_guest_applications' => $initial]);
-    $input = ['title' => 'Updated title'];
-    if ($include) {
-        $input += ['is_public' => $initial ? '1' : '0', 'allow_guest_applications' => $initial ? 1 : 0];
-    }
-    $this->actingAs($run->group->owner)->putJson(route('groups.dashboard.activities.update', [$run->group, $run]), $input)->assertRedirect();
-    expect($run->fresh()->title)->toBe('Updated title')->and($run->fresh()->is_public)->toBe($initial)
-        ->and($run->fresh()->allow_guest_applications)->toBe($initial);
-})->with([true, false])->with([true, false]);
-
-it('allows new copies to choose their own access settings without changing their source', function (bool $public, bool $guests) {
+it('allows new copies to choose their own access settings without changing their source', function (bool $public) {
     $run = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED, 'is_public' => ! $public, 'allow_guest_applications' => false]);
     $this->actingAs($run->group->owner)->postJson(route('groups.dashboard.activities.duplicate', [$run->group, $run]), [
         'title' => 'New copy', 'starts_at' => now()->addWeek()->format('Y-m-d\TH:i'), 'status' => Activity::STATUS_DRAFT,
-        'copy_bench' => false, 'copy_fill_ins' => false, 'is_public' => $public, 'allow_guest_applications' => $guests,
+        'copy_bench' => false, 'copy_fill_ins' => false, 'is_public' => $public, 'allow_guest_applications' => true,
     ])->assertRedirect();
     $copy = $run->group->activities()->whereKeyNot($run->id)->sole();
-    expect($copy->is_public)->toBe($public)->and($copy->allow_guest_applications)->toBe($public && $guests)
+    expect($copy->is_public)->toBe($public)->and($copy->allow_guest_applications)->toBe($public)
         ->and($run->fresh()->is_public)->toBe(! $public)->and($run->fresh()->allow_guest_applications)->toBeFalse();
-})->with([true, false])->with([true, false]);
+})->with([true, false]);
 
 it('allows creating guest-enabled direct-assignment runs', function () {
     $run = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED]);

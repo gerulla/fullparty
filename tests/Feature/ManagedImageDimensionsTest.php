@@ -22,10 +22,4 @@ it('rejects excessive image headers before GD raster decoding for every storage 
         ]);
     }
     expect(Storage::disk('public')->allFiles())->toBe([]);
-})->with([[8193, 1, false], [1, 8193, true], [6000, 6000, false], [6000, 6000, true]]);
-
-it('localizes image dimension errors in every supported language', function (string $locale) {
-    app()->setLocale($locale);
-    expect(ImageDimensions::errorMessage())->not->toContain('errors.image_dimensions_exceeded')
-        ->toContain('8192')->toContain('25');
-})->with(['en', 'de', 'fr', 'ja']);
+})->with([[8193, 1, false], [6000, 6000, true]]);

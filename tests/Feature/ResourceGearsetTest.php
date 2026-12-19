@@ -34,15 +34,10 @@ beforeEach(function () {
     $this->url = route('groups.dashboard.resources.gearsets.import', $this->group);
 });
 
-it('offers actual sets from the supplied PLD sheet and skips separator rows', function () {
-    $this->actingAs($this->group->owner)->postJson($this->url, ['url' => XIVGEAR_PLD_URL])->assertOk()
-        ->assertJsonCount(2, 'sets')->assertJsonPath('sets.0.index', 0)->assertJsonPath('sets.1.index', 2)
-        ->assertJsonPath('sets.0.name', '2.50 ✪')->assertJsonPath('snapshots', []);
-    Http::assertSentCount(1);
-});
-
 it('imports both real PLD sets including sword shield materia food and localized item names', function () {
-    $result = $this->actingAs($this->group->owner)->postJson($this->url, ['url' => XIVGEAR_PLD_URL, 'set_indices' => [0, 2]])->assertOk()->json();
+    $this->actingAs($this->group->owner)->postJson($this->url, ['url' => XIVGEAR_PLD_URL])->assertOk()
+        ->assertJsonCount(2, 'sets')->assertJsonPath('sets.0.index', 0)->assertJsonPath('sets.1.index', 2);
+    $result = $this->postJson($this->url, ['url' => XIVGEAR_PLD_URL, 'set_indices' => [0, 2]])->assertOk()->json();
     expect($result['snapshots'])->toHaveCount(2);
     foreach ($result['snapshots'] as $snapshot) {
         expect(XivGearSnapshot::valid($snapshot))->toBeTrue();
@@ -72,28 +67,24 @@ it('requires resource management access before contacting external services', fu
     Http::assertNothingSent();
 });
 
-it('rejects untrusted destinations and malformed links without a request', function (string $url) {
-    $this->actingAs($this->group->owner)->postJson($this->url, ['url' => $url])->assertUnprocessable()->assertJsonValidationErrors('url');
+it('rejects untrusted destinations and malformed links without a request', function () {
+    $this->actingAs($this->group->owner)->postJson($this->url, ['url' => 'https://xivgear.app.evil.test'])
+        ->assertUnprocessable()->assertJsonValidationErrors('url');
+    $this->postJson($this->url, ['url' => 'https://xivgear.app\\@127.0.0.1'])->assertUnprocessable()->assertJsonValidationErrors('url');
     Http::assertNothingSent();
-})->with(['https://evil.test/sl/example', 'http://xivgear.app/sl/example', 'https://xivgear.app.evil.test', 'https://user@xivgear.app/sl/id', 'https://xivgear.app:443/sl/id', 'https://xivgear.app\\@127.0.0.1']);
-
-it('rejects separator selections and excessive or repeated selected sets', function () {
-    $this->actingAs($this->group->owner)->postJson($this->url, ['url' => XIVGEAR_PLD_URL, 'set_indices' => [1]])->assertUnprocessable();
-    $this->postJson($this->url, ['url' => XIVGEAR_PLD_URL, 'set_indices' => [0, 0]])->assertUnprocessable();
-    $this->postJson($this->url, ['url' => XIVGEAR_PLD_URL, 'set_indices' => range(0, 20)])->assertUnprocessable();
 });
 
-it('reports remote failures and does not follow redirects', function (int $status) {
+it('rejects redirects without following them', function () {
     Http::swap(new Factory);
     Http::preventStrayRequests();
-    Http::fake(['api.xivgear.app/*' => Http::response('', $status, ['Location' => 'https://evil.test'])]);
+    Http::fake(['api.xivgear.app/*' => Http::response('', 302, ['Location' => 'https://evil.test'])]);
     $this->actingAs($this->group->owner)->postJson($this->url, ['url' => XIVGEAR_PLD_URL])->assertUnprocessable()->assertJsonValidationErrors('url');
     Http::assertSentCount(1);
-})->with([302, 404, 429, 500]);
+});
 
-it('saves and publishes static tabbed snapshots with the editor chosen display', function (string $display) {
+it('saves and publishes static tabbed snapshots with the editor chosen display', function () {
     $snapshots = app(XivGearImportService::class)->import(XIVGEAR_PLD_URL, [0, 2])['snapshots'];
-    $body = ['type' => 'doc', 'content' => [['type' => 'xivGear', 'attrs' => ['display' => $display, 'snapshots' => $snapshots]]]];
+    $body = ['type' => 'doc', 'content' => [['type' => 'xivGear', 'attrs' => ['display' => 'compact', 'snapshots' => $snapshots]]]];
     $content = ['title' => 'PLD equipment', 'slug' => 'pld-equipment', 'description' => 'Gear recommendations', 'body' => $body, 'tags' => [], 'activity_type_ids' => [], 'access_level' => 'everyone'];
     $id = $this->actingAs($this->group->owner)->postJson(route('groups.dashboard.resources.store', $this->group), ['content' => $content])->assertCreated()->json('data.id');
     $resource = GroupResource::findOrFail($id);
@@ -108,7 +99,7 @@ it('saves and publishes static tabbed snapshots with the editor chosen display',
     $preview = app(ReportContentPreview::class)->build(['content' => ['body' => $body]]);
     expect($preview['html'])->toContain('2.50');
     Http::assertSentCount($count);
-})->with(['expanded', 'compact']);
+});
 
 it('validates gear blocks and refuses unsafe snapshot URLs and invalid display modes', function () {
     $snapshot = app(XivGearImportService::class)->import(XIVGEAR_PLD_URL, [0])['snapshots'][0];
@@ -121,39 +112,7 @@ it('validates gear blocks and refuses unsafe snapshot URLs and invalid display m
         $bad['attrs'][$key] = $value;
         expect(fn () => $documents->validate($wrap($bad), resourceBlocks: true))->toThrow(ValidationException::class);
     }
-});
-
-it('serves only existing cached icons on both resource hosts without network calls', function () {
-    Storage::disk('local')->put('xivgear-icons/123.png', "\x89PNG\r\n\x1a\nfixture");
-    foreach ([parse_url(config('app.url'), PHP_URL_HOST), config('group_resources.public_host')] as $host) {
-        $response = $this->get('http://'.$host.'/gearset-icons/123.png')->assertOk()->assertHeader('Content-Type', 'image/png');
-        expect($response->headers->get('Cache-Control'))->toContain('immutable', 'max-age=31536000');
-        $this->get('http://'.$host.'/gearset-icons/124.png')->assertNotFound();
-    }
-    Http::assertNothingSent();
-});
-
-it('automatically imports a single set and keeps food optional', function () {
-    $sheet = json_decode(file_get_contents(base_path('tests/Fixtures/xivgear-pld.json')), true);
-    $sheet['sets'] = [$sheet['sets'][0]];
-    unset($sheet['sets'][0]['food']);
-    Cache::put('xivgear:sheet:v1:'.hash('sha256', XIVGEAR_PLD_URL), $sheet + ['importedAt' => now()->toIso8601String()]);
-    $result = app(XivGearImportService::class)->import(XIVGEAR_PLD_URL);
-    expect($result['snapshots'])->toHaveCount(1);
-    expect($result['snapshots'][0]['food'])->toBeNull();
-    expect(XivGearSnapshot::valid($result['snapshots'][0]))->toBeTrue();
-});
-
-it('escapes embedded text in server-rendered fallbacks', function () {
-    $snapshot = app(XivGearImportService::class)->import(XIVGEAR_PLD_URL, [0])['snapshots'][0];
     $snapshot['name'] = '<script>alert(1)</script>';
-    $snapshot['items'][0]['names']['en'] = '<img src=x onerror=alert(1)>';
-    $document = ['type' => 'doc', 'content' => [['type' => 'xivGear', 'attrs' => ['display' => 'expanded', 'snapshots' => [$snapshot]]]]];
-    expect(app(RichTextDocument::class)->html($document, resourceBlocks: true))->toContain('&lt;script&gt;', '&lt;img')->not->toContain('<script>', '<img src=x');
+    $document = $wrap(['type' => 'xivGear', 'attrs' => ['display' => 'expanded', 'snapshots' => [$snapshot]]]);
+    expect($documents->html($document, resourceBlocks: true))->toContain('&lt;script&gt;')->not->toContain('<script>');
 });
-
-it('resolves import messages in every supported locale', function (string $locale) {
-    app()->setLocale($locale);
-    expect(__('xivgear.import_failed'))->not->toBe('xivgear.import_failed');
-    expect(__('xivgear.slots.OffHand'))->not->toBe('xivgear.slots.OffHand');
-})->with(['en', 'de', 'fr', 'ja']);

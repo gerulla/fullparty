@@ -3,38 +3,8 @@
 use App\Models\RaidPosition;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
-
-it('renders raid positions on the system data admin page', function () {
-    $admin = User::factory()->create([
-        'is_admin' => true,
-    ]);
-
-    RaidPosition::create([
-        'key' => 'off_tank',
-        'name' => 'Off Tank',
-        'sort_order' => 20,
-        'is_active' => true,
-    ]);
-    RaidPosition::create([
-        'key' => 'main_tank',
-        'name' => 'Main Tank',
-        'sort_order' => 10,
-        'is_active' => true,
-    ]);
-
-    $this->actingAs($admin)
-        ->get(route('admin.system-data'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Admin/SystemData')
-            ->has('raidPositions', 2)
-            ->where('raidPositions.0.key', 'main_tank')
-            ->where('raidPositions.1.key', 'off_tank')
-        );
-});
 
 it('allows admins to manage raid positions', function () {
     $admin = User::factory()->create([

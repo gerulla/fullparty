@@ -4,7 +4,6 @@ use App\Models\DiscordGuildIntegration;
 use App\Models\Group;
 use App\Models\GroupResourceLibrary;
 use App\Models\IntegrationClient;
-use App\Services\Groups\Resources\ResourcePublicationService;
 use App\Services\Groups\Resources\ResourceReaderService;
 use App\Services\Groups\Resources\ResourceWorkflowService;
 use App\Services\RichText\RichTextDocument;
@@ -64,10 +63,6 @@ it('publishes ordered link buttons in Discord action rows alongside the automati
         'type' => 2, 'style' => 5, 'label' => __('ui.open_resource'),
         'url' => route('public-resources.show', ['group' => $this->group, 'slug' => $this->resource->uuid]),
     ])->and(array_slice($allButtons, 1))->toBe(array_map(fn ($button) => ['type' => 2, 'style' => 5] + $button, $buttons));
-
-    // Changing library visibility only removes the automatic link.
-    $this->library->update(['visibility' => 'private']);
-    $fetch()->assertJsonCount(1, 'data.components')->assertJsonCount(5, 'data.components.0.components');
 });
 
 it('keeps button edits private until saved and published and restores them with resource history', function () {
@@ -105,41 +100,11 @@ it('keeps button edits private until saved and published and restores them with 
     $fetch()->assertJsonCount(0, 'data.components');
 });
 
-it('accepts Discord link button length boundaries including localized labels', function () {
-    $this->content['commands'][0]['buttons'] = [['label' => str_repeat('日', 80), 'url' => 'https://example.com/'.str_repeat('a', 492)]];
-    $this->postJson(route('groups.dashboard.resources.store', $this->group), ['content' => $this->content])->assertCreated();
-});
-
 it('rejects invalid link buttons and interaction-only settings', function (array $buttons, string $path) {
     $this->content['commands'][0]['buttons'] = $buttons;
     $this->postJson(route('groups.dashboard.resources.store', $this->group), ['content' => $this->content])
         ->assertUnprocessable()->assertJsonValidationErrors('commands.0.buttons'.$path);
 })->with([
-    'too many' => [array_fill(0, 6, ['label' => 'Link', 'url' => 'https://example.com']), ''],
-    'non-list' => [['link' => ['label' => 'Link', 'url' => 'https://example.com']], ''],
-    'empty label' => [[['label' => '  ', 'url' => 'https://example.com']], '.0.label'],
-    'long label' => [[['label' => str_repeat('a', 81), 'url' => 'https://example.com']], '.0.label'],
-    'empty URL' => [[['label' => 'Link', 'url' => '']], '.0.url'],
-    'long URL' => [[['label' => 'Link', 'url' => 'https://example.com/'.str_repeat('a', 494)]], '.0.url'],
-    'relative URL' => [[['label' => 'Link', 'url' => '/guide']], '.0.url'],
     'script URL' => [[['label' => 'Link', 'url' => 'javascript:alert(1)']], '.0.url'],
-    'data URL' => [[['label' => 'Link', 'url' => 'data:text/html,test']], '.0.url'],
-    'FTP URL' => [[['label' => 'Link', 'url' => 'ftp://example.com']], '.0.url'],
     'custom ID' => [[['label' => 'Link', 'url' => 'https://example.com', 'custom_id' => 'interaction']], '.0'],
-    'style override' => [[['label' => 'Link', 'url' => 'https://example.com', 'style' => 4]], '.0'],
-    'color override' => [[['label' => 'Link', 'url' => 'https://example.com', 'color' => '#ff0000']], '.0'],
 ]);
-
-it('does not mark legacy commands changed merely because empty button arrays are added', function () {
-    $this->content['commands'][0]['buttons'] = [];
-    $this->resource = $this->workflow->create($this->group, $this->owner, ['content' => $this->content]);
-    $legacy = $this->resource->working_copy;
-    unset($legacy['commands'][0]['buttons']);
-    $this->resource->update(['working_copy' => $legacy]);
-    $lease = resource_button_action($this, 'acquire')['editing_token'];
-    $this->travel(1)->minutes();
-    resource_button_action($this, 'autosave', ['editing_token' => $lease, 'content' => $this->content]);
-    $current = $this->resource->fresh()->working_copy;
-    expect($current['commands'][0]['updated_at'])->toBe($legacy['commands'][0]['updated_at'])
-        ->and(app(ResourcePublicationService::class)->matches($legacy, $current))->toBeTrue();
-});

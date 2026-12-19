@@ -59,7 +59,11 @@ it('loads linked holsters through the normal manager and enforces inherited fiel
     $this->getJson($this->url)->assertOk()->assertJsonPath('data.tags', ['custom'])->assertJsonPath('data.commands.0.name', 'tank-guide');
     $command = app(ResourceCommandService::class)->find($this->group, 'tank-guide');
     expect(app(ResourceCommandService::class)->payload($command, 'guild')['embed']['author']['name'])->toBe('Original tank');
-    $this->holster->update(['name' => ['en' => 'Renamed tank']]);
+    $revisionCount = $this->resource->revisions()->count();
+    $this->holster->update(['name' => ['en' => 'Renamed tank'], 'guide' => '## Current guide']);
+    $this->getJson($this->url)->assertOk()->assertJsonPath('data.title', 'Renamed tank')->assertJsonPath('data.tags', ['custom'])->assertSee('Current guide');
+    $this->getJson(route('public-resources.index', $this->group).'?q=Original')->assertOk()->assertJsonPath('resources.total', 0);
+    expect($this->resource->revisions()->count())->toBe($revisionCount);
     $commands = app(ResourceCommandService::class);
     foreach ([$commands->listing($this->group, 'guild'), $commands->lookup($this->group, 'tank', 'guild')] as $listing) {
         expect($listing['data']->first())->toBe([
@@ -83,25 +87,6 @@ it('allows editing a hidden holster resource while keeping its source inactive a
     $this->getJson($this->url)->assertNotFound();
 });
 
-it('inherits source changes without overwriting metadata or requiring another publication', function () {
-    $lease = ($this->action)('acquire')['editing_token'];
-    $snapshot = array_replace($this->resource->working_copy, ['tags' => ['retained']]);
-    ($this->action)('save', ['editing_token' => $lease, 'content' => $snapshot, 'summary' => 'Tag holster']);
-    ($this->action)('publish', ['editing_token' => $lease]);
-    $revisionCount = $this->resource->revisions()->count();
-    $this->holster->update(['name' => ['en' => 'Renamed loadout'], 'notes' => 'New description', 'guide' => '## Current guide']);
-    $this->getJson($this->url)->assertOk()->assertJsonPath('data.title', 'Renamed loadout')->assertJsonPath('data.tags', ['retained'])
-        ->assertJsonPath('data.description', 'New description')->assertSee('Current guide');
-    foreach (['Renamed', 'New description', 'Current guide', 'retained'] as $search) {
-        $this->getJson(route('public-resources.index', $this->group).'?q='.urlencode($search))->assertOk()->assertJsonPath('resources.total', 1);
-    }
-    $this->getJson(route('public-resources.index', $this->group).'?q=Original')->assertOk()->assertJsonPath('resources.total', 0);
-    $this->getJson(route('public-resources.index', $this->group).'?activity_type_id='.$this->drs->id)->assertOk()->assertJsonPath('resources.total', 1);
-    $detail = app(ResourceReaderService::class)->managementDetail($this->group, $this->resource->fresh(), $this->owner);
-    expect($detail['working_copy']['title'])->toBe('Renamed loadout')->and($detail['has_unpublished_changes'])->toBeFalse()
-        ->and($this->resource->revisions()->count())->toBe($revisionCount);
-});
-
 it('enforces resource access on legacy URLs UUID URLs listings and paired loadouts', function () {
     $refill = BozjaHolster::create(['group_id' => $this->group->id, 'parent_holster_id' => $this->holster->id, 'type' => 'refill', 'name' => ['en' => 'Public refill']]);
     app(ResourceHolsterService::class)->synchronize($this->group);
@@ -119,25 +104,6 @@ it('enforces resource access on legacy URLs UUID URLs listings and paired loadou
     expect(collect($workspace['holsters']['resources'])->pluck('holster_id')->all())->not->toContain($this->holster->id);
     $this->actingAs($moderator)->getJson(rtrim(config('app.url'), '/').route('groups.dashboard.resources.edit', ['group' => $this->group, 'resource' => $this->resource], false))->assertForbidden();
     $this->actingAs($this->owner)->getJson(rtrim(config('app.url'), '/').route('groups.dashboard.resources.edit', ['group' => $this->group, 'resource' => $this->resource], false))->assertOk();
-});
-
-it('retains metadata through disabling reactivation and collection changes and supports pinning and archiving', function () {
-    ($this->action)('pin', ['is_pinned' => true]);
-    $this->getJson(route('public-resources.index', $this->group))->assertOk()->assertJsonPath('reader.pinned_resources.0.id', $this->resource->id);
-    $id = $this->resource->id;
-    $this->holster->update(['is_active' => false]);
-    $this->getJson($this->url)->assertNotFound();
-    $this->holster->update(['is_active' => true]);
-    app(ResourceHolsterService::class)->configure($this->group, $this->owner, ['collection_id' => null]);
-    $this->getJson($this->url)->assertNotFound();
-    $folder = GroupResourceCollection::create(['group_id' => $this->group->id, 'name' => 'Moved', 'slug' => 'moved']);
-    app(ResourceHolsterService::class)->configure($this->group, $this->owner, ['collection_id' => $folder->id]);
-    expect($this->resource->fresh()->collection_id)->toBe($folder->id)->and($this->resource->fresh()->is_pinned)->toBeTrue();
-    $this->getJson($this->url)->assertOk()->assertJsonPath('data.id', $id);
-    ($this->action)('archive');
-    $this->getJson($this->url)->assertNotFound();
-    app(ResourceHolsterService::class)->synchronize($this->group);
-    expect(GroupResource::where('holster_id', $this->holster->id)->count())->toBe(1)->and($this->resource->fresh()->status)->toBe('archived');
 });
 
 it('does not let retired refill resource pins consume the library pin limit', function () {

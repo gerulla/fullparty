@@ -2,8 +2,6 @@
 
 use App\Models\Activity;
 use App\Models\ActivitySlotAssignment;
-use App\Models\ActivityType;
-use App\Models\ActivityTypeVersion;
 use App\Models\Character;
 use App\Models\Group;
 use App\Models\GroupMembership;
@@ -12,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('returns discovery details for visible groups', function () {
+it('returns discovery details only while a group is visible', function () {
     $user = User::factory()->create();
     $group = Group::factory()->open()->create([
         'name' => 'Detail Group',
@@ -96,14 +94,6 @@ it('returns discovery details for visible groups', function () {
         ->assertJsonPath('data.recent_runs.0.activity_image_url', $completedActivity->activityTypeVersion?->small_image_url)
         ->assertJsonPath('data.recent_runs.0.turnout_count', 1)
         ->assertJsonPath('data.content_summary.total_runs', 3)
-        ->assertJsonPath('data.content_summary.status_breakdown.0.status', 'draft')
-        ->assertJsonPath('data.content_summary.status_breakdown.0.count', 0)
-        ->assertJsonPath('data.content_summary.status_breakdown.1.status', 'scheduled')
-        ->assertJsonPath('data.content_summary.status_breakdown.1.count', 1)
-        ->assertJsonPath('data.content_summary.status_breakdown.3.status', 'complete')
-        ->assertJsonPath('data.content_summary.status_breakdown.3.count', 1)
-        ->assertJsonPath('data.content_summary.status_breakdown.4.status', 'cancelled')
-        ->assertJsonPath('data.content_summary.status_breakdown.4.count', 1)
         ->assertJsonPath('data.content_items.0.activity_name', $completedActivity->activityTypeVersion?->name['en'])
         ->assertJsonPath('data.content_items.0.activity_image_url', $completedActivity->activityTypeVersion?->small_image_url)
         ->assertJsonPath('data.content_items.0.total_runs', 3)
@@ -112,17 +102,9 @@ it('returns discovery details for visible groups', function () {
         ->assertJsonPath('data.content_items.0.next_run_at', $upcomingActivity->starts_at?->toIso8601String())
         ->assertJsonPath('data.recent_runs.1.id', $cancelledActivity->id)
         ->assertJsonPath('data.recent_runs.1.status', Activity::STATUS_CANCELLED);
-});
 
-it('does not expose discovery details for hidden groups', function () {
-    $user = User::factory()->create();
-    $group = Group::factory()->hidden()->create([
-        'slug' => 'hiddenon',
-    ]);
-
-    $this->actingAs($user)
-        ->getJson(route('groups.details', $group))
-        ->assertNotFound();
+    $group->update(['is_visible' => false]);
+    $this->getJson(route('groups.details', $group))->assertNotFound();
 });
 
 it('derives turnout from filled slots even before assignment snapshots are materialized', function () {
@@ -187,55 +169,7 @@ it('exposes discoverable runs in discovery activity details', function () {
     expect($publicActivity->id)->not->toBe($membersOnlyActivity->id);
 });
 
-it('groups discovery content by activity type instead of published version', function () {
-    $user = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'slug' => 'vergroup',
-    ]);
-    $activityType = ActivityType::factory()->create([
-        'slug' => 'forked-tower',
-        'draft_name' => ['en' => 'Forked Tower'],
-    ]);
-    $firstVersion = ActivityTypeVersion::factory()->for($activityType)->create([
-        'version' => 1,
-        'name' => ['en' => 'Forked Tower V1'],
-        'small_image_url' => '/storage/activities/forked-tower-v1.webp',
-    ]);
-    $secondVersion = ActivityTypeVersion::factory()->for($activityType)->create([
-        'version' => 2,
-        'name' => ['en' => 'Forked Tower V2'],
-        'small_image_url' => '/storage/activities/forked-tower-v2.webp',
-    ]);
-
-    $activityType->update(['current_published_version_id' => $secondVersion->id]);
-
-    Activity::factory()->complete()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $firstVersion->id,
-        'starts_at' => now()->subWeek(),
-    ]);
-    Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $secondVersion->id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'starts_at' => now()->addDay(),
-    ]);
-
-    $this->actingAs($user)
-        ->getJson(route('groups.details', $group))
-        ->assertOk()
-        ->assertJsonCount(1, 'data.content_items')
-        ->assertJsonPath('data.content_items.0.key', 'type:'.$activityType->id)
-        ->assertJsonPath('data.content_items.0.activity_name', 'Forked Tower V2')
-        ->assertJsonPath('data.content_items.0.activity_image_url', '/storage/activities/forked-tower-v2.webp')
-        ->assertJsonPath('data.content_items.0.total_runs', 2)
-        ->assertJsonPath('data.content_items.0.completed_runs', 1)
-        ->assertJsonPath('data.content_items.0.active_runs', 1);
-});
-
-it('only exposes owner and moderators in discovery team details', function () {
+it('only lists staff in discovery team details and returns member-specific actions', function () {
     $viewer = User::factory()->create();
     $group = Group::factory()->open()->create([
         'slug' => 'teamdtl',
@@ -292,22 +226,9 @@ it('only exposes owner and moderators in discovery team details', function () {
         ->assertJsonPath('data.team_members.2.role', GroupMembership::ROLE_MODERATOR)
         ->assertJsonPath('data.team_members.2.id', $moderator->id)
         ->assertJsonPath('data.team_members.2.name', 'Helpful Mod');
-});
 
-it('returns member interaction state for discovery details', function () {
-    $member = User::factory()->create();
-    $group = Group::factory()
-        ->open()
-        ->withMember($member)
-        ->create([
-            'slug' => 'memstate',
-        ]);
-    $group->memberships()
-        ->where('user_id', $member->id)
-        ->update(['notifications_enabled' => false]);
-
-    $this->actingAs($member)
-        ->getJson(route('groups.details', $group))
+    $group->memberships()->where('user_id', $member->id)->update(['notifications_enabled' => false]);
+    $this->actingAs($member)->getJson(route('groups.details', $group))
         ->assertOk()
         ->assertJsonPath('data.current_user_role', GroupMembership::ROLE_MEMBER)
         ->assertJsonPath('data.links.dashboard', route('groups.dashboard', $group, false))

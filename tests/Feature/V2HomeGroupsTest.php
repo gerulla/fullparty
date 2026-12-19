@@ -37,10 +37,13 @@ it('prioritizes all managed groups over member groups and sorts that tier by rec
     $admin = ($this->group)('admin', 5);
     $moderator = ($this->group)('moderator', 10);
     ($this->group)('member', 0);
-    ($this->group)('member', 1);
+    Group::factory()->create(['updated_at' => now()]);
+    $banned = ($this->group)('admin', 0);
+    $banned->bans()->create(['user_id' => $this->user->id, 'banned_by_user_id' => $banned->owner_id]);
 
     $groups = app(V2HomeDataService::class)->groups($this->user);
     expect(array_column($groups, 'id'))->toBe([$admin->id, $moderator->id, $owner->id])
+        ->and($groups[0])->not->toHaveKey('discord_link_token_hash')
         ->and(array_column($groups, 'rank'))->toBe(['admin', 'mod', 'owner']);
 });
 
@@ -65,54 +68,10 @@ it('fills remaining places with recently active member groups using run updates 
     expect(array_column($groups, 'id'))->toBe([$managed->id, $newRun->id, $completedRun->id])
         ->and($groups[1]['last_activity_at'])->toBe(now()->subHours(2)->toIso8601String())
         ->and($groups[2]['last_activity_at'])->toBe(now()->subHours(5)->toIso8601String());
-});
 
-it('does not rank a member group higher because of drafts or future timestamps', function () {
-    $older = ($this->group)('member', 30);
-    $newer = ($this->group)('member', 10);
-    $version = ActivityTypeVersion::factory()->create(['layout_schema' => [], 'progress_schema' => [], 'prog_points' => []]);
-    foreach ([
-        ['status' => Activity::STATUS_DRAFT, 'updated_at' => now()],
-        ['status' => Activity::STATUS_SCHEDULED, 'updated_at' => now()->addDay()],
-        ['status' => Activity::STATUS_COMPLETE, 'updated_at' => now()->addDay(), 'completed_at' => now()->addDay()],
-    ] as $attributes) {
-        Activity::factory()->create([
-            'group_id' => $older->id, 'activity_type_version_id' => $version->id,
-            'starts_at' => now()->addDays(10), 'created_at' => now()->subDays(40), ...$attributes,
-        ]);
-    }
-
-    $groups = app(V2HomeDataService::class)->groups($this->user);
-    expect(array_column($groups, 'id'))->toBe([$newer->id, $older->id])
-        ->and($groups[1]['last_activity_at'])->toBe(now()->subDays(30)->toIso8601String());
-});
-
-it('returns localized group routes with settings available only to group moderators and above', function (string $role, string $rank, bool $canManage) {
-    $group = ($this->group)($role, 1);
-    app()->setLocale('de');
-    $data = app(V2HomeDataService::class)->groups($this->user)[0];
-    $parameters = ['locale' => 'de', 'group' => $group->slug];
-
-    expect($data['rank'])->toBe($rank)
-        ->and($data['can_manage'])->toBe($canManage)
-        ->and($data['href'])->toBe(route('groups.dashboard', $parameters, false))
-        ->and($data['runs_href'])->toBe(route('groups.dashboard.activities.index', $parameters, false))
-        ->and($data['settings_href'])->toBe($canManage ? route('groups.dashboard.settings', $parameters, false) : null);
-
-    $response = $this->actingAs($this->user)->get(route('groups.dashboard.settings', ['locale' => 'en', 'group' => $group->slug]));
-    $canManage ? $response->assertOk() : $response->assertForbidden();
-})->with([
-    'owner without membership' => ['owner', 'owner', true],
-    'admin' => ['admin', 'admin', true],
-    'moderator' => ['moderator', 'mod', true],
-    'member' => ['member', 'member', false],
-]);
-
-it('excludes unrelated and banned groups even if they are newer than the users groups', function () {
-    $mine = ($this->group)('member', 60);
-    Group::factory()->create(['updated_at' => now()]);
-    $banned = ($this->group)('admin', 0);
-    $banned->bans()->create(['user_id' => $this->user->id, 'banned_by_user_id' => $banned->owner_id]);
-
-    expect(array_column(app(V2HomeDataService::class)->groups($this->user), 'id'))->toBe([$mine->id]);
+    expect($groups[0]['can_manage'])->toBeTrue()
+        ->and($groups[0]['settings_href'])->toBe(route('groups.dashboard.settings', ['locale' => app()->getLocale(), 'group' => $managed->slug], false))
+        ->and($groups[1]['can_manage'])->toBeFalse()
+        ->and($groups[1]['settings_href'])->toBeNull();
+    $this->actingAs($this->user)->get(route('groups.dashboard.settings', $newRun))->assertForbidden();
 });

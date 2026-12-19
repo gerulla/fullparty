@@ -169,17 +169,10 @@ it('does not count applications for historical runs as active quota usage', func
     expect($status['usage'])->toBe(1);
 });
 
-it('only allows site admins to manage quota overrides', function () {
-    $user = User::factory()->create(['is_admin' => false]);
-
-    $this->actingAs($user)
-        ->get(route('admin.quotas.index'))
-        ->assertForbidden();
-});
-
-it('lets site admins create and inspect a quota override', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
+it('only lets site admins create and inspect quota overrides', function () {
+    $admin = User::factory()->admin()->create();
     $user = User::factory()->create();
+    $this->actingAs($user)->get(route('admin.quotas.index'))->assertForbidden();
 
     $this->actingAs($admin)
         ->post(route('admin.quotas.store'), [

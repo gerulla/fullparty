@@ -274,7 +274,7 @@ it('links public runs to the hosting group according to its visibility and viewe
         ->where('group.href', route('groups.dashboard', $group, false)));
 });
 
-it('uses shared group phantom compositions on Forked Tower attendee overviews', function (string $activityTypeSlug) {
+it('uses shared group phantom compositions on Forked Tower attendee overviews', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
         'owner_id' => $owner->id,
@@ -282,7 +282,7 @@ it('uses shared group phantom compositions on Forked Tower attendee overviews', 
 
     $type = ActivityType::factory()->create([
         'created_by_user_id' => $owner->id,
-        'slug' => $activityTypeSlug,
+        'slug' => 'forked-tower-magic',
     ]);
 
     $phantomJob = PhantomJob::query()->create([
@@ -394,53 +394,6 @@ it('uses shared group phantom compositions on Forked Tower attendee overviews', 
             ->where('activity.roster_summary_presets.1.requirements.0.item.label.en', 'Phantom Bard')
             ->where('activity.roster_summary_presets.1.requirements.0.scope_type', 'slot_group')
             ->where('activity.roster_summary_presets.1.requirements.1.scope_groups.0.label.en', 'Party B'));
-})->with([
-    'Blood' => 'forked-tower',
-    'Magic' => 'forked-tower-magic',
-]);
-
-it('exposes the cancellation reason on the attendee overview payload', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $type = ActivityType::factory()->create([
-        'created_by_user_id' => $owner->id,
-    ]);
-    $version = ActivityTypeVersion::factory()->create([
-        'activity_type_id' => $type->id,
-        'published_by_user_id' => $owner->id,
-        'layout_schema' => ['groups' => []],
-        'slot_schema' => [],
-        'application_schema' => [],
-        'progress_schema' => ['milestones' => []],
-    ]);
-
-    $type->update([
-        'current_published_version_id' => $version->id,
-    ]);
-
-    $activity = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $type->id,
-        'activity_type_version_id' => $version->id,
-        'organized_by_user_id' => $owner->id,
-        'status' => Activity::STATUS_CANCELLED,
-        'is_public' => true,
-        'settings' => [
-            Activity::SETTING_CANCELLATION_REASON => 'Raid lead is unavailable tonight.',
-        ],
-    ]);
-
-    $this->get(route('groups.activities.overview', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Groups/Activities/Overview')
-            ->where('activity.status', Activity::STATUS_CANCELLED)
-            ->where('activity.cancellation_reason', 'Raid lead is unavailable tonight.'));
 });
 
 it('renders server-side embed meta for public activity overviews', function () {

@@ -32,12 +32,21 @@ jobs:
           php -r "file_exists('.env') || copy('.env.example', '.env');"
           php artisan key:generate --ansi
 
-      - name: Run backend test suite
-        run: php artisan test
+      - name: Run SQLite tests in parallel
+        run: ./vendor/bin/pest --parallel --processes=4 --exclude-group=postgres-concurrency
 
   pgsql:
-    name: PostgreSQL
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: PostgreSQL
+            options: --parallel --processes=4 --exclude-group=postgres-concurrency
+          # Lock tests use committed rows and subprocesses on the same fullparty_test database.
+          - name: PostgreSQL concurrency
+            options: --group=postgres-concurrency --fail-on-empty-test-suite --fail-on-skipped
 
     services:
       postgres:
@@ -73,5 +82,5 @@ jobs:
           php -r "file_exists('.env') || copy('.env.example', '.env');"
           php artisan key:generate --ansi
 
-      - name: Run backend test suite on PostgreSQL
-        run: ./vendor/bin/pest --configuration=phpunit.pgsql.xml
+      - name: Run PostgreSQL tests
+        run: ./vendor/bin/pest --configuration=phpunit.pgsql.xml ${{ matrix.options }}

@@ -10,10 +10,12 @@ it('persists the authenticated users time display preference', function () {
         'time_display_mode' => User::TIME_DISPLAY_LOCAL,
     ]);
 
-    $this->actingAs($user)
-        ->patchJson(route('settings.time-display'), [
-            'time_display_mode' => User::TIME_DISPLAY_SERVER,
-        ])
+    $this->actingAs($user)->patchJson(route('settings.time-display'), ['time_display_mode' => 'moon'])
+        ->assertJsonValidationErrors('time_display_mode');
+
+    $this->patchJson(route('settings.time-display'), [
+        'time_display_mode' => User::TIME_DISPLAY_SERVER,
+    ])
         ->assertOk()
         ->assertJsonPath('time_display_mode', User::TIME_DISPLAY_SERVER);
 
@@ -21,15 +23,4 @@ it('persists the authenticated users time display preference', function () {
         'id' => $user->id,
         'time_display_mode' => User::TIME_DISPLAY_SERVER,
     ]);
-});
-
-it('rejects unsupported time display preferences', function () {
-    $user = User::factory()->create();
-
-    $this->actingAs($user)
-        ->patchJson(route('settings.time-display'), [
-            'time_display_mode' => 'moon',
-        ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('time_display_mode');
 });

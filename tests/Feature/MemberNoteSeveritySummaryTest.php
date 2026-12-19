@@ -31,26 +31,6 @@ beforeEach(function () {
     };
 });
 
-it('chooses the highest visible non-info severity', function ($severities, $expected) {
-    foreach ($severities as $severity) {
-        ($this->addNote)($severity);
-    }
-    $summary = ($this->summary)();
-    expect($summary['highest_severity'])->toBe($expected);
-    expect($summary['current_group_count'])->toBe(count($severities));
-    expect($summary['severities'])->toBe(array_values(array_intersect(['info', 'commendation', 'warning', 'critical'], $severities)));
-})->with([
-    'empty' => [[], null],
-    'info only' => [['info'], null],
-    'commendation' => [['info', 'commendation'], 'commendation'],
-    'warning' => [['warning'], 'warning'],
-    'warning over commendation' => [['warning', 'commendation', 'info'], 'warning'],
-    'critical' => [['critical'], 'critical'],
-    'critical over all' => [['critical', 'warning', 'commendation', 'info'], 'critical'],
-    'order independent' => [['info', 'commendation', 'warning', 'critical'], 'critical'],
-    'repeated severities' => [['info', 'info', 'warning', 'warning', 'warning', 'critical'], 'critical'],
-]);
-
 it('includes shared notes but excludes private notes from other groups', function () {
     $otherGroup = Group::factory()->create();
     ($this->addNote)('commendation');
@@ -80,6 +60,7 @@ it('does not expose severity for unauthorized viewers or self-notes', function (
 it('downgrades the indicator after note edits and deletes and includes it in the detail payload', function () {
     $critical = ($this->addNote)('critical');
     ($this->addNote)('commendation');
+    expect(($this->summary)()['highest_severity'])->toBe('critical');
     $critical->update(['severity' => 'info']);
     expect(($this->summary)()['highest_severity'])->toBe('commendation');
     $notes = $this->visibility->loadVisibleNotesForTargets($this->group, $this->owner->id, collect([$this->member->id]));

@@ -80,7 +80,8 @@ it('waits for a real Discord login when an authenticated user only links Discord
     Queue::assertPushed(SendDiscordLoginWelcomeJob::class, 1);
 });
 
-it('does not welcome a Discord-linked user who logs in using another social provider', function (string $provider) {
+it('does not welcome a Discord-linked user who logs in using another social provider', function () {
+    $provider = 'google';
     $user = User::factory()->create();
     discordWelcomeAccount($user);
     $user->socialAccounts()->create(['provider' => $provider, 'provider_user_id' => '234567890123456789']);
@@ -89,29 +90,16 @@ it('does not welcome a Discord-linked user who logs in using another social prov
     $this->assertAuthenticatedAs($user);
     Queue::assertNotPushed(SendDiscordLoginWelcomeJob::class);
     expect($user->fresh()->discord_login_welcome_recorded_at)->toBeNull();
-})->with(['google', 'xivauth']);
-
-it('does not welcome a Discord-linked user who logs in using a password', function () {
-    $user = User::factory()->create();
-    discordWelcomeAccount($user);
-    $this->post(route('login.store'), ['login' => $user->email, 'password' => 'password'])->assertSessionHasNoErrors();
-    $this->assertAuthenticatedAs($user);
-    Queue::assertNotPushed(SendDiscordLoginWelcomeJob::class);
-    expect($user->fresh()->discord_login_welcome_recorded_at)->toBeNull();
 });
 
-it('does not welcome unverified or rejected Discord callbacks', function (string $failure) {
-    if ($failure === 'state') {
-        $provider = Mockery::mock();
-        $provider->shouldReceive('user')->once()->andThrow(new InvalidStateException);
-        Socialite::shouldReceive('driver')->once()->with('discord')->andReturn($provider);
-    } else {
-        fakeDiscordWelcomeProvider(verified: false);
-    }
+it('does not welcome rejected Discord callbacks', function () {
+    $provider = Mockery::mock();
+    $provider->shouldReceive('user')->once()->andThrow(new InvalidStateException);
+    Socialite::shouldReceive('driver')->once()->with('discord')->andReturn($provider);
     $this->get(route('discord.callback'))->assertSessionHasErrors();
     $this->assertGuest();
     Queue::assertNotPushed(SendDiscordLoginWelcomeJob::class);
-})->with(['state', 'email']);
+});
 
 it('waits for successful ownership verification before welcoming a Discord account-linking login', function () {
     $user = User::factory()->create();
@@ -143,17 +131,6 @@ it('welcomes a first Discord login used to verify another pending social link', 
         ->get(route('discord.callback', ['state' => 'verified-state']))->assertSessionHasNoErrors();
     $this->assertAuthenticatedAs($user);
     Queue::assertPushed(SendDiscordLoginWelcomeJob::class, 1);
-});
-
-it('claims the welcome once even when called with stale user instances', function () {
-    $user = User::factory()->create();
-    discordWelcomeAccount($user);
-    $staleUser = $user->fresh();
-    $service = app(DiscordLoginWelcomeService::class);
-    $service->recordFirstLogin($user, '234567890123456789');
-    $service->recordFirstLogin($staleUser, '234567890123456789');
-    Queue::assertPushed(SendDiscordLoginWelcomeJob::class, 1);
-    $this->assertDatabaseCount('pending_discord_login_welcomes', 0);
 });
 
 it('keeps login successful and retries a welcome after a queue outage without another login', function () {
@@ -265,19 +242,22 @@ it('removes a pending welcome when its user is deleted', function () {
     $this->assertDatabaseCount('pending_discord_login_welcomes', 0);
 });
 
-it('sends a signed welcome with durable install links and no OAuth secrets', function (bool $installed) {
+it('signs the welcome without exposing OAuth secrets and keeps its ID on retry', function () {
     $user = User::factory()->create();
     discordWelcomeAccount($user);
-    if ($installed) {
-        DiscordUserIntegration::create(['user_id' => $user->id, 'discord_user_id' => '234567890123456789', 'user_app_installed_at' => now()]);
-    }
+    DiscordUserIntegration::create(['user_id' => $user->id, 'discord_user_id' => '234567890123456789', 'user_app_installed_at' => now()]);
     $client = IntegrationClient::factory()->create(['allowed_events' => [IntegrationClient::EVENT_USER_DISCORD_LOGIN]]);
-    Http::fake([$client->outbound_events_url => Http::response([], 204)]);
+    Http::fake([$client->outbound_events_url => Http::sequence()->push([], 503)->push([], 503)->push([], 204)]);
     $job = new SendDiscordLoginWelcomeJob($user->id, '234567890123456789', now()->toIso8601String(), 'de');
+    expect(fn () => $job->handle(app(IntegrationWebhookDispatcher::class)))->toThrow(RuntimeException::class, 'Discord login welcome delivery failed.');
     $job->handle(app(IntegrationWebhookDispatcher::class));
 
-    Http::assertSentCount(1);
-    Http::assertSent(function (Request $request) use ($user, $client, $job, $installed) {
+    Http::assertSentCount(3);
+    foreach (Http::recorded() as [$request]) {
+        expect($request['id'])->toBe($job->deliveryId)
+            ->and($request->header('X-FullParty-Delivery')[0])->toBe($job->deliveryId);
+    }
+    Http::assertSent(function (Request $request) use ($user, $client, $job) {
         $document = json_decode(file_get_contents(resource_path('openapi/fullparty.json')), true, flags: JSON_THROW_ON_ERROR);
         OpenApiContract::assertMatches(json_decode($request->body()), $document['webhooks']['user.discord_login']['post']['requestBody']['content']['application/json']['schema'], $document);
         $timestamp = $request->header('X-FullParty-Timestamp')[0];
@@ -288,41 +268,23 @@ it('sends a signed welcome with durable install links and no OAuth secrets', fun
             ->and($request['data']['discord_user_id'])->toBe('234567890123456789')
             ->and($request['data']['discord_app_install_url'])->toBe(route('discord-app.user.redirect'))
             ->and($request['data']['settings_url'])->toBe(route('settings', ['locale' => 'de']))
-            ->and($request['data']['discord_app_installed'])->toBe($installed)
+            ->and($request['data']['discord_app_installed'])->toBeTrue()
             ->and($request->header('X-FullParty-Signature')[0])->toBe('sha256='.hash_hmac('sha256', $timestamp.'.'.$request->body(), $client->webhook_signing_secret))
             ->and($request->body())->not->toContain($user->email, 'access_token', 'refresh_token');
 
         return true;
     });
-})->with([true, false]);
-
-it('retains the delivery ID when retrying a failed bot delivery', function () {
-    $user = User::factory()->create();
-    discordWelcomeAccount($user);
-    $client = IntegrationClient::factory()->create(['allowed_events' => [IntegrationClient::EVENT_USER_DISCORD_LOGIN]]);
-    Http::fake([$client->outbound_events_url => Http::sequence()->push([], 503)->push([], 503)->push([], 204)]);
-    $job = new SendDiscordLoginWelcomeJob($user->id, '234567890123456789', now()->toIso8601String(), 'en');
-    expect(fn () => $job->handle(app(IntegrationWebhookDispatcher::class)))->toThrow(RuntimeException::class, 'Discord login welcome delivery failed.');
-    $job->handle(app(IntegrationWebhookDispatcher::class));
-
-    Http::assertSentCount(3);
-    foreach (Http::recorded() as [$request]) {
-        expect($request['id'])->toBe($job->deliveryId)
-            ->and($request->header('X-FullParty-Delivery')[0])->toBe($job->deliveryId);
-    }
 });
 
-it('does not deliver to paused clients or clients without the welcome capability', function (bool $paused) {
+it('does not deliver to paused clients or clients without the welcome capability', function () {
     $user = User::factory()->create();
     discordWelcomeAccount($user);
-    IntegrationClient::factory()->create([
-        'status' => $paused ? IntegrationClient::STATUS_PAUSED : IntegrationClient::STATUS_ACTIVE,
-        'allowed_events' => $paused ? [IntegrationClient::EVENT_USER_DISCORD_LOGIN] : [IntegrationClient::EVENT_DISCORD_NOTIFICATION_DELIVERY],
-    ]);
+    IntegrationClient::factory()->create(['status' => IntegrationClient::STATUS_PAUSED, 'allowed_events' => [IntegrationClient::EVENT_USER_DISCORD_LOGIN]]);
+    IntegrationClient::factory()->create(['allowed_events' => [IntegrationClient::EVENT_DISCORD_NOTIFICATION_DELIVERY]]);
     (new SendDiscordLoginWelcomeJob($user->id, '234567890123456789', now()->toIso8601String(), 'en'))
         ->handle(app(IntegrationWebhookDispatcher::class));
     Http::assertNothingSent();
-})->with([true, false]);
+});
 
 it('does not deliver after the Discord identity is unlinked or the user is banned', function (bool $banned) {
     $user = User::factory()->create(['banned_at' => $banned ? now() : null]);

@@ -65,15 +65,15 @@ beforeEach(function () {
     };
 });
 
-it('limits and sorts four runs per character by run time, including unverified characters', function (bool $history) {
+it('limits and sorts four runs per character by run time, including unverified characters', function () {
     $characters = collect([$this->character,
         Character::factory()->unverified()->create(['user_id' => $this->user->id]),
     ]);
     $expected = [];
     foreach ($characters as $character) {
-        foreach ([6, 2, 5, 1, 4, 3] as $days) {
+        foreach ([2, 5, 1, 4, 3] as $days) {
             $application = ($this->application)([
-                'starts_at' => $history ? now()->subDays($days) : now()->addDays($days),
+                'starts_at' => now()->addDays($days),
             ], [
                 'selected_character_id' => $character->id,
                 'created_at' => now()->subDays(10 - $days),
@@ -85,16 +85,14 @@ it('limits and sorts four runs per character by run time, including unverified c
         }
     }
 
-    $data = collect($history
-        ? app(V2HomeDataService::class)->applicationHistory($this->user)
-        : app(V2HomeDataService::class)->applications($this->user));
+    $data = collect(app(V2HomeDataService::class)->applications($this->user));
     expect($data)->toHaveCount(8);
     foreach ($characters as $character) {
         ksort($expected[$character->id]);
         expect($data->where('selected_character_id', $character->id)->pluck('id')->all())
             ->toBe(array_values($expected[$character->id]));
     }
-})->with(['upcoming' => false, 'history' => true]);
+});
 
 it('loads past runs lazily using the start time boundary even if completion has not been recorded', function () {
     $past = ($this->application)(['starts_at' => now()->subSecond(), 'status' => Activity::STATUS_ONGOING]);
@@ -129,39 +127,39 @@ it('excludes other accounts, transferred characters and banned groups before app
     expect(array_column($data, 'id'))->toBe([$mine->id]);
 })->with(['upcoming' => false, 'history' => true]);
 
-it('keeps upcoming application decisions distinct from active roster placement', function (string $status, ?string $kind, string $expected) {
-    $application = ($this->application)([], ['status' => $status]);
-    if ($kind !== null) {
-        ($this->assignment)($application, kind: $kind);
-    }
-    $row = app(V2HomeDataService::class)->applications($this->user)[0];
-    expect($row['status'])->toBe($status)->and($row['display_status'])->toBe($expected);
-})->with([
-    'approved without a placement' => ['assigned', null, 'pending'],
-    'assigned to roster' => ['assigned', 'roster', 'assigned'],
-    'assigned to bench' => ['on_bench', 'bench', 'on_bench'],
-    'pending' => ['pending', null, 'pending'],
-    'declined despite an old slot' => ['declined', 'roster', 'declined'],
-    'withdrawn' => ['withdrawn', null, 'withdrawn'],
-]);
+it('shows actual placements and ignores stale slots for declined applications', function () {
+    $approved = ($this->application)();
+    $bench = ($this->application)([], ['status' => 'on_bench']);
+    $declined = ($this->application)([], ['status' => 'declined']);
+    ($this->assignment)($bench, kind: 'bench');
+    ($this->assignment)($declined);
 
-it('shows recorded historical participation without assuming every approved applicant attended', function (string $attendance, string $kind, bool $ended, string $expected) {
-    $application = ($this->application)(['starts_at' => now()->subDays(2), 'status' => Activity::STATUS_COMPLETE]);
-    ($this->assignment)($application, $attendance, $kind, $ended);
-    expect(app(V2HomeDataService::class)->applicationHistory($this->user)[0]['display_status'])->toBe($expected);
-})->with([
-    'checked in' => ['checked_in', 'roster', false, 'checked_in'],
-    'late' => ['late', 'roster', false, 'late'],
-    'missing after removal' => ['missing', 'roster', true, 'missing'],
-    'filled in' => ['checked_in', 'fill_in', false, 'filled_in'],
-    'late fill in' => ['late', 'fill_in', false, 'late'],
-    'missing fill in' => ['missing', 'fill_in', true, 'missing'],
-    'standby' => ['assigned', 'bench', false, 'on_bench'],
-    'no attendance recorded' => ['assigned', 'roster', false, 'assigned'],
-    'removed without attendance' => ['assigned', 'roster', true, 'pending'],
-]);
+    $rows = collect(app(V2HomeDataService::class)->applications($this->user))->keyBy('id');
+    expect($rows[$approved->id]['status'])->toBe('assigned')
+        ->and($rows[$approved->id]['display_status'])->toBe('pending')
+        ->and($rows[$bench->id]['display_status'])->toBe('on_bench')
+        ->and($rows[$declined->id]['display_status'])->toBe('declined');
+});
 
-it('uses the latest assignment for the selected character rather than earlier missing or another characters attendance', function () {
+it('distinguishes fill-ins, standby and removed assignments in participation history', function () {
+    $completed = ['starts_at' => now()->subDays(2), 'status' => Activity::STATUS_COMPLETE];
+    $fillIn = ($this->application)($completed);
+    $bench = ($this->application)($completed);
+    $missing = ($this->application)($completed);
+    $removed = ($this->application)($completed);
+    ($this->assignment)($fillIn, 'checked_in', 'fill_in');
+    ($this->assignment)($bench, kind: 'bench');
+    ($this->assignment)($missing, 'missing', ended: true);
+    ($this->assignment)($removed, ended: true);
+
+    $statuses = collect(app(V2HomeDataService::class)->applicationHistory($this->user))->pluck('display_status', 'id');
+    expect($statuses[$fillIn->id])->toBe('filled_in')
+        ->and($statuses[$bench->id])->toBe('on_bench')
+        ->and($statuses[$missing->id])->toBe('missing')
+        ->and($statuses[$removed->id])->toBe('pending');
+});
+
+it('uses the selected character’s latest attendance unless the run was cancelled', function () {
     $application = ($this->application)(['starts_at' => now()->subDays(2)]);
     ($this->assignment)($application, 'missing', ended: true);
     $current = ($this->assignment)($application, 'checked_in');
@@ -171,11 +169,10 @@ it('uses the latest assignment for the selected character rather than earlier mi
     $other->update(['character_id' => $otherCharacter->id, 'assigned_at' => now()->subDay()]);
     $other->slot->update(['assigned_character_id' => $otherCharacter->id]);
 
-    expect(app(V2HomeDataService::class)->applicationHistory($this->user)[0]['display_status'])->toBe('checked_in');
-});
+    $cancelled = ($this->application)(['starts_at' => now()->subDay(), 'status' => Activity::STATUS_CANCELLED]);
+    ($this->assignment)($cancelled, 'missing', ended: true);
 
-it('shows cancellation instead of stale placement or attendance', function () {
-    $application = ($this->application)(['starts_at' => now()->subDay(), 'status' => Activity::STATUS_CANCELLED]);
-    ($this->assignment)($application, 'missing', ended: true);
-    expect(app(V2HomeDataService::class)->applicationHistory($this->user)[0]['display_status'])->toBe('cancelled');
+    $statuses = collect(app(V2HomeDataService::class)->applicationHistory($this->user))->pluck('display_status', 'id');
+    expect($statuses[$application->id])->toBe('checked_in')
+        ->and($statuses[$cancelled->id])->toBe('cancelled');
 });

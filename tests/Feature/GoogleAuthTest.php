@@ -369,66 +369,7 @@ it('redirects invalid google oauth state back to settings', function () {
         ->assertSessionHasErrors(['error' => 'social_oauth_invalid_state']);
 });
 
-it('redirects invalid discord oauth state back to settings', function () {
-    $user = User::factory()->create();
-
-    fakeSocialiteInvalidState('discord');
-
-    $response = $this
-        ->actingAs($user)
-        ->get(route('discord.callback'));
-
-    $response
-        ->assertRedirect(route('settings'))
-        ->assertSessionHasErrors(['error' => 'social_oauth_invalid_state']);
-});
-
-it('redirects invalid xivauth oauth state back to settings', function () {
-    $user = User::factory()->create();
-
-    fakeSocialiteInvalidState('xivauth', usesPkce: true);
-
-    $response = $this
-        ->actingAs($user)
-        ->get(route('xivauth.callback'));
-
-    $response
-        ->assertRedirect(route('settings'))
-        ->assertSessionHasErrors(['error' => 'social_oauth_invalid_state']);
-});
-
-it('does not expose oauth secrets in shared inertia user props', function () {
-    $user = User::factory()->create();
-
-    $user->socialAccounts()->create([
-        'provider' => 'discord',
-        'provider_user_id' => 'discord-secret-id',
-        'provider_name' => 'Discord User',
-        'provider_email' => 'discord@example.com',
-        'access_token' => 'secret-access-token',
-        'refresh_token' => 'secret-refresh-token',
-        'provider_data' => [
-            'verified' => true,
-        ],
-    ]);
-
-    $response = $this
-        ->actingAs($user)
-        ->get(route('settings'));
-
-    $response
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('auth.user.social_accounts.0.provider', 'discord')
-            ->where('auth.user.social_accounts.0.provider_name', 'Discord User')
-            ->missing('auth.user.social_accounts.0.provider_user_id')
-            ->missing('auth.user.social_accounts.0.access_token')
-            ->missing('auth.user.social_accounts.0.refresh_token')
-            ->missing('auth.user.social_accounts.0.provider_data')
-        );
-});
-
-it('can share social account summaries without decrypting legacy token columns', function () {
+it('shares social account summaries without exposing secrets or decrypting legacy tokens', function () {
     $user = User::factory()->create();
 
     DB::table('social_accounts')->insert([

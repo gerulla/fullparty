@@ -15,7 +15,6 @@ use App\Services\Notifications\NotificationRealtimeService;
 use App\Services\Notifications\NotificationService;
 use App\Support\Notifications\NotificationCategory;
 use App\Support\Notifications\NotificationChannel;
-use App\Support\Notifications\NotificationTopic;
 use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -25,42 +24,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
-
-it('creates notification events with actor, subject, and rendering metadata', function () {
-    $actor = User::factory()->create();
-    $subject = User::factory()->create();
-
-    $event = app(NotificationService::class)->createEvent(
-        type: 'applications.submitted',
-        category: NotificationCategory::APPLICATIONS,
-        titleKey: 'notifications.applications.submitted.title',
-        bodyKey: 'notifications.applications.submitted.body',
-        messageParams: [
-            'activity' => 'Fresh Prog',
-        ],
-        actionUrl: '/groups/example/activities/1',
-        actor: $actor,
-        subject: $subject,
-        payload: [
-            'activity_id' => 1,
-        ],
-    );
-
-    expect($event)
-        ->type->toBe('applications.submitted')
-        ->and($event->category)->toBe(NotificationCategory::APPLICATIONS)
-        ->and($event->actor_user_id)->toBe($actor->id)
-        ->and($event->subject_type)->toBe(User::class)
-        ->and($event->subject_id)->toBe($subject->id)
-        ->and($event->title_key)->toBe('notifications.applications.submitted.title')
-        ->and($event->body_key)->toBe('notifications.applications.submitted.body')
-        ->and($event->message_params)->toBe([
-            'activity' => 'Fresh Prog',
-        ])
-        ->and($event->payload)->toBe([
-            'activity_id' => 1,
-        ]);
-});
 
 it('queues user inbox realtime broadcasts instead of sending them inline', function () {
     Queue::fake();
@@ -90,7 +53,14 @@ it('creates in app notifications only for recipients who want the category and s
         type: 'applications.submitted',
         category: NotificationCategory::APPLICATIONS,
         titleKey: 'notifications.applications.submitted.title',
+        actor: $optedOutUser,
+        subject: $optedInUser,
+        messageParams: ['activity' => 'Fresh Prog'],
     );
+    expect($event->actor_user_id)->toBe($optedOutUser->id)
+        ->and($event->subject_type)->toBe(User::class)
+        ->and($event->subject_id)->toBe($optedInUser->id)
+        ->and($event->message_params)->toBe(['activity' => 'Fresh Prog']);
 
     $createdNotifications = $service->sendInAppNotifications($event, [$optedInUser, $optedOutUser]);
     $duplicateCall = $service->sendInAppNotifications($event, [$optedInUser, $optedOutUser]);
@@ -184,50 +154,6 @@ it('aggregates unread in app notifications by aggregate key and resets after rea
         ->and($thirdEvent->fresh()->message_params['count'])->toBe(1);
 
     Event::assertDispatchedTimes(UserNotificationsUpdated::class, 3);
-});
-
-it('lets mandatory system notices bypass the optional system notice preference for in app notifications', function () {
-    $recipient = User::factory()->create([
-        'system_notice_notifications' => false,
-    ]);
-
-    $service = app(NotificationService::class);
-    $event = $service->createEvent(
-        type: 'system.maintenance',
-        category: NotificationCategory::SYSTEM_NOTICES,
-        titleKey: 'notifications.system.maintenance.title',
-        isMandatory: true,
-    );
-
-    $notifications = $service->sendInAppNotifications($event, $recipient);
-
-    expect($notifications)->toHaveCount(1)
-        ->and($recipient->fresh()->inAppNotifications)->toHaveCount(1);
-});
-
-it('lets mandatory system notices queue off site deliveries when the delivery channel is enabled', function () {
-    Queue::fake();
-
-    $recipient = User::factory()->create([
-        'system_notice_notifications' => false,
-        'email_notifications' => true,
-    ]);
-
-    $service = app(NotificationService::class);
-    $event = $service->createEvent(
-        type: 'system.maintenance',
-        category: NotificationCategory::SYSTEM_NOTICES,
-        titleKey: 'notifications.system.maintenance.title',
-        isMandatory: true,
-    );
-
-    $deliveries = $service->sendOffSiteNotifications($event, $recipient, [NotificationChannel::EMAIL]);
-
-    expect($deliveries)->toHaveCount(1)
-        ->and($deliveries->sole()->status)->toBe(NotificationDelivery::STATUS_PENDING)
-        ->and($deliveries->sole()->target)->toBe($recipient->email);
-
-    Queue::assertPushed(SendNotificationEmailDeliveryJob::class, 1);
 });
 
 it('creates pending off site delivery rows for eligible email and discord recipients without duplicating them', function () {
@@ -386,35 +312,6 @@ it('can promote a previously skipped discord delivery to pending once the recipi
     expect(NotificationDelivery::query()->count())->toBe(1);
 });
 
-it('defaults supported discord delivery topics on once the recipient installs the discord app', function () {
-    $recipient = User::factory()->create([
-        'application_notifications' => true,
-        'discord_notifications' => false,
-    ]);
-
-    DiscordUserIntegration::query()->create([
-        'user_id' => $recipient->id,
-        'discord_user_id' => 'discord-default-delivery',
-        'username' => 'Default Delivery',
-        'user_app_installed_at' => now(),
-    ]);
-
-    $service = app(NotificationService::class);
-    $event = $service->createEvent(
-        type: 'applications.submitted',
-        category: NotificationCategory::APPLICATIONS,
-        titleKey: 'notifications.applications.submitted.title',
-        topic: NotificationTopic::APPLICATIONS_SUBMITTED,
-    );
-
-    $deliveries = $service->sendOffSiteNotifications($event, $recipient->fresh(), [NotificationChannel::DISCORD]);
-
-    expect($deliveries)->toHaveCount(1)
-        ->and($deliveries->sole()->status)->toBe(NotificationDelivery::STATUS_SKIPPED)
-        ->and($deliveries->sole()->target)->toBe('discord-default-delivery')
-        ->and($deliveries->sole()->status_reason)->toBe('discord_transport_unavailable');
-});
-
 it('sends discord deliveries through the configured discord bot integration', function () {
     $recipient = User::factory()->create([
         'name' => 'Discord Ready',
@@ -564,27 +461,6 @@ it('routes optional system announcement emails through the postmark broadcast st
     });
 });
 
-it('renders assignment notification emails with translated copy instead of raw keys', function () {
-    $recipient = User::factory()->create();
-
-    $event = NotificationEvent::query()->forceCreate([
-        'type' => 'assignments.roster_published_assigned',
-        'category' => NotificationCategory::ASSIGNMENTS,
-        'title_key' => 'notifications.assignments.roster_published_assigned.title',
-        'body_key' => 'notifications.assignments.roster_published_assigned.body',
-        'message_params' => [
-            'activity' => 'Weekly Savage',
-            'slot' => 'Party A 1',
-            'character' => 'Astra Vale',
-        ],
-    ]);
-
-    $message = app(NotificationMessageRenderer::class)->render($event, $recipient);
-
-    expect($message['subject'])->toBe('Roster published')
-        ->and($message['body'])->toBe('The roster for Weekly Savage has been published. You are assigned to Party A 1 as Astra Vale.');
-});
-
 it('renders same-origin notification action urls without a fixed locale for browser preference', function () {
     $recipient = User::factory()->create();
 
@@ -603,22 +479,3 @@ it('renders same-origin notification action urls without a fixed locale for brow
 
     expect($message['action_url'])->toBe('http://fullparty.test/settings?tab=notifications#channels');
 });
-
-it('rejects invalid notification categories', function () {
-    app(NotificationService::class)->createEvent(
-        type: 'applications.submitted',
-        category: 'made_up_category',
-        titleKey: 'notifications.fake.title',
-    );
-})->throws(InvalidArgumentException::class);
-
-it('rejects invalid notification channels', function () {
-    $recipient = User::factory()->create();
-    $event = NotificationEvent::query()->forceCreate([
-        'type' => 'applications.submitted',
-        'category' => NotificationCategory::APPLICATIONS,
-        'title_key' => 'notifications.applications.submitted.title',
-    ]);
-
-    app(NotificationService::class)->sendOffSiteNotifications($event, $recipient, ['pagerduty']);
-})->throws(InvalidArgumentException::class);

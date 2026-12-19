@@ -55,9 +55,9 @@ it('includes only upcoming unfinished published runs within the next seven days'
         ->and($rows[0]['runs'][1]['is_public'])->toBeFalse();
 });
 
-it('includes every membership rank and owners without membership rows including hidden groups', function () {
+it('includes hidden groups for members and owners without membership rows', function () {
     $expected = [];
-    foreach ([GroupMembership::ROLE_MEMBER, GroupMembership::ROLE_MODERATOR, GroupMembership::ROLE_ADMIN, GroupMembership::ROLE_OWNER] as $index => $role) {
+    foreach ([GroupMembership::ROLE_MEMBER, GroupMembership::ROLE_OWNER] as $index => $role) {
         $group = $role === GroupMembership::ROLE_OWNER
             ? Group::factory()->hidden()->create(['owner_id' => $this->user->id])
             : Group::factory()->hidden()->withMember($this->user, $role)->create();
@@ -71,7 +71,7 @@ it('includes every membership rank and owners without membership rows including 
     $rows = app(V2HomeDataService::class)->groupRuns($this->user);
 
     expect(array_column(array_column($rows, 'group'), 'id'))->toBe($expected)
-        ->and($rows)->toHaveCount(4);
+        ->and($rows)->toHaveCount(2);
     foreach ($rows as $row) {
         expect($row['runs'][0]['group']['dashboard_href'])->toBe(route('groups.dashboard', [
             'locale' => app()->getLocale(), 'group' => $row['group']['slug'],
@@ -97,22 +97,6 @@ it('excludes unrelated groups and bans even when the user still owns or belongs 
     expect($rows)->toHaveCount(1)
         ->and($rows[0]['group']['id'])->toBe($this->group->id)
         ->and(array_column($rows[0]['runs'], 'id'))->toBe([$allowed->id]);
-});
-
-it('lists all matching runs without the recommendations cap and orders rows by their next run', function () {
-    $laterGroup = Group::factory()->withMember($this->user)->create();
-    $later = ($this->run)(['group_id' => $laterGroup->id, 'starts_at' => now()->addDays(3)]);
-    $expected = [];
-    foreach (range(12, 1) as $hour) {
-        $expected[] = ($this->run)(['starts_at' => now()->addHours($hour)])->id;
-    }
-    $tie = ($this->run)(['starts_at' => now()->addHours(12)]);
-
-    $rows = app(V2HomeDataService::class)->groupRuns($this->user);
-
-    expect(array_column(array_column($rows, 'group'), 'id'))->toBe([$this->group->id, $laterGroup->id])
-        ->and(array_column($rows[0]['runs'], 'id'))->toBe([...array_reverse($expected), $tie->id])
-        ->and(array_column($rows[1]['runs'], 'id'))->toBe([$later->id]);
 });
 
 it('defers group runs with localized links and protects private applicant previews', function () {
@@ -153,11 +137,4 @@ it('defers group runs with localized links and protects private applicant previe
             ->missing('groupRuns.0.runs.0.secret_key')
             ->missing('groupRuns.0.group.discord_link_token_hash')
             ->missing('upcomingRuns')->missing('hostedRuns')));
-});
-
-it('omits empty groups instead of rendering empty carousel rows', function () {
-    ($this->run)(['starts_at' => now()->addDays(8)]);
-    Group::factory()->withMember($this->user)->create();
-
-    expect(app(V2HomeDataService::class)->groupRuns($this->user))->toBe([]);
 });

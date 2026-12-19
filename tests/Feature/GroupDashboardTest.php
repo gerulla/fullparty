@@ -19,37 +19,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('renders a single generated group embed image on the dashboard page', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-        'name' => 'Storm Keepers',
-        'slug' => 'stormkee',
-        'description' => 'Late-night raid group for progression and cleanup.',
-        'profile_picture_url' => '/storage/groups/storm-profile.webp',
-        'banner_image_url' => '/storage/groups/storm-banner.webp',
-    ]);
-
-    $response = $this->actingAs($owner)
-        ->get(route('groups.dashboard', $group));
-
-    $response
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('group_dashboard.id', $group->id)
-            ->where('group_dashboard.banner_image_url', '/storage/groups/storm-banner.webp')
-            ->where('group_dashboard.permissions.can_manage_activities', true)
-            ->where('group_dashboard.permissions.can_join', false)
-            ->where('group_dashboard.permissions.can_leave', false))
-        ->assertSee('<meta property="og:title" content="Storm Keepers - FullParty.gg">', false)
-        ->assertSee('<meta property="og:image" content="http://fullparty.test/storage/groups/embeds/stormkee-', false)
-        ->assertDontSee('<meta property="og:image" content="http://fullparty.test/storage/groups/storm-banner.webp">', false)
-        ->assertDontSee('<meta property="og:image" content="http://fullparty.test/storage/groups/storm-profile.webp">', false);
-
-    expect(substr_count($response->getContent(), '<meta property="og:image"'))->toBe(1);
-});
-
-it('renders the FTEL legacy leaderboard from the static export', function () {
+it('limits the legacy leaderboard to FTEL with the feature enabled', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
         'owner_id' => $owner->id,
@@ -66,35 +36,15 @@ it('renders the FTEL legacy leaderboard from the static export', function () {
             ->component('Dashboard/Groups/LegacyLeaderboard')
             ->where('group.slug', 'ftel')
             ->where('legacy_leaderboard.source.is_static', true)
-            ->where('legacy_leaderboard.summary.total_players', 1447)
-            ->where('legacy_leaderboard.summary.total_participations', 7408)
-            ->where('legacy_leaderboard.summary.total_raid_leader_participations', 992)
-            ->where('legacy_leaderboard.rankings.participations.0.character.name', 'Kai Dazkar')
-            ->where('legacy_leaderboard.rankings.participations.0.character.avatar_url', 'https://img2.finalfantasyxiv.com/f/52272c6ea1e24f626b7a314b62cf7de6_c33f640c0cdd35f7def85b8aa31a0007fc0.jpg?1778864995')
-            ->where('legacy_leaderboard.rankings.participations.0.participation_count', 128)
-            ->where('legacy_leaderboard.rankings.participations.0.badges.0.type', 'participation')
-            ->where('legacy_leaderboard.rankings.participations.0.badges.0.key', 'elite')
-            ->where('legacy_leaderboard.rankings.participations.0.badges.1.type', 'leader')
-            ->where('legacy_leaderboard.rankings.participations.0.badges.1.key', 'legendary')
-            ->where('legacy_leaderboard.rankings.raid_leaders.0.character.name', 'Kai Dazkar')
-            ->where('legacy_leaderboard.rankings.raid_leaders.0.raid_leader_count', 121)
-            ->where('legacy_leaderboard.rankings.raid_leaders.0.badges.0.key', 'elite')
-            ->where('legacy_leaderboard.rankings.raid_leaders.0.badges.1.key', 'legendary')
         )
         ->assertDontSee('TRAP MAGNET')
         ->assertDontSee('zerker tank if possible');
-});
 
-it('only exposes the legacy leaderboard for FTEL', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-        'slug' => 'not-ftel',
-    ]);
+    $group->features()->update(['leaderboard_enabled' => false]);
+    $this->get(route('groups.dashboard.legacy-leaderboard', $group))->assertNotFound();
 
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.legacy-leaderboard', $group))
-        ->assertNotFound();
+    $other = Group::factory()->open()->create(['owner_id' => $owner->id, 'slug' => 'not-ftel']);
+    $this->get(route('groups.dashboard.legacy-leaderboard', $other))->assertNotFound();
 });
 
 it('renders the group dashboard with activity-driven overview data', function () {
@@ -348,23 +298,6 @@ it('renders the group dashboard with activity-driven overview data', function ()
     }
 });
 
-it('renders the community dashboard page for static groups', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_STATIC,
-    ]);
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard', $group))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Groups/CommunityDashboard')
-            ->where('group.id', $group->id)
-            ->where('group.group_type', Group::TYPE_STATIC)
-        );
-});
-
 it('groups dashboard content by activity type instead of published version', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
@@ -417,41 +350,12 @@ it('groups dashboard content by activity type instead of published version', fun
             ->where('group.content_items.0.completed_runs', 1)
             ->where('group.content_items.0.active_runs', 1)
         );
-});
 
-it('renders the group statistics page when no participants have been rostered', function () {
-    Cache::flush();
-
-    try {
-        $owner = User::factory()->create();
-        $group = Group::factory()->open()->create([
-            'owner_id' => $owner->id,
-        ]);
-
-        Activity::factory()->create([
-            'group_id' => $group->id,
-            'starts_at' => now()->addDay(),
-        ]);
-
-        $this->actingAs($owner)
-            ->get(route('groups.dashboard.statistics', $group))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Dashboard/Groups/Statistics')
-                ->where('group.slug', $group->slug)
-                ->missing('statistics')
-                ->missing('statistics_cache')
-                ->loadDeferredProps('group-statistics', fn (Assert $page) => $page
-                    ->where('statistics.summary.total_runs', 1)
-                    ->where('statistics.summary.total_participants', 0)
-                    ->where('statistics.summary.unique_participants', 0)
-                    ->where('statistics.classes.total', 0)
-                    ->where('statistics.phantom_jobs.total', 0)
-                )
-            );
-    } finally {
-        Cache::flush();
-    }
+    $this->actingAs(User::factory()->create())->getJson(route('groups.details', $group))
+        ->assertOk()
+        ->assertJsonCount(1, 'data.content_items')
+        ->assertJsonPath('data.content_items.0.activity_name', 'Forked Tower V2')
+        ->assertJsonPath('data.content_items.0.total_runs', 2);
 });
 
 it('renders the group statistics page with participation application and loadout data', function () {

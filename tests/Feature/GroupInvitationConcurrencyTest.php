@@ -29,7 +29,7 @@ use Tests\Support\UsesPostgresConcurrencyDatabase;
 
 // These fixtures must commit so independent processes can see them. RefreshDatabase
 // wraps fixtures in an invisible transaction and cannot test cross-process races.
-uses(UsesPostgresConcurrencyDatabase::class);
+uses(UsesPostgresConcurrencyDatabase::class)->group('postgres-concurrency');
 
 beforeEach(function () {
     Queue::fake();

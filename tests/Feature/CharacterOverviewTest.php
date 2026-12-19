@@ -9,6 +9,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 uses(RefreshDatabase::class);
 
 it('only presents the signed-in users characters with their distinct ownership states and stored tower progress', function () {
+    $this->get(route('account.characters', ['locale' => 'en']))
+        ->assertRedirect(route('login', ['locale' => 'en']));
     Http::preventStrayRequests();
     $user = User::factory()->create();
     $claimed = Character::factory()->for($user)->primary()->create(['claimed_at' => now()]);
@@ -55,12 +57,7 @@ it('only presents the signed-in users characters with their distinct ownership s
     Http::assertNothingSent();
 });
 
-it('requires sign-in to view the character overview', function () {
-    $this->get(route('account.characters', ['locale' => 'en']))
-        ->assertRedirect(route('login', ['locale' => 'en']));
-});
-
-it('keeps character deep links scoped to the signed-in account', function (bool $linkToOtherUser) {
+it('keeps character deep links scoped to the signed-in account', function () {
     Http::preventStrayRequests();
     $user = User::factory()->create();
     $mine = Character::factory()->for($user)->create();
@@ -68,11 +65,11 @@ it('keeps character deep links scoped to the signed-in account', function (bool 
 
     $this->actingAs($user)->get(route('account.characters', [
         'locale' => 'en',
-        'character' => $linkToOtherUser ? $other->id : $mine->id,
+        'character' => $other->id,
     ]))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Dashboard/Account/MyCharacters')
         ->has('characters', 1)
         ->where('characters.0.id', $mine->id));
 
     Http::assertNothingSent();
-})->with([false, true]);
+});

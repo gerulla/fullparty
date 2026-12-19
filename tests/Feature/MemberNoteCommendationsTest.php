@@ -20,7 +20,12 @@ beforeEach(function () {
     ]);
 });
 
-it('creates and displays a commendation and records an informational audit event', function () {
+it('allows only staff to create commendations and records an informational audit event', function () {
+    Character::factory()->primary()->create(['user_id' => $this->member->id]);
+    $this->actingAs($this->member)->post(route('groups.members.notes.store', [$this->group, $this->owner]), [
+        'severity' => 'commendation', 'body' => 'Praise.',
+    ])->assertForbidden();
+
     $this->actingAs($this->owner)->post(route('groups.members.notes.store', [$this->group, $this->member]), [
         'severity' => 'commendation', 'body' => 'Patient and helpful with new players.', 'is_shared_with_groups' => true,
     ])->assertRedirect()->assertSessionHasNoErrors();
@@ -66,12 +71,4 @@ it('shares only explicitly shared commendations from other groups', function () 
         ->assertJsonPath('member.notes.shared.0.severity', 'commendation')
         ->assertJsonPath('member.notes.shared.0.body', 'Shared praise.')
         ->assertJsonMissing(['body' => 'Private praise.']);
-});
-
-it('does not allow ordinary members to create commendations', function () {
-    Character::factory()->primary()->create(['user_id' => $this->member->id]);
-    $this->actingAs($this->member)->post(route('groups.members.notes.store', [$this->group, $this->owner]), [
-        'severity' => 'commendation', 'body' => 'Praise.',
-    ])->assertForbidden();
-    $this->assertDatabaseCount('group_user_notes', 0);
 });

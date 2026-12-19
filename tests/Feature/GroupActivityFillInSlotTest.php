@@ -205,9 +205,9 @@ it('includes the covered party in fill-in notifications and updates it without d
             ->and($notification['payload']['roster']['filled_group_label'])->toBe($party);
         OpenApiContract::assertMatches(json_decode($request->body()), $document['webhooks']['discord.notification.delivery']['post']['requestBody']['content']['application/json']['schema'], $document);
     }
-})->with([false, true])->with([false, true]);
+})->with([[false, true], [true, false]]);
 
-it('does not save the covered party or send a notification when the assignment fails validation', function (bool $manual) {
+it('does not save the covered party or send a notification when the assignment fails validation', function () {
     Queue::fake()->except([DeliverAssignmentNotification::class]);
     Event::fake([ActivityManagementUpdated::class]);
     Http::preventStrayRequests();
@@ -217,7 +217,7 @@ it('does not save the covered party or send a notification when the assignment f
     $activity->update(['status' => Activity::STATUS_ASSIGNED]);
     $fillInSlot = createFillInSlotThroughEndpoint($this, $owner, $group, $activity);
     extract(createFillInGroupMemberCharacter($group));
-    $application = $manual ? null : ActivityApplication::factory()->create([
+    $application = ActivityApplication::factory()->create([
         'activity_id' => $activity->id, 'user_id' => $user->id,
         'selected_character_id' => $character->id, 'status' => ActivityApplication::STATUS_PENDING,
     ]);
@@ -225,7 +225,7 @@ it('does not save the covered party or send a notification when the assignment f
     $this->actingAs($owner)->postJson(route('groups.dashboard.activities.slot-assignments.store', [
         'group' => $group->slug, 'activity' => $activity->id, 'slot' => $fillInSlot->id,
     ]), [
-        $manual ? 'character_id' : 'application_id' => $manual ? $character->id : $application->id,
+        'application_id' => $application->id,
         'filled_group_key' => 'party-b',
         'field_values' => [],
         'expected_slot_state_token' => activity_slot_state_token($fillInSlot),
@@ -235,7 +235,7 @@ it('does not save the covered party or send a notification when the assignment f
         ->and($fillInSlot->fresh()->assigned_character_id)->toBeNull()
         ->and(NotificationEvent::query()->count())->toBe(0);
     Http::assertNothingSent();
-})->with([false, true]);
+});
 
 it('creates fill-in slots without changing main roster capacity', function () {
     Event::fake([ActivityManagementUpdated::class]);
@@ -283,12 +283,6 @@ it('creates fill-in slots without changing main roster capacity', function () {
         ->assertJsonPath('activity.fill_in_slot_count', 1);
 
     Event::assertDispatched(ActivityManagementUpdated::class);
-});
-
-it('updates the party a fill-in covered and rejects non-roster parties', function () {
-    Event::fake([ActivityManagementUpdated::class]);
-    extract(createFillInActivitySetup());
-    $fillInSlot = createFillInSlotThroughEndpoint($this, $owner, $group, $activity);
 
     $this->actingAs($owner)
         ->patchJson(route('groups.dashboard.activities.fill-ins.update', [
@@ -317,7 +311,7 @@ it('updates the party a fill-in covered and rejects non-roster parties', functio
         ->assertJsonValidationErrors('filled_group_key');
 });
 
-it('assigns an existing application to a fill-in slot', function () {
+it('validates a fill-in assignment and removes its temporary slot when benched', function () {
     Event::fake([ActivityManagementUpdated::class]);
     extract(createFillInActivitySetup());
     $fillInSlot = createFillInSlotThroughEndpoint($this, $owner, $group, $activity);
@@ -332,48 +326,20 @@ it('assigns an existing application to a fill-in slot', function () {
         'status' => ActivityApplication::STATUS_PENDING,
     ]);
 
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-            'slot' => $fillInSlot->id,
-        ]), [
-            'application_id' => $application->id,
-            'field_values' => [],
-            'expected_slot_state_token' => activity_slot_state_token($fillInSlot),
-        ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('filled_group_key');
-
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-            'slot' => $fillInSlot->id,
-        ]), [
-            'application_id' => $application->id,
-            'filled_group_key' => 'not-a-party',
-            'field_values' => [],
-            'expected_slot_state_token' => activity_slot_state_token($fillInSlot),
-        ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('filled_group_key');
-
+    $this->actingAs($owner);
+    $url = route('groups.dashboard.activities.slot-assignments.store', [$group, $activity, $fillInSlot]);
+    $input = [
+        'application_id' => $application->id,
+        'field_values' => [],
+        'expected_slot_state_token' => activity_slot_state_token($fillInSlot),
+    ];
+    $this->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors('filled_group_key');
+    $this->postJson($url, $input + ['filled_group_key' => 'not-a-party'])->assertUnprocessable()->assertJsonValidationErrors('filled_group_key');
     expect($fillInSlot->refresh()->assigned_character_id)->toBeNull()
         ->and($fillInSlot->filled_group_key)->toBeNull()
         ->and($application->refresh()->status)->toBe(ActivityApplication::STATUS_PENDING);
 
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-            'slot' => $fillInSlot->id,
-        ]), [
-            'application_id' => $application->id,
-            'filled_group_key' => 'party-b',
-            'field_values' => [],
-            'expected_slot_state_token' => activity_slot_state_token($fillInSlot),
-        ])
+    $this->postJson($url, $input + ['filled_group_key' => 'party-b'])
         ->assertOk()
         ->assertJsonPath('slot.slot_kind', ActivitySlot::SLOT_KIND_FILL_IN)
         ->assertJsonPath('slot.assigned_character_id', $character->id)
@@ -391,37 +357,8 @@ it('assigns an existing application to a fill-in slot', function () {
         'application_id' => $application->id,
         'attendance_status' => ActivitySlotAssignment::STATUS_ASSIGNED,
     ]);
-});
 
-it('moves application fill-in assignments to bench and removes the source fill-in slot', function () {
-    Event::fake([ActivityManagementUpdated::class]);
-    extract(createFillInActivitySetup());
-    $fillInSlot = createFillInSlotThroughEndpoint($this, $owner, $group, $activity);
     $benchSlot = createFillInBenchSlot($activity);
-    $applicant = User::factory()->create();
-    $character = Character::factory()->primary()->create([
-        'user_id' => $applicant->id,
-    ]);
-    $application = ActivityApplication::factory()->create([
-        'activity_id' => $activity->id,
-        'user_id' => $applicant->id,
-        'selected_character_id' => $character->id,
-        'status' => ActivityApplication::STATUS_PENDING,
-    ]);
-
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-            'slot' => $fillInSlot->id,
-        ]), [
-            'application_id' => $application->id,
-            'filled_group_key' => 'party-b',
-            'field_values' => [],
-            'expected_slot_state_token' => activity_slot_state_token($fillInSlot),
-        ])
-        ->assertOk();
-
     $assignedFillInSlot = $fillInSlot->fresh(['activity.slotAssignments', 'assignedCharacter', 'fieldValues', 'assignments']);
 
     $this->actingAs($owner)
@@ -463,7 +400,7 @@ it('moves application fill-in assignments to bench and removes the source fill-i
     );
 });
 
-it('moves benched application assignments into fill-in slots', function () {
+it('moves a benched application to fill-in and removes the slot when returned to the queue', function () {
     Event::fake([ActivityManagementUpdated::class]);
     extract(createFillInActivitySetup());
     $benchSlot = createFillInBenchSlot($activity);
@@ -525,36 +462,6 @@ it('moves benched application assignments into fill-in slots', function () {
         'application_id' => $application->id,
         'attendance_status' => ActivitySlotAssignment::STATUS_ASSIGNED,
     ]);
-});
-
-it('removes application fill-in slots when their assignment is returned to the queue', function () {
-    Event::fake([ActivityManagementUpdated::class]);
-    extract(createFillInActivitySetup());
-    $fillInSlot = createFillInSlotThroughEndpoint($this, $owner, $group, $activity);
-    $applicant = User::factory()->create();
-    $character = Character::factory()->primary()->create([
-        'user_id' => $applicant->id,
-    ]);
-    $application = ActivityApplication::factory()->create([
-        'activity_id' => $activity->id,
-        'user_id' => $applicant->id,
-        'selected_character_id' => $character->id,
-        'status' => ActivityApplication::STATUS_PENDING,
-    ]);
-
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-            'slot' => $fillInSlot->id,
-        ]), [
-            'application_id' => $application->id,
-            'filled_group_key' => 'party-b',
-            'field_values' => [],
-            'expected_slot_state_token' => activity_slot_state_token($fillInSlot),
-        ])
-        ->assertOk();
-
     $assignedFillInSlot = $fillInSlot->fresh(['activity.slotAssignments', 'assignedCharacter', 'fieldValues', 'assignments']);
 
     $this->actingAs($owner)

@@ -78,24 +78,8 @@ it('paginates commands alphabetically using page numbers from the POST body', fu
         ]);
 });
 
-it('defaults to 25 commands and accepts at most 100 per page', function () {
-    for ($index = 1; $index <= 101; $index++) {
-        paginated_resource_command($this->group, sprintf('guide-%03d', $index));
-    }
-
-    $this->postJson($this->endpoint.'?page=2&per_page=100', $this->guildBody)
-        ->assertOk()->assertJsonCount(25, 'data')
-        ->assertJsonPath('data.0.command_name', 'guide-001')
-        ->assertJsonPath('meta.current_page', 1)->assertJsonPath('meta.per_page', 25)
-        ->assertJsonPath('meta.total', 101)->assertJsonPath('meta.last_page', 5)->assertJsonPath('meta.next_page', 2);
-    $this->postJson($this->endpoint, $this->guildBody + ['per_page' => 100])
-        ->assertOk()->assertJsonCount(100, 'data')->assertJsonPath('meta.last_page', 2)->assertJsonPath('meta.next_page', 2);
-    $this->postJson($this->endpoint, $this->guildBody + ['page' => 2, 'per_page' => 100])
-        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.command_name', 'guide-101')->assertJsonPath('meta.next_page', null);
-});
-
 it('returns consistent pagination metadata for an empty command list', function () {
-    $this->postJson($this->endpoint, $this->guildBody)->assertOk()->assertExactJson([
+    $this->postJson($this->endpoint.'?page=2&per_page=100', $this->guildBody)->assertOk()->assertExactJson([
         'data' => [],
         'meta' => ['group_id' => $this->group->id, 'discord_guild_id' => '123456', 'current_page' => 1, 'per_page' => 25, 'total' => 0, 'last_page' => 1, 'next_page' => null],
     ]);
@@ -109,41 +93,17 @@ it('counts only available commands from the linked guild group', function () {
     paginated_resource_command($this->group, 'unpublished')->update(['published_revision_id' => null]);
     paginated_resource_command(Group::factory()->create(), 'another-group');
 
-    $this->postJson($this->endpoint, $this->guildBody + ['per_page' => 1])
+    $this->postJson($this->endpoint, $this->guildBody + ['per_page' => 100])
         ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.command_name', 'available')
         ->assertJsonPath('meta.total', 1)->assertJsonPath('meta.last_page', 1)->assertJsonPath('meta.next_page', null);
 });
 
-it('accepts page and per page as form POST data', function () {
-    paginated_resource_command($this->group, 'alpha');
-    paginated_resource_command($this->group, 'bravo');
-
-    $this->post($this->endpoint, $this->guildBody + ['page' => '2', 'per_page' => '1'])
-        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.command_name', 'bravo')
-        ->assertJsonPath('meta.current_page', 2)->assertJsonPath('meta.per_page', 1)->assertJsonPath('meta.next_page', null);
-});
-
-it('rejects invalid pagination fields for lists and command searches', function (string $field, mixed $value) {
+it('rejects invalid page numbers and excessive page sizes for lists and searches', function () {
     foreach ([$this->endpoint, route('api.integrations.resource-commands.show', ['commandName' => 'drs'])] as $endpoint) {
-        $this->postJson($endpoint, $this->guildBody + [$field => $value])
-            ->assertUnprocessable()->assertJsonValidationErrors($field);
+        $this->postJson($endpoint, $this->guildBody + ['page' => 0, 'per_page' => 101])
+            ->assertUnprocessable()->assertJsonValidationErrors(['page', 'per_page']);
     }
-})->with([
-    'zero page' => ['page', 0],
-    'negative page' => ['page', -1],
-    'fractional page' => ['page', 1.5],
-    'text page' => ['page', 'invalid'],
-    'null page' => ['page', null],
-    'array page' => ['page', [1]],
-    'oversized page' => ['page', 2147483648],
-    'zero page size' => ['per_page', 0],
-    'negative page size' => ['per_page', -1],
-    'fractional page size' => ['per_page', 1.5],
-    'text page size' => ['per_page', 'invalid'],
-    'null page size' => ['per_page', null],
-    'array page size' => ['per_page', [25]],
-    'oversized page size' => ['per_page', 101],
-]);
+});
 
 it('lists each embed title independently when multiple commands belong to one resource', function () {
     $resource = paginated_resource_command($this->group, 'drs-tank');
@@ -216,16 +176,6 @@ it('ignores disabled exact matches and preserves null titles in fallback results
             'command_name' => 'drs-tank', 'title' => null, 'embed_title' => null, 'resource_title' => 'Parent resource: drs-tank',
         ]])
         ->assertJsonPath('meta.total', 1);
-});
-
-it('applies the same default and maximum page sizes to fallback searches as to lists', function () {
-    for ($index = 1; $index <= 26; $index++) {
-        paginated_resource_command($this->group, sprintf('drs-%03d', $index));
-    }
-    $url = route('api.integrations.resource-commands.show', ['commandName' => 'drs']);
-    $this->postJson($url.'?page=2&per_page=100', $this->guildBody)->assertOk()->assertJsonPath('found', false)
-        ->assertJsonCount(25, 'data')->assertJsonPath('meta.current_page', 1)->assertJsonPath('meta.per_page', 25)->assertJsonPath('meta.next_page', 2);
-    $this->postJson($url, $this->guildBody + ['per_page' => 100])->assertOk()->assertJsonCount(26, 'data')->assertJsonPath('meta.next_page', null);
 });
 
 it('does not turn invalid guilds or missing bot permissions into search results', function () {

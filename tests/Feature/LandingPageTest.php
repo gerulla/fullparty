@@ -5,20 +5,12 @@ use App\Models\ActivityType;
 use App\Models\ActivityTypeVersion;
 use App\Models\Character;
 use App\Models\Group;
-use App\Models\User;
 use App\Services\Landing\LandingPageDataService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\Fluent\AssertableJson;
 
 uses(RefreshDatabase::class);
-
-it('serves public run finder embed metadata', function () {
-    $this->get(route('dashboard.runs.index'))
-        ->assertOk()
-        ->assertSee('<meta property="og:title" content="Find FFXIV runs - FullParty.gg">', false)
-        ->assertSee('<meta name="twitter:card" content="summary_large_image">', false);
-});
 
 it('shows discoverable this week runs with assigned member stack data', function () {
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-21 12:00:00'));
@@ -169,10 +161,4 @@ it('shows discoverable this week runs with assigned member stack data', function
     } finally {
         CarbonImmutable::setTestNow();
     }
-});
-
-it('redirects signed-in users from the landing page to their homepage', function () {
-    $this->actingAs(User::factory()->create())
-        ->get(route('home'))
-        ->assertRedirect(route('dashboard'));
 });

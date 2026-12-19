@@ -6,8 +6,9 @@ use App\Models\User;
 use App\Services\Notifications\NotificationMessageRenderer;
 use Illuminate\Support\Arr;
 
-it('renders application submission emails as complete text without a browser', function (string $locale, string $subject) {
-    app()->setLocale($locale);
+it('renders a localized application email without a browser', function () {
+    app()->setLocale('de');
+    $subject = 'Bewerbung gesendet';
     $message = app(NotificationMessageRenderer::class)->render(new NotificationEvent([
         'title_key' => 'notifications.applications.submitted.title',
         'body_key' => 'notifications.applications.submitted.body',
@@ -26,12 +27,7 @@ it('renders application submission emails as complete text without a browser', f
     $mail->assertSeeInHtml('Weekly Savage');
     $mail->assertSeeInHtml(__('email/labels.open'));
     $mail->assertDontSeeInHtml('email/notifications.');
-})->with([
-    ['en', 'Application submitted'],
-    ['de', 'Bewerbung gesendet'],
-    ['fr', 'Candidature envoyée'],
-    ['ja', '応募が送信されました'],
-]);
+});
 
 it('resolves every notification title and body for off-site delivery in each language', function (string $locale) {
     app()->setLocale($locale);

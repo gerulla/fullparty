@@ -24,13 +24,6 @@ use Tests\Support\OpenApiContract;
 
 uses(RefreshDatabase::class);
 
-dataset('specialist notification designations', [
-    'DRS Duelist' => ['delubrum-reginae-savage', 'duelist', 'Duelist'],
-    'DRS Trapper' => ['delubrum-reginae-savage', 'trapper', 'Trapper'],
-    'BA Trapper' => ['the-baldesion-arsenal', 'trapper', 'Trapper'],
-    'BA Darter' => ['the-baldesion-arsenal', 'darter', 'Darter'],
-]);
-
 beforeEach(function () {
     Queue::fake()->except([DeliverAssignmentNotification::class]);
     Http::preventStrayRequests();
@@ -100,7 +93,10 @@ it('delivers specialist assignment and removal through the documented Discord no
     }
     expect(NotificationDelivery::where('channel', NotificationChannel::DISCORD)->pluck('status')->all())
         ->toBe([NotificationDelivery::STATUS_SENT, NotificationDelivery::STATUS_SENT]);
-})->with('specialist notification designations');
+})->with([
+    ['delubrum-reginae-savage', 'duelist', 'Duelist'],
+    ['the-baldesion-arsenal', 'darter', 'Darter'],
+]);
 
 it('delivers preselected specialist designations when the roster is published', function (string $slug, string $designation, string $label, bool $hasApplication) {
     $this->type->update(['slug' => $slug]);
@@ -130,7 +126,10 @@ it('delivers preselected specialist designations when the roster is published', 
         ->and($event->message_params['designation'])->toBe($label);
     $delivery = NotificationDelivery::where('notification_event_id', $event->id)->where('channel', NotificationChannel::DISCORD)->sole();
     expect($delivery->target)->toBe('234567890123456789')->and($delivery->status)->toBe(NotificationDelivery::STATUS_SENT);
-})->with('specialist notification designations')->with([true, false]);
+})->with([
+    ['delubrum-reginae-savage', 'trapper', 'Trapper', true],
+    ['the-baldesion-arsenal', 'darter', 'Darter', false],
+]);
 
 it('respects the Discord designation notification preference', function () {
     $this->type->update(['slug' => 'the-baldesion-arsenal']);

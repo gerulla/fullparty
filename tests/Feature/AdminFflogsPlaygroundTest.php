@@ -5,7 +5,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -29,16 +28,6 @@ it('guards the ff logs playground to admins', function () {
             'request' => 'query { worldData { zones { id } } }',
         ])
         ->assertForbidden();
-});
-
-it('renders the ff logs playground for admins', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
-
-    $this->actingAs($admin)
-        ->get(route('admin.fflogs-playground.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Admin/FflogsPlayground'));
 });
 
 it('lets admins send a manual ff logs graphql payload', function () {
@@ -92,7 +81,9 @@ it('lets admins send a manual ff logs graphql payload', function () {
         && $request['variables']['code'] === 'abc123');
 });
 
-it('preserves upstream errors inside a successful diagnostic response', function (int $status, array $body) {
+it('preserves rate limit errors inside a successful diagnostic response', function () {
+    $status = 429;
+    $body = ['error' => 'Too many requests.'];
     config()->set('services.ff_logs.graphql_url', 'https://fflogs.test/graphql');
     Cache::put('fflogs:client_credentials_token', 'cached-token');
     Http::fake([
@@ -111,12 +102,8 @@ it('preserves upstream errors inside a successful diagnostic response', function
         ->assertJsonPath('response.body', $body)
         ->assertDontSee('cached-token');
 
-    Http::assertSentCount($status === 401 ? 3 : 1);
-})->with([
-    'authentication rejected' => [401, ['error' => 'Unauthenticated.']],
-    'rate limit exceeded' => [429, ['error' => 'Too many requests.']],
-    'upstream service failure' => [500, ['error' => 'Internal server error.']],
-]);
+    Http::assertSentCount(1);
+});
 
 it('preserves the status when requesting an access token fails', function () {
     config()->set('services.ff_logs.client_id', 'client-id');

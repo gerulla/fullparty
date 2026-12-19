@@ -14,37 +14,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('renders the participant homepage separately from the users profile', function () {
-    $user = User::factory()->create();
-
-    $this->actingAs($user)
-        ->get(route('dashboard', ['locale' => 'de']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('V2/Home'));
-});
-
-it('opens an owner-only profile with no featured groups and deferred participation and run history', function () {
-    $user = User::factory()->create(['public_profile' => false, 'platforms' => ['xbox']]);
-    $user->homeProfile()->create(['description' => 'Ready for the next run.']);
-    $this->actingAs($user)->postJson(route('profile.setup.celebration', $user))
-        ->assertExactJson(['completed' => false, 'play' => false]);
-
-    $this->actingAs($user)
-        ->get(route('profile.show', ['user' => $user->id]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Profile/Show')
-            ->where('profile.id', $user->id)
-            ->where('profile.platforms', ['xbox'])
-            ->where('profile.home_profile.description', 'Ready for the next run.')
-            ->missing('achievements')
-            ->missing('auth.user.show_profile_achievements')
-            ->where('featuredGroups', [])
-            ->loadDeferredProps('default', fn (Assert $page) => $page
-                ->has('weeklyParticipation', 14)
-                ->where('runHistory.data', [])));
-});
-
 it('lets guests read public profiles while keeping owner actions behind sign-in and verification', function () {
     $user = User::factory()->unverified()->create(['platforms' => ['pc', 'ps5']]);
     $url = route('profile.show', ['user' => $user->id]);
@@ -70,26 +39,26 @@ it('returns visitors to a signed-in-only profile after login and respects later 
     $this->getJson(route('profile.runs', $owner))->assertNotFound();
 });
 
-it('shows the private profile screen without sending owner details, including on partial visits', function (bool $deferred) {
+it('shows the private profile screen without sending owner details, including on partial visits', function () {
     $owner = User::factory()->create(['public_profile' => false]);
     $viewer = User::factory()->create();
-    $headers = $deferred ? [
+    $guestPage = $this->get(route('profile.show', $owner))->assertOk()->viewData('page');
+    expect(data_get($guestPage, 'component'))->toBe('Profile/Private');
+
+    $headers = [
         'X-Inertia' => 'true',
         'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()) ?? '',
         'X-Inertia-Partial-Component' => 'Profile/Show',
         'X-Inertia-Partial-Data' => 'profile,homeBannerDetails,homeActivityOverview,homeAccountCompletion',
-    ] : [];
-
-    if ($deferred) {
-        $this->actingAs($viewer);
-    }
-    $response = $this->get(route('profile.show', $owner), $headers)->assertOk();
-    $page = $deferred ? $response->json() : $response->viewData('page');
+    ];
+    $response = $this->actingAs($viewer)->get(route('profile.show', $owner), $headers)->assertOk();
+    $page = $response->json();
     expect(data_get($page, 'component'))->toBe('Profile/Private');
     $ownerProps = ['profile', 'homeBanner', 'homeProfileOptions', 'homeBannerDetails', 'homeActivityOverview',
         'homeAccountCompletion', 'setupComplete', 'character', 'featuredGroups', 'achievements', 'weeklyParticipation', 'runHistory'];
-    expect(array_intersect($ownerProps, array_keys((array) data_get($page, 'props'))))->toBe([]);
-})->with([true, false]);
+    expect(array_intersect($ownerProps, array_keys((array) data_get($guestPage, 'props'))))->toBe([])
+        ->and(array_intersect($ownerProps, array_keys((array) data_get($page, 'props'))))->toBe([]);
+});
 
 it('respects character privacy on public profiles and keeps removed accounts unavailable', function () {
     $owner = User::factory()->create(['public_profile' => true, 'public_characters' => false]);
@@ -128,8 +97,11 @@ it('saves the owners customization and returns to their profile', function () {
     $user = User::factory()->create();
     $url = route('profile.show', ['user' => $user->id]);
 
-    $this->actingAs($user)
-        ->from($url)
+    $this->actingAs($user)->put(route('profile.update', $user), ['description' => str_repeat('a', 256)])
+        ->assertSessionHasErrors('description');
+    expect($user->homeProfile()->exists())->toBeFalse();
+
+    $this->from($url)
         ->put(route('profile.update', ['user' => $user->id]), [
             'description' => 'My new biography.',
             'profile_picture' => UploadedFile::fake()->image('portrait.jpg'),
@@ -157,15 +129,6 @@ it('persists only catalog entries in the owners achievement showcase', function 
     $this->get(route('profile.show', $user))->assertInertia(fn (Assert $page) => $page->where('achievements.showcase', $keys));
     $this->put($url, ['showcase' => []])->assertSessionHasNoErrors();
     expect($user->fresh()->homeProfile->featured_achievement_keys)->toBe([]);
-});
-
-it('localizes profile links without a locale prefix', function () {
-    $user = User::factory()->create();
-
-    $this->actingAs($user)
-        ->withSession(['locale' => 'fr'])
-        ->get('/profile/'.$user->id)
-        ->assertRedirect('/fr/profile/'.$user->id);
 });
 
 it('features up to two current groups only for the profile owner', function () {

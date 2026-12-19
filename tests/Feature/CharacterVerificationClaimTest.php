@@ -376,7 +376,7 @@ it('generates a fresh verification token for provisional characters during manua
         ->and($character->user_id)->toBe($user->id);
 });
 
-it('does not expose another users provisional verification token during manual lookup', function () {
+it('keeps provisional tokens private and blocks verification by another user', function () {
     $owner = User::factory()->create();
     $viewer = User::factory()->create();
     $character = Character::factory()->unverified()->create([
@@ -398,22 +398,6 @@ it('does not expose another users provisional verification token during manual l
         ->assertSessionHas('flash_data.manual_character_lookup.taken', true)
         ->assertSessionMissing('flash_data.manual_character_lookup.character.token');
 
-    $character->refresh();
-
-    expect($character->user_id)->toBe($owner->id)
-        ->and($character->token)->toBe('FP-SECRET');
-});
-
-it('does not allow manual verification of another users provisional character', function () {
-    $owner = User::factory()->create();
-    $viewer = User::factory()->create();
-    $character = Character::factory()->unverified()->create([
-        'user_id' => $owner->id,
-        'lodestone_id' => '88776655',
-        'token' => 'FP-SECRET',
-        'expires_at' => now()->addDay(),
-    ]);
-
     $this
         ->actingAs($viewer)
         ->post(route('characters.verify'), [
@@ -427,22 +411,6 @@ it('does not allow manual verification of another users provisional character', 
     expect($character->user_id)->toBe($owner->id)
         ->and($character->verified_at)->toBeNull()
         ->and($character->token)->toBe('FP-SECRET');
-});
-
-it('returns a form validation error for invalid lodestone input during manual lookup', function () {
-    $user = User::factory()->create();
-
-    $this->actingAs($user);
-
-    $response = $this->from(route('account.characters'))->post(route('characters.exists'), [
-        'lodestone_id' => "12-=33l2 \n",
-    ]);
-
-    $response
-        ->assertRedirect(route('account.characters'))
-        ->assertSessionHasErrors([
-            'lodestone_id' => 'Enter a valid Lodestone ID or Lodestone character URL.',
-        ]);
 });
 
 it('does not auto claim guest applications when the user already has an application for the same activity', function () {

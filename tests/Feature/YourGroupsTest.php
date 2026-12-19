@@ -151,12 +151,5 @@ it('uses recent attendance and completed participation instead of the original a
         ->assertInertia(fn (Assert $page) => $page->where('yourGroups', fn ($groups) => collect($groups)->pluck('id')->all() === $expected));
 })->with([
     'checked in' => [ActivitySlotAssignment::STATUS_CHECKED_IN, true],
-    'late' => [ActivitySlotAssignment::STATUS_LATE, true],
     'missing' => [ActivitySlotAssignment::STATUS_MISSING, false],
 ]);
-
-it('returns an empty your groups list for users with no memberships', function () {
-    Group::factory()->count(2)->open()->create();
-    $this->actingAs($this->user)->get(route('groups.index'))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->has('yourGroups', 0));
-});

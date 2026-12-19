@@ -211,6 +211,10 @@ it('notifies placed applicants when a run is completed', function () {
     ]);
     $activity = createRunNotificationActivity($owner, $group, [
         'status' => Activity::STATUS_ASSIGNED,
+        'title' => null,
+    ]);
+    $activity->activityTypeVersion()->update([
+        'name' => ['en' => 'Forked Tower: Blood'],
     ]);
 
     $approvedUser = User::factory()->create([
@@ -307,6 +311,8 @@ it('notifies placed applicants when a run is completed', function () {
 
     $event = NotificationEvent::query()->where('type', 'runs.completed')->sole();
 
+    expect($event->message_params['activity'])->toBe('Forked Tower: Blood')
+        ->and($event->payload['activity_title'])->toBe('Forked Tower: Blood');
     expect($event->action_url)->toBe(route('groups.activities.overview', [
         'group' => $group->slug,
         'activity' => $activity->id,
@@ -627,54 +633,7 @@ it('dispatches a guild discord run cancelled event for placed participants', fun
     Http::assertSentCount(1);
 });
 
-it('uses the activity type name in run notifications when no custom title is set', function () {
-    Queue::fake();
-
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $activity = createRunNotificationActivity($owner, $group, [
-        'status' => Activity::STATUS_ASSIGNED,
-        'title' => null,
-    ]);
-    $activity->activityTypeVersion()->update([
-        'name' => ['en' => 'Forked Tower: Blood'],
-    ]);
-
-    $approvedUser = User::factory()->create([
-        'run_and_reminder_notifications' => true,
-        'email_notifications' => false,
-        'discord_notifications' => false,
-    ]);
-    $approvedCharacter = Character::factory()->primary()->create([
-        'user_id' => $approvedUser->id,
-        'name' => 'Type Name',
-        'lodestone_id' => '62626262',
-    ]);
-
-    ActivityApplication::factory()->assigned($owner)->create([
-        'activity_id' => $activity->id,
-        'user_id' => $approvedUser->id,
-        'selected_character_id' => $approvedCharacter->id,
-        'applicant_lodestone_id' => $approvedCharacter->lodestone_id,
-        'applicant_character_name' => $approvedCharacter->name,
-    ]);
-
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.activities.complete', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-        ]), [])
-        ->assertOk();
-
-    $event = NotificationEvent::query()->where('type', 'runs.completed')->sole();
-
-    expect($event->message_params['activity'])->toBe('Forked Tower: Blood')
-        ->and($event->payload['activity_title'])->toBe('Forked Tower: Blood');
-});
-
-it('sanitizes completion progress notes before storing them', function () {
+it('rejects oversized completion notes and sanitizes valid notes before storing them', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
         'owner_id' => $owner->id,
@@ -684,6 +643,18 @@ it('sanitizes completion progress notes before storing them', function () {
     ]);
     $sanitizer = app(TextInputSanitizer::class);
     $rawNotes = " First\u{200B}\r\n clear\t tonight ";
+
+    $this->actingAs($owner)
+        ->postJson(route('groups.dashboard.activities.complete', [
+            'group' => $group->slug,
+            'activity' => $activity->id,
+        ]), [
+            'progress_notes' => str_repeat('p', Activity::PROGRESS_NOTES_MAX_LENGTH + 1),
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['progress_notes']);
+
+    expect($activity->fresh()->progress_notes)->toBeNull();
 
     $this->actingAs($owner)
         ->postJson(route('groups.dashboard.activities.complete', [
@@ -802,28 +773,6 @@ it('stores manually recorded completion progress', function () {
             'best_progress_percent' => 100,
             'source' => 'manual',
         ]);
-});
-
-it('rejects completion progress notes that exceed the configured limit', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $activity = createRunNotificationActivity($owner, $group, [
-        'status' => Activity::STATUS_ASSIGNED,
-    ]);
-
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.activities.complete', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-        ]), [
-            'progress_notes' => str_repeat('p', Activity::PROGRESS_NOTES_MAX_LENGTH + 1),
-        ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['progress_notes']);
-
-    expect($activity->fresh()->progress_notes)->toBeNull();
 });
 
 it('dispatches starting soon and starting now reminders only once', function () {

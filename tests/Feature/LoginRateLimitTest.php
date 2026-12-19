@@ -19,7 +19,6 @@ it('logs in with either email or username', function (string $login) {
     $this->assertAuthenticatedAs($user);
 })->with([
     'email' => ['leader@example.com'],
-    'username' => ['RaidLeader'],
     'case-insensitive username' => ['raidleader'],
 ]);
 

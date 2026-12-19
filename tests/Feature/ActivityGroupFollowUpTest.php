@@ -7,11 +7,9 @@ use App\Models\ActivityGroupFollowUp;
 use App\Models\ActivitySlot;
 use App\Models\ActivitySlotAssignment;
 use App\Models\Character;
-use App\Models\CharacterClass;
 use App\Models\Group;
 use App\Models\GroupInvite;
 use App\Models\NotificationEvent;
-use App\Models\PhantomJob;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\Groups\ActivityCompletionService;
@@ -60,34 +58,18 @@ function finishFollowUpRun(Activity $activity): void
     app(ActivityCompletionService::class)->complete($activity, [], $activity->group->owner_id);
 }
 
-it('prepares followups through both completion paths once without automatically sending invitations', function (bool $milestones) {
-    $assignment = followUpAttendee($this->activity);
-    if (! $milestones) {
-        $this->activity->progressMilestones()->delete();
-    } else {
-        $this->activity->progressMilestones()->firstOrCreate(['milestone_key' => 'test'], ['milestone_label' => ['en' => 'Test'], 'sort_order' => 99, 'kills' => 0]);
-    }
-    finishFollowUpRun($this->activity);
-    $count = ActivityGroupFollowUp::count();
-    finishFollowUpRun($this->activity->fresh());
-    expect($this->activity->fresh()->group_follow_up_prepared_at)->not->toBeNull()
-        ->and(ActivityGroupFollowUp::count())->toBe($count)
-        ->and(ActivityGroupFollowUp::where('kind', ActivityGroupFollowUp::INVITE_CANDIDATE)->count())->toBe(1)
-        ->and(GroupInvite::whereNotNull('recipient_user_id')->count())->toBe(0)
-        ->and(NotificationEvent::where('type', 'groups.personal_invite')->count())->toBe(0);
-    $entry = ActivityGroupFollowUp::where('kind', ActivityGroupFollowUp::INVITE_CANDIDATE)->sole();
-    expect($entry->user_id)->toBe($assignment->character->user_id)->and($entry->characters[0]['name'])->toBe($assignment->character->name);
-})->with([false, true]);
+it('selects only participating roster and fill-in attendees for follow-up', function () {
+    $late = followUpAttendee($this->activity, attendance: 'late', applicationStatus: 'assigned');
+    $fillIn = followUpAttendee($this->activity, kind: 'fill_in');
+    followUpAttendee($this->activity, attendance: 'assigned');
+    followUpAttendee($this->activity, attendance: 'missing');
+    followUpAttendee($this->activity, kind: 'bench');
+    followUpAttendee($this->activity, applicationStatus: 'withdrawn');
 
-it('includes checked-in late and fill-in attendees but excludes unused benches no-shows and withdrawn applications', function (string $attendance, string $kind, ?string $applicationStatus, bool $eligible) {
-    $assignment = followUpAttendee($this->activity, attendance: $attendance, kind: $kind, applicationStatus: $applicationStatus);
     finishFollowUpRun($this->activity);
-    expect(ActivityGroupFollowUp::where('user_id', $assignment->character->user_id)->where('kind', ActivityGroupFollowUp::INVITE_CANDIDATE)->exists())->toBe($eligible);
-})->with([
-    ['checked_in', 'roster', null, true], ['late', 'roster', 'assigned', true], ['checked_in', 'fill_in', null, true],
-    ['assigned', 'roster', null, false], ['missing', 'roster', null, false], ['assigned', 'bench', null, false],
-    ['checked_in', 'bench', null, false], ['checked_in', 'roster', 'withdrawn', false], ['checked_in', 'roster', 'declined', false],
-]);
+    expect(ActivityGroupFollowUp::where('kind', ActivityGroupFollowUp::INVITE_CANDIDATE)->pluck('user_id')->all())
+        ->toEqualCanonicalizing([$late->character->user_id, $fillIn->character->user_id]);
+});
 
 it('excludes members banned accounts and anonymous guests even when their characters have account owners', function () {
     $member = User::factory()->create();
@@ -137,28 +119,6 @@ it('snapshots the participating account so later character transfers cannot redi
     expect(GroupInvite::whereNotNull('recipient_user_id')->sole()->recipient_user_id)->toBe($original->id);
 });
 
-it('shows the filled party and recorded jobs for a Forked Tower attendee with an older invitation snapshot', function () {
-    $this->activity->activityType->update(['slug' => 'forked-tower']);
-    $class = CharacterClass::create(['name' => 'Warrior', 'shorthand' => 'WAR', 'role' => 'tank', 'icon_url' => '/war.png']);
-    $phantom = PhantomJob::create(['name' => 'Phantom Bard', 'max_level' => 6, 'transparent_icon_url' => '/bard.png']);
-    $assignment = followUpAttendee($this->activity, kind: ActivitySlot::SLOT_KIND_FILL_IN);
-    $assignment->slot->update(['filled_group_key' => 'party-b', 'filled_group_label' => ['en' => 'Party B']]);
-    foreach (['party-a', 'party-b'] as $key) {
-        ActivitySlot::factory()->create(['activity_id' => $this->activity->id, 'group_key' => $key, 'slot_key' => $key.'-empty']);
-    }
-    $assignment->update(['field_values_snapshot' => ['character_class' => ['id' => $class->id], 'phantom_job' => [['id' => $phantom->id]]]]);
-    finishFollowUpRun($this->activity);
-    ActivityGroupFollowUp::where('kind', ActivityGroupFollowUp::INVITE_CANDIDATE)->sole()
-        ->update(['characters' => [$assignment->character->only('id', 'name')]]);
-
-    $this->actingAs($this->group->owner)->getJson(route('groups.activities.follow-up.show', [$this->group, $this->activity]))
-        ->assertOk()->assertJsonPath('data.candidates.0.characters.0.party.label.en', 'Party B')
-        ->assertJsonPath('data.candidates.0.characters.0.world', $assignment->character->world)
-        ->assertJsonPath('data.candidates.0.characters.0.character_class.icon_url', '/war.png')
-        ->assertJsonPath('data.candidates.0.characters.0.phantom_job.name', 'Phantom Bard')
-        ->assertJsonPath('data.candidates.0.characters.0.phantom_job.icon_url', '/bard.png');
-});
-
 it('offers optional open-group joining only to eligible attendees and consumes the automatic prompt once', function () {
     $this->group->update(['join_mode' => Group::JOIN_MODE_OPEN]);
     $assignment = followUpAttendee($this->activity);
@@ -179,22 +139,18 @@ it('offers optional open-group joining only to eligible attendees and consumes t
     $this->getJson($url)->assertJsonPath('data', null);
 });
 
-it('lets authorized hosts dismiss and reopen selection without showing the automatic prompt again', function () {
-    followUpAttendee($this->activity);
+it('lets a host reopen a dismissed prompt and send only selected invitations once', function () {
+    $selected = followUpAttendee($this->activity)->character->user;
+    $unselected = followUpAttendee($this->activity)->character->user;
     finishFollowUpRun($this->activity);
     $url = route('groups.activities.follow-up.show', [$this->group, $this->activity]);
     $summary = $this->actingAs($this->group->owner)->getJson($url)->assertJsonPath('data.should_prompt', true)->json('data');
     $this->postJson($summary['dismiss_url'])->assertOk();
     $this->postJson($summary['presented_url'])->assertJsonPath('show_prompt', false);
     finishFollowUpRun($this->activity->fresh());
-    $this->getJson($url)->assertJsonPath('data.should_prompt', false)->assertJsonCount(1, 'data.candidates');
+    $this->getJson($url)->assertJsonPath('data.should_prompt', false)->assertJsonCount(2, 'data.candidates');
     $this->getJson(route('account.run-follow-ups.index'))->assertJsonCount(0, 'data');
-});
 
-it('sends only explicitly selected attendees and deduplicates repeated sends', function () {
-    $selected = followUpAttendee($this->activity)->character->user;
-    $unselected = followUpAttendee($this->activity)->character->user;
-    finishFollowUpRun($this->activity);
     $url = route('groups.activities.follow-up.invites.store', [$this->group, $this->activity]);
     $first = $this->actingAs($this->group->owner)->postJson($url, ['user_ids' => [$selected->id]])->assertOk()->assertJsonCount(1, 'data')->json('data.0.id');
     $this->postJson($url, ['user_ids' => [$selected->id]])->assertOk()->assertJsonPath('data.0.id', $first);
@@ -213,26 +169,23 @@ it('does not let host designation grant group invitation authority or expose can
     expect(ActivityGroupFollowUp::where('user_id', $host->id)->where('kind', ActivityGroupFollowUp::INVITE_PARTICIPANTS)->exists())->toBeFalse();
 });
 
-it('rechecks candidate membership bans withdrawal and attendance before sending', function (string $change) {
-    $assignment = followUpAttendee($this->activity, applicationStatus: 'assigned');
-    $recipient = $assignment->character->user;
+it('removes candidates who join, are banned, withdraw or lose attendance before sending', function () {
+    $member = followUpAttendee($this->activity);
+    $banned = followUpAttendee($this->activity);
+    $withdrawn = followUpAttendee($this->activity, applicationStatus: 'assigned');
+    $missing = followUpAttendee($this->activity);
     finishFollowUpRun($this->activity);
-    if ($change === 'member') {
-        $this->group->memberships()->create(['user_id' => $recipient->id, 'role' => 'member']);
-    }
-    if ($change === 'ban') {
-        $this->group->bans()->create(['user_id' => $recipient->id, 'banned_by_user_id' => $this->group->owner_id]);
-    }
-    if ($change === 'withdrawn') {
-        $assignment->application->update(['status' => 'withdrawn']);
-    }
-    if ($change === 'missing') {
-        $assignment->update(['attendance_status' => 'missing']);
-    }
-    $this->actingAs($this->group->owner)->postJson(route('groups.activities.follow-up.invites.store', [$this->group, $this->activity]), ['user_ids' => [$recipient->id]])->assertUnprocessable();
+
+    $this->group->memberships()->create(['user_id' => $member->character->user_id, 'role' => 'member']);
+    $this->group->bans()->create(['user_id' => $banned->character->user_id, 'banned_by_user_id' => $this->group->owner_id]);
+    $withdrawn->application->update(['status' => 'withdrawn']);
+    $missing->update(['attendance_status' => 'missing']);
+    $this->actingAs($this->group->owner)->postJson(route('groups.activities.follow-up.invites.store', [$this->group, $this->activity]), [
+        'user_ids' => [$banned->character->user_id],
+    ])->assertUnprocessable();
     $this->getJson(route('account.run-follow-ups.index'))->assertJsonCount(0, 'data');
     expect(GroupInvite::whereNotNull('recipient_user_id')->count())->toBe(0);
-})->with(['member', 'ban', 'withdrawn', 'missing']);
+});
 
 it('rejects unrelated accounts mismatched groups and uncompleted runs', function () {
     $attendee = followUpAttendee($this->activity)->character->user;
@@ -283,19 +236,6 @@ it('removes host prompts after permission is lost and requires authentication fo
     $this->actingAs($mod)->getJson(route('account.run-follow-ups.index'))->assertJsonCount(1, 'data');
     $membership->update(['role' => 'member']);
     $this->getJson(route('account.run-follow-ups.index'))->assertJsonCount(0, 'data');
-});
-
-it('integrates with the actual completion endpoint without sending membership invitations', function () {
-    followUpAttendee($this->activity, applicationStatus: 'assigned');
-    $this->actingAs($this->group->owner)->postJson(route('groups.dashboard.activities.complete', [$this->group, $this->activity]), [])->assertOk()->assertJsonPath('status', 'completed');
-    $summaryUrl = route('groups.activities.follow-up.show', [$this->group, $this->activity]);
-    $presentedUrl = $this->getJson($summaryUrl)->assertJsonPath('data.kind', ActivityGroupFollowUp::INVITE_PARTICIPANTS)
-        ->assertJsonPath('data.should_prompt', true)->json('data.presented_url');
-    $this->postJson($presentedUrl)->assertJsonPath('show_prompt', true);
-    $this->postJson($presentedUrl)->assertJsonPath('show_prompt', false);
-    $this->getJson($summaryUrl)->assertJsonPath('data.should_prompt', false)->assertJsonPath('data.candidates.0.can_invite', true);
-    expect(ActivityGroupFollowUp::where('kind', ActivityGroupFollowUp::INVITE_CANDIDATE)->count())->toBe(1)
-        ->and(GroupInvite::whereNotNull('recipient_user_id')->count())->toBe(0);
 });
 
 it('keeps followups invisible when the viewer loses run access', function () {

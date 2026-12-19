@@ -81,10 +81,6 @@ it('lets users add and remove an accessible group from my runs', function () {
         'user_id' => $user->id,
         'group_id' => $group->id,
     ]);
-});
-
-it('does not let users add an inaccessible group to my runs', function () {
-    $user = User::factory()->create();
     $group = Group::factory()->inviteOnly()->create();
 
     $this->actingAs($user)

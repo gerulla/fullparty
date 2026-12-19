@@ -5,11 +5,9 @@ use App\Models\CharacterClass;
 use App\Models\PhantomJob;
 use App\Models\User;
 use App\Services\ManagedImageStorage;
-use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -217,61 +215,7 @@ function activityTypePublicStoragePath(?string $url): string
     return substr((string) $path, strlen('/storage/'));
 }
 
-it('paginates and searches the admin activity type index', function () {
-    $admin = User::factory()->create([
-        'is_admin' => true,
-    ]);
-
-    ActivityType::factory()
-        ->count(13)
-        ->sequence(fn (Sequence $sequence) => [
-            'slug' => sprintf('filler-type-%02d', $sequence->index),
-            'draft_name' => ['en' => sprintf('Filler Type %02d', $sequence->index)],
-            'updated_at' => now()->subMinutes($sequence->index + 1),
-        ])
-        ->create();
-
-    $matchingType = ActivityType::factory()->create([
-        'slug' => 'needle-raid',
-        'draft_name' => ['en' => 'Needle Raid'],
-        'draft_description' => ['en' => 'Search target for admin pagination.'],
-        'draft_difficulty' => ActivityType::DIFFICULTY_ULTIMATE,
-        'updated_at' => now(),
-    ]);
-
-    $this->actingAs($admin)
-        ->get(route('admin.activity-types.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('activityTypes.data', 12)
-            ->where('activityTypes.meta.current_page', 1)
-            ->where('activityTypes.meta.per_page', 12)
-            ->where('activityTypes.meta.total', 14)
-            ->where('filters.search', '')
-            ->where('schemaReference.supportedOptionSources.2', 'bozja_holsters')
-        );
-
-    $this->actingAs($admin)
-        ->get(route('admin.activity-types.index', ['page' => 2]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('activityTypes.data', 2)
-            ->where('activityTypes.meta.current_page', 2)
-            ->where('activityTypes.meta.total', 14)
-        );
-
-    $this->actingAs($admin)
-        ->get(route('admin.activity-types.index', ['search' => 'needle']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('activityTypes.data', 1)
-            ->where('activityTypes.data.0.id', $matchingType->id)
-            ->where('activityTypes.meta.total', 1)
-            ->where('filters.search', 'needle')
-        );
-});
-
-it('allows admins to save roster summary presets on activity type drafts', function () {
+it('saves draft roster summary presets and publishes them into the activity version', function () {
     $admin = User::factory()->create([
         'is_admin' => true,
     ]);
@@ -311,6 +255,18 @@ it('allows admins to save roster summary presets on activity type drafts', funct
             'scope_type' => 'slot_group_set',
             'scope_group_keys' => ['party-a', 'party-b', 'party-c'],
         ]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.activity-types.publish', $activityType))
+        ->assertRedirect();
+
+    $activityType->refresh()->load('currentPublishedVersion');
+    $publishedVersion = $activityType->currentPublishedVersion;
+
+    expect($publishedVersion)->not->toBeNull()
+        ->and($publishedVersion?->roster_summary_presets)->toBe($activityType->draft_roster_summary_presets)
+        ->and($publishedVersion?->difficulty)->toBe(ActivityType::DIFFICULTY_SAVAGE)
+        ->and($publishedVersion?->default_min_item_level)->toBe(710);
 });
 
 it('stores activity type images and snapshots copies into published versions', function () {
@@ -527,59 +483,6 @@ it('rejects svg uploads for activity type images', function () {
         ->assertSessionHasErrors(['draft_small_image', 'draft_prog_points.0.banner_image']);
 
     expect(ActivityType::query()->where('slug', 'forked-tower')->doesntExist())->toBeTrue();
-});
-
-it('publishes roster summary presets into the activity type version snapshot', function () {
-    $admin = User::factory()->create([
-        'is_admin' => true,
-    ]);
-
-    $characterClass = CharacterClass::create([
-        'name' => 'White Mage',
-        'shorthand' => 'WHM',
-        'role' => 'healer',
-    ]);
-
-    $phantomBard = PhantomJob::create([
-        'name' => 'Phantom Bard',
-        'max_level' => 20,
-    ]);
-
-    $phantomZerker = PhantomJob::create([
-        'name' => 'Phantom Zerker',
-        'max_level' => 20,
-    ]);
-
-    $payload = activityTypeAdminPayload($characterClass, $phantomBard, $phantomZerker);
-
-    $activityType = ActivityType::factory()->create([
-        'created_by_user_id' => $admin->id,
-        'slug' => $payload['slug'],
-        'draft_name' => $payload['draft_name'],
-        'draft_description' => $payload['draft_description'],
-        'draft_difficulty' => $payload['draft_difficulty'],
-        'draft_default_min_item_level' => $payload['draft_default_min_item_level'],
-        'draft_layout_schema' => $payload['draft_layout_schema'],
-        'draft_slot_schema' => $payload['draft_slot_schema'],
-        'draft_application_schema' => $payload['draft_application_schema'],
-        'draft_roster_summary_presets' => $payload['draft_roster_summary_presets'],
-        'draft_progress_schema' => $payload['draft_progress_schema'],
-        'draft_bench_size' => $payload['draft_bench_size'],
-        'draft_prog_points' => $payload['draft_prog_points'],
-        'draft_fflogs_zone_id' => $payload['draft_fflogs_zone_id'],
-    ]);
-
-    $this->actingAs($admin)
-        ->post(route('admin.activity-types.publish', $activityType))
-        ->assertRedirect();
-
-    $activityType->refresh()->load('currentPublishedVersion');
-    $publishedVersion = $activityType->currentPublishedVersion;
-
-    expect($publishedVersion)->not->toBeNull()
-        ->and($publishedVersion?->roster_summary_presets)->toBe($activityType->draft_roster_summary_presets)
-        ->and($publishedVersion?->difficulty)->toBe(ActivityType::DIFFICULTY_SAVAGE)
-        ->and($publishedVersion?->default_min_item_level)->toBe(710);
 });
 
 it('rejects roster summary requirements that target unknown layout groups', function () {

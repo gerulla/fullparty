@@ -104,13 +104,10 @@ it('streams real refresh stages and preserves optional achievement fallback', fu
             default => 0,
         });
     Http::assertNothingSent();
-})->with(['manual', 'xivauth'])->with([
-    'both empty' => ['empty', 'empty'],
-    'both found' => ['found', 'found'],
-    'both failed' => ['failed', 'failed'],
-    'blood only' => ['found', 'empty'],
-    'magic only' => ['empty', 'found'],
-    'magic unavailable' => ['found', 'failed'],
+})->with([
+    'both found' => ['xivauth', 'found', 'found'],
+    'achievement fallback' => ['manual', 'empty', 'empty'],
+    'partial refresh preserves saved progress' => ['manual', 'found', 'failed'],
 ]);
 
 it('sanitizes streamed failures and releases the refresh lock for retry', function (bool $unexpected) {

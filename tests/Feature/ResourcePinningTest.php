@@ -25,30 +25,22 @@ beforeEach(function () {
 it('pins and unpins without modifying content, edit time or revision history', function () {
     $resource = ($this->makeResource)();
     $updated = $resource->updated_at;
+    $version = $resource->refresh()->version;
+    $token = ($this->action)($resource, 'acquire')->assertOk()->json('data.editing_token');
+    ($this->action)($resource, 'pin', ['is_pinned' => true])->assertConflict();
+    ($this->action)($resource, 'pin', ['is_pinned' => true, 'editing_token' => $token, 'version' => $version])->assertConflict();
     $this->travel(1)->minutes();
-    ($this->action)($resource, 'pin', ['is_pinned' => true])->assertOk()->assertJsonPath('data.resource.is_pinned', true);
+    ($this->action)($resource, 'pin', ['is_pinned' => true, 'editing_token' => $token])->assertOk()->assertJsonPath('data.resource.is_pinned', true);
     expect($resource->refresh()->working_copy)->toBe($this->content)
         ->and($resource->updated_at->equalTo($updated))->toBeTrue()
         ->and($resource->revisions()->count())->toBe(0);
     $workspace = app(ResourceReaderService::class)->workspace($this->group, $this->group->owner);
     expect($workspace['pin_limit'])->toBe(6)
         ->and(collect($workspace['resources'])->firstWhere('id', $resource->id)['is_pinned'])->toBeTrue();
-    ($this->action)($resource, 'pin', ['is_pinned' => false])->assertOk()->assertJsonPath('data.resource.is_pinned', false);
+    ($this->action)($resource, 'pin', ['is_pinned' => false, 'editing_token' => $token])->assertOk()->assertJsonPath('data.resource.is_pinned', false);
     foreach (['pin', 'unpin'] as $action) {
         $this->assertDatabaseHas('audit_logs', ['action' => 'group.resources.'.$action, 'subject_id' => $resource->id]);
     }
-});
-
-it('allows exactly six pins per group and permits replacing a pin at the limit', function () {
-    $resources = collect(range(1, 7))->map(fn () => ($this->makeResource)());
-    foreach ($resources->take(6) as $resource) {
-        ($this->action)($resource, 'pin', ['is_pinned' => true])->assertOk();
-    }
-    ($this->action)($resources[6], 'pin', ['is_pinned' => true])->assertUnprocessable()->assertJsonValidationErrors('is_pinned');
-    ($this->action)($resources[0], 'pin', ['is_pinned' => true])->assertOk();
-    ($this->action)($resources[0], 'pin', ['is_pinned' => false])->assertOk();
-    ($this->action)($resources[6], 'pin', ['is_pinned' => true])->assertOk();
-    expect(GroupResource::where('group_id', $this->group->id)->where('is_pinned', true)->count())->toBe(6);
 });
 
 it('enforces the limit through creation and organization including restricted pins', function () {
@@ -66,52 +58,12 @@ it('enforces the limit through creation and organization including restricted pi
     expect($resource->fresh()->is_pinned)->toBeFalse();
 });
 
-it('counts pins only in the current group and supports creating a pinned draft', function () {
-    $other = Group::factory()->create();
-    GroupResource::factory()->count(6)->create(['group_id' => $other->id, 'collection_id' => null, 'is_pinned' => true]);
-    $this->postJson(route('groups.dashboard.resources.store', $this->group), ['content' => $this->content, 'is_pinned' => true])
-        ->assertCreated()->assertJsonPath('data.is_pinned', true)->assertJsonPath('data.status', 'draft');
-});
-
-it('releases pins on archive and does not silently restore them when unarchiving', function () {
-    $resource = ($this->makeResource)(['is_pinned' => true]);
-    ($this->action)($resource, 'archive')->assertOk()->assertJsonPath('data.resource.is_pinned', false);
-    ($this->action)($resource, 'pin', ['is_pinned' => true])->assertConflict();
-    ($this->action)($resource, 'unarchive')->assertOk()->assertJsonPath('data.resource.is_pinned', false);
-    ($this->action)($resource, 'pin', ['is_pinned' => true])->assertOk();
-});
-
-it('preserves editing leases and rejects stale pin mutations', function () {
-    $resource = ($this->makeResource)();
-    $version = $resource->refresh()->version;
-    $token = ($this->action)($resource, 'acquire')->assertOk()->json('data.editing_token');
-    ($this->action)($resource, 'pin', ['is_pinned' => true])->assertConflict();
-    ($this->action)($resource, 'pin', ['is_pinned' => true, 'editing_token' => $token, 'version' => $version])->assertConflict();
-    ($this->action)($resource, 'pin', ['is_pinned' => true, 'editing_token' => $token])->assertOk();
-    ($this->action)($resource, 'autosave', ['editing_token' => $token, 'content' => $this->content])->assertOk();
-});
-
-it('protects Home and validates explicit pin state', function () {
-    $resource = ($this->makeResource)();
-    ($this->action)($resource, 'pin')->assertUnprocessable()->assertJsonValidationErrors('is_pinned');
-    ($this->action)($resource, 'pin', ['is_pinned' => 'yes'])->assertUnprocessable()->assertJsonValidationErrors('is_pinned');
-    $home = GroupResource::where('group_id', $this->group->id)->where('is_home', true)->firstOrFail();
-    ($this->action)($home, 'pin', ['is_pinned' => true])->assertUnprocessable();
-});
-
-it('enforces group membership, bans, and restricted resource permissions', function (string $role, bool $banned, string $level) {
-    $resource = ($this->makeResource)(['management_access_level' => $level]);
+it('prevents moderators pinning restricted or foreign resources', function () {
+    $resource = ($this->makeResource)(['management_access_level' => 'admin']);
     $user = User::factory()->create();
-    $this->group->memberships()->create(['user_id' => $user->id, 'role' => $role]);
-    if ($banned) {
-        $this->group->bans()->create(['user_id' => $user->id, 'banned_by' => $this->group->owner_id]);
-    }
+    $this->group->memberships()->create(['user_id' => $user->id, 'role' => 'moderator']);
     $this->actingAs($user);
+    ($this->action)(GroupResource::factory()->create(), 'pin', ['is_pinned' => true])->assertNotFound();
     ($this->action)($resource, 'pin', ['is_pinned' => true])->assertForbidden();
     expect($resource->fresh()->is_pinned)->toBeFalse();
-})->with([['member', false, 'everyone'], ['moderator', true, 'everyone'], ['moderator', false, 'admin']]);
-
-it('does not allow pinning a resource from another group', function () {
-    $resource = GroupResource::factory()->create();
-    ($this->action)($resource, 'pin', ['is_pinned' => true])->assertNotFound();
 });

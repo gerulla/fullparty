@@ -21,7 +21,7 @@ beforeEach(function () {
     config()->set('services.discord_app.guild_install_permissions', '123456');
 });
 
-it('generates a separate user install authorization url', function () {
+it('requests distinct Discord scopes for user and guild installs', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -37,6 +37,20 @@ it('generates a separate user install authorization url', function () {
         ->and($location)->toContain('scope=identify%20applications.commands')
         ->and($location)->toContain('integration_type=1')
         ->and($location)->toContain('redirect_uri=http%3A%2F%2Ffullparty.test%2Fauth%2Fdiscord-app%2Fuser%2Fcallback');
+
+    $response = $this
+        ->actingAs($user)
+        ->from(route('dashboard'))
+        ->get(route('discord-app.guild.redirect'));
+
+    $response->assertRedirect();
+
+    $location = $response->headers->get('Location');
+
+    expect($location)->toContain('https://discord.com/oauth2/authorize')
+        ->and($location)->toContain('scope=identify%20bot%20applications.commands')
+        ->and($location)->toContain('integration_type=0')
+        ->and($location)->toContain('permissions=123456');
 });
 
 it('returns a cancelled Discord request to the appropriate Discord settings section', function (string $flow) {
@@ -271,24 +285,6 @@ it('refuses to attach a discord user install already linked to another user', fu
         ->assertSessionHasErrors(['error' => 'discord_app_already_linked']);
 
     expect(DiscordUserIntegration::query()->where('user_id', $user->id)->doesntExist())->toBeTrue();
-});
-
-it('generates a separate guild install authorization url', function () {
-    $user = User::factory()->create();
-
-    $response = $this
-        ->actingAs($user)
-        ->from(route('dashboard'))
-        ->get(route('discord-app.guild.redirect'));
-
-    $response->assertRedirect();
-
-    $location = $response->headers->get('Location');
-
-    expect($location)->toContain('https://discord.com/oauth2/authorize')
-        ->and($location)->toContain('scope=identify%20bot%20applications.commands')
-        ->and($location)->toContain('integration_type=0')
-        ->and($location)->toContain('permissions=123456');
 });
 
 it('stores a guild install from the discord app callback', function () {

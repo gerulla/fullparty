@@ -105,7 +105,7 @@ function createAttendanceApplicant(Activity $activity, User $reviewer, array $ap
     return compact('user', 'character', 'application');
 }
 
-it('checks in a filled slot and records an attendance audit event', function () {
+it('records and reverses attendance and its audit trail on the same assignment', function () {
     extract(createAttendanceTestSetup());
     extract(createAttendanceApplicant($activity, $owner));
 
@@ -143,6 +143,23 @@ it('checks in a filled slot and records an attendance audit event', function () 
     expect($auditLog->actor_user_id)->toBe($owner->id)
         ->and($auditLog->metadata['character_name'])->toBe($character->name)
         ->and($auditLog->metadata['slot_label'])->toBe('Party A 1');
+
+    $response = $this->postJson(route('groups.dashboard.activities.slot-checkins.undo', [
+        'group' => $group->slug,
+        'activity' => $activity->id,
+        'slot' => $slot->id,
+    ]), [
+        'expected_slot_state_token' => activity_slot_state_token($slot->fresh(['activity.slotAssignments', 'fieldValues', 'assignments'])),
+    ]);
+
+    $response->assertOk();
+    $assignment->refresh();
+    expect($assignment->attendance_status)->toBe(ActivitySlotAssignment::STATUS_ASSIGNED)
+        ->and($assignment->checked_in_at)->toBeNull()
+        ->and($assignment->checked_in_by_user_id)->toBeNull();
+
+    expect(AuditLog::query()->where('action', 'group.activity.attendance.check_in_reverted')->exists())
+        ->toBeTrue();
 });
 
 it('confirms only the remaining participating seats reviewed by the host before completing the run', function () {
@@ -175,51 +192,6 @@ it('confirms only the remaining participating seats reviewed by the host before 
         ->and($activity->fresh()->status)->toBe(Activity::STATUS_ONGOING);
     $this->postJson($complete, ['attendance_reviewed' => true])->assertOk();
     $this->postJson($route, ['expected_slot_state_tokens' => $tokens])->assertForbidden();
-});
-
-it('undoes a check in and restores the assignment to assigned status', function () {
-    extract(createAttendanceTestSetup());
-    extract(createAttendanceApplicant($activity, $owner));
-
-    /** @var ActivitySlot $slot */
-    $slot = $mainSlots->firstOrFail();
-    $slot->update([
-        'assigned_character_id' => $character->id,
-        'assigned_by_user_id' => $owner->id,
-    ]);
-
-    $this->actingAs($owner);
-
-    $this->postJson(route('groups.dashboard.activities.slot-checkins.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $slot->id,
-    ]), [
-        'expected_slot_state_token' => activity_slot_state_token($slot),
-    ])->assertOk();
-
-    $response = $this->postJson(route('groups.dashboard.activities.slot-checkins.undo', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $slot->id,
-    ]), [
-        'expected_slot_state_token' => activity_slot_state_token($slot->fresh(['activity.slotAssignments', 'fieldValues', 'assignments'])),
-    ]);
-
-    $response->assertOk();
-
-    $assignment = ActivitySlotAssignment::query()
-        ->where('activity_id', $activity->id)
-        ->where('character_id', $character->id)
-        ->whereNull('ended_at')
-        ->sole();
-
-    expect($assignment->attendance_status)->toBe(ActivitySlotAssignment::STATUS_ASSIGNED)
-        ->and($assignment->checked_in_at)->toBeNull()
-        ->and($assignment->checked_in_by_user_id)->toBeNull();
-
-    expect(AuditLog::query()->where('action', 'group.activity.attendance.check_in_reverted')->exists())
-        ->toBeTrue();
 });
 
 it('marks a slot missing and restores the assignment to bench when the original slot is occupied', function () {
@@ -296,46 +268,6 @@ it('marks a slot missing and restores the assignment to bench when the original 
         ->and($auditLog->metadata['character_name'])->toBe($character->name);
 });
 
-it('checks in all filled slots in a slot group and records a group attendance audit event', function () {
-    extract(createAttendanceTestSetup(partySize: 2, withBench: false));
-    $firstApplicant = createAttendanceApplicant($activity, $owner);
-    $secondApplicant = createAttendanceApplicant($activity, $owner);
-
-    $mainSlots[0]->update([
-        'assigned_character_id' => $firstApplicant['character']->id,
-        'assigned_by_user_id' => $owner->id,
-    ]);
-    $mainSlots[1]->update([
-        'assigned_character_id' => $secondApplicant['character']->id,
-        'assigned_by_user_id' => $owner->id,
-    ]);
-
-    $this->actingAs($owner);
-
-    $response = $this->postJson(route('groups.dashboard.activities.slot-group-checkins.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]), [
-        'group_key' => 'party-a',
-        'expected_slot_state_tokens' => [
-            $mainSlots[0]->id => activity_slot_state_token($mainSlots[0]),
-            $mainSlots[1]->id => activity_slot_state_token($mainSlots[1]),
-        ],
-    ]);
-
-    $response->assertOk()->assertJsonCount(2, 'slots');
-
-    expect(ActivitySlotAssignment::query()
-        ->where('activity_id', $activity->id)
-        ->where('attendance_status', ActivitySlotAssignment::STATUS_CHECKED_IN)
-        ->count())->toBe(2);
-
-    $auditLog = AuditLog::query()->where('action', 'group.activity.attendance.group_checked_in')->sole();
-
-    expect($auditLog->metadata['group_label'])->toBe('Party A')
-        ->and($auditLog->metadata['checked_in_count'])->toBe(2);
-});
-
 it('checks in the rest of a party without requiring or rewriting an already checked-in slot', function (bool $includeOldToken, bool $remainingIsLate) {
     extract(createAttendanceTestSetup(partySize: 3, withBench: false));
     foreach ($mainSlots->take(2) as $slot) {
@@ -378,27 +310,24 @@ it('checks in the rest of a party without requiring or rewriting an already chec
         'group' => $group->slug, 'activity' => $activity->id,
     ]), ['group_key' => 'party-a', 'expected_slot_state_tokens' => $tokens])->assertOk()->assertJsonCount(0, 'slots');
     expect(AuditLog::where('action', 'group.activity.attendance.group_checked_in')->count())->toBe(1);
-})->with([false, true])->with([false, true]);
+})->with([[false, false], [true, true]]);
 
-it('rejects a missing or stale token for an unchecked member before checking in anyone', function (bool $missingToken) {
+it('rejects a missing or stale token for an unchecked member before checking in anyone', function () {
     extract(createAttendanceTestSetup(partySize: 2, withBench: false));
     foreach ($mainSlots as $slot) {
         $applicant = createAttendanceApplicant($activity, $owner);
         $slot->update(['assigned_character_id' => $applicant['character']->id, 'assigned_by_user_id' => $owner->id]);
     }
     $tokens = [$mainSlots[0]->id => activity_slot_state_token($mainSlots[0])];
-    if (! $missingToken) {
-        $tokens[$mainSlots[1]->id] = activity_slot_state_token($mainSlots[1]);
-        $mainSlots[1]->update(['is_raid_leader' => true]);
-    }
-
-    $this->actingAs($owner)->postJson(route('groups.dashboard.activities.slot-group-checkins.store', [
-        'group' => $group->slug, 'activity' => $activity->id,
-    ]), ['group_key' => 'party-a', 'expected_slot_state_tokens' => $tokens])->assertConflict();
+    $url = route('groups.dashboard.activities.slot-group-checkins.store', [$group, $activity]);
+    $this->actingAs($owner)->postJson($url, ['group_key' => 'party-a', 'expected_slot_state_tokens' => $tokens])->assertConflict();
+    $tokens[$mainSlots[1]->id] = activity_slot_state_token($mainSlots[1]);
+    $mainSlots[1]->update(['is_raid_leader' => true]);
+    $this->postJson($url, ['group_key' => 'party-a', 'expected_slot_state_tokens' => $tokens])->assertConflict();
     expect(ActivitySlotAssignment::where('activity_id', $activity->id)
         ->where('attendance_status', ActivitySlotAssignment::STATUS_CHECKED_IN)->count())->toBe(0)
         ->and(AuditLog::where('action', 'group.activity.attendance.group_checked_in')->count())->toBe(0);
-})->with([false, true]);
+});
 
 it('returns a validation error when undoing a missing assignment without any open destination slot', function () {
     extract(createAttendanceTestSetup(partySize: 1, withBench: true));

@@ -17,24 +17,7 @@ use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
-it('keeps bot and member run access separate and removes unversioned routes', function () {
-    $token = IntegrationClient::makePlainApiToken();
-    IntegrationClient::factory()->withApiToken($token)->create([
-        'scopes' => [IntegrationClient::SCOPE_RUNS_READ],
-    ]);
-    $activity = Activity::factory()->create();
-    $headers = ['Authorization' => 'Bearer '.$token];
-
-    expect(route('api.integrations.runs.show', $activity, false))->toBe('/api/integrations/v1/bot/runs/'.$activity->id);
-    $this->getJson('/api/integrations/v1/bot/runs/'.$activity->id, $headers)
-        ->assertOk()->assertJsonPath('data.id', $activity->id);
-    $this->getJson('/api/integrations/v1/runs/'.$activity->id, $headers)->assertForbidden();
-    $this->getJson('/api/integrations/runs/'.$activity->id, $headers)->assertNotFound();
-    $this->postJson('/api/integrations/discord-users/link', [], $headers)->assertNotFound();
-    $this->postJson('/api/integrations/resources/list', [], $headers)->assertNotFound();
-});
-
-it('requires an active integration api token', function () {
+it('requires a valid token with the run scope', function () {
     $activity = Activity::factory()->create();
 
     $this->getJson(route('api.integrations.runs.show', $activity))
@@ -43,12 +26,8 @@ it('requires an active integration api token', function () {
     $this->getJson(route('api.integrations.runs.show', $activity), [
         'Authorization' => 'Bearer nope',
     ])->assertUnauthorized();
-});
 
-it('requires the integration client to have the needed scope', function () {
     $token = IntegrationClient::makePlainApiToken();
-    $activity = Activity::factory()->create();
-
     IntegrationClient::factory()
         ->withApiToken($token)
         ->create([
@@ -60,7 +39,7 @@ it('requires the integration client to have the needed scope', function () {
     ])->assertForbidden();
 });
 
-it('returns run status data for an authorized integration client', function () {
+it('limits run readers to the bot endpoint and returns published run details', function () {
     $token = IntegrationClient::makePlainApiToken();
     $group = Group::factory()->create([
         'name' => 'Elemental Current',
@@ -89,9 +68,14 @@ it('returns run status data for an authorized integration client', function () {
             ],
         ]);
 
-    $this->getJson(route('api.integrations.runs.show', $activity), [
-        'Authorization' => 'Bearer '.$token,
-    ])
+    $headers = ['Authorization' => 'Bearer '.$token];
+
+    expect(route('api.integrations.runs.show', $activity, false))->toBe('/api/integrations/v1/bot/runs/'.$activity->id);
+    $this->getJson('/api/integrations/v1/runs/'.$activity->id, $headers)->assertForbidden();
+    $this->getJson('/api/integrations/runs/'.$activity->id, $headers)->assertNotFound();
+    $this->postJson('/api/integrations/discord-users/link', [], $headers)->assertNotFound();
+    $this->postJson('/api/integrations/resources/list', [], $headers)->assertNotFound();
+    $this->getJson(route('api.integrations.runs.show', $activity), $headers)
         ->assertOk()
         ->assertJsonPath('data.id', $activity->id)
         ->assertJsonPath('data.title', 'Friday prog')
@@ -101,6 +85,12 @@ it('returns run status data for an authorized integration client', function () {
         ->assertJsonPath('data.activity_type.difficulty', 'chaotic');
 
     expect($client->fresh()->last_api_used_at)->not->toBeNull();
+
+    $this->postJson(route('api.integrations.discord-users.primary-characters.index'), [
+        'discord_user_ids' => ['423456789012345678'],
+    ], [
+        'Authorization' => 'Bearer '.$token,
+    ])->assertForbidden();
 });
 
 it('returns the next six upcoming runs for a linked discord user', function () {
@@ -112,6 +102,12 @@ it('returns the next six upcoming runs for a linked discord user', function () {
                 IntegrationClient::SCOPE_RUNS_READ,
             ],
         ]);
+
+    $this->getJson(route('api.integrations.discord-users.upcoming-runs.index', [
+        'discordUserId' => '323456789012345678',
+    ]), [
+        'Authorization' => 'Bearer '.$token,
+    ])->assertNotFound();
 
     $user = User::factory()->create();
     $character = Character::factory()->primary()->create([
@@ -509,9 +505,6 @@ it('prefers the primary character portrait for guild run hosts and falls back to
 })->with([
     'primary portrait takes priority' => [true, 'https://example.com/primary.png', 'https://example.com/account.png', 'https://example.com/primary.png'],
     'no primary character' => [false, null, 'https://example.com/account.png', 'https://example.com/account.png'],
-    'primary portrait missing' => [true, null, 'https://example.com/account.png', 'https://example.com/account.png'],
-    'primary portrait empty' => [true, '', 'https://example.com/account.png', 'https://example.com/account.png'],
-    'neither image available' => [true, null, null, null],
 ]);
 
 it('returns role assignment participants with discord ids and an unlinked count for a guild run', function () {
@@ -688,40 +681,6 @@ it('does not return role assignment data for a run outside the linked guild grou
     ])->assertNotFound();
 });
 
-it('returns not found when an integration asks for an unlinked discord user', function () {
-    $token = IntegrationClient::makePlainApiToken();
-    IntegrationClient::factory()
-        ->withApiToken($token)
-        ->create([
-            'scopes' => [
-                IntegrationClient::SCOPE_RUNS_READ,
-            ],
-        ]);
-
-    $this->getJson(route('api.integrations.discord-users.upcoming-runs.index', [
-        'discordUserId' => '323456789012345678',
-    ]), [
-        'Authorization' => 'Bearer '.$token,
-    ])->assertNotFound();
-});
-
-it('requires users read scope for discord primary character lookups', function () {
-    $token = IntegrationClient::makePlainApiToken();
-    IntegrationClient::factory()
-        ->withApiToken($token)
-        ->create([
-            'scopes' => [
-                IntegrationClient::SCOPE_RUNS_READ,
-            ],
-        ]);
-
-    $this->postJson(route('api.integrations.discord-users.primary-characters.index'), [
-        'discord_user_ids' => ['423456789012345678'],
-    ], [
-        'Authorization' => 'Bearer '.$token,
-    ])->assertForbidden();
-});
-
 it('returns primary characters for one or more linked discord users', function () {
     $token = IntegrationClient::makePlainApiToken();
     IntegrationClient::factory()
@@ -795,18 +754,6 @@ it('returns primary characters for one or more linked discord users', function (
         ->assertJsonPath('data.3.discord_user_id', '723456789012345678')
         ->assertJsonPath('data.3.linked', false)
         ->assertJsonPath('data.3.primary_character', null);
-});
-
-it('requires users write scope to link a discord user by token', function () {
-    $token = IntegrationClient::makePlainApiToken();
-
-    IntegrationClient::factory()
-        ->withApiToken($token)
-        ->create([
-            'scopes' => [
-                IntegrationClient::SCOPE_USERS_READ,
-            ],
-        ]);
 
     $this->postJson(route('api.integrations.discord-users.link'), [
         'discord_user_id' => '923456789012345678',

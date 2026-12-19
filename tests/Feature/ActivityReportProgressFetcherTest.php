@@ -19,7 +19,7 @@ beforeEach(function () {
         'fflogs_matcher' => ['type' => 'phase', 'encounter_id' => 1077, 'phase_id' => $phase],
     ])->all();
 
-    $this->previewReport = function (array $fights, ?array $milestones = null, array $phases = []) {
+    $this->previewReport = function (array $fights, ?array $milestones = null, array $phases = [], ?array $pointKeys = null) {
         $milestones ??= $this->phaseMilestones;
         Http::fake(['https://fflogs.test/graphql' => Http::response(['data' => ['reportData' => ['report' => [
             'title' => 'Mock progression report',
@@ -28,7 +28,7 @@ beforeEach(function () {
         ]]]])]);
 
         $activity = (new Activity)->setRelation('activityTypeVersion', new ActivityTypeVersion([
-            'prog_points' => collect($milestones)->map(fn (array $milestone) => ['key' => $milestone['key']])->all(),
+            'prog_points' => array_map(fn (string $key) => ['key' => $key], $pointKeys ?? array_column($milestones, 'key')),
             'progress_schema' => ['milestones' => $milestones],
         ]));
 
@@ -122,6 +122,45 @@ it('keeps encounter progress isolated and uses overall fight progress for encoun
     expect(array_column($result['milestones'], 'kills'))->toBe([2, 0, 0])
         ->and(array_column($result['milestones'], 'best_progress_percent'))->toBe([100.0, 12.15, 0.0])
         ->and($result['suggested_furthest_progress_key'])->toBe('boss-2002');
+});
+
+it('counts checkpoint passes on separate trips through the tower, including wipes but not boss retries', function () {
+    $bosses = ['demon-tablet' => 2062, 'dead-stars' => 2063, 'marble-dragon' => 2065, 'magitaur' => 2066];
+    $milestones = collect($bosses)->map(fn (int $id, string $key) => [
+        'key' => $key, 'fflogs_matcher' => ['type' => 'encounter', 'encounter_id' => $id],
+    ])->values()->all();
+    $points = ['demon-tablet', 'dead-stars', 'bridges', 'marble-dragon', 'puzzle', 'magitaur'];
+
+    $result = ($this->previewReport)([
+        ['encounterID' => 2062, 'kill' => true],
+        ['encounterID' => 2063, 'kill' => true],
+        ['encounterID' => 2065, 'kill' => false],
+        ['encounterID' => 0, 'kill' => true],
+        ['encounterID' => 2065, 'kill' => false],
+        ['encounterID' => 2062, 'kill' => true],
+        ['encounterID' => 2063, 'kill' => true],
+        ['encounterID' => 2065, 'kill' => true],
+        ['encounterID' => 2066, 'kill' => false, 'fightPercentage' => 74.62],
+    ], $milestones, pointKeys: $points);
+
+    expect(array_column($result['milestones'], 'milestone_key'))->toBe($points)
+        ->and(array_column($result['milestones'], 'kills'))->toBe([2, 2, 2, 1, 1, 0])
+        ->and(array_column($result['milestones'], 'best_progress_percent'))->toBe([100.0, 100.0, 100.0, 100.0, 100.0, 25.38])
+        ->and($result['suggested_furthest_progress_key'])->toBe('magitaur');
+});
+
+it('infers earlier clears from a partial report and only repeats phases on a retry', function () {
+    $result = ($this->previewReport)([
+        ['encounterID' => 1077, 'kill' => false, 'lastPhase' => 2, 'bossPercentage' => 100],
+        ['encounterID' => 1077, 'kill' => false, 'lastPhase' => 2, 'bossPercentage' => 100],
+    ], [
+        ['key' => 'first-boss', 'fflogs_matcher' => ['type' => 'encounter', 'encounter_id' => 2001]],
+        ...array_slice($this->phaseMilestones, 0, 3),
+    ], pointKeys: ['first-boss', 'gate', 'phase-1', 'phase-2', 'phase-3']);
+
+    expect(array_column($result['milestones'], 'kills', 'milestone_key'))->toBe([
+        'first-boss' => 1, 'gate' => 1, 'phase-1' => 2, 'phase-2' => 0, 'phase-3' => 0,
+    ])->and($result['suggested_furthest_progress_key'])->toBe('phase-2');
 });
 
 it('falls back to boss health for encounter milestones without overall fight progress', function () {

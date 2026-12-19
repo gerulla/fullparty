@@ -64,6 +64,49 @@ it('backfills official names and defaults without republishing or replacing cust
     expect($version->fresh()->getRawOriginal())->toBe($after);
 });
 
+it('repairs roster wording on old run versions and saved answers without changing results', function () {
+    $boss = ['en' => 'Two-Headed Aevis', 'de' => '????', 'fr' => '????', 'ja' => '????'];
+    $position = ['en' => 'Preferred Raid Positions', 'de' => 'Bevorzugte Raid-Positionen', 'fr' => 'Postes du groupe'];
+    $type = ActivityType::factory()->withPublishedVersion()->create([
+        'draft_application_schema' => [[
+            'key' => 'preferred_raid_positions', 'source' => 'static_options', 'type' => 'multi_select', 'label' => $position,
+        ], [
+            'key' => 'preferred-holster-loadouts', 'source' => 'bozja_holsters', 'type' => 'holster_pair_list',
+            'label' => ['en' => 'Preferred Holster Loadouts'],
+        ]],
+        'draft_progress_schema' => ['milestones' => [['key' => 'two-headed-aevis', 'label' => $boss]]],
+        'draft_prog_points' => [['key' => 'two-headed-aevis', 'label' => $boss]],
+    ]);
+    $version = $type->currentPublishedVersion;
+    $activity = Activity::factory()->create(['activity_type_id' => $type->id, 'activity_type_version_id' => $version->id]);
+    $milestone = $activity->progressMilestones()->updateOrCreate(['milestone_key' => 'two-headed-aevis'], [
+        'milestone_label' => $boss, 'sort_order' => 1, 'kills' => 3,
+    ]);
+    $application = ActivityApplication::factory()->create(['activity_id' => $activity->id]);
+    $answer = $application->answers()->updateOrCreate(['question_key' => 'preferred_raid_positions'], [
+        'question_type' => 'multi_select', 'source' => 'static_options',
+        'question_label' => $position, 'value' => ['h1'],
+    ]);
+    $command = 'localization:backfill --roster-only';
+    $this->artisan($command.' --dry-run')->assertSuccessful();
+    expect($answer->fresh()->question_label)->toBe($position)
+        ->and($milestone->fresh()->milestone_label)->toBe($boss);
+
+    $this->artisan($command)->assertSuccessful();
+    $label = $version->refresh()->application_schema[0]['label'];
+    expect($label['en'])->toBe('Available raid positions')
+        ->and($label['de'])->toBe('Verfügbare Raid-Positionen')
+        ->and($label['fr'])->toBe('Postes du groupe')
+        ->and($version->application_schema[1]['label']['en'])->toBe('Available holster loadouts')
+        ->and($answer->refresh()->question_label)->toBe($label)
+        ->and($answer->value)->toBe(['h1'])
+        ->and($type->fresh()->draft_prog_points[0]['label']['de'])->toBe('Zweiköpfiger Avis')
+        ->and($version->progress_schema['milestones'][0]['label']['fr'])->toBe('Eibis bicéphale')
+        ->and($milestone->refresh()->milestone_label['ja'])->toBe('ツーヘッド・エイビス')
+        ->and($milestone->kills)->toBe(3)
+        ->and($activity->fresh()->activity_type_version_id)->toBe($version->id);
+});
+
 it('localizes new seeds recursively and leaves unknown content and IDs untouched', function () {
     $catalog = app(ActivityLocalizationCatalog::class);
     $schema = [

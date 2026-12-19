@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { usePage } from "@inertiajs/vue3";
 import RosterSlotFrame from "./RosterSlotFrame.vue";
+import RosterSlotCharacter from "./RosterSlotCharacter.vue";
 import RosterSlotShine from "@/components/Groups/Activities/RosterSlotShine.vue";
 import AssignedHolsterTrigger from "./AssignedHolsterTrigger.vue";
 import { runOverviewSlotTone } from "@/utils/runOverviewSlotTone";
@@ -11,7 +12,8 @@ import type { RosterCompositionTone } from "@/Types/ActivityRoster";
 import { localizedValue } from "@/utils/localizedValue";
 import { specialistDesignationMarkers } from "@/utils/specialistDesignations";
 import type { AllianceProgressStatus } from "@/Types/AllianceProgress";
-import type { ActivityApplicationFieldGroup, ActivitySlot, ActivitySlotFieldValue } from "@/Types/ActivityRoster";
+import type { ActivitySlot } from "@/Types/ActivityRoster";
+import { useRunOverviewSlotFields } from "@/composables/useRunOverviewSlotFields";
 import type { LocalizedText } from "@/Types/Common";
 
 type SlotMarker = {
@@ -49,22 +51,10 @@ const isViewerAssignedCharacter = computed(() => (
 	&& viewerUserId.value !== null
 	&& props.slot.assigned_character.user_id === viewerUserId.value
 ));
-const isLate = computed(() => props.slot.attendance_status === "late");
-const isCheckedIn = computed(() => (
-	props.slot.attendance_status === "checked_in"
-	|| props.slot.checked_in_at !== null
-));
 
-const benchApplicationFieldGroups = computed<ActivityApplicationFieldGroup[]>(() => (
-	props.slot.is_bench
-		? props.slot.application_field_groups
-			.map((group) => ({
-				...group,
-				items: group.items.filter((item) => applicationItemIconUrl(item) !== null),
-			}))
-			.filter((group) => group.items.length > 0)
-		: []
-));
+const {
+	visibleFieldEntries, iconFieldEntries, benchApplicationFieldGroups, showsBenchApplicationRows, showsInlineSlotIcons,
+} = useRunOverviewSlotFields(() => props.slot);
 
 const attendanceBadge = computed(() => {
 	if (props.slot.attendance_status === "checked_in") {
@@ -95,111 +85,6 @@ const attendanceBadge = computed(() => {
 });
 
 const slotToneClass = computed(() => runOverviewSlotTone(props));
-
-const assignedCharacterNameClass = computed(() => {
-	if (isViewerAssignedCharacter.value) {
-		return "text-primary";
-	}
-
-	if (props.slot.is_raid_leader) {
-		return "text-amber-900 dark:text-amber-300";
-	}
-
-	if (props.slot.is_host) {
-		return "text-sky-900 dark:text-sky-300";
-	}
-
-	if (props.slot.attendance_status === "checked_in") {
-		return "";
-	}
-
-	if (props.slot.attendance_status === "late") {
-		return "text-orange-900 dark:text-orange-300";
-	}
-
-	return "";
-});
-
-const fieldDisplayValue = (field: ActivitySlotFieldValue): string => {
-	if (typeof field.display_value === "string") {
-		return field.display_value;
-	}
-
-	if (field.display_value) {
-		return localizedText(field.display_value, "");
-	}
-
-	if (typeof field.display_meta?.label === "string") {
-		return field.display_meta.label;
-	}
-
-	if (field.display_meta?.label) {
-		return localizedText(field.display_meta.label, "");
-	}
-
-	return field.display_meta?.name
-		|| field.display_meta?.shorthand
-		|| field.display_meta?.key
-		|| "";
-};
-
-const visibleFieldEntries = computed(() => (
-	props.slot.field_values
-		.map((field) => ({
-			id: field.id,
-			label: localizedText(field.field_label, field.field_key),
-			value: fieldDisplayValue(field),
-			source: field.source,
-		}))
-		.filter((field) => (
-			field.value !== ""
-			&& field.source !== "character_classes"
-			&& field.source !== "phantom_jobs"
-		))
-		.slice(0, 2)
-));
-
-const fieldIconUrl = (field: ActivitySlotFieldValue): string | null => (
-	field.display_meta?.transparent_icon_url
-		|| field.display_meta?.flaticon_url
-		|| field.display_meta?.icon_url
-		|| field.display_meta?.black_icon_url
-		|| field.display_meta?.sprite_url
-		|| null
-);
-
-const iconFieldEntries = computed(() => (
-	props.slot.field_values
-		.map((field) => ({
-			id: field.id,
-			label: localizedText(field.field_label, field.field_key),
-			value: fieldDisplayValue(field),
-			iconUrl: fieldIconUrl(field),
-		}))
-		.filter((field) => field.iconUrl !== null)
-		.slice(0, 3)
-));
-
-function applicationItemIconUrl(item: ActivityApplicationFieldGroup["items"][number]): string | null {
-	return (
-	item.transparent_icon_url
-		|| item.flat_icon_url
-		|| item.icon_url
-		|| null
-	);
-}
-
-const showsBenchApplicationRows = computed(() => (
-	props.slot.is_bench
-	&& props.slot.assigned_character !== null
-	&& benchApplicationFieldGroups.value.length > 0
-));
-
-const showsInlineSlotIcons = computed(() => (
-	props.slot.assigned_character !== null
-	&& !showsBenchApplicationRows.value
-	&& iconFieldEntries.value.length > 0
-));
 
 const slotFrameClass = computed(() => (
 	props.slot.is_fill_in || showsBenchApplicationRows.value
@@ -300,34 +185,8 @@ const designationMarkers = computed(() => {
 					v-if="showsBenchApplicationRows"
 					class="w-full flex flex-row items-center gap-2 justify-between overflow-hidden"
 				>
-					<div class="flex items-center gap-2 overflow-hidden">
-						<UUser
-							size="sm"
-							:name="slot.assigned_character.name"
-							:description="slot.assigned_character.world+' - '+slot.assigned_character.datacenter"
-							:avatar="{
-								src: slot.assigned_character.avatar_url ?? null
-							}"
-							:ui="{ avatar: 'xl:max-2xl:hidden', name: assignedCharacterNameClass }"
-						>
-							<template #name>
-								<span class="inline-flex min-w-0 items-center gap-1.5">
-									<span class="truncate">{{ slot.assigned_character.name }}</span>
-									<UIcon
-										v-if="isLate"
-										name="i-mdi-clock-outline"
-										class="size-3.5 shrink-0 text-current opacity-80"
-									/>
-									<UIcon
-										v-if="isCheckedIn"
-										name="i-mdi-check-bold"
-										class="size-3.5 shrink-0 text-current opacity-80"
-									/>
-								</span>
-							</template>
-						</UUser>
-					</div>
-					<div class="flex flex-col gap-1 overflow-hidden">
+					<RosterSlotCharacter :slot="slot" :is-viewer="isViewerAssignedCharacter" avatar-class="xl:max-2xl:hidden" />
+					<div class="flex max-w-1/2 shrink-0 flex-col gap-1">
 						<div
 							v-for="group in benchApplicationFieldGroups"
 							:key="group.question_key"
@@ -336,7 +195,7 @@ const designationMarkers = computed(() => {
 							<img
 								v-for="(item, itemIndex) in group.items"
 								:key="`${group.question_key}-${itemIndex}-${item.label}`"
-								:src="applicationItemIconUrl(item) || undefined"
+								:src="item.iconUrl"
 								:alt="item.label"
 								:title="item.label"
 								class="h-5 w-5 rounded-none object-contain"
@@ -346,31 +205,7 @@ const designationMarkers = computed(() => {
 				</div>
 				<div v-else class="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
 					<div class="flex min-w-0 items-center gap-2 overflow-hidden">
-						<UUser
-							size="sm"
-							:name="slot.assigned_character.name"
-							:description="slot.assigned_character.world+' - '+slot.assigned_character.datacenter"
-							:avatar="{
-								src: slot.assigned_character.avatar_url ?? null
-							}"
-							:ui="{ avatar: 'xl:max-2xl:hidden', name: assignedCharacterNameClass }"
-						>
-							<template #name>
-								<span class="inline-flex min-w-0 items-center gap-1.5">
-									<span class="truncate">{{ slot.assigned_character.name }}</span>
-									<UIcon
-										v-if="isLate"
-										name="i-mdi-clock-outline"
-										class="size-3.5 shrink-0 text-current opacity-80"
-									/>
-									<UIcon
-										v-if="isCheckedIn"
-										name="i-mdi-check-bold"
-										class="size-3.5 shrink-0 text-current opacity-80"
-									/>
-								</span>
-							</template>
-						</UUser>
+						<RosterSlotCharacter :slot="slot" :is-viewer="isViewerAssignedCharacter" avatar-class="xl:max-2xl:hidden" />
 						<div
 							v-if="showsInlineSlotIcons"
 							class="ml-auto flex shrink-0 items-center gap-1"

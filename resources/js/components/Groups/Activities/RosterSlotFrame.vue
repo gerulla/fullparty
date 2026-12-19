@@ -28,13 +28,14 @@ function dismissOutside(event: PointerEvent) {
     if (event.target instanceof Node && !cell.value?.contains(event.target)) collapse()
 }
 
-function tap(event: MouseEvent) {
+function onSlotClick(event: MouseEvent) {
+    if (!(event.target instanceof Element)) return
+    if (event.target.closest('a,button,input,select,textarea,[role="button"],[role="link"]')) return
+    if (!bounds.value) return expand()
+
     const pointerType = (event as PointerEvent).pointerType
     const touch = pointerType === 'touch' || pointerType === 'pen' || (!pointerType && window.matchMedia('(hover: none)').matches)
-    if (!touch || !(event.target instanceof Element)) return
-    if (event.target.closest('a,button,input,select,textarea,[role="button"],[role="link"]')) return
-    if (bounds.value) collapse()
-    else expand()
+    if (touch) collapse()
 }
 
 onBeforeUnmount(() => { if (bounds.value) collapse() })
@@ -48,7 +49,7 @@ onBeforeUnmount(() => { if (bounds.value) collapse() })
             @pointerenter="event => { if (event.pointerType === 'mouse') expand() }"
             @pointerleave="event => { if (event.pointerType === 'mouse' && !cell?.matches(':focus-within')) collapse() }"
             @focusin="expand" @focusout="event => { if (!cell?.contains(event.relatedTarget as Node)) collapse() }"
-            @keydown.esc="collapse" @click="tap">
+            @keydown.esc="collapse" @click="onSlotClick">
             <div v-bind="$attrs" :data-text-expanded="bounds ? '' : undefined"
                 class="run-overview-slot group/roster-slot relative min-w-0 rounded-md border transition-colors">
                 <slot />

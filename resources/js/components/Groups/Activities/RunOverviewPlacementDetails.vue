@@ -1,43 +1,31 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { ActivitySlot, ActivitySlotFieldValue } from '@/Types/ActivityRoster'
+import type { ActivitySlot } from '@/Types/ActivityRoster'
 import { useRunOverviewPreferences } from '@/composables/useRunOverviewPreferences'
+import { useRunOverviewSlotFields } from '@/composables/useRunOverviewSlotFields'
 import { displayActivityPartyLabel } from '@/utils/activityPartyLabels'
-import { translateCharacterClassName, translatePhantomJobName, translateRaidPositionName } from '@/utils/characterJobTranslations'
 import { localizedValue } from '@/utils/localizedValue'
 import AssignedHolsterTrigger from './AssignedHolsterTrigger.vue'
 
 const props = defineProps<{ slot: ActivitySlot }>()
 const { t, locale } = useI18n()
 const { numberedSecondaryPartiesEnabled } = useRunOverviewPreferences()
+const { fields: slotFields } = useRunOverviewSlotFields(() => props.slot)
 
-function fieldDetail(field: ActivitySlotFieldValue) {
-    const meta = field.display_meta
-    const display = field.display_value ?? meta?.label
-    const fallback = (typeof display === 'string' ? display : localizedValue(display, locale.value)) || meta?.name || ''
-    let value = fallback
-    let icon = 'i-lucide-list-checks'
-    if (field.source === 'character_classes') {
-        icon = 'i-lucide-swords'
-        value = translateCharacterClassName(t, meta ?? { name: fallback }, fallback)
-    } else if (field.source === 'raid_positions' || field.field_key === 'raid_position') {
-        icon = 'i-lucide-crosshair'
-        value = translateRaidPositionName(t, { key: meta?.key, name: fallback }, fallback)
-    } else if (field.source === 'phantom_jobs') {
-        icon = 'i-lucide-sparkles'
-        value = translatePhantomJobName(t, { name: meta?.name || fallback }, fallback)
-    }
-    return {
-        key: field.field_key, label: localizedValue(field.field_label, locale.value) || field.field_key, value,
-        holsterFieldId: field.source === 'bozja_holsters' ? field.id : null,
-        icon, image: meta?.transparent_icon_url || meta?.flaticon_url || meta?.icon_url || meta?.sprite_url,
-    }
+const fieldIcons: Record<string, string> = {
+    character_classes: 'i-lucide-swords',
+    raid_positions: 'i-lucide-crosshair',
+    phantom_jobs: 'i-lucide-sparkles',
 }
 
 const details = computed(() => {
     const slot = props.slot
-    const fields = slot.field_values.map(fieldDetail).filter(field => field.value)
+    const fields = slotFields.value.filter(field => field.value).map(field => ({
+        key: field.key, label: field.label, value: field.value, image: field.iconUrl,
+        icon: fieldIcons[field.source ?? ''] ?? 'i-lucide-list-checks',
+        holsterFieldId: field.source === 'bozja_holsters' ? field.id : null,
+    }))
     const groupKey = slot.is_fill_in ? slot.filled_group_key : slot.group_key
     const groupLabel = localizedValue(slot.is_fill_in ? slot.filled_group_label : slot.group_label, locale.value)
     if (slot.is_bench || (!groupLabel && !groupKey)) return fields

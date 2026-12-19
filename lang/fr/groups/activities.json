@@ -690,7 +690,7 @@
             "self_badge": "Votre personnage",
             "application_review_required_badge": "Candidature modifiée ; vérification requise",
             "application_match": {
-                "title": "Préférences de candidature",
+                "title": "Choix indiqués dans la candidature",
                 "matched": "Correspond",
                 "not_matched": "Ne correspond pas",
                 "squad_waiting": "En attente de l’affectation d’un autre membre de l’escouade.",

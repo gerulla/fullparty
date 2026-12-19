@@ -16,7 +16,7 @@ import { provideRosterWallComposition } from '@/composables/useRosterWallComposi
 import { breakpointsTailwind, useBreakpoints, useEventListener } from '@vueuse/core';
 import axios from "axios";
 import type { ActivityDetails, ActivityManagementPatch, ActivityManagementWarning, DuplicateActivityPayload, SlotDesignation } from "@/Types/ActivityManagement";
-import type { ManualAssignmentCharacter, QueueApplication } from "@/Types/ActivityQueue";
+import type { QueueApplication } from "@/Types/ActivityQueue";
 import type { ActivitySlotFieldSelection } from "@/Types/ActivityHolsters";
 import type { ActivityFillInPartyOption, ActivitySlot, RosterMove, RosterDropSelection } from "@/Types/ActivityRoster";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
@@ -139,7 +139,6 @@ const manualAssignmentModalOpen = ref(false);
 const manualAssignmentSlotId = ref<number | null>(null);
 const manualAssignmentSourceSlotId = ref<number | null>(null);
 const manualAssignmentInitialCharacterId = ref<number | null>(null);
-const manualAssignmentCharacters = ref<ManualAssignmentCharacter[]>([]);
 const activityData = ref<ActivityDetails | null>(null);
 const subscribedManagementChannelName = ref<string | null>(null);
 const cancelForm = useForm({
@@ -817,7 +816,7 @@ const createFillInSlot = async (sourceSlotId: number | null = null) => {
 		if (createdSlot && sourceSlotId !== null) {
 			await openAssignmentModalFromSlot(createdSlot.id, sourceSlotId);
 		} else if (createdSlot) {
-			await openManualAssignmentModalForSlot(createdSlot.id);
+			openManualAssignmentModalForSlot(createdSlot.id);
 		}
 	} catch (error: any) {
 		toast.add({
@@ -1072,13 +1071,6 @@ const resetAssignmentModalState = () => {
 	assignmentModalApplication.value = null;
 };
 
-const resetManualAssignmentModalState = () => {
-	manualAssignmentSlotId.value = null;
-	manualAssignmentSourceSlotId.value = null;
-	manualAssignmentInitialCharacterId.value = null;
-	manualAssignmentCharacters.value = [];
-};
-
 const closeManualAssignmentModal = () => {
 	manualAssignmentModalOpen.value = false;
 };
@@ -1119,19 +1111,7 @@ const openSlotApplicationDetails = async (slotId: number) => {
 	}
 };
 
-const fetchManualAssignmentOptions = async (slotId: number, sourceSlotId?: number | null) => {
-	const response = await axios.get(route('groups.dashboard.activities.slot-manual-assignment-options.show', {
-		group: props.group.slug,
-		activity: props.activity.id,
-		slot: slotId,
-	}), {
-		params: sourceSlotId ? { source_slot_id: sourceSlotId } : undefined,
-	});
-
-	return response.data?.characters ?? [];
-};
-
-const openManualAssignmentModalForSlot = async (
+const openManualAssignmentModalForSlot = (
 	slotId: number,
 	options: {
 		sourceSlotId?: number | null
@@ -1142,22 +1122,10 @@ const openManualAssignmentModalForSlot = async (
 		return;
 	}
 
-	try {
-		resetManualAssignmentModalState();
-		manualAssignmentCharacters.value = await fetchManualAssignmentOptions(slotId, options.sourceSlotId);
-		manualAssignmentSlotId.value = slotId;
-		manualAssignmentSourceSlotId.value = options.sourceSlotId ?? null;
-		manualAssignmentInitialCharacterId.value = options.initialCharacterId ?? null;
-		manualAssignmentModalOpen.value = true;
-	} catch (error) {
-		console.error(error);
-		toast.add({
-			title: t('general.error'),
-			description: t('groups.activities.management.messages.load_manual_assignment_failed'),
-			color: 'error',
-			icon: 'i-lucide-octagon-alert',
-		});
-	}
+	manualAssignmentSlotId.value = slotId;
+	manualAssignmentSourceSlotId.value = options.sourceSlotId ?? null;
+	manualAssignmentInitialCharacterId.value = options.initialCharacterId ?? null;
+	manualAssignmentModalOpen.value = true;
 };
 
 const openAssignmentModalFromSlot = async (targetSlotId: number, sourceSlotId: number) => {
@@ -1168,7 +1136,7 @@ const openAssignmentModalFromSlot = async (targetSlotId: number, sourceSlotId: n
 	const sourceSlot = currentActivity.value.slots.find((slot) => slot.id === sourceSlotId);
 
 	if (sourceSlot?.assignment_source === 'manual' && sourceSlot.assigned_character_id) {
-		await openManualAssignmentModalForSlot(targetSlotId, {
+		openManualAssignmentModalForSlot(targetSlotId, {
 			sourceSlotId,
 			initialCharacterId: sourceSlot.assigned_character_id,
 		});
@@ -1207,13 +1175,13 @@ const openSlotEditModal = async (slotId: number) => {
 	const slot = currentActivity.value.slots.find((entry) => entry.id === slotId);
 
 	if (!slot?.assigned_character_id) {
-		await openManualAssignmentModalForSlot(slotId);
+		openManualAssignmentModalForSlot(slotId);
 		return;
 	}
 
 	if (slot.is_bench) {
 		if (slot.assignment_source === 'manual') {
-			await openManualAssignmentModalForSlot(slotId, {
+			openManualAssignmentModalForSlot(slotId, {
 				initialCharacterId: slot.assigned_character_id,
 			});
 		}
@@ -1222,7 +1190,7 @@ const openSlotEditModal = async (slotId: number) => {
 	}
 
 	if (slot.assignment_source === 'manual') {
-		await openManualAssignmentModalForSlot(slotId, {
+		openManualAssignmentModalForSlot(slotId, {
 			initialCharacterId: slot.assigned_character_id,
 		});
 		return;
@@ -2237,7 +2205,9 @@ onBeforeUnmount(() => {
 			slideover
 			v-model:open="manualAssignmentModalOpen"
 			:slot="manualAssignmentModalSlot"
-			:characters="manualAssignmentCharacters"
+			:group-slug="group.slug"
+			:activity-id="activity.id"
+			:source-slot-id="manualAssignmentSourceSlotId"
 			:slot-field-definitions="currentActivity?.slot_field_definitions ?? []"
 			:fill-in-party-options="fillInPartyOptions"
 			:numbered-secondary-parties="numberedSecondaryParties"

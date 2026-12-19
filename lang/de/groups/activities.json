@@ -690,7 +690,7 @@
             "self_badge": "Dein Charakter",
             "application_review_required_badge": "Bewerbung bearbeitet; Prüfung nötig",
             "application_match": {
-                "title": "Bewerbungspräferenzen",
+                "title": "Angaben in der Bewerbung",
                 "matched": "Passend",
                 "not_matched": "Nicht passend",
                 "squad_waiting": "Ein weiteres Squad-Mitglied muss noch eingeteilt werden.",

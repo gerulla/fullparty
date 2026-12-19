@@ -8,8 +8,12 @@
       "label": "Jobs fantômes disponibles",
       "hint": "Sélectionnez tous les jobs fantômes que vous accepteriez de jouer si nécessaire."
     },
+    "bozja_holsters": {
+      "label": "Ensembles de holsters disponibles",
+      "hint": "Sélectionnez tous les ensembles de holsters que vous accepteriez d’utiliser."
+    },
     "raid_positions": {
-      "label": "Positions de raid possibles",
+      "label": "Positions de raid disponibles",
       "hint": "Sélectionnez toutes les positions que vous accepteriez d’occuper si nécessaire."
     }
   },
@@ -78,6 +82,7 @@
     "slot": "Emplacement",
     "class": "Classe",
     "phantom_job": "Job fantôme",
+    "holster": "Ensemble de holsters",
     "raid_position": "Position de raid"
   },
   "history": {

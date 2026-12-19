@@ -9222,7 +9222,7 @@
         ]
       }
     },
-    "Two-headed Aevis": {
+    "Two-Headed Aevis": {
       "translations": {
         "en": "Two-headed Aevis",
         "de": "Zweiköpfiger Avis",
@@ -9230,10 +9230,10 @@
         "ja": "ツーヘッド・エイビス"
       },
       "previous": {
-        "en": "Two-headed Aevis",
-        "de": "Two-headed Aevis",
-        "fr": "Two-headed Aevis",
-        "ja": "Two-headed Aevis"
+        "en": "Two-Headed Aevis",
+        "de": "????",
+        "fr": "????",
+        "ja": "????"
       },
       "source": {
         "sheet": "BNpcName",

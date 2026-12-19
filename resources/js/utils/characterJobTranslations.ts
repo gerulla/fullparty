@@ -1,5 +1,13 @@
 type Translator = (key: string) => string;
 
+export function translateAssignmentLabel(t: Translator, source: string | null, label: string) {
+    if (source === 'character_classes' && ['Character Class', 'Class', 'Preferred Class'].includes(label)) return t('applications.assignment.class')
+    if (source === 'phantom_jobs' && ['Phantom Job', 'Job fantome', 'Phantomjob'].includes(label)) return t('applications.assignment.phantom_job')
+    if (source === 'raid_positions' && (!label || label === 'Raid Position')) return t('applications.assignment.raid_position')
+    if (source === 'bozja_holsters' && label === 'Holster Loadout') return t('applications.assignment.holster')
+    return label
+}
+
 const normalizeTranslationKey = (value: unknown): string => String(value ?? "")
 	.trim()
 	.toLowerCase()

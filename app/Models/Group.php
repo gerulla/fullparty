@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Groups\Resources\ResourceHomeService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -116,6 +117,17 @@ class Group extends Model
     public function memberships(): HasMany
     {
         return $this->hasMany(GroupMembership::class);
+    }
+
+    /** @return Builder<Character> */
+    public function verifiedMemberCharacters(): Builder
+    {
+        return Character::query()
+            ->whereNotNull('verified_at')
+            ->whereNotNull('user_id')
+            ->where(fn (Builder $members) => $members
+                ->where('user_id', $this->owner_id)
+                ->orWhereIn('user_id', $this->memberships()->select('user_id')));
     }
 
     public function users(): BelongsToMany
@@ -292,12 +304,15 @@ class Group extends Model
             return false;
         }
 
+        $roles = [GroupMembership::ROLE_ADMIN, GroupMembership::ROLE_MODERATOR];
+
+        if (! $this->relationLoaded('memberships')) {
+            return $this->memberships()->where('user_id', $userId)->whereIn('role', $roles)->exists();
+        }
+
         return $this->memberships
             ->contains(fn (GroupMembership $membership) => $membership->user_id === $userId
-                && in_array($membership->role, [
-                    GroupMembership::ROLE_ADMIN,
-                    GroupMembership::ROLE_MODERATOR,
-                ], true));
+                && in_array($membership->role, $roles, true));
     }
 
     public function hasAdminAccess(?int $userId): bool
@@ -323,6 +338,10 @@ class Group extends Model
 
         if ($userId === null) {
             return false;
+        }
+
+        if (! $this->relationLoaded('memberships')) {
+            return $this->memberships()->where('user_id', $userId)->exists();
         }
 
         return $this->memberships

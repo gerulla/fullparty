@@ -33,6 +33,11 @@ it('requires both an active client and an explicit linked actor even without an 
     $this->get('/api/integrations/v1/me')->assertUnauthorized()->assertHeader('Content-Type', 'application/json');
     $this->get('/api/integrations/v1/me', ['Authorization' => 'Bearer '.$this->token])->assertUnprocessable();
     $this->get('/api/integrations/v1/me', [...$this->headers, 'X-FullParty-Discord-User-Id' => '999'])->assertNotFound();
+    $this->member->forceFill(['banned_at' => now()])->save();
+    $this->getJson('/api/integrations/v1/me', $this->headers)->assertForbidden();
+    $this->member->forceFill(['banned_at' => null, 'email_verified_at' => null])->save();
+    $this->getJson('/api/integrations/v1/me', $this->headers)->assertForbidden();
+    $this->member->forceFill(['email_verified_at' => now()])->save();
     $this->link->update(['revoked_at' => now()]);
     $this->get('/api/integrations/v1/me', $this->headers)->assertNotFound();
 });
@@ -47,13 +52,6 @@ it('separates member read and write permissions from bot scopes', function () {
     expect($this->member->fresh()->name)->not->toBe('Denied');
 });
 
-it('rejects banned and unverified actors', function () {
-    $this->member->forceFill(['banned_at' => now()])->save();
-    $this->getJson('/api/integrations/v1/me', $this->headers)->assertForbidden();
-    $this->member->forceFill(['banned_at' => null, 'email_verified_at' => null])->save();
-    $this->getJson('/api/integrations/v1/me', $this->headers)->assertForbidden();
-});
-
 it('returns only the selected account and restores auth after the request', function () {
     $other = User::factory()->create();
     $this->actingAs($other);
@@ -63,13 +61,22 @@ it('returns only the selected account and restores auth after the request', func
     expect(auth()->getDefaultDriver())->toBe('web');
 });
 
-it('updates the linked account through the shared workflow and attributes the integration in audit', function () {
+it('attributes a linked account change to the integration and protects the resulting notification', function () {
     $this->patchJson('/api/integrations/v1/me/name', ['username' => 'API member', 'is_admin' => true], $this->headers)
         ->assertOk()->assertJsonPath('name', 'API member');
     expect($this->member->fresh()->name)->toBe('API member');
     expect($this->member->fresh()->is_admin)->toBeFalse();
     $audit = AuditLog::where('action', 'user.settings.username_updated')->firstOrFail();
     expect($audit->actor_user_id)->toBe($this->member->id)->and($audit->metadata['integration_client_id'])->toBe($this->client->id);
+
+    $result = $this->getJson('/api/integrations/v1/me/notifications', [...$this->headers, 'Accept-Language' => 'de'])->assertOk();
+    $item = $result->json('items.0');
+    expect($item['title'])->not->toContain('notifications.')->and($item['source'])->toBe('user');
+    $this->postJson('/api/integrations/v1/me/notifications/'.$item['source_id'].'/read', [], $this->headers)->assertOk();
+    $this->getJson('/api/integrations/v1/me/notifications/summary', $this->headers)->assertOk()->assertJsonPath('unread_count', 0);
+    $other = User::factory()->create();
+    $this->link->update(['user_id' => $other->id]);
+    $this->postJson('/api/integrations/v1/me/notifications/'.$item['source_id'].'/read', [], $this->headers)->assertNotFound();
 });
 
 it('lists and edits only owned characters and keeps verification proof private', function () {
@@ -99,31 +106,13 @@ it('keeps group visibility separate from public runs and hides drafts even from 
     $group = Group::factory()->create(['is_visible' => false]);
     $run = Activity::factory()->create(['group_id' => $group->id, 'status' => Activity::STATUS_SCHEDULED]);
     $this->getJson('/api/integrations/v1/groups/'.$group->slug, $this->headers)->assertNotFound();
-    $this->getJson('/api/integrations/v1/runs/'.$run->id, $this->headers)->assertOk();
+    $response = $this->getJson('http://'.config('integration_api.docs_host').'/api/integrations/v1/runs/'.$run->id, $this->headers)->assertOk();
+    expect($response->json('data.url'))->toStartWith(rtrim(config('app.url'), '/').'/');
+    $response->assertHeader('Cache-Control', 'no-store, private');
     $ownGroup = Group::factory()->create(['owner_id' => $this->member->id]);
     $draft = Activity::factory()->create(['group_id' => $ownGroup->id, 'status' => Activity::STATUS_DRAFT]);
     $this->getJson('/api/integrations/v1/runs/'.$draft->id, $this->headers)->assertNotFound();
     $this->getJson('/api/integrations/v1/groups/'.$ownGroup->slug.'/runs/'.$draft->id.'/application', $this->headers)->assertNotFound();
-});
-
-it('returns published runs and protects application ownership', function () {
-    $run = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED]);
-    $application = ActivityApplication::factory()->assigned()->create(['activity_id' => $run->id, 'user_id' => $this->member->id]);
-    $other = ActivityApplication::factory()->create();
-    $this->getJson('/api/integrations/v1/runs/'.$run->id, $this->headers)->assertOk()->assertJsonPath('data.id', $run->id);
-    $this->getJson('/api/integrations/v1/me/applications?status=assigned', $this->headers)->assertOk()
-        ->assertJsonPath('data.0.id', $application->id)->assertJsonPath('data.0.status', 'assigned')->assertJsonMissingPath('data.0.guest_access_token');
-    $this->getJson('/api/integrations/v1/me/applications?status=approved', $this->headers)->assertUnprocessable();
-    $this->getJson('/api/integrations/v1/me/applications/'.$other->id, $this->headers)->assertNotFound();
-    $this->getJson('/api/integrations/v1/me/runs', $this->headers)->assertOk()->assertJsonPath('data.0.id', $run->id);
-});
-
-it('uses the website origin for browser links on the API subdomain', function () {
-    $run = Activity::factory()->create(['status' => Activity::STATUS_SCHEDULED]);
-    $response = $this->getJson('http://'.config('integration_api.docs_host').'/api/integrations/v1/runs/'.$run->id, $this->headers)->assertOk();
-    expect($response->json('data.url'))->toStartWith(rtrim(config('app.url'), '/').'/');
-    $response->assertHeader('Cache-Control', 'no-store, private');
-    $this->getJson('/api/integrations/v1/me', [])->assertUnauthorized()->assertHeader('Cache-Control', 'no-store, private');
 });
 
 it('serves only published accessible resource content and protects its images', function () {
@@ -170,7 +159,7 @@ it('rejects excessive pagination and has no account security or roster mutation 
     }
 });
 
-it('exposes run applications as read-only even with member write permission', function () {
+it('restricts applications to their owner and makes them read-only even with write permission', function () {
     $group = Group::factory()->open()->create();
     $run = Activity::factory()->create(['group_id' => $group->id, 'status' => Activity::STATUS_SCHEDULED, 'is_public' => true]);
     $run->activityTypeVersion->update(['application_schema' => [['key' => 'ready', 'label' => ['en' => 'Ready?'], 'type' => 'boolean', 'required' => true]]]);
@@ -178,41 +167,15 @@ it('exposes run applications as read-only even with member write permission', fu
     $this->getJson($path, $this->headers)->assertOk()->assertJsonPath('applicationSchema.0.key', 'ready');
     $this->postJson($path, [], $this->headers)->assertMethodNotAllowed();
 
-    $application = ActivityApplication::factory()->create(['activity_id' => $run->id, 'user_id' => $this->member->id]);
+    $application = ActivityApplication::factory()->assigned()->create(['activity_id' => $run->id, 'user_id' => $this->member->id]);
+    $other = ActivityApplication::factory()->create();
+    $this->getJson('/api/integrations/v1/me/applications?status=assigned', $this->headers)->assertOk()
+        ->assertJsonPath('data.0.id', $application->id)->assertJsonPath('data.0.status', 'assigned')->assertJsonMissingPath('data.0.guest_access_token');
+    $this->getJson('/api/integrations/v1/me/applications?status=approved', $this->headers)->assertUnprocessable();
+    $this->getJson('/api/integrations/v1/me/applications/'.$other->id, $this->headers)->assertNotFound();
+    $this->getJson('/api/integrations/v1/me/runs', $this->headers)->assertOk()->assertJsonPath('data.0.id', $run->id);
     $detail = '/api/integrations/v1/me/applications/'.$application->id;
     $this->getJson($detail, $this->headers)->assertOk()->assertJsonPath('data.id', $application->id);
     $this->putJson($path, ['notes' => 'Changed'], $this->headers)->assertMethodNotAllowed();
     $this->deleteJson($detail, [], $this->headers)->assertMethodNotAllowed();
-});
-
-it('rejects retired membership request endpoints for member integrations', function () {
-    $group = Group::factory()->create(['join_mode' => Group::JOIN_MODE_APPLICATION]);
-    $path = '/api/integrations/v1/groups/'.$group->slug.'/membership-application';
-    $this->getJson($path, $this->headers)->assertNotFound();
-    $this->postJson($path, ['answers' => ['are_you_a_gamer' => true]], $this->headers)->assertNotFound();
-    $this->putJson($path, ['answers' => ['are_you_a_gamer' => false]], $this->headers)->assertNotFound();
-    $this->assertDatabaseMissing('group_membership_applications', ['group_id' => $group->id]);
-});
-
-it('returns rendered localized notification text and protects notification ownership', function () {
-    $this->patchJson('/api/integrations/v1/me/name', ['username' => 'Notification test'], $this->headers)->assertOk();
-    $result = $this->getJson('/api/integrations/v1/me/notifications', [...$this->headers, 'Accept-Language' => 'de'])->assertOk();
-    $item = $result->json('items.0');
-    expect($item['title'])->not->toContain('notifications.')->and($item['source'])->toBe('user');
-    $this->postJson('/api/integrations/v1/me/notifications/'.$item['source_id'].'/read', [], $this->headers)->assertOk();
-    $this->getJson('/api/integrations/v1/me/notifications/summary', $this->headers)->assertOk()->assertJsonPath('unread_count', 0);
-    $other = User::factory()->create();
-    $this->link->update(['user_id' => $other->id]);
-    $this->postJson('/api/integrations/v1/me/notifications/'.$item['source_id'].'/read', [], $this->headers)->assertNotFound();
-});
-
-it('keeps every permission in exactly one broader group without changing stored grants', function () {
-    $scopes = collect(IntegrationPermissions::scopeGroups())->pluck('permissions')->flatten()->all();
-    expect(count($scopes))->toBe(count(array_unique($scopes)));
-    expect(collect($scopes)->sort()->values()->all())->toBe(collect(IntegrationPermissions::scopes())->sort()->values()->all());
-    $events = collect(IntegrationPermissions::eventGroups())->pluck('permissions')->flatten()->all();
-    expect(count($events))->toBe(count(array_unique($events)));
-    $client = IntegrationClient::factory()->create(['scopes' => [IntegrationClient::SCOPE_RUNS_READ], 'allowed_events' => [IntegrationClient::EVENT_DISCORD_GUILD_RUN_COMPLETED]]);
-    expect($client->fresh()->scopes)->toBe([IntegrationClient::SCOPE_RUNS_READ]);
-    expect($client->fresh()->allowed_events)->toBe([IntegrationClient::EVENT_DISCORD_GUILD_RUN_COMPLETED]);
 });

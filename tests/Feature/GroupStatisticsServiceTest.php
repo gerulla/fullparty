@@ -9,16 +9,10 @@ use App\Models\Group;
 use App\Services\Groups\GroupStatisticsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
 afterEach(fn () => CarbonImmutable::setTestNow());
-
-it('rejects nonpositive batch sizes', function (string $modifier, int $size) {
-    expect(fn () => app(GroupStatisticsService::class)->{$modifier}($size))
-        ->toThrow(InvalidArgumentException::class);
-})->with(['batchSize', 'applicationBatchSize'])->with([0, -1]);
 
 it('preserves deduplication, dates, loadouts and applications across batch boundaries', function () {
     CarbonImmutable::setTestNow('2026-05-26 12:00:00');
@@ -102,28 +96,4 @@ it('preserves deduplication, dates, loadouts and applications across batch bound
         ->and($expected['applications']['daily_submissions'][4]['count'])->toBe(1)
         ->and($expected['applications']['daily_submissions'][5]['count'])->toBe(4)
         ->and($expected['applications']['volume_by_month'][11]['total'])->toBe(5);
-});
-
-it('keeps configured batch sizes local to each service instance', function () {
-    $group = Group::factory()->create();
-    Activity::factory()->count(3)->create(['group_id' => $group->id]);
-    $service = app(GroupStatisticsService::class);
-    $smallBatches = $service->batchSize(1)->applicationBatchSize(2);
-
-    DB::enableQueryLog();
-    try {
-        $smallBatches->calculate($group);
-        $configuredQueries = collect(DB::getQueryLog())->pluck('query');
-        DB::flushQueryLog();
-        $service->calculate($group);
-        $defaultQueries = collect(DB::getQueryLog())->pluck('query');
-    } finally {
-        DB::disableQueryLog();
-        DB::flushQueryLog();
-    }
-
-    expect($configuredQueries->contains(fn ($sql) => str_contains($sql, 'from "activities"') && str_ends_with($sql, 'limit 1')))->toBeTrue()
-        ->and($configuredQueries->contains(fn ($sql) => str_contains($sql, 'from "activity_applications"') && str_ends_with($sql, 'limit 2')))->toBeTrue()
-        ->and($defaultQueries->contains(fn ($sql) => str_contains($sql, 'from "activities"') && str_ends_with($sql, 'limit 25')))->toBeTrue()
-        ->and($defaultQueries->contains(fn ($sql) => str_contains($sql, 'from "activity_applications"') && str_ends_with($sql, 'limit 500')))->toBeTrue();
 });

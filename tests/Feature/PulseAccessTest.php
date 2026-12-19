@@ -5,26 +5,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('forbids non admin users from accessing the pulse dashboard outside local environments', function () {
+it('only allows administrators to access Pulse in production', function () {
     config()->set('app.env', 'production');
 
-    $user = User::factory()->create([
-        'is_admin' => false,
-    ]);
-
-    $this->actingAs($user)
-        ->get('/pulse')
-        ->assertForbidden();
-});
-
-it('allows admin users to access the pulse dashboard outside local environments', function () {
-    config()->set('app.env', 'production');
-
-    $user = User::factory()->create([
-        'is_admin' => true,
-    ]);
-
-    $this->actingAs($user)
-        ->get('/pulse')
-        ->assertOk();
+    $this->actingAs(User::factory()->create(['is_admin' => false]))->get('/pulse')->assertForbidden();
+    $this->actingAs(User::factory()->admin()->create())->get('/pulse')->assertOk();
 });

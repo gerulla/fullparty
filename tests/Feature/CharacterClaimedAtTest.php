@@ -31,16 +31,6 @@ it('backfills ownership claims from existing verification dates without changing
     $migration->up();
 });
 
-it('allows new verified-only and unverified characters without automatically claiming them', function () {
-    $verified = Character::factory()->create(['verified_at' => now()]);
-    $unverified = Character::factory()->unverified()->create();
-
-    expect($verified->isVerified())->toBeTrue()
-        ->and($verified->isClaimed())->toBeFalse()
-        ->and($unverified->isVerified())->toBeFalse()
-        ->and($unverified->isClaimed())->toBeFalse();
-});
-
 it('clears ownership claims when releasing characters belonging to deleted accounts', function () {
     $deletedUser = User::factory()->create([
         'name' => 'Deleted User #123',

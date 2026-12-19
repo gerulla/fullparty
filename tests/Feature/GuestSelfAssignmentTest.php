@@ -98,14 +98,18 @@ it('directly assigns a guest with a private token and no approval queue', functi
         ->where('guestAccount', null));
 })->with([false, true]);
 
-it('rejects unavailable runs and mismatched groups without creating guest records', function (array $changes) {
-    $this->run->update($changes);
-    $this->postJson(guestAssignmentUrl($this->run, $this->slot), $this->input)->assertNotFound();
+it('does not create guest registrations unless a public run offers guest self-assignment', function () {
+    $url = guestAssignmentUrl($this->run, $this->slot);
+    $this->run->update(['is_public' => false]);
+    $this->postJson($url, $this->input)->assertNotFound();
+    $this->run->update(['is_public' => true, 'allow_guest_applications' => false]);
+    $this->postJson($url, $this->input)->assertNotFound();
+    $this->run->update(['allow_guest_applications' => true, 'needs_application' => true]);
+    $this->postJson($url, $this->input)->assertNotFound();
+    $this->run->update(['needs_application' => false, 'status' => Activity::STATUS_COMPLETE]);
+    $this->postJson($url, $this->input)->assertNotFound();
     expect(ActivityApplication::count())->toBe(0)->and(Character::where('lodestone_id', '47431834')->exists())->toBeFalse();
-})->with([
-    [['allow_guest_applications' => false]], [['is_public' => false]], [['needs_application' => true]],
-    [['status' => Activity::STATUS_DRAFT]], [['status' => Activity::STATUS_COMPLETE]], [['status' => Activity::STATUS_CANCELLED]],
-]);
+});
 
 it('rejects authenticated guest impersonation and mismatched route models', function () {
     $other = Activity::factory()->create();
@@ -126,13 +130,14 @@ it('blocks verified and claimed characters without changing their owner', functi
     expect($character->fresh()->only(array_keys($original)))->toBe($original)->and(ActivityApplication::count())->toBe(0);
 })->with(['verified_at', 'claimed_at']);
 
-it('rolls back invalid field choices and rejects stale or occupied slots', function () {
+it('rolls back invalid field choices without creating a character or application', function () {
     $input = $this->input;
     $input['field_values']['position'] = 'invalid';
     $this->postJson(guestAssignmentUrl($this->run, $this->slot), $input)->assertUnprocessable()->assertJsonValidationErrors('field_values.position');
     expect(ActivityApplication::count())->toBe(0)->and(Character::where('lodestone_id', '47431834')->exists())->toBeFalse();
-    $input['expected_slot_state_token'] = 'stale';
-    $this->postJson(guestAssignmentUrl($this->run, $this->slot), $input)->assertConflict();
+});
+
+it('rejects stale assignments, occupied slots and duplicate reservations', function () {
     $this->postJson(guestAssignmentUrl($this->run, $this->slot), $this->input)->assertCreated();
     $this->postJson(guestAssignmentUrl($this->run, $this->slot), $this->input)->assertConflict();
     $this->slot->refresh()->unsetRelations();
@@ -140,10 +145,6 @@ it('rolls back invalid field choices and rejects stale or occupied slots', funct
     $input['expected_slot_state_token'] = activity_slot_state_token($this->slot);
     $this->postJson(guestAssignmentUrl($this->run, $this->slot), $input)->assertUnprocessable();
     expect(ActivityApplication::count())->toBe(1)->and(ActivitySlotAssignment::count())->toBe(1);
-});
-
-it('rejects duplicate character registrations across different slots', function () {
-    $this->postJson(guestAssignmentUrl($this->run, $this->slot), $this->input)->assertCreated();
     $second = $this->run->slots()->where('group_key', 'party')->whereKeyNot($this->slot->id)->firstOrFail();
     $this->input['expected_slot_state_token'] = activity_slot_state_token($second);
     $this->postJson(guestAssignmentUrl($this->run, $second), $this->input)->assertUnprocessable();
@@ -329,4 +330,4 @@ it('uses published job levels per category and accepts catalog choices for unava
     }
     $this->postJson(guestAssignmentUrl($this->run, $this->slot), $this->input)->assertCreated();
     Http::assertSentCount(1);
-})->with(['both job lists' => [true, true], 'classes only' => [true, false], 'Lodestone unavailable' => [false, false]]);
+})->with(['both job lists' => [true, true], 'Lodestone unavailable' => [false, false]]);

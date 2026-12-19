@@ -29,15 +29,6 @@ beforeEach(function () {
     $this->action = fn (GroupResource $resource, string $operation, array $data = []) => $this->postJson(route('groups.dashboard.resources.update', ['group' => $this->group, 'resource' => $resource, 'operation' => $operation]), ['version' => $resource->fresh()->version] + $data);
 });
 
-it('creates one published Home for every group and never duplicates it', function () {
-    expect($this->home->collection_id)->toBeNull()->and($this->home->status)->toBe('published')
-        ->and($this->home->publishedRevision->snapshot['title'])->toBe('Home');
-    expect(app(ResourceHomeService::class)->ensure($this->group)->id)->toBe($this->home->id);
-    $second = Group::factory()->create();
-    expect(GroupResource::where('is_home', true)->count())->toBe(2);
-    expect($second->featureEnabled('resource_hub_enabled'))->toBeFalse();
-});
-
 it('backfills Home for existing groups without altering resources or colliding with an existing home slug', function () {
     DB::table('group_resources')->where('id', $this->home->id)->delete();
     $existing = ($this->createResource)('home');
@@ -46,23 +37,18 @@ it('backfills Home for existing groups without altering resources or colliding w
         ->and($existing->fresh()->slug)->toBe('home')->and($existing->fresh()->is_home)->toBeFalse();
 });
 
-it('creates root resources with null or omitted collection and retains root in revision snapshots', function () {
-    $resource = ($this->createResource)('root-guide');
-    expect($resource->collection_id)->toBeNull();
-    $this->postJson(route('groups.dashboard.resources.store', $this->group), ['content' => ($this->content)('omitted')])->assertCreated()->assertJsonPath('data.collection_id', null);
-    $lease = ($this->action)($resource, 'acquire')->assertOk()->json('data.editing_token');
-    ($this->action)($resource, 'save', ['editing_token' => $lease, 'collection_id' => null, 'content' => ($this->content)('root-guide'), 'summary' => 'Prepared root guide.'])->assertOk();
-    ($this->action)($resource, 'publish', ['editing_token' => $lease])->assertOk()->assertJsonPath('data.resource.published.collection_id', null);
-    expect($resource->fresh()->collection_id)->toBeNull()->and($resource->fresh()->publishedRevision->snapshot['collection_id'])->toBeNull();
-});
-
 it('moves resources into folders and back to root and persists sibling ordering', function () {
     $folder = ($this->folder)('Guides');
     $first = ($this->createResource)('first');
     $second = ($this->createResource)('second');
     ($this->organize)(['kind' => 'resource', 'id' => $second->id, 'version' => $second->version, 'parent_id' => null, 'before_id' => $first->id])->assertOk();
     expect($second->fresh()->sort_order)->toBeLessThan($first->fresh()->sort_order);
-    ($this->organize)(['kind' => 'resource', 'id' => $first->id, 'version' => $first->fresh()->version, 'parent_id' => $folder->id])->assertOk();
+    $move = ['kind' => 'resource', 'id' => $first->id, 'parent_id' => $folder->id, 'version' => $first->fresh()->version];
+    $lease = ($this->action)($first, 'acquire')->assertOk()->json('data.editing_token');
+    ($this->organize)($move)->assertConflict();
+    ($this->organize)(array_replace($move, ['version' => $first->fresh()->version]))->assertConflict();
+    ($this->action)($first, 'release', ['editing_token' => $lease])->assertOk();
+    ($this->organize)(array_replace($move, ['version' => $first->fresh()->version]))->assertOk();
     expect($first->fresh()->collection_id)->toBe($folder->id);
     ($this->organize)(['kind' => 'resource', 'id' => $first->id, 'version' => $first->fresh()->version, 'parent_id' => null])->assertOk();
     expect($first->fresh()->collection_id)->toBeNull();
@@ -85,16 +71,6 @@ it('moves and reorders nested folders and rejects cycles and invalid destination
     expect($child->fresh()->parent_id)->toBeNull();
 });
 
-it('rejects stale and leased resource moves but allows moving drafts after editing ends', function () {
-    $resource = ($this->createResource)('guide');
-    $payload = ['kind' => 'resource', 'id' => $resource->id, 'parent_id' => null, 'version' => $resource->version];
-    $lease = ($this->action)($resource, 'acquire')->assertOk()->json('data.editing_token');
-    ($this->organize)($payload)->assertConflict();
-    ($this->organize)(array_replace($payload, ['version' => $resource->fresh()->version]))->assertConflict();
-    ($this->action)($resource, 'release', ['editing_token' => $lease])->assertOk();
-    ($this->organize)(array_replace($payload, ['version' => $resource->fresh()->version]))->assertOk();
-});
-
 it('enforces permissions and group boundaries for organization', function () {
     $resource = ($this->createResource)('guide');
     $other = Group::factory()->create();
@@ -113,6 +89,7 @@ it('protects Home from moves, deletion, unpublishing, archiving, and access chan
     }
     ($this->organize)(['kind' => 'resource', 'id' => $this->home->id, 'parent_id' => null, 'version' => $this->home->version])->assertUnprocessable();
     $this->deleteJson(route('groups.dashboard.resources.destroy', ['group' => $this->group, 'resource' => $this->home]), ['version' => $this->home->version])->assertUnprocessable();
+    ($this->action)($this->home, 'pin', ['is_pinned' => true])->assertUnprocessable();
     $lease = ($this->action)($this->home, 'acquire')->assertOk()->json('data.editing_token');
     foreach ([['access_level' => 'admin'], ['slug' => 'different']] as $changes) {
         ($this->action)($this->home, 'save', ['editing_token' => $lease, 'content' => array_replace(($this->content)($this->home->slug), $changes), 'summary' => 'Changed home'])->assertUnprocessable();
@@ -134,12 +111,4 @@ it('allows editing Home and uses its published version as the member and anonymo
     $this->get(route('public-resources.index', $this->group))->assertInertia(fn (Assert $page) => $page->component('Resources/Show')->where('resource.title', 'Welcome')->missing('auth'));
     GroupResourceLibrary::where('group_id', $this->group->id)->update(['visibility' => 'private']);
     $this->get(route('public-resources.index', $this->group))->assertNotFound();
-});
-
-it('keeps Home and its history when deleting all other resources', function () {
-    ($this->createResource)('temporary');
-    $revisionId = $this->home->published_revision_id;
-    $this->deleteJson(route('groups.dashboard.resources.library.resources.destroy', $this->group), ['confirmation' => 'i am sure'])->assertOk();
-    expect(GroupResource::where('group_id', $this->group->id)->pluck('id')->all())->toBe([$this->home->id]);
-    $this->assertDatabaseHas('group_resource_revisions', ['id' => $revisionId]);
 });

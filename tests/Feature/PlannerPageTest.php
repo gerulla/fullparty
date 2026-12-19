@@ -11,7 +11,7 @@ function main_site_route(string $name): string
     return rtrim((string) config('app.url'), '/').route($name, absolute: false);
 }
 
-it('renders the public planner shell with main site authentication routes', function () {
+it('shares the main site session and authentication routes with the planner', function () {
     $response = $this->get(route('planner.index'))
         ->assertOk()
         ->assertViewIs('planner')
@@ -35,9 +35,7 @@ it('renders the public planner shell with main site authentication routes', func
         ->and('plan.'.$appHost)->toEndWith($sessionDomain)
         ->and(config('session.cookie'))->toBe('fullparty-shared-session')
         ->and($cookieDomains)->toContain($sessionDomain);
-});
 
-it('shares the signed-in user and main site account routes with the planner', function () {
     $user = User::factory()->create([
         'name' => 'Planner User',
     ]);

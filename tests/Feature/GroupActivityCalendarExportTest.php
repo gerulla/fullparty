@@ -12,7 +12,6 @@ it('exports an accessible upcoming run as an ics calendar event', function () {
     $group = Group::factory()->open()->create([
         'name' => 'Calendar Test Group',
     ]);
-    $group->features()->update(['calendar_sync_enabled' => true]);
     $version = ActivityTypeVersion::factory()->create([
         'name' => ['en' => 'Forked Tower of Blood'],
         'prog_points' => [
@@ -33,10 +32,10 @@ it('exports an accessible upcoming run as an ics calendar event', function () {
         'is_public' => true,
     ]);
 
-    $response = $this->get(route('groups.activities.calendar', [
-        'group' => $group,
-        'activity' => $activity,
-    ]));
+    $url = route('groups.activities.calendar', [$group, $activity]);
+    $this->get($url)->assertNotFound();
+    $group->features()->update(['calendar_sync_enabled' => true]);
+    $response = $this->get($url);
 
     $response
         ->assertOk()
@@ -80,18 +79,4 @@ it('does not export inaccessible or archived runs', function () {
     $activity->update(['status' => Activity::STATUS_CANCELLED]);
 
     $this->actingAs($owner)->get($route)->assertNotFound();
-});
-
-it('does not export runs when calendar sync is disabled for the group', function () {
-    $group = Group::factory()->open()->create();
-    $activity = Activity::factory()->create([
-        'group_id' => $group->id,
-        'status' => Activity::STATUS_UPCOMING,
-        'starts_at' => now()->addDay(),
-    ]);
-
-    $this->get(route('groups.activities.calendar', [
-        'group' => $group,
-        'activity' => $activity,
-    ]))->assertNotFound();
 });

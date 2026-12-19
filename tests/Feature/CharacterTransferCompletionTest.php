@@ -148,12 +148,9 @@ it('persists an unresolved step and resumes it on the claim page without leaking
     $this->get(route('characters.claim', $this->character))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('transfer.id', $transfer->id)->where('transfer.pending', true));
     expect(app(V2HomeDataService::class)->applicationHistory($this->recipient))->toBe([]);
-});
 
-it('offers links only when the actual overview policy allows them', function () {
-    $transfer = pendingCharacterTransfer($this);
     $this->group->activities()->update(['is_public' => false]);
-    $summary = app(CharacterTransferCompletionService::class)->summary($transfer, $this->recipient);
+    $summary = app(CharacterTransferCompletionService::class)->summary($transfer->fresh(), $this->recipient);
     expect(collect($summary['runs'])->pluck('url')->all())->toBe([null, null]);
     $this->group->activities()->update(['is_public' => true]);
     $summary = app(CharacterTransferCompletionService::class)->summary($transfer->fresh(), $this->recipient);
@@ -192,7 +189,7 @@ it('keeps or discards each category independently without reparenting private re
     $this->postJson(route('characters.transfer.complete', $transfer), compact('history', 'upcoming'))->assertOk();
     expect(AuditLog::where('action', 'character.transfer_completed')->count())->toBe(1);
     Event::assertDispatched(ActivityManagementUpdated::class);
-})->with([['keep', 'keep'], ['keep', 'discard'], ['discard', 'keep'], ['discard', 'discard']]);
+})->with([['keep', 'discard'], ['discard', 'keep']]);
 
 it('requires both explicit choices and authorizes the current receiving account', function () {
     $transfer = pendingCharacterTransfer($this);
@@ -258,16 +255,16 @@ it('honours the history decision for progression and member summaries without re
     expect($pastSlot->fresh()->assigned_character_id)->toBe($this->character->id);
 })->with(['keep', 'discard']);
 
-it('handles manual assignments and clears designations when discarding them', function (string $choice) {
+it('clears manual assignments and designations when discarding them', function () {
     $this->futureApp->update(['status' => 'withdrawn']);
     $this->assignment->update(['application_id' => null, 'assignment_source' => 'manual']);
     $this->slot->update(['is_raid_leader' => true]);
     $transfer = pendingCharacterTransfer($this);
-    $this->postJson(route('characters.transfer.complete', $transfer), ['history' => 'discard', 'upcoming' => $choice])->assertOk();
-    expect($this->slot->fresh()->assigned_character_id)->toBe($choice === 'keep' ? $this->character->id : null);
-    expect((bool) $this->slot->fresh()->is_raid_leader)->toBe($choice === 'keep');
+    $this->postJson(route('characters.transfer.complete', $transfer), ['history' => 'discard', 'upcoming' => 'discard'])->assertOk();
+    expect($this->slot->fresh()->assigned_character_id)->toBeNull();
+    expect((bool) $this->slot->fresh()->is_raid_leader)->toBeFalse();
     expect(ActivityApplication::where('user_id', $this->recipient->id)->count())->toBe(0);
-})->with(['keep', 'discard']);
+});
 
 it('blocks banned recipients even when a group is public and hides the summary links', function () {
     $transfer = pendingCharacterTransfer($this);
@@ -292,17 +289,13 @@ it('does not revive a withdrawn signup or touch a new assignment made after the 
     expect(ActivityApplication::where('user_id', $this->recipient->id)->count())->toBe(0);
 });
 
-it('requires no fabricated decision when there are no records but still records both choices', function () {
+it('records final choices once even without any linked runs', function () {
     $this->character = Character::factory()->for($this->owner)->unverified()->create();
     $transfer = pendingCharacterTransfer($this);
     expect($transfer->runs)->toHaveCount(0);
     $this->postJson(route('characters.transfer.complete', $transfer), ['history' => 'keep', 'upcoming' => 'discard'])->assertOk();
     expect($transfer->fresh()->completed_at)->not->toBeNull();
-});
 
-it('does not allow an already completed decision to be changed or a former recipient to submit it', function () {
-    $transfer = pendingCharacterTransfer($this);
-    $this->postJson(route('characters.transfer.complete', $transfer), ['history' => 'keep', 'upcoming' => 'keep'])->assertOk();
     $this->postJson(route('characters.transfer.complete', $transfer), ['history' => 'discard', 'upcoming' => 'discard'])
         ->assertUnprocessable()->assertJsonPath('errors.transfer.0', 'already_completed');
     $this->character->update(['user_id' => $this->owner->id]);

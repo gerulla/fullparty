@@ -10,7 +10,14 @@ use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
-it('records successful integration healthchecks with signed headers', function () {
+it('only signs and sends healthchecks to active configured clients', function () {
+    IntegrationClient::factory()->create([
+        'status' => IntegrationClient::STATUS_PAUSED,
+        'healthcheck_url' => 'https://discord-bot.fullparty.test/paused-health',
+    ]);
+    IntegrationClient::factory()->create([
+        'healthcheck_url' => null,
+    ]);
     $client = IntegrationClient::factory()->create([
         'healthcheck_url' => 'https://discord-bot.fullparty.test/health',
         'webhook_signing_secret' => 'health-secret',
@@ -22,6 +29,7 @@ it('records successful integration healthchecks with signed headers', function (
 
     app(CheckIntegrationClientHealthJob::class)->handle(app(IntegrationHealthcheckService::class));
 
+    Http::assertSentCount(1);
     $check = IntegrationClientHealthCheck::query()->sole();
 
     expect($check->integration_client_id)->toBe($client->id)
@@ -114,22 +122,4 @@ it('records unhealthy integration healthchecks in history and latest fields', fu
         ->and($client->last_healthcheck_at)->not->toBeNull()
         ->and($client->last_healthcheck_failed_at)->not->toBeNull()
         ->and($client->last_healthcheck_error)->not->toBeNull();
-});
-
-it('skips inactive integrations and integrations without a healthcheck url', function () {
-    IntegrationClient::factory()->create([
-        'status' => IntegrationClient::STATUS_PAUSED,
-        'healthcheck_url' => 'https://discord-bot.fullparty.test/paused-health',
-    ]);
-    IntegrationClient::factory()->create([
-        'healthcheck_url' => null,
-    ]);
-
-    Http::fake();
-
-    app(CheckIntegrationClientHealthJob::class)->handle(app(IntegrationHealthcheckService::class));
-
-    expect(IntegrationClientHealthCheck::query()->count())->toBe(0);
-
-    Http::assertNothingSent();
 });

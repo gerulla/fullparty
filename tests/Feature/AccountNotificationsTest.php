@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('shows the notifications history page with the first 50 newest notifications and pagination metadata', function () {
+it('continues the latest fifty notifications through the feed without gaps', function () {
     $user = User::factory()->create();
 
     $createdNotifications = collect();
@@ -42,23 +42,8 @@ it('shows the notifications history page with the first 50 newest notifications 
             ->where('notificationsPage.pagination.has_more_pages', true)
             ->where('notificationsPage.pagination.total', 55)
         );
-});
-
-it('returns later notification pages through the feed endpoint', function () {
-    $user = User::factory()->create();
-
-    $createdNotifications = collect();
-
-    foreach (range(1, 55) as $index) {
-        $createdNotifications->push(createNotificationForUser(
-            $user,
-            createdAt: now()->subMinutes(55 - $index),
-        ));
-    }
 
     $expectedSecondPage = $createdNotifications->take(5)->reverse()->values();
-
-    $this->actingAs($user);
 
     $response = $this->getJson(route('account.notifications.feed', [
         'page' => 2,
@@ -141,66 +126,11 @@ it('returns the unread count and latest notifications for the bell summary endpo
         ->assertJsonPath('latest.0.is_unread', true);
 });
 
-it('shares unread counts and latest notifications in inertia props for authenticated users', function () {
-    $user = User::factory()->create();
-
-    $unreadNotifications = collect();
-
-    foreach (range(1, 6) as $index) {
-        $unreadNotifications->push(createNotificationForUser(
-            $user,
-            createdAt: now()->subMinutes(6 - $index),
-        ));
-    }
-
-    createNotificationForUser(
-        $user,
-        readAt: now(),
-        createdAt: now()->subMinutes(10),
-    );
-
-    $latestUnread = $unreadNotifications->last();
-
-    $this->actingAs($user);
-
-    $this->get(route('settings'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('notifications.unread_count', 6)
-            ->has('notifications.latest', 5)
-            ->where('notifications.latest.0.id', "user:{$latestUnread->id}")
-            ->where('notifications.latest.0.created_at', $latestUnread->created_at?->toIso8601String())
-            ->where('notifications.latest.0.is_unread', true)
-        );
-});
-
-it('includes visible system notification broadcasts in the inbox without creating user notification rows', function () {
-    $user = User::factory()->create([
-        'system_notice_notifications' => true,
-    ]);
-
-    $broadcast = createSystemBroadcast(
-        type: 'system.announcement',
-        isMandatory: false,
-        createdAt: now(),
-    );
-
-    $this->actingAs($user);
-
-    $this->getJson(route('account.notifications.summary'))
-        ->assertOk()
-        ->assertJsonPath('unread_count', 1)
-        ->assertJsonPath('latest.0.id', "broadcast:{$broadcast->id}")
-        ->assertJsonPath('latest.0.created_at', $broadcast->created_at?->toIso8601String())
-        ->assertJsonPath('latest.0.is_unread', true);
-
-    expect($user->fresh()->inAppNotifications)->toHaveCount(0);
-});
-
 it('marks all of the users notifications as read', function () {
     Event::fake([UserNotificationsUpdated::class]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->create(['system_notice_notifications' => true]);
+    $broadcast = createSystemBroadcast();
     $otherUser = User::factory()->create();
 
     $first = createNotificationForUser($user);
@@ -212,6 +142,11 @@ it('marks all of the users notifications as read', function () {
     $this->post(route('account.notifications.read-all'))
         ->assertRedirect();
 
+    $this->getJson(route('account.notifications.summary'))
+        ->assertOk()
+        ->assertJsonPath('unread_count', 0);
+
+    expect($broadcast->reads()->where('user_id', $user->id)->exists())->toBeTrue();
     expect($first->fresh()->read_at)->not->toBeNull()
         ->and($second->fresh()->read_at)->not->toBeNull()
         ->and($otherUsersNotification->fresh()->read_at)->toBeNull();
@@ -239,54 +174,11 @@ it('marks a single inbox item as read in place for the current viewer', function
     $this->post($items["broadcast:{$broadcast->id}"]['read_url'])->assertRedirect($history);
     $this->getJson(route('account.notifications.feed', ['status' => 'unread']))->assertJsonCount(0, 'items');
     $this->post(route('account.notifications.read', $foreign))->assertNotFound();
+    $this->get(route('account.notifications.open', $foreign))->assertNotFound();
     $this->post(route('account.notifications.broadcasts.read', $hidden))->assertNotFound();
     expect($foreign->fresh()->read_at)->toBeNull();
     expect($broadcast->reads()->where('user_id', $other->id)->exists())->toBeFalse();
     Event::assertDispatchedTimes(UserNotificationsUpdated::class, 2);
-});
-
-it('marks visible broadcast notifications as read when marking all notifications as read', function () {
-    Event::fake([UserNotificationsUpdated::class]);
-
-    $user = User::factory()->create([
-        'system_notice_notifications' => true,
-    ]);
-
-    $broadcast = createSystemBroadcast();
-
-    $this->actingAs($user)
-        ->post(route('account.notifications.read-all'))
-        ->assertRedirect();
-
-    $this->getJson(route('account.notifications.summary'))
-        ->assertOk()
-        ->assertJsonPath('unread_count', 0);
-
-    expect($broadcast->reads()->where('user_id', $user->id)->exists())->toBeTrue();
-
-    Event::assertDispatchedTimes(UserNotificationsUpdated::class, 1);
-});
-
-it('opens a notification, marks it as read, and redirects to its action url', function () {
-    Event::fake([UserNotificationsUpdated::class]);
-
-    $user = User::factory()->create();
-    $notification = createNotificationForUser(
-        $user,
-        actionUrl: '/settings',
-    );
-
-    $this->actingAs($user);
-
-    $this->get(route('account.notifications.open', $notification))
-        ->assertRedirect('/en/settings');
-
-    expect($notification->fresh()->read_at)->not->toBeNull();
-
-    Event::assertDispatchedTimes(UserNotificationsUpdated::class, 1);
-    Event::assertDispatched(UserNotificationsUpdated::class, function (UserNotificationsUpdated $event) use ($user) {
-        return $event->userId === $user->id;
-    });
 });
 
 it('opens notification action urls using the current locale', function () {
@@ -295,7 +187,7 @@ it('opens notification action urls using the current locale', function () {
     $user = User::factory()->create();
     $notification = createNotificationForUser(
         $user,
-        actionUrl: '/en/settings?tab=notifications#channels',
+        actionUrl: 'http://fullparty.test/en/settings?tab=notifications#channels',
     );
 
     $this->actingAs($user);
@@ -306,43 +198,6 @@ it('opens notification action urls using the current locale', function () {
     ]))->assertRedirect('/de/settings?tab=notifications#channels');
 
     expect($notification->fresh()->read_at)->not->toBeNull();
-});
-
-it('opens same-origin absolute notification action urls using the current locale', function () {
-    Event::fake([UserNotificationsUpdated::class]);
-
-    $user = User::factory()->create();
-    $notification = createNotificationForUser(
-        $user,
-        actionUrl: 'http://fullparty.test/en/account/applications',
-    );
-
-    $this->actingAs($user);
-
-    $this->get(route('account.notifications.open', [
-        'locale' => 'ja',
-        'notification' => $notification,
-    ]))->assertRedirect('/ja/account/applications');
-
-    expect($notification->fresh()->read_at)->not->toBeNull();
-});
-
-it('redirects notification opens without an action url back to the notifications page', function () {
-    Event::fake([UserNotificationsUpdated::class]);
-
-    $user = User::factory()->create();
-    $notification = createNotificationForUser(
-        $user,
-        actionUrl: null,
-    );
-
-    $this->actingAs($user);
-
-    $this->get(route('account.notifications.open', $notification))
-        ->assertRedirect(route('account.notifications.index'));
-
-    expect($notification->fresh()->read_at)->not->toBeNull();
-
     Event::assertDispatchedTimes(UserNotificationsUpdated::class, 1);
     Event::assertDispatched(UserNotificationsUpdated::class, function (UserNotificationsUpdated $event) use ($user) {
         return $event->userId === $user->id;
@@ -368,26 +223,6 @@ it('does not redirect notification opens to external action urls', function () {
     Event::assertDispatchedTimes(UserNotificationsUpdated::class, 1);
 });
 
-it('opens a broadcast notification, marks it as read, and redirects to its action url', function () {
-    Event::fake([UserNotificationsUpdated::class]);
-
-    $user = User::factory()->create([
-        'system_notice_notifications' => true,
-    ]);
-
-    $broadcast = createSystemBroadcast(
-        actionUrl: '/settings',
-    );
-
-    $this->actingAs($user)
-        ->get(route('account.notifications.broadcasts.open', $broadcast))
-        ->assertRedirect('/en/settings');
-
-    expect($broadcast->reads()->where('user_id', $user->id)->exists())->toBeTrue();
-
-    Event::assertDispatchedTimes(UserNotificationsUpdated::class, 1);
-});
-
 it('opens broadcast action urls using the current locale', function () {
     Event::fake([UserNotificationsUpdated::class]);
 
@@ -399,6 +234,17 @@ it('opens broadcast action urls using the current locale', function () {
         actionUrl: '/en/settings',
     );
 
+    $this->actingAs($user);
+
+    $this->getJson(route('account.notifications.summary'))
+        ->assertOk()
+        ->assertJsonPath('unread_count', 1)
+        ->assertJsonPath('latest.0.id', "broadcast:{$broadcast->id}")
+        ->assertJsonPath('latest.0.created_at', $broadcast->created_at?->toIso8601String())
+        ->assertJsonPath('latest.0.is_unread', true);
+
+    expect($user->fresh()->inAppNotifications)->toHaveCount(0);
+
     $this->actingAs($user)
         ->get(route('account.notifications.broadcasts.open', [
             'locale' => 'fr',
@@ -407,17 +253,7 @@ it('opens broadcast action urls using the current locale', function () {
         ->assertRedirect('/fr/settings');
 
     expect($broadcast->reads()->where('user_id', $user->id)->exists())->toBeTrue();
-});
-
-it('does not allow users to open another users notification', function () {
-    $user = User::factory()->create();
-    $otherUser = User::factory()->create();
-    $notification = createNotificationForUser($otherUser);
-
-    $this->actingAs($user);
-
-    $this->get(route('account.notifications.open', $notification))
-        ->assertNotFound();
+    Event::assertDispatchedTimes(UserNotificationsUpdated::class, 1);
 });
 
 function createNotificationForUser(

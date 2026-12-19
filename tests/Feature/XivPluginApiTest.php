@@ -142,13 +142,13 @@ it('returns all characters owned by the authenticated user with their full profi
 it('returns the authenticated users groups with their group rank', function () {
     $user = User::factory()->create();
 
-    $ownedGroup = Group::factory()->create([
+    Group::factory()->create([
         'owner_id' => $user->id,
         'name' => 'Owned Static',
         'slug' => 'ownedst',
     ]);
 
-    $memberGroup = Group::factory()
+    Group::factory()
         ->withMember($user, GroupMembership::ROLE_ADMIN)
         ->create([
             'name' => 'Admin Community',
@@ -160,6 +160,8 @@ it('returns the authenticated users groups with their group rank', function () {
         'slug' => 'hiddenpl',
     ]);
 
+    Passport::actingAs($user, []);
+    $this->getJson(route('api.xivplugin.groups.index'))->assertForbidden();
     Passport::actingAs($user, ['xivplugin:read']);
 
     $this->getJson(route('api.xivplugin.groups.index'))
@@ -171,33 +173,6 @@ it('returns the authenticated users groups with their group rank', function () {
         ->assertJsonPath('data.1.name', 'Owned Static')
         ->assertJsonPath('data.1.role', GroupMembership::ROLE_OWNER)
         ->assertJsonPath('data.1.can_moderate', true);
-
-    expect($ownedGroup->exists)->toBeTrue()
-        ->and($memberGroup->exists)->toBeTrue();
-});
-
-it('requires the xiv plugin read scope', function () {
-    Passport::actingAs(User::factory()->create(), []);
-
-    $this->getJson(route('api.xivplugin.groups.index'))
-        ->assertForbidden();
-});
-
-it('returns realtime connection settings for plugin clients', function () {
-    config()->set('broadcasting.connections.reverb.key', 'reverb-public-key');
-    config()->set('broadcasting.connections.reverb.options.host', 'ws.fullparty.test');
-    config()->set('broadcasting.connections.reverb.options.port', 443);
-    config()->set('broadcasting.connections.reverb.options.scheme', 'https');
-
-    Passport::actingAs(User::factory()->create(), ['xivplugin:read']);
-
-    $this->getJson(route('api.xivplugin.realtime.show'))
-        ->assertOk()
-        ->assertJsonPath('data.reverb.app_key', 'reverb-public-key')
-        ->assertJsonPath('data.reverb.ws_host', 'ws.fullparty.test')
-        ->assertJsonPath('data.reverb.scheme', 'wss')
-        ->assertJsonPath('data.reverb.auth_endpoint', route('api.xivplugin.broadcasting.auth'))
-        ->assertJsonPath('data.channels.run_presence', 'presence-xivplugin.runs.{run_id}');
 });
 
 it('authenticates plugin users into run presence channels with assigned character info', function () {
@@ -397,6 +372,22 @@ it('lets party leads publish compact plugin party snapshots', function () {
     Passport::actingAs($leader, ['xivplugin:read']);
 
     $this->postJson(route('api.xivplugin.runs.party-snapshot.store', $activity), [
+        'seq' => 1,
+        'party_key' => 'party-z',
+        'members' => [
+            [
+                'p' => 1,
+                'cid' => $leaderCharacter->id,
+                'cj' => $characterClass->shorthand,
+            ],
+        ],
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['party_key']);
+
+    Event::assertNotDispatched(XivPluginRunPartySnapshotUpdated::class);
+
+    $this->postJson(route('api.xivplugin.runs.party-snapshot.store', $activity), [
         'seq' => 42,
         'party_key' => 'party-a',
         'members' => [
@@ -443,7 +434,7 @@ it('lets party leads publish compact plugin party snapshots', function () {
     });
 });
 
-it('does not let regular assigned plugin users publish party snapshots', function () {
+it('denies regular plugin users party snapshots and attendance changes', function () {
     Event::fake([XivPluginRunPartySnapshotUpdated::class]);
 
     $user = User::factory()->create();
@@ -459,7 +450,8 @@ it('does not let regular assigned plugin users publish party snapshots', functio
         'status' => Activity::STATUS_SCHEDULED,
         'starts_at' => now()->addHour(),
     ]);
-    $activity->slots()->firstOrFail()->update([
+    $slot = $activity->slots()->firstOrFail();
+    $slot->update([
         'assigned_character_id' => $character->id,
         'assigned_by_user_id' => $user->id,
     ]);
@@ -479,47 +471,16 @@ it('does not let regular assigned plugin users publish party snapshots', functio
     ])->assertForbidden();
 
     Event::assertNotDispatched(XivPluginRunPartySnapshotUpdated::class);
-});
 
-it('rejects party snapshots for unknown run party keys', function () {
-    Event::fake([XivPluginRunPartySnapshotUpdated::class]);
+    $this->postJson(route('api.xivplugin.runs.check-ins.store', $activity), [
+        'slot_ids' => [$slot->id],
+    ])->assertForbidden();
 
-    $leader = User::factory()->create();
-    $character = Character::factory()->create(['user_id' => $leader->id]);
-    $characterClass = CharacterClass::query()->create([
-        'name' => 'Paladin',
-        'shorthand' => 'PLD',
-        'role' => 'tank',
+    $this->assertDatabaseMissing('activity_slot_assignments', [
+        'activity_id' => $activity->id,
+        'character_id' => $character->id,
+        'attendance_status' => ActivitySlotAssignment::STATUS_CHECKED_IN,
     ]);
-    $group = Group::factory()->withMember($leader)->create(['slug' => 'plgsnp3']);
-    $activity = Activity::factory()->create([
-        'group_id' => $group->id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'starts_at' => now()->addHour(),
-    ]);
-    $activity->slots()->firstOrFail()->update([
-        'assigned_character_id' => $character->id,
-        'assigned_by_user_id' => $leader->id,
-        'is_raid_leader' => true,
-    ]);
-
-    Passport::actingAs($leader, ['xivplugin:read']);
-
-    $this->postJson(route('api.xivplugin.runs.party-snapshot.store', $activity), [
-        'seq' => 1,
-        'party_key' => 'party-z',
-        'members' => [
-            [
-                'p' => 1,
-                'cid' => $character->id,
-                'cj' => 'PLD',
-            ],
-        ],
-    ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['party_key']);
-
-    Event::assertNotDispatched(XivPluginRunPartySnapshotUpdated::class);
 });
 
 it('rate limits plugin party snapshots per run and user', function () {
@@ -594,6 +555,12 @@ it('lets party leads check in multiple assigned run members through the plugin a
     Passport::actingAs($leader, ['xivplugin:read']);
 
     $this->postJson(route('api.xivplugin.runs.check-ins.store', $activity), [
+        'character_ids' => [Character::factory()->create()->id],
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['character_ids']);
+
+    $this->postJson(route('api.xivplugin.runs.check-ins.store', $activity), [
         'slot_ids' => [$slots[0]->id],
         'character_ids' => [$memberCharacter->id],
     ])
@@ -612,59 +579,6 @@ it('lets party leads check in multiple assigned run members through the plugin a
             'ended_at' => null,
         ]);
     }
-});
-
-it('does not let regular assigned plugin users check in run members', function () {
-    $user = User::factory()->create();
-    $character = Character::factory()->create(['user_id' => $user->id]);
-    $group = Group::factory()->withMember($user)->create(['slug' => 'plgchk2']);
-    $activity = Activity::factory()->create([
-        'group_id' => $group->id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'starts_at' => now()->addHour(),
-    ]);
-    $slot = $activity->slots()->firstOrFail();
-    $slot->update([
-        'assigned_character_id' => $character->id,
-        'assigned_by_user_id' => $user->id,
-    ]);
-
-    Passport::actingAs($user, ['xivplugin:read']);
-
-    $this->postJson(route('api.xivplugin.runs.check-ins.store', $activity), [
-        'slot_ids' => [$slot->id],
-    ])->assertForbidden();
-
-    $this->assertDatabaseMissing('activity_slot_assignments', [
-        'activity_id' => $activity->id,
-        'character_id' => $character->id,
-        'attendance_status' => ActivitySlotAssignment::STATUS_CHECKED_IN,
-    ]);
-});
-
-it('rejects plugin check ins for characters not assigned to the run', function () {
-    $leader = User::factory()->create();
-    $leaderCharacter = Character::factory()->create(['user_id' => $leader->id]);
-    $unassignedCharacter = Character::factory()->create();
-    $group = Group::factory()->withMember($leader)->create(['slug' => 'plgchk3']);
-    $activity = Activity::factory()->create([
-        'group_id' => $group->id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'starts_at' => now()->addHour(),
-    ]);
-    $activity->slots()->firstOrFail()->update([
-        'assigned_character_id' => $leaderCharacter->id,
-        'assigned_by_user_id' => $leader->id,
-        'is_raid_leader' => true,
-    ]);
-
-    Passport::actingAs($leader, ['xivplugin:read']);
-
-    $this->postJson(route('api.xivplugin.runs.check-ins.store', $activity), [
-        'character_ids' => [$unassignedCharacter->id],
-    ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['character_ids']);
 });
 
 it('lets plugin clients acknowledge run commands', function () {

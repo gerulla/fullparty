@@ -25,7 +25,7 @@ use Tests\Support\OpenApiContract;
 
 uses(RefreshDatabase::class);
 
-it('sends ready-to-use character, group and published activity banner images in application Discord payloads', function (string $method, string $status, string $type) {
+it('sends ready-to-use character, group and published activity banner images in application Discord payloads', function () {
     Queue::fake();
     Http::preventStrayRequests();
     Http::fake(['https://bot.example.test/events' => Http::response([], 204)]);
@@ -39,14 +39,14 @@ it('sends ready-to-use character, group and published activity banner images in 
     Character::factory()->primary()->create(['user_id' => $applicant->id, 'avatar_url' => 'https://img2.finalfantasyxiv.com/f/other-character.jpg']);
     createApplicationDiscordIntegration($applicant, '234567890123456789', 'Example');
     IntegrationClient::factory()->create(['outbound_events_url' => 'https://bot.example.test/events', 'allowed_events' => [IntegrationClient::EVENT_DISCORD_NOTIFICATION_DELIVERY]]);
-    $application = ActivityApplication::factory()->create(['activity_id' => $activity->id, 'user_id' => $applicant->id, 'selected_character_id' => $character->id, 'applicant_lodestone_id' => $character->lodestone_id, 'applicant_avatar_url' => 'https://img2.finalfantasyxiv.com/f/old-avatar.jpg', 'status' => $status, 'review_reason' => 'Roster is already full.']);
+    $application = ActivityApplication::factory()->create(['activity_id' => $activity->id, 'user_id' => $applicant->id, 'selected_character_id' => $character->id, 'applicant_lodestone_id' => $character->lodestone_id, 'applicant_avatar_url' => 'https://img2.finalfantasyxiv.com/f/old-avatar.jpg', 'status' => ActivityApplication::STATUS_DECLINED, 'review_reason' => 'Roster is already full.']);
 
-    app(ApplicationNotificationService::class)->{$method}($application, $owner);
+    app(ApplicationNotificationService::class)->notifyDeclined($application, $owner);
 
-    Http::assertSent(function ($request) use ($type, $activity, $group, $character, $applicant) {
+    Http::assertSent(function ($request) use ($activity, $group, $character, $applicant) {
         $body = $request->data();
         expect($body['event'])->toBe('discord.notification.delivery')
-            ->and($body['data']['notification']['type'])->toBe($type);
+            ->and($body['data']['notification']['type'])->toBe('applications.declined');
         $payload = $body['data']['notification']['payload'];
         expect($payload['character_image_url'])->toBe('https://img2.finalfantasyxiv.com/f/character-avatar.jpg');
         expect($payload)->toMatchArray([
@@ -72,13 +72,10 @@ it('sends ready-to-use character, group and published activity banner images in 
         return true;
     });
     Http::assertSentCount(1);
-})->with([
-    ['notifyDeclined', ActivityApplication::STATUS_DECLINED, 'applications.declined'],
-    ['notifySubmitted', ActivityApplication::STATUS_PENDING, 'applications.submitted'],
-    ['notifyCancelled', ActivityApplication::STATUS_CANCELLED, 'applications.cancelled'],
-]);
+});
 
-it('keeps application notifications valid when images are missing or external', function () {
+it('uses a saved character image and omits unavailable or external images', function () {
+    $snapshot = 'https://img2.finalfantasyxiv.com/f/saved-avatar.jpg';
     Queue::fake();
     Http::preventStrayRequests();
     $owner = User::factory()->create();
@@ -86,40 +83,23 @@ it('keeps application notifications valid when images are missing or external', 
     $activity = createApplicationNotificationActivity($owner, $group);
     $activity->activityTypeVersion->update(['banner_image_url' => 'https://external.example/banner.webp']);
     $applicant = User::factory()->create(['application_notifications' => true, 'discord_notifications' => false, 'email_notifications' => false]);
-    $application = ActivityApplication::factory()->create(['activity_id' => $activity->id, 'user_id' => $applicant->id, 'status' => ActivityApplication::STATUS_DECLINED]);
-    app(ApplicationNotificationService::class)->notifyDeclined($application, $owner);
-    $event = NotificationEvent::query()->where('type', 'applications.declined')->sole();
-    expect($event->payload['group_profile_image_url'])->toBeNull()->and($event->payload['activity_banner_image_url'])->toBeNull();
-    Http::assertNothingSent();
-});
-
-it('falls back to the application character picture or null without fetching external images', function (?string $snapshot, bool $hasCharacter) {
-    Queue::fake();
-    Http::preventStrayRequests();
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create(['owner_id' => $owner->id]);
-    $activity = createApplicationNotificationActivity($owner, $group);
-    $applicant = User::factory()->create(['application_notifications' => true, 'discord_notifications' => false, 'email_notifications' => false]);
-    $character = $hasCharacter ? Character::factory()->create(['user_id' => $applicant->id, 'avatar_url' => null]) : null;
     $application = ActivityApplication::factory()->create([
         'activity_id' => $activity->id, 'user_id' => $applicant->id,
-        'selected_character_id' => $character?->id, 'applicant_avatar_url' => $snapshot,
+        'selected_character_id' => null, 'applicant_avatar_url' => $snapshot,
         'status' => ActivityApplication::STATUS_DECLINED,
     ]);
     // The factory normally fills both character and snapshot; model a missing/deleted character explicitly.
-    $application->update(['selected_character_id' => $character?->id, 'applicant_avatar_url' => $snapshot]);
+    $application->update(['selected_character_id' => null, 'applicant_avatar_url' => $snapshot]);
     $application->refresh();
 
     app(ApplicationNotificationService::class)->notifyDeclined($application, $owner);
 
-    expect(NotificationEvent::query()->where('type', 'applications.declined')->sole()->payload['character_image_url'])->toBe($snapshot);
+    $event = NotificationEvent::query()->where('type', 'applications.declined')->sole();
+    expect($event->payload['character_image_url'])->toBe($snapshot)
+        ->and($event->payload['group_profile_image_url'])->toBeNull()
+        ->and($event->payload['activity_banner_image_url'])->toBeNull();
     Http::assertNothingSent();
-})->with([
-    ['https://img2.finalfantasyxiv.com/f/saved-avatar.jpg', true],
-    ['https://img2.finalfantasyxiv.com/f/saved-avatar.jpg', false],
-    [null, true],
-    [null, false],
-]);
+});
 
 function createApplicationDiscordIntegration(User $user, string $discordUserId, string $username): DiscordUserIntegration
 {

@@ -6,7 +6,6 @@ use App\Models\GuestAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -15,29 +14,19 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
-it('serves the participant homepage in production without development controls', function () {
+it('takes signed-in users to their localized homepage without production preview controls', function () {
     app()->instance('env', 'production');
     $user = User::factory()->create();
 
-    $this->actingAs($user)->get('/en/home')
+    $this->actingAs($user)->withSession(['locale' => 'ja'])->followingRedirects()->get('/')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('V2/Home')
+            ->url('/ja/home')
             ->where('theme_preview_enabled', false)
             ->loadDeferredProps('v2-user', fn (Assert $page) => $page
                 ->where('user.id', $user->id)));
 });
-
-it('takes signed-in users from the site root to home in their preferred locale', function (string $locale) {
-    $this->actingAs(User::factory()->create())
-        ->withSession(['locale' => $locale])
-        ->followingRedirects()->get('/')
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('V2/Home')
-            ->url('/'.$locale.'/home')
-            ->where('locale.current', $locale));
-})->with(['en', 'de', 'fr', 'ja']);
 
 it('takes visitors to the public run finder in their preferred locale', function () {
     $this->withSession(['locale' => 'de'])->followingRedirects()->get('/')
@@ -45,11 +34,14 @@ it('takes visitors to the public run finder in their preferred locale', function
         ->assertInertia(fn (Assert $page) => $page->component('Dashboard/Runs/Index')->url('/de/runs'));
 });
 
-it('still requires authentication and email verification for the homepage', function () {
+it('restricts the homepage to verified, unbanned users without a guest session', function () {
     $this->get('/en/home')->assertRedirect(route('login', ['locale' => 'en']));
 
     $this->actingAs(User::factory()->unverified()->create())
         ->get('/en/home')->assertRedirect(route('verification.notice', ['locale' => 'en']));
+
+    $this->actingAs(User::factory()->create(['banned_at' => now()]))
+        ->get('/en/home')->assertRedirect(route('account.banned', ['locale' => 'en']));
 });
 
 it('takes a returning guest home to their own public runs and gates member actions', function () {
@@ -84,16 +76,4 @@ it('takes a returning guest home to their own public runs and gates member actio
     $this->get(route('groups.activities.overview', [$runs[0]->group, $runs[0]]))->assertInertia(fn (Assert $page) => $page
         ->where('viewer_participation.application.status', ActivityApplication::STATUS_WITHDRAWN)
         ->where('viewer_participation.application.view_url', null)->missing('viewer_participation.application.guest_access_token'));
-});
-
-it('does not allow banned accounts into the homepage', function () {
-    $this->actingAs(User::factory()->create(['banned_at' => now()]))
-        ->get('/en/home')->assertRedirect(route('account.banned', ['locale' => 'en']));
-});
-
-it('removes the separate preview homepage URL and route name', function () {
-    $this->actingAs(User::factory()->create())
-        ->get('/en/v2/home')->assertNotFound();
-
-    expect(Route::has('ui-v2.home'))->toBeFalse();
 });

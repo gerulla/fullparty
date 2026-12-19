@@ -51,39 +51,31 @@ it('shows only the reviewing group’s notes and addenda for a nonmember applica
         ->assertJsonCount(0, 'notes.shared')
         ->assertJsonMissing(['body' => 'Shared context'])
         ->assertJsonMissing(['body' => 'Private context']);
-});
 
-it('allows group moderators to inspect notes', function () {
     $moderator = User::factory()->create();
     Character::factory()->primary()->create(['user_id' => $moderator->id]);
     $this->group->memberships()->create(['user_id' => $moderator->id, 'role' => GroupMembership::ROLE_MODERATOR, 'joined_at' => now()]);
     $this->actingAs($moderator)->getJson($this->notesUrl)->assertOk()->assertJsonPath('notes.can_view', true);
-});
 
-it('forbids ordinary group members from reading applicant notes', function () {
     $member = User::factory()->create();
     Character::factory()->primary()->create(['user_id' => $member->id]);
     $this->group->memberships()->create(['user_id' => $member->id, 'role' => GroupMembership::ROLE_MEMBER, 'joined_at' => now()]);
     $this->actingAs($member)->getJson($this->notesUrl)->assertForbidden();
 });
 
-it('keeps notes about the current reviewer hidden', function () {
+it('hides notes when reviewing yourself or a guest', function () {
     $this->application->update(['user_id' => $this->owner->id]);
     $this->actingAs($this->owner)->getJson($this->notesUrl)->assertOk()
         ->assertJsonPath('notes.can_view', false)->assertJsonCount(0, 'notes.current_group')->assertJsonCount(0, 'notes.shared');
-});
-
-it('returns no player notes for guest applications', function () {
     $this->application->update(['user_id' => null]);
     $this->actingAs($this->owner)->getJson($this->notesUrl)->assertOk()->assertJsonPath('notes.can_view', false);
 });
 
-it('rejects applications belonging to a different activity', function () {
+it('rejects mismatched applications, activities and groups', function () {
     $this->application->update(['activity_id' => Activity::factory()->create(['group_id' => $this->group->id])->id]);
     $this->actingAs($this->owner)->getJson($this->notesUrl)->assertNotFound();
-});
 
-it('rejects mismatched group and activity pairs', function () {
+    $this->application->update(['activity_id' => $this->activity->id]);
     $this->activity->update(['group_id' => Group::factory()->create()->id]);
     $this->actingAs($this->owner)->getJson($this->notesUrl)->assertNotFound();
 });

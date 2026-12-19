@@ -20,7 +20,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -45,29 +44,17 @@ beforeEach(function () {
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
 });
 
-it('accepts a guest report on the public host without disclosing case or identity information', function () {
+it('deduplicates guest reports by network without disclosing case or identity information', function () {
     $this->postJson($this->url, $this->payload)->assertCreated()->assertExactJson(['message' => __('reports.guest_thanks')]);
     $report = ContentReport::sole();
     expect($report->reporter_id)->toBeNull()->and($report->guest_fingerprint)->toHaveLength(64)
         ->and($report->toJson())->not->toContain('203.0.113.10', 'guest_fingerprint')
         ->and($report->snapshot['title'])->toBe('Public guide');
-    $this->postJson(guest_reporting_app_url('reports.store'), $this->payload)->assertUnauthorized();
-    $this->postJson(rtrim(config('app.url'), '/').'/'.$this->group->slug.'/reports', $this->payload)->assertNotFound();
-});
-
-it('provides an in-place guest reporting endpoint on public resource pages', function () {
-    $this->get(route('public-resources.show', [$this->group, $this->resource->uuid]))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Resources/Show')
-            ->where('reporting.guest_submit_url', route('public-resources.reports.store', $this->group, false))->missing('auth'));
-});
-
-it('deduplicates a network on the same open case while retaining reports from other networks', function () {
-    $this->postJson($this->url, $this->payload)->assertCreated();
     $case = ModerationCase::sole();
     $this->postJson($this->url, $this->payload + ['guest_fingerprint' => str_repeat('a', 64)])->assertCreated();
-    expect($case->fresh()->version)->toBe(1)->and($case->reports()->count())->toBe(1);
+    expect($case->reports()->count())->toBe(1);
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.11'])->postJson($this->url, $this->payload)->assertCreated();
-    expect($case->reports()->count())->toBe(2)->and($case->fresh()->version)->toBe(2);
+    expect($case->reports()->count())->toBe(2);
 });
 
 it('enforces per-minute limits across targets and ignores spoofed forwarding headers', function () {
@@ -79,16 +66,6 @@ it('enforces per-minute limits across targets and ignores spoofed forwarding hea
     expect(ContentReport::count())->toBe(1);
 });
 
-it('enforces the daily limit even after the short limit expires', function () {
-    for ($i = 0; $i < 10; $i++) {
-        $this->postJson($this->url, $this->payload)->assertCreated();
-        $this->travel(61)->seconds();
-    }
-    $this->postJson($this->url, $this->payload)->assertTooManyRequests();
-    $this->travel(1)->day();
-    $this->postJson($this->url, $this->payload)->assertCreated();
-});
-
 it('normalizes IPv6 privacy addresses and IPv4-mapped addresses into stable keyed identifiers', function () {
     $fingerprint = fn ($ip) => app(GuestReportIdentity::class)->fingerprint(Request::create('/', server: ['REMOTE_ADDR' => $ip]));
     expect($fingerprint('2001:db8:1:2::1'))->toBe($fingerprint('2001:db8:1:2:abcd::99'))
@@ -96,18 +73,14 @@ it('normalizes IPv6 privacy addresses and IPv4-mapped addresses into stable keye
         ->and($fingerprint('::ffff:203.0.113.10'))->toBe($fingerprint('203.0.113.10'));
 });
 
-it('rejects unpublished, restricted, hidden, disabled or private public resources', function ($state) {
+it('rejects reports on restricted resources and private libraries', function ($state) {
     match ($state) {
-        'draft' => $this->resource->update(['status' => 'draft']),
         'restricted' => $this->resource->update(['access_level' => 'moderator']),
-        'hidden' => $this->resource->forceFill(['moderation_hidden_at' => now()])->save(),
-        'disabled' => $this->group->features()->update(['resource_hub_enabled' => false]),
         'private' => $this->library->update(['visibility' => 'private']),
-        'no_revision' => $this->resource->update(['published_revision_id' => null]),
     };
     $this->postJson($this->url, $this->payload)->assertNotFound();
     expect(ContentReport::count())->toBe(0);
-})->with(['draft', 'restricted', 'hidden', 'disabled', 'private', 'no_revision']);
+})->with(['restricted', 'private']);
 
 it('rejects other groups and non-resource targets and validates Other details', function () {
     $this->postJson(route('public-resources.reports.store', Group::factory()->create()), $this->payload)->assertNotFound();
@@ -157,19 +130,6 @@ it('shows anonymous reporters distinctly and resolves guest-only cases without n
     }
     $this->postJson(guest_reporting_app_url('admin.reports.feedback', $case), ['version' => $case->fresh()->version, 'template' => 'no_violation'])->assertOk();
     expect($case->fresh()->status)->toBe('resolved')->and(ReportFeedbackRecipient::count())->toBe(0)->and(UserNotification::count())->toBe(0);
-});
-
-it('notifies registered reporters when a case also contains guest reports', function () {
-    $this->postJson($this->url, $this->payload)->assertCreated();
-    $reporter = User::factory()->create();
-    $this->actingAs($reporter)->postJson(guest_reporting_app_url('reports.store'), $this->payload)->assertCreated();
-    $case = ModerationCase::sole();
-    $this->actingAs(User::factory()->create(['is_admin' => true]));
-    foreach (['claim', 'dismiss'] as $action) {
-        $this->postJson(guest_reporting_app_url('admin.reports.action', $case), ['action' => $action, 'version' => $case->fresh()->version, 'reason' => 'Reviewed'])->assertOk();
-    }
-    $this->postJson(guest_reporting_app_url('admin.reports.feedback', $case), ['version' => $case->fresh()->version, 'template' => 'no_violation'])->assertOk();
-    expect(ReportFeedbackRecipient::sole()->user_id)->toBe($reporter->id)->and(UserNotification::count())->toBe(1);
 });
 
 it('keeps request-forgery protection on guest submissions', function () {

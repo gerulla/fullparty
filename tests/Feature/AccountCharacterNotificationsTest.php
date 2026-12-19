@@ -310,6 +310,14 @@ it('unclaims a character and promotes another one to primary without deleting th
         'name' => 'New Primary',
     ]);
 
+    $activity = createAccountCharacterNotificationActivity($user);
+
+    ActivityApplication::factory()->create([
+        'activity_id' => $activity->id,
+        'user_id' => $user->id,
+        'selected_character_id' => $firstCharacter->id,
+    ]);
+
     $this->actingAs($user)
         ->delete(route('characters.destroy', $firstCharacter))
         ->assertRedirect();
@@ -320,7 +328,9 @@ it('unclaims a character and promotes another one to primary without deleting th
         ->and($firstCharacter->fresh()->claimed_at)->toBeNull()
         ->and($firstCharacter->fresh()->token)->not->toBeNull()
         ->and((bool) $firstCharacter->fresh()->is_primary)->toBeFalse()
-        ->and((bool) $secondCharacter->fresh()->is_primary)->toBeTrue();
+        ->and((bool) $secondCharacter->fresh()->is_primary)->toBeTrue()
+        ->and($activity->applications()->sole()->selected_character_id)->toBe($firstCharacter->id)
+        ->and($activity->applications()->sole()->user_id)->toBe($user->id);
 
     $event = NotificationEvent::query()->where('type', 'characters.unclaimed')->sole();
 
@@ -342,36 +352,4 @@ it('unclaims a character and promotes another one to primary without deleting th
         ->and($discordDelivery->status_reason)->toBe('discord_transport_unavailable');
 
     Queue::assertPushed(SendNotificationEmailDeliveryJob::class, 1);
-});
-
-it('unclaims a character while preserving linked application history', function () {
-    $user = User::factory()->create();
-
-    $character = Character::factory()->create([
-        'user_id' => $user->id,
-        'is_primary' => true,
-        'verified_at' => now(),
-        'name' => 'History Bound',
-    ]);
-
-    $activity = createAccountCharacterNotificationActivity($user);
-
-    ActivityApplication::factory()->create([
-        'activity_id' => $activity->id,
-        'user_id' => $user->id,
-        'selected_character_id' => $character->id,
-    ]);
-
-    $this->actingAs($user)
-        ->delete(route('characters.destroy', $character))
-        ->assertRedirect();
-
-    expect(Character::query()->whereKey($character->id)->exists())->toBeTrue()
-        ->and($character->fresh()->user_id)->toBeNull()
-        ->and($character->fresh()->verified_at)->toBeNull()
-        ->and($character->fresh()->token)->not->toBeNull()
-        ->and($character->fresh()->token)->toStartWith('FP-')
-        ->and($character->fresh()->expires_at)->not->toBeNull()
-        ->and($activity->applications()->sole()->selected_character_id)->toBe($character->id)
-        ->and($activity->applications()->sole()->user_id)->toBe($user->id);
 });

@@ -54,44 +54,6 @@ function createAccountApplicationsActivity(): Activity
     ]);
 }
 
-it('orders the users applications by submission time independently of run time', function () {
-    $activity = createAccountApplicationsActivity();
-    $secondActivity = createAccountApplicationsActivity();
-    $activity->update(['starts_at' => now()->subDays(3)]);
-    $secondActivity->update(['starts_at' => now()->subDay()]);
-    $user = User::factory()->create();
-    $character = Character::factory()->primary()->create([
-        'user_id' => $user->id,
-    ]);
-
-    $later = ActivityApplication::factory()->create([
-        'activity_id' => $activity->id,
-        'user_id' => $user->id,
-        'selected_character_id' => $character->id,
-        'submitted_at' => now()->subDay(),
-    ]);
-
-    $latest = ActivityApplication::factory()->create([
-        'activity_id' => $secondActivity->id,
-        'user_id' => $user->id,
-        'selected_character_id' => $character->id,
-        'submitted_at' => now(),
-    ]);
-
-    $this->actingAs($user);
-
-    $response = $this->get(route('account.applications'));
-
-    $response
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Account/MyApplications')
-            ->where('applications.data.0.id', $latest->id)
-            ->where('applications.data.0.can_withdraw', true)
-            ->where('applications.data.1.id', $later->id)
-            ->where('applications.next_cursor', null));
-});
-
 it('allows users to withdraw their own pending application', function () {
     $activity = createAccountApplicationsActivity();
     $user = User::factory()->create();
@@ -124,6 +86,16 @@ it('allows users to withdraw their own pending application', function () {
         ->and($auditLog->subject_type)->toBe(User::class)
         ->and($auditLog->subject_id)->toBe($user->id)
         ->and($auditLog->metadata['application_status'])->toBe(ActivityApplication::STATUS_WITHDRAWN);
+
+    $response = $this->get(route('account.applications'));
+
+    $response
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboard/Account/MyApplications')
+            ->has('applications.data', 1)
+            ->where('applications.data.0.id', $application->id)
+            ->where('applications.data.0.participation_status', ActivityApplication::STATUS_WITHDRAWN));
 });
 
 it('allows users to withdraw approved applications and removes them from the roster', function () {
@@ -236,6 +208,7 @@ it('does not allow users to withdraw declined applications', function () {
         'activity_id' => $activity->id,
         'user_id' => $user->id,
         'selected_character_id' => $character->id,
+        'review_reason' => 'The roster is already final for this run.',
     ]);
 
     $this->actingAs($user);
@@ -246,24 +219,6 @@ it('does not allow users to withdraw declined applications', function () {
 
     $response->assertSessionHasErrors(['application']);
     expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_DECLINED);
-});
-
-it('keeps the withdrawn status on future applications', function () {
-    $activity = createAccountApplicationsActivity();
-    $user = User::factory()->create();
-    $character = Character::factory()->primary()->create([
-        'user_id' => $user->id,
-    ]);
-
-    $withdrawn = ActivityApplication::factory()->create([
-        'activity_id' => $activity->id,
-        'user_id' => $user->id,
-        'selected_character_id' => $character->id,
-        'status' => ActivityApplication::STATUS_WITHDRAWN,
-        'submitted_at' => now()->subHour(),
-    ]);
-
-    $this->actingAs($user);
 
     $response = $this->get(route('account.applications'));
 
@@ -271,35 +226,7 @@ it('keeps the withdrawn status on future applications', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard/Account/MyApplications')
-            ->has('applications.data', 1)
-            ->where('applications.data.0.id', $withdrawn->id)
-            ->where('applications.data.0.participation_status', ActivityApplication::STATUS_WITHDRAWN));
-});
-
-it('includes moderator review reasons in application history', function () {
-    $activity = createAccountApplicationsActivity();
-    $activity->update(['starts_at' => now()->subHour()]);
-    $user = User::factory()->create();
-    $character = Character::factory()->primary()->create([
-        'user_id' => $user->id,
-    ]);
-
-    $declined = ActivityApplication::factory()->declined($activity->group->owner)->create([
-        'activity_id' => $activity->id,
-        'user_id' => $user->id,
-        'selected_character_id' => $character->id,
-        'review_reason' => 'The roster is already final for this run.',
-    ]);
-
-    $this->actingAs($user);
-
-    $response = $this->get(route('account.applications'));
-
-    $response
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Account/MyApplications')
-            ->where('applications.data.0.id', $declined->id)
+            ->where('applications.data.0.id', $application->id)
             ->where('applications.data.0.review_reason', 'The roster is already final for this run.'));
 });
 

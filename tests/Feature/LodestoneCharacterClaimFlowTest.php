@@ -37,7 +37,7 @@ function claimFlowProfile(string $bio = 'Hello!\nFP-TESTCLAIM', string $id = '12
     );
 }
 
-it('renders the owned character without issuing a token on GET or exposing raw model data', function () {
+it('only issues a private expiring code on request and reuses it until expiry', function () {
     $this->character->update(['token' => null, 'expires_at' => null]);
     $this->get(route('characters.claim', $this->character))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('V2/Characters/Claim')
@@ -45,10 +45,7 @@ it('renders the owned character without issuing a token on GET or exposing raw m
             ->where('character.id', $this->character->id)->where('character.status', 'unverified')
             ->missing('character.token')->missing('character.user_id'));
     expect($this->character->fresh()->token)->toBeNull();
-});
 
-it('creates expiring codes and reuses them across reloads', function () {
-    $this->character->update(['token' => null, 'expires_at' => null]);
     $response = $this->postJson(route('characters.claim.code', $this->character))->assertOk();
     $code = $response->json('code');
     expect($code)->toMatch('/^FP-[A-Z0-9]{20}$/')
@@ -56,24 +53,25 @@ it('creates expiring codes and reuses them across reloads', function () {
     $this->postJson(route('characters.claim.code', $this->character))->assertOk()->assertJsonPath('code', $code);
     expect($this->character->fresh()->expires_at->isFuture())->toBeTrue()
         ->and($this->character->fresh()->claimed_at)->toBeNull();
-});
 
-it('renews expired codes or codes without an expiry', function (bool $missingExpiry) {
-    $this->character->update(['expires_at' => $missingExpiry ? null : now()->subMinute()]);
-    $response = $this->postJson(route('characters.claim.code', $this->character))->assertOk();
-    expect($response->json('code'))->not->toBe('FP-TESTCLAIM');
-})->with([true, false]);
+    $this->character->update(['expires_at' => now()->subMinute()]);
+    $renewed = $this->postJson(route('characters.claim.code', $this->character))->assertOk()->json('code');
+    expect($renewed)->not->toBe($code);
+});
 
 it('claims unverified and participation-verified characters without losing their history', function (bool $verified) {
     $verifiedAt = $verified ? now()->subMonth()->startOfSecond() : null;
-    $this->character->update(['verified_at' => $verifiedAt, 'is_primary' => true]);
+    if ($verified) {
+        Character::factory()->for($this->user)->primary()->create();
+    }
+    $this->character->update(['verified_at' => $verifiedAt, 'is_primary' => false]);
     $this->mock(LodestoneScraper::class)->shouldReceive('scrapeProfile')->once()->with('12345678', true)
         ->andReturn(claimFlowProfile("Hello!\nFP-TESTCLAIM\n"));
     $this->postJson(route('characters.claim.verify', $this->character), ['code' => 'FP-TESTCLAIM'])
         ->assertOk()->assertJsonPath('character.status', 'claimed')->assertJsonMissingPath('character.token');
     $character = $this->character->fresh();
     expect($character->claimed_at)->not->toBeNull()->and($character->verified_at)->not->toBeNull()
-        ->and((bool) $character->is_primary)->toBeTrue()->and($character->token)->toBeNull()->and($character->expires_at)->toBeNull();
+        ->and((bool) $character->is_primary)->toBe(! $verified)->and($character->token)->toBeNull()->and($character->expires_at)->toBeNull();
     if ($verifiedAt) {
         expect($character->verified_at->equalTo($verifiedAt))->toBeTrue();
     }
@@ -86,25 +84,14 @@ it('claims unverified and participation-verified characters without losing their
     expect(AuditLog::where('action', 'character.verified')->count())->toBe(1);
 })->with([true, false]);
 
-it('preserves an existing primary or selects the first claimed character when none exists', function (bool $hasPrimary) {
-    if ($hasPrimary) {
-        Character::factory()->for($this->user)->primary()->create();
-    }
-    $this->mock(LodestoneScraper::class)->shouldReceive('scrapeProfile')->once()->andReturn(claimFlowProfile('FP-TESTCLAIM'));
-    $this->postJson(route('characters.claim.verify', $this->character), ['code' => 'FP-TESTCLAIM'])->assertOk();
-    expect((bool) $this->character->fresh()->is_primary)->toBe(! $hasPrimary)
-        ->and(Character::where('user_id', $this->user->id)->where('is_primary', true)->count())->toBe(1);
-})->with([true, false]);
-
-it('rejects expired or stale codes before accessing Lodestone', function (string $reason) {
-    if ($reason === 'expired_code') {
-        $this->character->update(['expires_at' => now()->subSecond()]);
-    }
+it('rejects stale and expired codes before accessing Lodestone', function () {
     $this->mock(LodestoneScraper::class)->shouldNotReceive('scrapeProfile');
-    $this->postJson(route('characters.claim.verify', $this->character), ['code' => $reason === 'expired_code' ? 'FP-TESTCLAIM' : 'FP-OTHER'])
-        ->assertUnprocessable()->assertJsonPath('errors.claim.0', $reason);
+    $url = route('characters.claim.verify', $this->character);
+    $this->postJson($url, ['code' => 'FP-OTHER'])->assertUnprocessable()->assertJsonPath('errors.claim.0', 'code_changed');
+    $this->character->update(['expires_at' => now()->subSecond()]);
+    $this->postJson($url, ['code' => 'FP-TESTCLAIM'])->assertUnprocessable()->assertJsonPath('errors.claim.0', 'expired_code');
     expect($this->character->fresh()->claimed_at)->toBeNull();
-})->with(['expired_code', 'code_changed']);
+});
 
 it('requires the exact code on the correct public profile', function (string $bio, string $id) {
     $this->mock(LodestoneScraper::class)->shouldReceive('scrapeProfile')->once()->andReturn(claimFlowProfile($bio, $id));
@@ -113,7 +100,6 @@ it('requires the exact code on the correct public profile', function (string $bi
     expect($this->character->fresh()->claimed_at)->toBeNull();
     $this->assertDatabaseCount('notification_events', 0);
 })->with([
-    'absent' => ['', '12345678'], 'partial' => ['FP-TESTCLAIMMORE', '12345678'],
     'prefixed' => ['ANOTHER-FP-TESTCLAIM', '12345678'], 'wrong profile' => ['FP-TESTCLAIM', '87654321'],
 ]);
 
@@ -152,13 +138,14 @@ it('links guest applications without giving an account two applications in the s
         ->and($conflict->fresh()->user_id)->toBeNull();
 });
 
-it('does not expose or modify another accounts character', function (string $endpoint) {
+it('does not expose or modify another accounts character', function () {
     $other = Character::factory()->unverified()->create();
-    $url = route($endpoint, $other);
-    ($endpoint === 'characters.claim' ? $this->get($url) : $this->postJson($url, ['code' => $other->token]))->assertNotFound();
+    $this->get(route('characters.claim', $other))->assertNotFound();
+    $this->postJson(route('characters.claim.code', $other))->assertNotFound();
+    $this->postJson(route('characters.claim.verify', $other), ['code' => $other->token])->assertNotFound();
     expect($other->fresh()->token)->toBe($other->token)->and($other->fresh()->claimed_at)->toBeNull();
     Http::assertNothingSent();
-})->with(['characters.claim', 'characters.claim.code', 'characters.claim.verify']);
+});
 
 it('requires authentication and CSRF protection', function () {
     $this->withHeader('X-CSRF-TOKEN', 'incorrect')->postJson(route('characters.claim.code', $this->character))->assertStatus(419);

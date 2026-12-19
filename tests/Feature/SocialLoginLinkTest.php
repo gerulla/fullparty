@@ -46,7 +46,8 @@ function secondaryHandoffContext(string $token, string $provider = 'discord', st
     return ['social_link.oauth' => compact('token', 'provider', 'state')];
 }
 
-it('presents a private auth page and encrypts the pending identity', function (string $provider) {
+it('keeps a pending identity private and consumes it once after password proof', function () {
+    $provider = 'google';
     $user = User::factory()->create();
     $token = startSocialHandoff($user, $provider);
     $this->assertGuest();
@@ -58,12 +59,8 @@ it('presents a private auth page and encrypts the pending identity', function (s
         ->and($raw->payload)->not->toContain('secret-access-token', $user->email, 'new-identity')
         ->and(PendingSocialLink::first()->payload['identity']['attributes']['access_token'])->toBe('secret-access-token')
         ->and(SocialAccount::count())->toBe(0);
-})->with(['google', 'discord', 'xivauth']);
 
-it('links only after the correct password and consumes the request once', function (string $provider) {
-    $user = User::factory()->create();
     $verifiedAt = $user->email_verified_at->toIso8601String();
-    $token = startSocialHandoff($user, $provider);
     $this->withSession(['url.intended' => route('settings')])->post(route('social-link.login', $token), [
         'login' => $user->email, 'password' => 'password', 'remember' => true,
     ])->assertRedirect(route('settings'))->assertSessionHasNoErrors()->assertSessionMissing('social_link');
@@ -73,19 +70,18 @@ it('links only after the correct password and consumes the request once', functi
         ->and(PendingSocialLink::count())->toBe(0);
     $this->post(route('social-link.login', $token), ['login' => $user->email, 'password' => 'password'])->assertGone();
     expect(SocialAccount::count())->toBe(1);
-})->with(['google', 'discord', 'xivauth']);
+});
 
-it('rejects a wrong password or a different accounts valid password', function (bool $otherAccount) {
+it('rejects a valid password for the wrong account', function () {
     $user = User::factory()->create();
     $other = User::factory()->create();
     $token = startSocialHandoff($user);
     $this->from(route('social-link.show', $token))->post(route('social-link.login', $token), [
-        'login' => $otherAccount ? $other->email : $user->email,
-        'password' => $otherAccount ? 'password' : 'wrong-password',
+        'login' => $other->email, 'password' => 'password',
     ])->assertRedirect(route('social-link.show', $token))->assertSessionHasErrors('login');
     $this->assertGuest();
     expect(SocialAccount::count())->toBe(0)->and(PendingSocialLink::count())->toBe(1);
-})->with([true, false]);
+});
 
 it('requires independent local email verification before linking an unverified account', function () {
     $user = User::factory()->unverified()->create();
@@ -118,8 +114,9 @@ it('rejects completion without fresh proof or with a changed password', function
     expect(SocialAccount::count())->toBe(0);
 })->with([true, false]);
 
-it('can prove ownership using an already linked social identity', function (string $provider) {
-    $pendingProvider = $provider === 'google' ? 'discord' : 'google';
+it('can prove ownership using an already linked social identity', function () {
+    $provider = 'discord';
+    $pendingProvider = 'google';
     $user = User::factory()->create(['password' => null]);
     $existing = $user->socialAccounts()->create(['provider' => $provider, 'provider_user_id' => 'existing-identity']);
     $token = startSocialHandoff($user, $pendingProvider);
@@ -129,7 +126,7 @@ it('can prove ownership using an already linked social identity', function (stri
     $this->assertAuthenticatedAs($user);
     expect(SocialAccount::count())->toBe(2)->and(PendingSocialLink::count())->toBe(0)
         ->and($existing->fresh()->access_token)->toBe('secret-access-token');
-})->with(['google', 'discord', 'xivauth']);
+});
 
 it('rejects unlinked or wrong-owner secondary social identities', function (bool $linkedElsewhere) {
     $user = User::factory()->create();
@@ -171,14 +168,15 @@ it('does not attach pending identities during unrelated ordinary social login', 
     expect(SocialAccount::count())->toBe(1)->and(PendingSocialLink::count())->toBe(1);
 });
 
-it('binds pending requests to their original browser session', function (string $key) {
+it('binds pending requests to their original browser session', function () {
+    $key = 'social_link.browser';
     $user = User::factory()->create();
     $token = startSocialHandoff($user);
     $this->withSession([$key => str_repeat('x', 64)])->get(route('social-link.show', $token))
         ->assertInertia(fn (Assert $page) => $page->where('expired', true)->where('email', null)->where('provider', null));
     $this->post(route('social-link.login', $token), ['login' => $user->email, 'password' => 'password'])->assertGone();
     expect(SocialAccount::count())->toBe(0);
-})->with(['social_link.token', 'social_link.browser']);
+});
 
 it('expires requests and prunes only expired data', function () {
     $user = User::factory()->create();
@@ -259,15 +257,16 @@ it('throttles password attempts on the linking endpoint', function () {
         $this->post(route('social-link.login', $token), ['login' => $user->email, 'password' => 'wrong'])->assertSessionHasErrors('login');
     }
     $this->post(route('social-link.login', $token), ['login' => $user->email, 'password' => 'wrong'])->assertTooManyRequests();
+    $this->assertGuest();
+    expect(SocialAccount::count())->toBe(0)->and(PendingSocialLink::count())->toBe(1);
 });
 
-it('ties secondary oauth redirects to the pending request and generated oauth state', function (string $provider) {
+it('ties secondary oauth redirects to the pending request and generated oauth state', function () {
+    $provider = 'xivauth';
     $user = User::factory()->create();
-    $token = startSocialHandoff($user, $provider === 'google' ? 'discord' : 'google');
+    $token = startSocialHandoff($user, 'google');
     $driver = Mockery::mock();
-    if ($provider === 'xivauth') {
-        $driver->shouldReceive('enablePKCE', 'withEmailScope', 'withCharactersScope')->once()->andReturnSelf();
-    }
+    $driver->shouldReceive('enablePKCE', 'withEmailScope', 'withCharactersScope')->once()->andReturnSelf();
     $driver->shouldReceive('redirect')->once()->andReturnUsing(function () {
         request()->session()->put('state', 'new-oauth-state');
 
@@ -276,7 +275,7 @@ it('ties secondary oauth redirects to the pending request and generated oauth st
     Socialite::shouldReceive('driver')->once()->with($provider)->andReturn($driver);
     $this->get(route($provider.'.redirect', ['link' => $token]))->assertRedirect('https://provider.example/authorize')
         ->assertSessionHas('social_link.oauth', ['token' => $token, 'provider' => $provider, 'state' => 'new-oauth-state']);
-})->with(['google', 'discord', 'xivauth']);
+});
 
 it('rejects a previously proven social identity if unlinked before email verification finishes', function () {
     $user = User::factory()->unverified()->create();

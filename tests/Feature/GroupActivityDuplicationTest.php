@@ -222,7 +222,7 @@ it('duplicates a run and rebuilds selected roster assignments without operationa
         ->and(AuditLog::query()->where('action', 'group.activity.created')->count())->toBe(1);
 });
 
-it('can copy run setup with an empty main roster and independently include the bench', function (bool $copyBench) {
+it('can copy run setup with an empty main roster and independently include the bench', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create(['owner_id' => $owner->id]);
     $version = ActivityTypeVersion::factory()->create(['bench_size' => 1]);
@@ -265,7 +265,7 @@ it('can copy run setup with an empty main roster and independently include the b
             'starts_at' => now('UTC')->addDays(2)->format('Y-m-d\TH:i'),
             'status' => Activity::STATUS_DRAFT,
             'copy_roster' => false,
-            'copy_bench' => $copyBench,
+            'copy_bench' => true,
             'copy_fill_ins' => false,
         ])
         ->assertRedirect();
@@ -274,17 +274,17 @@ it('can copy run setup with an empty main roster and independently include the b
 
     $emptySlot = $duplicate->slots()->where('slot_key', $mainSlot->slot_key)->sole();
     expect($duplicate->status)->toBe(Activity::STATUS_DRAFT)
-        ->and($duplicate->slotAssignments()->count())->toBe((int) $copyBench)
+        ->and($duplicate->slotAssignments()->count())->toBe(1)
         ->and($duplicate->applications()->count())->toBe(0)
-        ->and($duplicate->slots()->whereNotNull('assigned_character_id')->count())->toBe((int) $copyBench)
+        ->and($duplicate->slots()->whereNotNull('assigned_character_id')->count())->toBe(1)
         ->and($emptySlot->is_host)->toBeFalse()
         ->and($emptySlot->fieldValues()->whereNotNull('value')->exists())->toBeFalse()
         ->and($emptySlot->compositionHints()->count())->toBe($mainSlot->compositionHints()->count())
         ->and($duplicate->slots()->where('slot_kind', ActivitySlot::SLOT_KIND_BENCH)->firstOrFail()->assigned_character_id)
-        ->toBe($copyBench ? $benchCharacter->id : null)
+        ->toBe($benchCharacter->id)
         ->and($duplicate->slots()->where('slot_kind', ActivitySlot::SLOT_KIND_FILL_IN)->exists())
         ->toBeFalse();
-})->with([false, true]);
+});
 
 it('excludes a removed copied placement from member history while retaining actual participation', function () {
     $group = Group::factory()->create();

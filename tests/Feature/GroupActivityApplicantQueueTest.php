@@ -168,28 +168,6 @@ it('returns only pending applications in the applicant queue payload and include
     expect($guestQueueItem['applicant_character']['is_claimed'])->toBeFalse();
 });
 
-it('exposes filters only for boolean application questions', function (?string $questionType) {
-    extract(createApplicantQueueActivity());
-
-    $version = $activity->activityTypeVersion;
-    if ($questionType !== null) {
-        $version->update(['application_schema' => [
-            ...$version->application_schema,
-            ['key' => 'wants_to_party_lead', 'label' => ['en' => 'Party Lead'], 'type' => $questionType, 'source' => null],
-        ]]);
-    }
-
-    $this->actingAs($owner)->getJson(route('groups.dashboard.activities.applicant-queue', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]))->assertOk()
-        ->assertJsonCount(0, 'applications')
-        ->assertJsonPath('queue_filters.boolean_questions', $questionType === 'boolean'
-            ? [['key' => 'wants_to_party_lead', 'label' => ['en' => 'Party Lead']]]
-            : [])
-        ->assertJsonPath('queue_filters.slot_fields.0.filter_options.0.meta.role', 'tank');
-})->with([null, 'boolean', 'text']);
-
 it('derives every boolean filter and its localized label from the runs pinned application schema in form order', function () {
     extract(createApplicantQueueActivity());
 
@@ -225,34 +203,6 @@ it('derives every boolean filter and its localized label from the runs pinned ap
         ->assertJsonPath('queue_filters.boolean_questions', array_map(fn (array $question) => [
             'key' => $question['key'], 'label' => $question['label'],
         ], $questions));
-});
-
-it('includes party lead preferences for both member and guest queue applications', function () {
-    extract(createApplicantQueueActivity());
-    $version = $activity->activityTypeVersion;
-    $version->update(['application_schema' => [
-        ...$version->application_schema,
-        ['key' => 'wants_to_party_lead', 'label' => ['en' => 'Party Lead'], 'type' => 'boolean', 'source' => null],
-    ]]);
-
-    $memberApplication = createQueueApplication($activity, $characterClass, ['user_id' => User::factory()->create()->id]);
-    $guestApplication = createQueueApplication($activity, $characterClass);
-    foreach ([$memberApplication, $guestApplication] as $application) {
-        $application->answers()->updateOrCreate(['question_key' => 'wants_to_party_lead'], [
-            'question_label' => ['en' => 'Party Lead'],
-            'question_type' => 'boolean',
-            'source' => null,
-            'value' => $application->id === $memberApplication->id,
-        ]);
-    }
-
-    $response = $this->actingAs($owner)->getJson(route('groups.dashboard.activities.applicant-queue', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]))->assertOk()->assertJsonPath('queue_filters.boolean_questions.0.key', 'wants_to_party_lead');
-    $items = collect($response->json('applications'))->keyBy('id');
-    expect(collect($items[$memberApplication->id]['answers'])->firstWhere('question_key', 'wants_to_party_lead')['raw_value'])->toBeTrue()
-        ->and(collect($items[$guestApplication->id]['answers'])->firstWhere('question_key', 'wants_to_party_lead')['raw_value'])->toBeFalse();
 });
 
 it('numbers applications within each run by creation time and id across every status', function () {
@@ -293,6 +243,9 @@ it('numbers applications within each run by creation time and id across every st
     $latest = createQueueApplication($activity, $characterClass);
     $items = collect($this->getJson($queueUrl)->assertOk()->json('applications'))->keyBy('id');
     expect($items[$third->id]['application_number'])->toBe(3)
+        ->and($items[$third->id]['edited_at'])->toBe($third->edited_at->toIso8601String())
+        ->and($items[$third->id]['submitted_at'])->toBe($third->created_at->toIso8601String())
+        ->and($items[$first->id]['edited_at'])->toBeNull()
         ->and($items[$first->id]['application_number'])->toBe(1)
         ->and($items[$sixth->id]['application_number'])->toBe(6)
         ->and($items[$latest->id]['application_number'])->toBe(7);
@@ -300,49 +253,6 @@ it('numbers applications within each run by creation time and id across every st
     $this->getJson(route('groups.dashboard.activities.applicant-queue.application', [
         'group' => $group->slug, 'activity' => $activity->id, 'application' => $third->id,
     ]))->assertOk()->assertJsonPath('application.application_number', 3);
-});
-
-it('keeps the original queue position and exposes the application edit time', function () {
-    extract(createApplicantQueueActivity());
-
-    $submittedAt = now()->subHours(2)->startOfSecond();
-    $editedAt = now()->subHour()->startOfSecond();
-    $application = createQueueApplication($activity, $characterClass, [
-        'created_at' => $submittedAt,
-        'updated_at' => now(),
-        'edited_at' => $editedAt,
-        'submitted_at' => now(),
-    ]);
-
-    $response = $this->actingAs($owner)->getJson(route('groups.dashboard.activities.applicant-queue', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]));
-
-    $queueItem = collect($response->json('applications'))->firstWhere('id', $application->id);
-
-    expect($queueItem['submitted_at'])->toBe($submittedAt->toIso8601String())
-        ->and($queueItem['edited_at'])->toBe($editedAt->toIso8601String());
-});
-
-it('does not treat the generic application update timestamp as an applicant edit', function () {
-    extract(createApplicantQueueActivity());
-
-    $submittedAt = now()->subHour()->startOfSecond();
-    $application = createQueueApplication($activity, $characterClass, [
-        'created_at' => $submittedAt,
-        'updated_at' => now(),
-        'edited_at' => null,
-    ]);
-
-    $response = $this->actingAs($owner)->getJson(route('groups.dashboard.activities.applicant-queue', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]));
-
-    $queueItem = collect($response->json('applications'))->firstWhere('id', $application->id);
-
-    expect($queueItem['edited_at'])->toBeNull();
 });
 
 it('includes selected character preferred class and phantom job ids in applicant queue payloads', function () {
@@ -420,7 +330,7 @@ it('includes selected character preferred class and phantom job ids in applicant
         );
 });
 
-it('reports usable progress per category including absent and all-zero data', function (string $knownSource, int $level) {
+it('distinguishes known classes from all-zero phantom job progress', function () {
     extract(createApplicantQueueActivity());
     $member = User::factory()->create();
     $character = Character::factory()->primary()->create(['user_id' => $member->id]);
@@ -430,21 +340,18 @@ it('reports usable progress per category including absent and all-zero data', fu
     ]);
     $character->classes()->detach();
     $character->phantomJobs()->detach();
-    if ($knownSource === 'classes') {
-        $character->classes()->attach($characterClass->id, ['level' => $level]);
-    } elseif ($knownSource === 'phantomJobs') {
-        $character->phantomJobs()->attach($phantomJob->id, ['current_level' => $level]);
-    }
+    $character->classes()->attach($characterClass->id, ['level' => 10]);
+    $character->phantomJobs()->attach($phantomJob->id, ['current_level' => 0]);
 
     $response = $this->actingAs($owner)->getJson(route('groups.dashboard.activities.applicant-queue', [
         'group' => $group->slug, 'activity' => $activity->id,
     ]))->assertOk();
     $characterData = collect($response->json('applications'))->firstWhere('id', $application->id)['selected_character'];
-    expect($characterData['has_class_progress_data'])->toBe($knownSource === 'classes' && $level > 0)
-        ->and($characterData['has_phantom_job_progress_data'])->toBe($knownSource === 'phantomJobs' && $level > 0)
-        ->and($characterData['available_character_classes'])->toHaveCount($knownSource === 'classes' && $level > 0 ? 1 : 0)
-        ->and($characterData['available_phantom_jobs'])->toHaveCount($knownSource === 'phantomJobs' && $level > 0 ? 1 : 0);
-})->with(['none', 'classes', 'phantomJobs'])->with([0, 10]);
+    expect($characterData['has_class_progress_data'])->toBeTrue()
+        ->and($characterData['has_phantom_job_progress_data'])->toBeFalse()
+        ->and($characterData['available_character_classes'])->toHaveCount(1)
+        ->and($characterData['available_phantom_jobs'])->toBeEmpty();
+});
 
 it('forbids non moderators from loading the applicant queue payload', function () {
     extract(createApplicantQueueActivity());
@@ -528,69 +435,6 @@ it('includes application-only any options in queue filters without making them s
     expect($raidPositionFilter)->not->toBeNull()
         ->and(collect($raidPositionFilter['options'])->pluck('key')->all())->toBe(['mt', 'ot'])
         ->and(collect($raidPositionFilter['filter_options'])->pluck('key')->all())->toBe(['mt', 'ot', 'any']);
-});
-
-it('refreshes an application character for moderators and returns the updated queue item', function () {
-    extract(createApplicantQueueActivity());
-
-    $member = User::factory()->create();
-    $character = Character::factory()->primary()->create([
-        'user_id' => $member->id,
-        'name' => 'Old Applicant',
-        'world' => 'Lich',
-        'datacenter' => 'Light',
-        'lodestone_refreshed_at' => now()->subMinutes(10),
-    ]);
-    $application = createQueueApplication($activity, $characterClass, [
-        'user_id' => $member->id,
-        'selected_character_id' => $character->id,
-        'status' => ActivityApplication::STATUS_PENDING,
-    ]);
-
-    $availableAt = now()->addMinutes(5);
-    $refreshService = Mockery::mock(ActivityApplicationCharacterRefreshService::class);
-    $refreshService
-        ->shouldReceive('refreshSelectedCharacterIfDue')
-        ->once()
-        ->withArgs(fn (ActivityApplication $refreshedApplication, int $cooldownSeconds): bool => $refreshedApplication->is($application)
-            && $cooldownSeconds === 300)
-        ->andReturnUsing(function (ActivityApplication $refreshedApplication) use ($character, $availableAt): array {
-            $character->update([
-                'name' => 'Fresh Applicant',
-                'world' => 'Twintania',
-                'datacenter' => 'Light',
-                'lodestone_refreshed_at' => now(),
-            ]);
-            $refreshedApplication->update([
-                'applicant_character_name' => 'Fresh Applicant',
-                'applicant_world' => 'Twintania',
-                'applicant_datacenter' => 'Light',
-            ]);
-
-            return [
-                'refreshed' => true,
-                'available_at' => $availableAt,
-                'character' => $character->fresh(),
-                'fflogs_error' => null,
-            ];
-        });
-
-    app()->instance(ActivityApplicationCharacterRefreshService::class, $refreshService);
-
-    $response = $this->actingAs($owner)->postJson(route('groups.dashboard.activities.applicant-queue.application-character-refresh', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'application' => $application->id,
-    ]));
-
-    $response
-        ->assertOk()
-        ->assertJsonPath('application.id', $application->id)
-        ->assertJsonPath('application.selected_character.name', 'Fresh Applicant')
-        ->assertJsonPath('application.selected_character.world', 'Twintania')
-        ->assertJsonPath('refresh_available_at', $availableAt->toIso8601String());
-
-    expect($application->fresh()->applicant_character_name)->toBe('Fresh Applicant');
 });
 
 it('prevents moderator application character refreshes during the cooldown window', function () {

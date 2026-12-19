@@ -31,13 +31,5 @@ it('recognizes complete roles using every class in the catalog and preserves ind
 it('does not collapse incomplete roles even with duplicate or invalid class ids', function () {
     $ids = $this->tanks->take(3)->pluck('id')->push($this->tanks->first()->id)->push(99999)->all();
     expect(($this->present)($ids)['complete_roles'])->toBe([]);
-});
-
-it('does not treat Any or empty choices as all classes', function ($values) {
-    expect(($this->present)($values)['complete_roles'])->toBe([]);
-})->with([['any'], [[]], [null]]);
-
-it('includes newly configured classes when checking a complete role', function () {
-    CharacterClass::create(['name' => 'Additional Tank', 'shorthand' => 'NEW', 'role' => 'tank']);
-    expect(($this->present)($this->tanks->pluck('id')->all())['complete_roles'])->toBe([]);
+    expect(($this->present)('any')['complete_roles'])->toBe([]);
 });

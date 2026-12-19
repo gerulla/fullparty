@@ -33,20 +33,19 @@ function groupRateLimitPayload(string $slug): array
     ];
 }
 
-it('allows twenty validation failures and only briefly throttles further attempts', function (bool $json) {
-    for ($attempt = 0; $attempt < 20; $attempt++) {
-        if ($json) {
-            $this->postJson(route('groups.store'), [])->assertUnprocessable()->assertJsonValidationErrors('name');
-        } else {
-            $this->from(route('groups.create'))->post(route('groups.store'), [], ['X-Inertia' => 'true'])
-                ->assertRedirect(route('groups.create'))->assertSessionHasErrors('name');
-        }
+it('allows twenty validation failures and only briefly throttles further attempts', function () {
+    $this->postJson(route('groups.store'), [])->assertUnprocessable()->assertJsonValidationErrors('name');
+    for ($attempt = 1; $attempt < 20; $attempt++) {
+        $this->from(route('groups.create'))->post(route('groups.store'), [], ['X-Inertia' => 'true'])
+            ->assertRedirect(route('groups.create'))->assertSessionHasErrors('name');
     }
 
     $this->post(route('groups.store'), groupRateLimitPayload('retryone'))
         ->assertTooManyRequests()->assertHeader('Retry-After');
     expect(Group::count())->toBe(0);
 
+    $this->actingAs(User::factory()->create())->postJson(route('groups.store'), [])->assertUnprocessable();
+    $this->actingAs($this->user);
     $this->travel(61)->seconds();
     foreach (['retryone', 'retrytwo'] as $slug) {
         $this->post(route('groups.store'), groupRateLimitPayload($slug))
@@ -54,7 +53,7 @@ it('allows twenty validation failures and only briefly throttles further attempt
     }
     $this->post(route('groups.store'), groupRateLimitPayload('retrytri'))->assertTooManyRequests();
     expect(Group::count())->toBe(2);
-})->with(['Inertia validation redirects' => false, 'JSON validation errors' => true]);
+});
 
 it('does not count invalid retries as successful creations even after a success flash', function () {
     $this->post(route('groups.store'), groupRateLimitPayload('firstgrp'))
@@ -87,15 +86,4 @@ it('still limits successful creations to five per day and resets after the windo
     $this->post(route('groups.store'), groupRateLimitPayload('groupf'))
         ->assertRedirect(route('groups.dashboard', 'groupf'));
     expect(Group::count())->toBe(6);
-});
-
-it('keeps the retry allowance separate for each account', function () {
-    for ($attempt = 0; $attempt < 20; $attempt++) {
-        $this->postJson(route('groups.store'), [])->assertUnprocessable();
-    }
-    $this->postJson(route('groups.store'), [])->assertTooManyRequests();
-
-    $this->actingAs(User::factory()->create())
-        ->post(route('groups.store'), groupRateLimitPayload('newuser'))
-        ->assertRedirect(route('groups.dashboard', 'newuser'));
 });

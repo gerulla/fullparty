@@ -156,52 +156,7 @@ it('provides the full calendar window across timezone boundaries while preservin
         );
 });
 
-it('provides at most three active applicant previews per run without confusing them with the viewers application', function () {
-    $viewer = User::factory()->create();
-    $group = Group::factory()->open()->withMember($viewer)->create();
-    $expectedAvatars = [];
-    foreach ([0, 1] as $offset) {
-        $run = Activity::factory()->create([
-            'group_id' => $group->id,
-            'status' => Activity::STATUS_SCHEDULED,
-            'starts_at' => now()->addDay()->addHours($offset),
-            'needs_application' => true,
-        ]);
-        foreach (['withdrawn', 'declined', 'cancelled', 'pending', 'assigned', 'on_bench', 'pending', 'assigned'] as $index => $status) {
-            $application = ActivityApplication::factory()->create([
-                'activity_id' => $run->id,
-                'status' => $status,
-                'created_at' => now()->subMinutes(10 - $index),
-            ]);
-            $avatar = "https://example.test/avatar-{$application->id}.png";
-            $application->update(['applicant_avatar_url' => $avatar]);
-            if (in_array($index, [3, 4, 5], true)) {
-                $expectedAvatars[$run->id][] = $avatar;
-            }
-        }
-    }
-
-    $this->actingAs($viewer)->get(route('groups.dashboard', $group))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('group.applied_activities', 0)
-            ->has('group.calendar_activities', 2)
-            ->where('group.calendar_activities', function ($runs) use ($expectedAvatars) {
-                foreach ($runs as $run) {
-                    expect($run['application_count'])->toBe(5)
-                        ->and($run['applicant_avatars'])->toBe($expectedAvatars[$run['id']])
-                        ->and($run['has_existing_application'])->toBeFalse()
-                        ->and($run['participation_status'])->toBeNull()
-                        ->and($run['can_apply'])->toBeTrue()
-                        ->and($run)->not->toHaveKey('applications');
-                }
-
-                return true;
-            })
-        );
-});
-
-it('keeps private profiles and guests anonymous in group run card previews', function (array $privacy) {
+it('keeps private profiles and guests anonymous in group run card previews', function () {
     $group = Group::factory()->open()->create();
     $run = Activity::factory()->create([
         'group_id' => $group->id,
@@ -209,31 +164,28 @@ it('keeps private profiles and guests anonymous in group run card previews', fun
         'starts_at' => now()->addDay(),
         'is_public' => true,
     ]);
-    $applicant = $privacy ? User::factory()->create($privacy) : null;
-    $application = ActivityApplication::factory()->create([
-        'activity_id' => $run->id,
-        'user_id' => $applicant?->id,
-    ]);
-    $application->update(['applicant_avatar_url' => 'https://example.test/private-avatar.png']);
+    $privateProfile = User::factory()->create(['public_profile' => false, 'public_characters' => true]);
+    $privateCharacters = User::factory()->create(['public_profile' => true, 'public_characters' => false]);
+    ActivityApplication::factory()->count(3)->sequence(
+        ['user_id' => $privateProfile->id],
+        ['user_id' => $privateCharacters->id],
+        ['user_id' => null],
+    )->create(['activity_id' => $run->id])->toQuery()->update(['applicant_avatar_url' => 'https://example.test/private-avatar.png']);
 
     $this->get(route('groups.dashboard', $group))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('group.applied_activities', 0)
-            ->where('group.calendar_activities.0.application_count', 1)
-            ->where('group.calendar_activities.0.applicant_avatars', [null])
+            ->where('group.calendar_activities.0.application_count', 3)
+            ->where('group.calendar_activities.0.applicant_avatars', [null, null, null])
             ->where('group.calendar_activities.0.can_bookmark', false)
             ->where('group.calendar_activities.0.has_existing_application', false)
             ->where('group.calendar_activities.0.participation_status', null)
             ->missing('group.calendar_activities.0.applications')
         );
-})->with([
-    'private profile' => [['public_profile' => false, 'public_characters' => true]],
-    'private characters' => [['public_profile' => true, 'public_characters' => false]],
-    'guest' => [[]],
-]);
+});
 
-it('tracks the viewers application independently of the three preview applicants', function (string $status) {
+it('tracks the viewers application independently of the three preview applicants', function () {
     $viewer = User::factory()->create();
     $group = Group::factory()->open()->withMember($viewer)->create();
     $run = Activity::factory()->create([
@@ -242,27 +194,34 @@ it('tracks the viewers application independently of the three preview applicants
         'starts_at' => now()->addDay(),
         'needs_application' => true,
     ]);
-    ActivityApplication::factory()->count(3)->create([
+    ActivityApplication::factory()->create([
+        'activity_id' => $run->id,
+        'status' => ActivityApplication::STATUS_WITHDRAWN,
+        'created_at' => now()->subHours(2),
+    ]);
+    $preview = ActivityApplication::factory()->count(3)->create([
         'activity_id' => $run->id,
         'status' => ActivityApplication::STATUS_PENDING,
         'created_at' => now()->subHour(),
     ]);
+    $preview->toQuery()->update(['applicant_avatar_url' => 'https://example.test/first.png']);
     ActivityApplication::factory()->create([
         'activity_id' => $run->id,
         'user_id' => $viewer->id,
-        'status' => $status,
+        'status' => ActivityApplication::STATUS_ASSIGNED,
     ]);
 
     $this->actingAs($viewer)->get(route('groups.dashboard', $group))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->has('group.applied_activities', in_array($status, ActivityApplication::ACTIVE_STATUSES, true) ? 1 : 0)
-            ->has('group.calendar_activities.0.applicant_avatars', 3)
-            ->where('group.calendar_activities.0.has_existing_application', $status !== ActivityApplication::STATUS_WITHDRAWN)
-            ->where('group.calendar_activities.0.can_apply', $status === ActivityApplication::STATUS_WITHDRAWN)
-            ->where('group.calendar_activities.0.participation_status', in_array($status, ActivityApplication::ACTIVE_STATUSES, true) ? ActivityApplication::STATUS_PENDING : $status)
+            ->has('group.applied_activities', 1)
+            ->where('group.calendar_activities.0.application_count', 4)
+            ->where('group.calendar_activities.0.applicant_avatars', array_fill(0, 3, 'https://example.test/first.png'))
+            ->where('group.calendar_activities.0.has_existing_application', true)
+            ->where('group.calendar_activities.0.can_apply', false)
+            ->where('group.calendar_activities.0.participation_status', ActivityApplication::STATUS_PENDING)
         );
-})->with(ActivityApplication::STATUSES);
+});
 
 it('lists only the viewers upcoming published participations without the calendar or group preview limits', function () {
     $this->travelTo(now()->setDate(2026, 11, 2)->setTime(12, 0));

@@ -25,27 +25,24 @@ function deliverQueuedSystemNotificationChunks(SystemNotificationBroadcast $broa
     }
 }
 
-it('allows admins to view the system notifications page', function () {
-    $admin = User::factory()->create([
-        'is_admin' => true,
-    ]);
-
-    $this->actingAs($admin)
-        ->get(route('admin.system-notifications.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Admin/SystemNotifications')
-            ->has('history')
-        );
-});
-
-it('forbids non admins from viewing the system notifications page', function () {
+it('blocks non-admin access to system notifications', function () {
     $user = User::factory()->create([
         'is_admin' => false,
     ]);
 
     $this->actingAs($user)
         ->get(route('admin.system-notifications.index'))
+        ->assertForbidden();
+
+    $this->actingAs($user)
+        ->put(route('admin.system-notifications.banner.store'), [
+            'title' => 'Service degradation',
+            'message' => 'Roster updates may take longer than usual while we work through a database issue.',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($user)
+        ->delete(route('admin.system-notifications.banner.clear'))
         ->assertForbidden();
 });
 
@@ -255,21 +252,4 @@ it('allows admins to save and clear the active system banner', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->where('system_banner', null)
         );
-});
-
-it('forbids non admins from changing the system banner', function () {
-    $user = User::factory()->create([
-        'is_admin' => false,
-    ]);
-
-    $this->actingAs($user)
-        ->put(route('admin.system-notifications.banner.store'), [
-            'title' => 'Service degradation',
-            'message' => 'Roster updates may take longer than usual while we work through a database issue.',
-        ])
-        ->assertForbidden();
-
-    $this->actingAs($user)
-        ->delete(route('admin.system-notifications.banner.clear'))
-        ->assertForbidden();
 });

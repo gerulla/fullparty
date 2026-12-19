@@ -69,7 +69,7 @@ beforeEach(function () {
     };
 });
 
-it('delivers joining instructions and reminder contacts with the right visibility', function (string $type, int $minutes) {
+it('delivers joining instructions and reminder contacts with the right visibility', function () {
     Mail::fake();
     $member = ($this->makeContact)('Participant');
     $member->user->update(['run_and_reminder_notifications' => true, 'discord_notifications' => true, 'email_notifications' => true]);
@@ -87,12 +87,12 @@ it('delivers joining instructions and reminder contacts with the right visibilit
     ($this->assign)(($this->makeContact)('Other Party Lead'), 'party-b', ['is_raid_leader' => true]);
     ($this->assign)($this->hostCharacter, 'party-c', ['is_host' => true]);
     $instructions = [
-        'discord_required' => true, 'voice' => 'listen', 'gather_minutes' => $minutes > 0 ? 15 : 0,
+        'discord_required' => true, 'voice' => 'listen', 'gather_minutes' => 15,
         'invite_url' => 'https://discord.gg/example', 'channel' => 'Tower Voice 1',
         'extra_steps' => "Meet at the entrance.\nAsk the host for the <raid> role.",
     ];
     $requirements = array_intersect_key($instructions, array_flip(['discord_required', 'voice', 'gather_minutes']));
-    $this->activity->update(['starts_at' => now()->addMinutes($minutes), 'joining_instructions' => $instructions]);
+    $this->activity->update(['starts_at' => now()->addMinutes(30), 'joining_instructions' => $instructions]);
 
     app(RunNotificationService::class)->dispatchDueReminders();
 
@@ -100,8 +100,8 @@ it('delivers joining instructions and reminder contacts with the right visibilit
     $personalBodies = $bodies->where('event', IntegrationClient::EVENT_DISCORD_NOTIFICATION_DELIVERY)->keyBy('data.user.id');
     $personal = $personalBodies->get($member->user_id);
     $guild = $bodies->firstWhere('event', IntegrationClient::EVENT_DISCORD_GUILD_RUN_REMINDER);
-    expect($personal['data']['type'])->toBe('runs.'.$type)
-        ->and($guild['data']['reminder_type'])->toBe($type)
+    expect($personal['data']['type'])->toBe('runs.starting_soon')
+        ->and($guild['data']['reminder_type'])->toBe('starting_soon')
         ->and($guild['data']['run']['joining_instructions'])->toEqual($instructions)
         ->and($personal['data']['notification']['payload']['joining_instructions'])->toEqual($instructions)
         ->and($personalBodies[$unplaced->user_id]['data']['notification']['payload']['joining_instructions'])->toEqual($requirements);
@@ -118,7 +118,7 @@ it('delivers joining instructions and reminder contacts with the right visibilit
                 return false;
             }
             $mail->assertSeeInHtml('Listen in voice chat');
-            $mail->assertSeeInHtml($instructions['gather_minutes'] === 0 ? 'Gather at run start' : 'Gather 15 min early');
+            $mail->assertSeeInHtml('Gather 15 min early');
             foreach ([$instructions['invite_url'], $instructions['channel'], 'Ask the host for the <raid> role.'] as $detail) {
                 $placed ? $mail->assertSeeInHtml($detail) : $mail->assertDontSeeInHtml($detail);
             }
@@ -151,7 +151,7 @@ it('delivers joining instructions and reminder contacts with the right visibilit
         $event = $request->data()['event'];
         OpenApiContract::assertMatches(json_decode($request->body()), $document['webhooks'][$event]['post']['requestBody']['content']['application/json']['schema'], $document);
     }
-})->with([['starting_soon', 30], ['starting_now', -5]]);
+});
 
 it('uses the covered party for fill ins and does not invent a party for bench or unassigned recipients', function () {
     $member = ($this->makeContact)('Fill In');

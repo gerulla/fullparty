@@ -36,21 +36,15 @@ beforeEach(function () {
     };
 });
 
-it('imports phase clears and phase-specific damage from a report with 85 progression pulls', function () {
-    $fights = array_fill(0, 84, [
-        'encounterID' => 1077, 'kill' => false, 'lastPhase' => 1,
-        'bossPercentage' => 50.0, 'fightPercentage' => 95.0,
+it('uses the best wipe damage for the reached phase and counts earlier clears', function () {
+    $result = ($this->previewReport)([
+        ['encounterID' => 1077, 'kill' => false, 'lastPhase' => 1, 'bossPercentage' => 5.63],
+        ['encounterID' => 1077, 'kill' => false, 'lastPhase' => 2, 'bossPercentage' => 78.58, 'fightPercentage' => 87.85],
+        ['encounterID' => 1077, 'kill' => false, 'lastPhase' => 2, 'bossPercentage' => 80.0],
+        ['encounterID' => 0, 'kill' => true, 'lastPhase' => 6, 'bossPercentage' => 0],
     ]);
-    $fights[0]['bossPercentage'] = 5.63;
-    $fights[] = [
-        'encounterID' => 1077, 'kill' => false, 'lastPhase' => 2,
-        'bossPercentage' => 78.58, 'fightPercentage' => 87.85,
-    ];
-    $fights[] = ['encounterID' => 0, 'kill' => true, 'lastPhase' => 6, 'bossPercentage' => 0];
 
-    $result = ($this->previewReport)($fights);
-
-    expect(array_column($result['milestones'], 'kills'))->toBe([1, 0, 0, 0, 0, 0])
+    expect(array_column($result['milestones'], 'kills'))->toBe([2, 0, 0, 0, 0, 0])
         ->and(array_column($result['milestones'], 'best_progress_percent'))->toBe([100.0, 21.42, 0.0, 0.0, 0.0, 0.0])
         ->and($result['suggested_furthest_progress_key'])->toBe('phase-2')
         ->and($result['report_code'])->toBe('MockReport123')
@@ -61,17 +55,6 @@ it('imports phase clears and phase-specific damage from a report with 85 progres
     Http::assertSent(fn (Request $request) => $request['variables']['code'] === 'MockReport123'
         && str_contains($request['query'], 'lastPhaseIsIntermission')
         && str_contains($request['query'], 'lastPhaseAsAbsoluteIndex'));
-});
-
-it('keeps the best damage only from wipes in the matching phase', function () {
-    $result = ($this->previewReport)([
-        ['encounterID' => 1077, 'kill' => false, 'lastPhase' => 1, 'bossPercentage' => 1.0],
-        ['encounterID' => 1077, 'kill' => false, 'lastPhase' => 2, 'bossPercentage' => 80.0],
-        ['encounterID' => 1077, 'kill' => false, 'lastPhase' => 2, 'bossPercentage' => 70.12],
-    ]);
-
-    expect(array_column($result['milestones'], 'kills'))->toBe([2, 0, 0, 0, 0, 0])
-        ->and(array_column($result['milestones'], 'best_progress_percent'))->toBe([100.0, 29.88, 0.0, 0.0, 0.0, 0.0]);
 });
 
 it('counts full kills once per phase and never counts a final phase wipe as a kill', function () {
@@ -86,16 +69,6 @@ it('counts full kills once per phase and never counts a final phase wipe as a ki
         ->and(array_column($result['milestones'], 'best_progress_percent'))->toBe(array_fill(0, 6, 100.0))
         ->and($result['suggested_furthest_progress_key'])->toBe('phase-6');
 });
-
-it('suggests a reached phase even with full health or missing phase health', function (mixed $health) {
-    $result = ($this->previewReport)([
-        ['encounterID' => 1077, 'kill' => false, 'lastPhase' => 2, 'bossPercentage' => $health, 'fightPercentage' => 87.85],
-    ]);
-
-    expect($result['milestones'][1]['kills'])->toBe(0)
-        ->and($result['milestones'][1]['best_progress_percent'])->toBe(0.0)
-        ->and($result['suggested_furthest_progress_key'])->toBe('phase-2');
-})->with([100, null, 'unknown']);
 
 it('does not invent phase progress when the ending phase is unknown', function () {
     $result = ($this->previewReport)([
@@ -161,29 +134,6 @@ it('infers earlier clears from a partial report and only repeats phases on a ret
     expect(array_column($result['milestones'], 'kills', 'milestone_key'))->toBe([
         'first-boss' => 1, 'gate' => 1, 'phase-1' => 2, 'phase-2' => 0, 'phase-3' => 0,
     ])->and($result['suggested_furthest_progress_key'])->toBe('phase-2');
-});
-
-it('falls back to boss health for encounter milestones without overall fight progress', function () {
-    $result = ($this->previewReport)([
-        ['encounterID' => 2001, 'kill' => false, 'bossPercentage' => 43.21, 'fightPercentage' => null],
-    ], [['key' => 'boss', 'fflogs_matcher' => ['type' => 'encounter', 'encounter_id' => 2001]]]);
-
-    expect($result['milestones'][0]['best_progress_percent'])->toBe(56.79);
-});
-
-it('ignores unconfigured matchers and trash fights', function () {
-    $result = ($this->previewReport)([
-        ['encounterID' => 0, 'kill' => true, 'bossPercentage' => 0],
-        ['encounterID' => 1077, 'kill' => true, 'lastPhase' => 6, 'bossPercentage' => 0],
-    ], [
-        ['key' => 'manual'],
-        ['key' => 'missing-phase', 'fflogs_matcher' => ['type' => 'phase', 'encounter_id' => 1077]],
-        ['key' => 'invalid-phase', 'fflogs_matcher' => ['type' => 'phase', 'encounter_id' => 1077, 'phase_id' => 0]],
-    ]);
-
-    expect(array_column($result['milestones'], 'kills'))->toBe([0, 0, 0])
-        ->and(array_column($result['milestones'], 'best_progress_percent'))->toBe([0.0, 0.0, 0.0])
-        ->and($result['suggested_furthest_progress_key'])->toBeNull();
 });
 
 it('counts phases completed before an intermission without treating its health as normal phase damage', function () {

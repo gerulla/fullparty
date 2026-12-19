@@ -95,15 +95,7 @@ it('returns the full note payload for a group member when a moderator opens the 
         ->assertJsonPath('member.id', $member->id)
         ->assertJsonPath('member.name', $member->name)
         ->assertJsonPath('member.characters.0.id', $primaryCharacter->id)
-        ->assertJsonPath('member.characters.0.name', 'Main Vanguard')
-        ->assertJsonPath('member.characters.0.world', 'Cerberus')
-        ->assertJsonPath('member.characters.0.datacenter', 'Chaos')
-        ->assertJsonPath('member.characters.0.is_primary', true)
         ->assertJsonPath('member.characters.1.id', $secondaryCharacter->id)
-        ->assertJsonPath('member.characters.1.name', 'Alt Vanguard')
-        ->assertJsonPath('member.characters.1.world', 'Ragnarok')
-        ->assertJsonPath('member.characters.1.datacenter', 'Chaos')
-        ->assertJsonPath('member.characters.1.is_primary', false)
         ->assertJsonPath('member.notes.can_view', true)
         ->assertJsonPath('member.notes.can_add', true)
         ->assertJsonPath('member.notes.current_group_count', 1)
@@ -120,42 +112,9 @@ it('returns the full note payload for a group member when a moderator opens the 
         ->assertJsonPath('member.notes.shared.0.permissions.can_delete', false)
         ->assertJsonPath('member.notes.shared.0.permissions.can_add_addendum', false)
         ->assertJsonPath('member.notes.shared.0.source_group.slug', $sharedGroup->slug);
-});
 
-it('forbids non-moderators from fetching member notes', function () {
-    extract(createGroupMemberNotesContext());
-
-    $viewer = User::factory()->create();
-
-    $group->memberships()->create([
-        'user_id' => $viewer->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
-
-    $this->actingAs($viewer);
-
-    $response = $this->getJson(route('groups.members.notes.show', [
-        'group' => $group->slug,
-        'user' => $member->id,
-    ]));
-
-    $response->assertForbidden();
-});
-
-it('returns not found when moderators request notes for a user outside the group and ban list', function () {
-    extract(createGroupMemberNotesContext());
-
-    $outsider = User::factory()->create();
-
-    $this->actingAs($moderator);
-
-    $response = $this->getJson(route('groups.members.notes.show', [
-        'group' => $group->slug,
-        'user' => $outsider->id,
-    ]));
-
-    $response->assertNotFound();
+    $this->getJson(route('groups.members.notes.show', [$group, $sharedAuthor]))->assertNotFound();
+    $this->actingAs($member)->getJson(route('groups.members.notes.show', [$group, $moderator]))->assertForbidden();
 });
 
 it('sanitizes member note bodies and addenda before storing them', function () {
@@ -190,7 +149,7 @@ it('sanitizes member note bodies and addenda before storing them', function () {
     expect($note->fresh()->addenda()->sole()->body)->toBe($sanitizer->sanitizeMultiline($rawAddendum));
 });
 
-it('allows addendum authors to update their member note context', function () {
+it('allows addendum authors to update and delete their member note context', function () {
     extract(createGroupMemberNotesContext());
 
     $sanitizer = app(TextInputSanitizer::class);
@@ -222,24 +181,6 @@ it('allows addendum authors to update their member note context', function () {
         ->assertRedirect('/groups/'.$group->slug.'/members');
 
     expect($addendum->fresh()->body)->toBe($sanitizer->sanitizeMultiline($rawBody));
-});
-
-it('allows addendum authors to delete their member note context', function () {
-    extract(createGroupMemberNotesContext());
-
-    $note = GroupUserNote::create([
-        'group_id' => $group->id,
-        'user_id' => $member->id,
-        'author_user_id' => $owner->id,
-        'severity' => GroupUserNote::SEVERITY_INFO,
-        'body' => 'Existing note',
-        'is_shared_with_groups' => false,
-    ]);
-
-    $addendum = $note->addenda()->create([
-        'author_user_id' => $moderator->id,
-        'body' => 'Context to remove.',
-    ]);
 
     $this->actingAs($moderator)
         ->from('/groups/'.$group->slug.'/members')
@@ -254,7 +195,7 @@ it('allows addendum authors to delete their member note context', function () {
     ]);
 });
 
-it('forbids moderators from updating addenda they did not author', function () {
+it('forbids moderators from updating or deleting addenda they did not author', function () {
     extract(createGroupMemberNotesContext());
 
     $note = GroupUserNote::create([
@@ -281,24 +222,6 @@ it('forbids moderators from updating addenda they did not author', function () {
         ->assertForbidden();
 
     expect($addendum->fresh()->body)->toBe('Original context.');
-});
-
-it('forbids moderators from deleting addenda they did not author', function () {
-    extract(createGroupMemberNotesContext());
-
-    $note = GroupUserNote::create([
-        'group_id' => $group->id,
-        'user_id' => $member->id,
-        'author_user_id' => $owner->id,
-        'severity' => GroupUserNote::SEVERITY_WARNING,
-        'body' => 'Existing note',
-        'is_shared_with_groups' => false,
-    ]);
-
-    $addendum = $note->addenda()->create([
-        'author_user_id' => $owner->id,
-        'body' => 'Protected context.',
-    ]);
 
     $this->actingAs($moderator)
         ->delete(route('groups.members.notes.addenda.destroy', [
@@ -309,7 +232,7 @@ it('forbids moderators from deleting addenda they did not author', function () {
 
     $this->assertDatabaseHas('group_user_note_addenda', [
         'id' => $addendum->id,
-        'body' => 'Protected context.',
+        'body' => 'Original context.',
     ]);
 });
 

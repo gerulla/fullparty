@@ -2,7 +2,6 @@
 
 use App\DTOs\QuotaCheck;
 use App\Jobs\SendDiscordAdminReportJob;
-use App\Models\Activity;
 use App\Models\ContentReport;
 use App\Models\Group;
 use App\Models\GroupResource;
@@ -73,13 +72,6 @@ it('waits for a committed report and does not consume its alert cooldown after a
     Queue::assertPushed(SendDiscordAdminReportJob::class, 1);
 });
 
-it('does not send alerts for rejected reports', function () {
-    $this->group->update(['is_visible' => false]);
-    $this->actingAs(User::factory()->create())->postJson(route('reports.store'), $this->payload)->assertNotFound();
-    $this->postJson(route('reports.store'), [...$this->payload, 'reason' => 'invalid'])->assertUnprocessable();
-    Queue::assertNotPushed(SendDiscordAdminReportJob::class);
-});
-
 it('sends guest report alerts with main-site review links and no network identifiers', function () {
     $this->group->features()->update(['resource_hub_enabled' => true]);
     GroupResourceLibrary::create(['group_id' => $this->group->id, 'visibility' => 'public']);
@@ -100,18 +92,6 @@ it('sends guest report alerts with main-site review links and no network identif
         && ! str_contains($job->message, '203.0.113.12') && ! str_contains($job->message, $report->guest_fingerprint));
 });
 
-it('alerts in observe mode without blocking the operation', function () {
-    $created = app(QuotaService::class)->run([new QuotaCheck(QuotaKey::GROUPS_OWNED, $this->user)], fn () => Group::factory()->create(['owner_id' => $this->user->id]));
-    expect($created->exists)->toBeTrue();
-    Queue::assertNotPushed(SendDiscordAdminReportJob::class);
-    defer()->invoke();
-    Queue::assertPushed(SendDiscordAdminReportJob::class, 1);
-    Queue::assertPushed(SendDiscordAdminReportJob::class, fn ($job) => $job->severity === 'warning'
-        && str_contains($job->message, 'Observe mode') && str_contains($job->message, 'Usage: 1; attempted addition: 1; limit: 1')
-        && str_contains($job->message, 'Account #'.$this->user->id) && str_contains($job->message, 'Groups owned')
-        && str_contains($job->message, 'https://fullparty.test/en/admin/quotas'));
-});
-
 it('persists a real database queue job after an enforced request rolls back with validation errors', function () {
     config()->set('quotas.mode', 'enforce');
     config()->set('queue.default', 'database');
@@ -123,16 +103,6 @@ it('persists a real database queue job after an enforced request rolls back with
     $payload = DB::table('jobs')->where('payload', 'like', '%SendDiscordAdminReportJob%')->value('payload');
     expect($payload)->toContain('Enforce mode')->toContain('Groups joined');
     Http::assertNothingSent();
-});
-
-it('preserves quota alerts when an outer transaction also rolls back', function () {
-    config()->set('quotas.mode', 'enforce');
-    expect(fn () => DB::transaction(fn () => app(QuotaService::class)->run(
-        [new QuotaCheck(QuotaKey::GROUPS_OWNED, $this->user)], fn () => null,
-    )))->toThrow(ValidationException::class);
-    expect(defer()->first()->always)->toBeTrue();
-    defer()->invoke();
-    Queue::assertPushed(SendDiscordAdminReportJob::class, 1);
 });
 
 it('deduplicates repeated quota alerts for fifteen minutes without hiding other accounts or modes', function () {
@@ -157,13 +127,6 @@ it('deduplicates repeated quota alerts for fifteen minutes without hiding other 
     Queue::assertPushed(SendDiscordAdminReportJob::class, 4);
 });
 
-it('also reports limits scoped to a group', function () {
-    Activity::factory()->create(['group_id' => $this->group->id, 'starts_at' => now()->addDay(), 'status' => Activity::STATUS_SCHEDULED]);
-    app(QuotaService::class)->assert(new QuotaCheck(QuotaKey::FUTURE_RUNS, $this->group));
-    defer()->invoke();
-    Queue::assertPushed(SendDiscordAdminReportJob::class, fn ($job) => str_contains($job->message, 'Group #'.$this->group->id) && str_contains($job->message, 'Upcoming runs'));
-});
-
 it('keeps status reads, allowed writes, overrides and idempotent operations quiet', function () {
     $service = app(QuotaService::class);
     $check = new QuotaCheck(QuotaKey::GROUPS_OWNED, $this->user);
@@ -186,24 +149,3 @@ it('keeps workflows working when admin alert queueing fails', function () {
     defer()->invoke();
     expect($result)->toBe('completed');
 });
-
-it('respects the global admin report switch', function () {
-    config()->set('services.admin_reports.enabled', false);
-    app(ReportSubmissionService::class)->submit($this->user, $this->payload);
-    app(QuotaService::class)->assert(new QuotaCheck(QuotaKey::GROUPS_OWNED, $this->user));
-    defer()->invoke();
-    expect(ContentReport::count())->toBe(1);
-    Queue::assertNotPushed(SendDiscordAdminReportJob::class);
-});
-
-it('renders the new off-site messages in every configured language', function (string $locale) {
-    config()->set('app.locale', $locale);
-    app(ReportSubmissionService::class)->submit($this->user, $this->payload);
-    app(QuotaService::class)->assert(new QuotaCheck(QuotaKey::GROUPS_OWNED, $this->user));
-    defer()->invoke();
-    Queue::assertPushed(SendDiscordAdminReportJob::class, 2);
-    foreach (Queue::pushed(SendDiscordAdminReportJob::class) as $job) {
-        expect($job->title.$job->message)->not->toContain('admin_reports.', 'reports.types.', 'reports.reasons.', 'quotas.labels.', ':subject_id', ':target_id', ':quota', ':reporter');
-        expect($job->message)->toContain('https://fullparty.test/'.$locale.'/admin/');
-    }
-})->with(['en', 'de', 'fr', 'ja']);

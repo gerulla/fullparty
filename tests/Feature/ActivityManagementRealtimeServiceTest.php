@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Event;
 
 uses(RefreshDatabase::class);
 
-it('broadcasts small activity management patches unchanged', function () {
+it('broadcasts small management patches unchanged and replaces oversized patches with reloads', function () {
     $activity = Activity::factory()->create();
 
     Event::fake([ActivityManagementUpdated::class]);
@@ -23,13 +23,6 @@ it('broadcasts small activity management patches unchanged', function () {
             && $event->activityId === $activity->id
             && $event->patch === ['pending_application_count' => 2]
     );
-});
-
-it('broadcasts a reload patch when an activity management patch is too large', function () {
-    $activity = Activity::factory()->create();
-
-    Event::fake([ActivityManagementUpdated::class]);
-
     app(ActivityManagementRealtimeService::class)->broadcastPatch($activity, [
         'updated_slots' => [
             [

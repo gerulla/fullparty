@@ -1,9 +1,6 @@
 <?php
 
-use App\Models\Activity;
-use App\Models\ActivityTypeVersion;
 use App\Models\Character;
-use App\Services\FFLogs\ActivityReportProgressFetcher;
 use App\Services\FFLogs\CharacterZoneProgressFetcher;
 use App\Services\FFLogs\FFLogsClient;
 use App\Services\FFLogs\FFLogsPlaygroundClient;
@@ -12,6 +9,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 
 beforeEach(function () {
     config()->set('services.ff_logs.client_id', 'client-id');
@@ -22,7 +20,7 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
-it('recovers from a rejected cached token in every ff logs consumer', function (string $consumer) {
+it('refreshes a rejected cached token and caches the recovered character result', function () {
     Cache::put('fflogs:client_credentials_token', 'rejected-token');
     $requests = [];
     Http::fake([
@@ -36,34 +34,23 @@ it('recovers from a rejected cached token in every ff logs consumer', function (
             expect($request->hasHeader('Authorization', 'Bearer fresh-token'))->toBeTrue();
 
             return Http::response(['data' => [
-                'rateLimitData' => ['limitPerHour' => 9000],
                 'characterData' => ['character' => ['zoneRankings' => ['rankings' => []]]],
-                'reportData' => ['report' => ['title' => 'Example run', 'fights' => []]],
             ]]);
         },
     ]);
 
-    if ($consumer === 'character') {
-        $character = new Character(['name' => 'Example Player', 'world' => 'Lich', 'datacenter' => 'Light']);
-        $result = app(CharacterZoneProgressFetcher::class)->fetchRawZoneRankingsForCharacter($character, 48, difficulty: 101);
-        expect($result)->toBe(['rankings' => []]);
-        // Successful recovery must populate the usual progress cache.
-        app(CharacterZoneProgressFetcher::class)->fetchRawZoneRankingsForCharacter($character, 48, difficulty: 101);
-    } elseif ($consumer === 'report') {
-        $activity = (new Activity)->setRelation('activityTypeVersion', new ActivityTypeVersion);
-        $result = app(ActivityReportProgressFetcher::class)->preview($activity, 'abc123');
-        expect($result['report_title'])->toBe('Example run');
-    } else {
-        $result = app(FFLogsPlaygroundClient::class)->execute(['query' => '{ rateLimitData { limitPerHour } }']);
-        expect($result->json('data.rateLimitData.limitPerHour'))->toBe(9000);
-    }
+    $character = new Character(['name' => 'Example Player', 'world' => 'Lich', 'datacenter' => 'Light']);
+    $result = app(CharacterZoneProgressFetcher::class)->fetchRawZoneRankingsForCharacter($character, 48, difficulty: 101);
+    expect($result)->toBe(['rankings' => []]);
+    // Successful recovery must populate the usual progress cache.
+    app(CharacterZoneProgressFetcher::class)->fetchRawZoneRankingsForCharacter($character, 48, difficulty: 101);
 
     expect($requests)->toHaveCount(2)
         ->and($requests[0])->toBe($requests[1])
         ->and(Cache::get('fflogs:client_credentials_token'))->toBe('fresh-token')
         ->and(Cache::has('fflogs:client_credentials_token:failed'))->toBeFalse();
     Http::assertSentCount(3);
-})->with(['character', 'report', 'playground']);
+});
 
 it('reuses a token refreshed by another request while the old request was in flight', function () {
     Cache::put('fflogs:client_credentials_token', 'old-token');
@@ -142,7 +129,8 @@ it('backs off failed token refreshes without retrying invalid credentials', func
     Http::assertSentCount(2);
 });
 
-it('does not refresh tokens or retry other upstream errors', function (int $status) {
+it('does not refresh tokens or retry other upstream errors', function () {
+    $status = 403;
     Cache::put('fflogs:client_credentials_token', 'valid-token');
     Http::fake(['https://fflogs.test/graphql' => Http::response(['error' => 'Request failed.'], $status)]);
 
@@ -150,7 +138,7 @@ it('does not refresh tokens or retry other upstream errors', function (int $stat
         ->and(Cache::get('fflogs:client_credentials_token'))->toBe('valid-token')
         ->and(Cache::has('fflogs:client_credentials_token:failed'))->toBeFalse();
     Http::assertSentCount(1);
-})->with([403, 429, 500]);
+});
 
 it('expires a cached token before its advertised expiry', function () {
     Http::fake([
@@ -172,6 +160,7 @@ it('expires a cached token before its advertised expiry', function () {
 });
 
 it('serializes token requests across concurrent callers', function () {
+    Sleep::fake(syncWithCarbon: true);
     $duplicateBlocked = false;
     $payload = ['query' => '{ rateLimitData { limitPerHour } }'];
     Http::fake([

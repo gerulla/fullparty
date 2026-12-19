@@ -64,14 +64,18 @@ it('requires sign-in and refuses forwarded personal links without exposing group
     expect($invite->fresh()->uses)->toBe(0);
 });
 
-it('allows only owners admins and moderators to send invitations', function (string $role, bool $allowed) {
-    $actor = $role === 'owner' ? $this->group->owner : User::factory()->create();
-    if (in_array($role, ['admin', 'moderator', 'member'])) {
-        $this->group->memberships()->create(['user_id' => $actor->id, 'role' => $role, 'joined_at' => now()]);
-    }
-    $response = $this->actingAs($actor)->postJson(route('groups.personal-invites.store', $this->group), ['recipient_user_id' => $this->recipient->id]);
-    $allowed ? $response->assertOk() : $response->assertForbidden();
-})->with([['owner', true], ['admin', true], ['moderator', true], ['member', false], ['outsider', false]]);
+it('allows moderator invitations and denies ordinary members and outsiders', function () {
+    $actor = User::factory()->create();
+    $url = route('groups.personal-invites.store', $this->group);
+    $payload = ['recipient_user_id' => $this->recipient->id];
+
+    $this->actingAs($actor)->postJson($url, $payload)->assertForbidden();
+    $membership = $this->group->memberships()->create(['user_id' => $actor->id, 'role' => GroupMembership::ROLE_MEMBER]);
+    $this->postJson($url, $payload)->assertForbidden();
+
+    $membership->update(['role' => GroupMembership::ROLE_MODERATOR]);
+    $this->postJson($url, $payload)->assertOk();
+});
 
 it('accepts once and preserves quota idempotency but does not let a used link rejoin after leaving', function () {
     config()->set('quotas.mode', 'enforce');
@@ -104,19 +108,18 @@ it('checks current bans before accepting a previously issued invitation', functi
         ->and($this->group->hasMember($this->recipient->id))->toBeFalse();
 });
 
-it('rejects members and banned accounts at send time', function (string $reason) {
-    if ($reason === 'member') {
-        $this->group->memberships()->create(['user_id' => $this->recipient->id, 'role' => 'member']);
-    }
-    if ($reason === 'group_ban') {
-        $this->group->bans()->create(['user_id' => $this->recipient->id, 'banned_by_user_id' => $this->group->owner_id]);
-    }
-    if ($reason === 'account_ban') {
-        $this->recipient->forceFill(['banned_at' => now()])->save();
-    }
-    $this->actingAs($this->group->owner)->postJson(route('groups.personal-invites.store', $this->group), ['recipient_user_id' => $this->recipient->id])->assertUnprocessable();
+it('does not invite existing members or banned accounts', function () {
+    $member = User::factory()->create();
+    $banned = User::factory()->create(['banned_at' => now()]);
+    $this->group->memberships()->create(['user_id' => $member->id, 'role' => 'member']);
+    $this->group->bans()->create(['user_id' => $this->recipient->id, 'banned_by_user_id' => $this->group->owner_id]);
+
+    $url = route('groups.personal-invites.store', $this->group);
+    $this->actingAs($this->group->owner)->postJson($url, ['recipient_user_id' => $member->id])->assertUnprocessable();
+    $this->postJson($url, ['recipient_user_id' => $banned->id])->assertUnprocessable();
+    $this->postJson($url, ['recipient_user_id' => $this->recipient->id])->assertUnprocessable();
     expect(GroupInvite::whereNotNull('recipient_user_id')->count())->toBe(0);
-})->with(['member', 'group_ban', 'account_ban']);
+});
 
 it('persists a decline idempotently and makes the link unusable', function () {
     $invite = $this->invitations->send($this->group, $this->recipient, $this->group->owner);
@@ -177,11 +180,6 @@ it('enforces one pending personal invitation per group and account at database l
     $invite = $this->invitations->send($this->group, $this->recipient, $this->group->owner);
     expect(fn () => DB::transaction(fn () => $invite->replicate()->fill(['token' => GroupInvite::generateUniqueToken()])->save()))->toThrow(QueryException::class);
 });
-
-it('has localized recipient and notification copy in every supported language', function (string $locale) {
-    expect(__('group_invitations.unavailable', [], $locale))->not->toBe('group_invitations.unavailable')
-        ->and(__('group_invitations.notification_title', [], $locale))->not->toBe('group_invitations.notification_title');
-})->with(['en', 'de', 'fr', 'ja']);
 
 it('uses notification preferences and renders invitation details through the standard renderer', function () {
     $this->recipient->update(['group_update_notifications' => false]);

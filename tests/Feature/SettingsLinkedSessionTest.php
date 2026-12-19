@@ -102,6 +102,10 @@ it('revokes a linked app session and its refresh token', function () {
     );
 
     $this->actingAs($user)
+        ->delete(route('settings.linked-sessions.destroy', 'settings-session-other'))
+        ->assertNotFound();
+
+    $this->actingAs($user)
         ->from(route('settings'))
         ->delete(route('settings.linked-sessions.destroy', 'settings-session-revoke'))
         ->assertRedirect(route('settings'))
@@ -119,29 +123,6 @@ it('revokes a linked app session and its refresh token', function () {
 
     $this->assertDatabaseHas('oauth_access_tokens', [
         'id' => 'settings-session-other',
-        'revoked' => false,
-    ]);
-});
-
-it('does not revoke another users linked app session', function () {
-    $user = User::factory()->create();
-    $otherUser = User::factory()->create();
-    $client = createLinkedSessionClient();
-
-    createLinkedSessionToken(
-        user: $otherUser,
-        client: $client,
-        tokenId: 'settings-session-owned-elsewhere',
-        accessExpiresAt: now()->addHour(),
-        refreshExpiresAt: now()->addDays(30),
-    );
-
-    $this->actingAs($user)
-        ->delete(route('settings.linked-sessions.destroy', 'settings-session-owned-elsewhere'))
-        ->assertNotFound();
-
-    $this->assertDatabaseHas('oauth_access_tokens', [
-        'id' => 'settings-session-owned-elsewhere',
         'revoked' => false,
     ]);
 });

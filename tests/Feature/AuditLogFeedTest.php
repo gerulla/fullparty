@@ -27,64 +27,45 @@ function createFeedAuditLog(Group $group, array $attributes = []): AuditLog
     ], $attributes));
 }
 
-it('loads forty rows at a time with stable cursors on both audit feeds', function (bool $admin) {
-    $user = User::factory()->create(['is_admin' => $admin]);
+it('keeps stable group audit cursors when new events arrive', function () {
+    $user = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $user->id]);
-    $ids = collect(range(1, 85))->map(fn () => createFeedAuditLog($group)->id)->reverse()->values();
-    $url = $admin
-        ? route('admin.audit-log', ['locale' => 'en'])
-        : route('groups.dashboard.audit-log.data', ['locale' => 'en', 'group' => $group]);
+    $ids = collect(range(1, 41))->map(fn () => createFeedAuditLog($group)->id)->reverse()->values();
+    $url = route('groups.dashboard.audit-log.data', ['locale' => 'en', 'group' => $group]);
 
     $this->actingAs($user);
-    if ($admin) {
-        $response = $this->get($url)->assertOk();
-        $response->assertInertia(fn (Assert $page) => $page
-            ->has('auditLogs', 40)->where('auditLogs.0.id', $ids[0])
-            ->where('auditLogs.39.id', $ids[39])->where('nextCursor', fn ($cursor) => is_string($cursor)));
-        $cursor = $response->viewData('page')['props']['nextCursor'];
-    } else {
-        $response = $this->getJson($url)->assertOk()
-            ->assertJsonCount(40, 'auditLogs')->assertJsonPath('auditLogs.0.id', $ids[0])
-            ->assertJsonPath('auditLogs.39.id', $ids[39]);
-        $cursor = $response->json('nextCursor');
-        expect($cursor)->toBeString();
-    }
+    $response = $this->getJson($url)->assertOk()
+        ->assertJsonCount(40, 'auditLogs')->assertJsonPath('auditLogs.0.id', $ids[0])
+        ->assertJsonPath('auditLogs.39.id', $ids[39]);
+    $cursor = $response->json('nextCursor');
+    expect($cursor)->toBeString();
 
     // A new event must not shift the next page or duplicate existing rows.
     createFeedAuditLog($group, ['created_at' => '2026-08-04 18:00:00']);
-    $second = $this->getJson($url.'?'.http_build_query(['cursor' => $cursor]))
-        ->assertOk()->assertJsonCount(40, 'auditLogs')
+    $this->getJson($url.'?'.http_build_query(['cursor' => $cursor]))
+        ->assertOk()->assertJsonCount(1, 'auditLogs')
         ->assertJsonPath('auditLogs.0.id', $ids[40])
-        ->assertJsonPath('auditLogs.39.id', $ids[79])
+        ->assertJsonPath('nextCursor', null)
         ->assertJsonMissingPath('filters');
-    $this->getJson($url.'?'.http_build_query(['cursor' => $second->json('nextCursor')]))
-        ->assertOk()->assertJsonCount(5, 'auditLogs')
-        ->assertJsonPath('auditLogs.0.id', $ids[80])->assertJsonPath('nextCursor', null);
-})->with([true, false]);
+});
 
-it('filters the full history rather than just the loaded page', function (bool $admin) {
-    $actor = User::factory()->create(['is_admin' => $admin, 'name' => 'Audit Moderator']);
+it('filters the full admin audit history beyond the first page', function () {
+    $actor = User::factory()->create(['is_admin' => true, 'name' => 'Audit Moderator']);
     $group = Group::factory()->create(['owner_id' => $actor->id]);
     $match = createFeedAuditLog($group, [
         'action' => 'group.activity.created', 'severity' => 'moderation_change',
         'message' => 'audit_log.events.group.activity.created',
         'actor_user_id' => $actor->id, 'metadata' => ['activity_title' => 'Specific older run'],
     ]);
-    foreach (range(1, 45) as $index) {
-        createFeedAuditLog($group, ['created_at' => '2026-08-04 18:00:00']);
+    $other = Group::factory()->create();
+    foreach (range(1, 40) as $index) {
+        createFeedAuditLog($other, ['created_at' => '2026-08-04 18:00:00']);
     }
-    $url = $admin
-        ? route('admin.audit-log', ['locale' => 'en'])
-        : route('groups.dashboard.audit-log.data', ['locale' => 'en', 'group' => $group]);
-    $this->actingAs($actor);
-    if ($admin) {
-        $this->get($url)->assertInertia(fn (Assert $page) => $page
-            ->has('filters.actions', 2)->has('filters.severities', 2)->has('filters.users', 2));
-    } else {
-        $this->getJson($url.'?include_options=1')->assertOk()
-            ->assertJsonCount(2, 'filters.actions')->assertJsonCount(2, 'filters.severities')
-            ->assertJsonCount(2, 'filters.users');
-    }
+    $url = route('admin.audit-log', ['locale' => 'en']);
+    $this->actingAs($actor)->get($url)->assertInertia(fn (Assert $page) => $page
+        ->has('auditLogs', 40)->has('filters.groups', 2)->has('filters.actions', 2)->has('filters.severities', 2));
+    $this->getJson($url.'?group='.$group->id)->assertOk()
+        ->assertJsonCount(1, 'auditLogs')->assertJsonPath('auditLogs.0.id', $match->id);
     $this->getJson($url.'?'.http_build_query([
         'search' => 'SPECIFIC OLDER', 'action' => $match->action, 'severity' => $match->severity,
         'user' => $actor->id, 'afterDate' => '2026-08-03', 'beforeDate' => '2026-08-03',
@@ -96,23 +77,6 @@ it('filters the full history rather than just the loaded page', function (bool $
         ->assertOk()->assertJsonCount(1, 'auditLogs')->assertJsonPath('auditLogs.0.id', $match->id);
     $this->getJson($url.'?user=__system__&beforeDate=2026-08-03')
         ->assertOk()->assertJsonCount(0, 'auditLogs');
-})->with([true, false]);
-
-it('keeps the admin group filter available beyond the first page', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
-    $first = Group::factory()->create();
-    $second = Group::factory()->create();
-    $match = createFeedAuditLog($second);
-    foreach (range(1, 45) as $index) {
-        createFeedAuditLog($first);
-    }
-    $url = route('admin.audit-log', ['locale' => 'en']);
-    $this->actingAs($admin)->get($url.'?search=')->assertInertia(fn (Assert $page) => $page
-        ->has('filters.groups', 2)->where('selectedFilters', []));
-    $this->getJson($url.'?group='.$second->id)->assertOk()
-        ->assertJsonCount(1, 'auditLogs')->assertJsonPath('auditLogs.0.id', $match->id);
-    $this->getJson($url.'?'.http_build_query(['scope' => 'group', 'search' => $second->name]))->assertOk()
-        ->assertJsonCount(1, 'auditLogs')->assertJsonPath('auditLogs.0.scope.label', $second->name);
 });
 
 it('filters global events by their recorded scope and presents protected catalog details on demand', function () {

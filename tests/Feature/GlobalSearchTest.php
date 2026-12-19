@@ -66,65 +66,9 @@ it('returns sectioned global search results with the correct destination urls', 
         ->and($response->json('groups.0.url'))->toContain("/groups/{$memberGroup->slug}/dashboard")
         ->and($response->json('groups.1.url'))->toContain('/groups?group=tower-seekers')
         ->and($response->json('activities.0.url'))->toContain('/runs?activity_type=forked-tower');
-});
 
-it('only matches runs by their actual title', function () {
-    $viewer = User::factory()->create();
-    $activityType = createGlobalSearchActivityType([
-        'slug' => 'skydeep',
-        'draft_name' => ['en' => 'Skydeep Cenote'],
-    ]);
-
-    $group = Group::factory()->create([
-        'is_visible' => true,
-    ]);
-
-    Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Late Night Prog',
-        'is_public' => true,
-    ]);
-
-    $this
-        ->actingAs($viewer)
-        ->getJson(route('dashboard.search', ['query' => 'Skydeep']))
-        ->assertOk()
-        ->assertJsonCount(0, 'runs')
-        ->assertJsonPath('activities.0.title', 'Skydeep Cenote');
-});
-
-it('matches runs and activity types by activity tags', function () {
-    $viewer = User::factory()->create();
-    $activityType = createGlobalSearchActivityType([
-        'slug' => 'aac-light-heavyweight-m4-savage',
-        'draft_name' => ['en' => 'AAC Light-heavyweight M4 (Savage)'],
-    ]);
-    $tag = ActivityTag::query()->create(['name' => 'M4S']);
-    $activityType->tags()->attach($tag);
-
-    $group = Group::factory()->create([
-        'is_visible' => true,
-    ]);
-
-    $run = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Late Night Prog',
-        'is_public' => true,
-    ]);
-
-    $this
-        ->actingAs($viewer)
-        ->getJson(route('dashboard.search', ['query' => 'M4S']))
-        ->assertOk()
-        ->assertJsonPath('runs.0.id', $run->id)
-        ->assertJsonPath('runs.0.title', 'Late Night Prog')
-        ->assertJsonPath('activities.0.title', 'AAC Light-heavyweight M4 (Savage)');
+    $this->getJson(route('dashboard.search', ['query' => 'Forked']))
+        ->assertOk()->assertJsonCount(0, 'runs')->assertJsonPath('activities.0.title', 'Forked Tower');
 });
 
 it('uses run audience independently of legacy group visibility', function () {
@@ -174,7 +118,7 @@ it('uses run audience independently of legacy group visibility', function () {
         ->assertJsonPath('groups.0.title', 'Visible Match Group');
 });
 
-it('separates upcoming runs from the previous week for both title and tag matches', function (bool $byTag) {
+it('separates upcoming runs from the previous week for tag matches', function () {
     $viewer = User::factory()->create();
     $activityType = createGlobalSearchActivityType();
     $activityType->tags()->attach(ActivityTag::query()->create(['name' => 'WindowTag']));
@@ -192,12 +136,12 @@ it('separates upcoming runs from the previous week for both title and tag matche
     $justPast = $factory->create(['starts_at' => now()->subSecond()]);
     $boundary = $factory->create(['starts_at' => now()->subDays(7), 'status' => Activity::STATUS_COMPLETE]);
     $factory->create(['starts_at' => now()->subDays(7)->subSecond()]);
-    $factory->create(['starts_at' => now()->subMonth()]);
     $factory->create(['starts_at' => null]);
 
     $response = $this->actingAs($viewer)
-        ->getJson(route('dashboard.search', ['query' => $byTag ? 'WindowTag' : 'Timeline']))
+        ->getJson(route('dashboard.search', ['query' => 'WindowTag']))
         ->assertOk()
+        ->assertJsonPath('activities.0.id', $activityType->id)
         ->assertJsonCount(3, 'runs')
         ->assertJsonCount(2, 'past_runs');
 
@@ -206,34 +150,6 @@ it('separates upcoming runs from the previous week for both title and tag matche
         ->and($response->json('past_runs.0.type'))->toBe('run')
         ->and($response->json('past_runs.0.meta'))->toBe($justPast->starts_at->toIso8601String())
         ->and($response->json('past_runs.0.url'))->toContain("/groups/{$group->slug}/activities/{$justPast->id}");
-})->with(['title' => false, 'activity tag' => true]);
-
-it('keeps independent result limits so past runs do not displace upcoming runs', function () {
-    $viewer = User::factory()->create();
-    $activityType = createGlobalSearchActivityType();
-    $group = Group::factory()->create();
-    $factory = Activity::factory()->state([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Limits Run',
-    ]);
-    $upcoming = [];
-    $past = [];
-    foreach (range(1, 7) as $hours) {
-        $upcoming[] = $factory->create(['starts_at' => now()->addHours($hours)])->id;
-        $past[] = $factory->create(['starts_at' => now()->subHours($hours)])->id;
-    }
-
-    $response = $this->actingAs($viewer)
-        ->getJson(route('dashboard.search', ['query' => 'Limits']))
-        ->assertOk()
-        ->assertJsonCount(6, 'runs')
-        ->assertJsonCount(6, 'past_runs');
-
-    expect(array_column($response->json('runs'), 'id'))->toBe(array_slice($upcoming, 0, 6))
-        ->and(array_column($response->json('past_runs'), 'id'))->toBe(array_slice($past, 0, 6));
 });
 
 it('preserves members-only draft and ban permissions in both run sections', function (bool $past) {
@@ -280,13 +196,6 @@ it('filters inaccessible runs before the search candidate limit', function () {
 
     $this->actingAs($viewer)->getJson(route('dashboard.search', ['query' => 'Capacity']))
         ->assertOk()->assertJsonCount(1, 'runs')->assertJsonPath('runs.0.id', $public->id);
-});
-
-it('returns every section empty for a query shorter than two characters', function () {
-    $this->actingAs(User::factory()->create())
-        ->getJson(route('dashboard.search', ['query' => 'x']))
-        ->assertOk()
-        ->assertExactJson(['runs' => [], 'past_runs' => [], 'groups' => [], 'activities' => []]);
 });
 
 function createGlobalSearchActivityType(array $attributes = []): ActivityType

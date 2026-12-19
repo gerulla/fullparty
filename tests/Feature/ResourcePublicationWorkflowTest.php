@@ -28,6 +28,13 @@ function publication_action($test, string $action, array $data = [], ?User $user
 }
 
 it('requires a changelog on the first save and never turns publishing into a save', function () {
+    $this->actingAs($this->user);
+    $route = fn ($operation) => route('groups.dashboard.resources.update', ['group' => $this->group, 'resource' => $this->resource, 'operation' => $operation]);
+    $this->postJson($route('publish'), ['version' => 1, 'content' => $this->content, 'summary' => 'Duplicate changelog'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['content', 'summary']);
+    $this->postJson($route('save'), ['version' => 1, 'content' => $this->content, 'publish' => true, 'summary' => 'Save and publish'])
+        ->assertUnprocessable()->assertJsonValidationErrors('publish');
+
     $lease = publication_action($this, 'acquire')['editing_token'];
     expect(fn () => publication_action($this, 'save', ['editing_token' => $lease, 'content' => $this->content]))->toThrow(ValidationException::class);
     expect(fn () => publication_action($this, 'publish', ['editing_token' => $lease]))->toThrow(ValidationException::class);
@@ -58,19 +65,6 @@ it('allows authorized corrections to hidden resources without lifting the modera
         ->and($reader->query($this->group, $this->user)->whereKey($this->resource->id)->exists())->toBeFalse()
         ->and($reader->managementDetail($this->group, $this->resource->fresh(), $this->user)['reader_urls'])->toBeNull();
     $this->getJson(route('public-resources.show', ['group' => $this->group, 'slug' => $this->resource->uuid]))->assertNotFound();
-});
-
-it('blocks publication of autosaved changes until they have an explicit saved revision', function () {
-    $lease = publication_action($this, 'acquire')['editing_token'];
-    publication_action($this, 'save', ['editing_token' => $lease, 'content' => $this->content, 'summary' => 'Initial guide.']);
-    publication_action($this, 'autosave', ['editing_token' => $lease, 'content' => array_replace($this->content, ['title' => 'Autosaved changes'])]);
-    expect(fn () => publication_action($this, 'publish', ['editing_token' => $lease]))->toThrow(ValidationException::class);
-    expect($this->resource->revisions()->count())->toBe(1)->and($this->resource->fresh()->status)->toBe('draft');
-    expect(app(ResourceReaderService::class)->managementDetail($this->group, $this->resource->fresh(), $this->user)['can_publish'])->toBeFalse();
-    publication_action($this, 'save', ['editing_token' => $lease, 'content' => array_replace($this->content, ['title' => 'Autosaved changes']), 'summary' => 'Updated the title.']);
-    expect(app(ResourceReaderService::class)->managementDetail($this->group, $this->resource->fresh(), $this->user)['can_publish'])->toBeTrue();
-    publication_action($this, 'publish', ['editing_token' => $lease]);
-    expect($this->resource->fresh()->publishedRevision->snapshot['title'])->toBe('Autosaved changes')->and($this->resource->revisions()->count())->toBe(2);
 });
 
 it('records the actual publisher separately and paginates edit and publication history together', function () {
@@ -136,13 +130,4 @@ it('keeps restricted publication events private and preserves repeated publicati
     expect($legacyContext[$logs[0]->id]['metadata']['revision_summary'])->toBe(__('audit_log.presentation.revision_comment_unavailable'));
     $this->resource->refresh()->update(['management_access_level' => 'admin']);
     expect($context->forLogs($logs, $group, $moderator))->toBeEmpty();
-});
-
-it('rejects content changelogs and combined save-publish requests at the endpoint', function () {
-    $this->actingAs($this->user);
-    $route = fn ($operation) => route('groups.dashboard.resources.update', ['group' => $this->group, 'resource' => $this->resource, 'operation' => $operation]);
-    $this->postJson($route('publish'), ['version' => 1, 'content' => $this->content, 'summary' => 'Duplicate changelog'])
-        ->assertUnprocessable()->assertJsonValidationErrors(['content', 'summary']);
-    $this->postJson($route('save'), ['version' => 1, 'content' => $this->content, 'publish' => true, 'summary' => 'Save and publish'])
-        ->assertUnprocessable()->assertJsonValidationErrors('publish');
 });

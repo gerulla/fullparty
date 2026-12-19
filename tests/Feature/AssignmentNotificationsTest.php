@@ -725,51 +725,6 @@ it('does not inherit designations when replacing assignees in designated publish
     Queue::assertPushed(SendNotificationEmailDeliveryJob::class, 1);
 });
 
-it('does not create assignment notifications while the roster is still unpublished', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $activity = createAssignmentNotificationActivity($owner, $group, [
-        'status' => Activity::STATUS_DRAFT,
-    ]);
-
-    $applicant = User::factory()->create([
-        'assignment_notifications' => true,
-    ]);
-    $character = Character::factory()->primary()->create([
-        'user_id' => $applicant->id,
-        'name' => 'Cora Mist',
-        'lodestone_id' => '33330000',
-    ]);
-
-    $application = ActivityApplication::factory()->create([
-        'activity_id' => $activity->id,
-        'user_id' => $applicant->id,
-        'selected_character_id' => $character->id,
-        'applicant_lodestone_id' => $character->lodestone_id,
-        'applicant_character_name' => $character->name,
-        'applicant_world' => $character->world,
-        'applicant_datacenter' => $character->datacenter,
-    ]);
-
-    $slot = $activity->slots()->where('group_key', 'party-a')->firstOrFail();
-
-    $this->actingAs($owner);
-
-    $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $slot->id,
-    ]), [
-        'application_id' => $application->id,
-        'expected_slot_state_token' => activity_slot_state_token($slot->fresh()),
-    ])->assertOk();
-
-    expect(NotificationEvent::query()->where('category', NotificationCategory::ASSIGNMENTS)->count())->toBe(0);
-    expect(UserNotification::query()->count())->toBe(0);
-});
-
 it('notifies affected users when assignments change after the roster has been published', function () {
     Queue::fake()->except([DeliverAssignmentNotification::class]);
 

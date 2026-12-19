@@ -124,9 +124,10 @@ function createNonApplicationSelfAssignmentSetup(): array
     );
 }
 
-it('renders the dedicated non-application attendee overview with self-assignment data', function () {
+it('lets a nonmember claim and release a public slot with an audit trail', function () {
     extract(createNonApplicationSelfAssignmentSetup());
-
+    $group->memberships()->where('user_id', $user->id)->delete();
+    $group->update(['join_mode' => Group::JOIN_MODE_INVITE_ONLY, 'is_visible' => false]);
     $this->actingAs($user)
         ->get(route('groups.activities.overview', [
             'group' => $group->slug,
@@ -139,15 +140,6 @@ it('renders the dedicated non-application attendee overview with self-assignment
             ->where('selfAssignmentCharacters.0.id', $character->id)
             ->where('slotFieldDefinitions.0.key', 'character_class')
             ->where('slotFieldDefinitions.1.key', 'phantom_job'));
-});
-
-it('allows signed-in members and non-members to self-assign a public run', function (bool $member) {
-    extract(createNonApplicationSelfAssignmentSetup());
-
-    if (! $member) {
-        $group->memberships()->where('user_id', $user->id)->delete();
-        $group->update(['join_mode' => Group::JOIN_MODE_INVITE_ONLY, 'is_visible' => false]);
-    }
     $slot = $mainSlots->first();
 
     $response = $this->actingAs($user)
@@ -183,9 +175,37 @@ it('allows signed-in members and non-members to self-assign a public run', funct
         ->and($assignment?->assignment_source)->toBe(ActivitySlotAssignment::SOURCE_MANUAL)
         ->and($auditLog)->not->toBeNull()
         ->and($auditLog?->actor_user_id)->toBe($user->id);
-})->with([true, false]);
 
-it('does not allow banned group members to view the attendee overview', function () {
+    $response = $this->actingAs($user)
+        ->deleteJson(route('groups.activities.self-assignments.destroy', [
+            'group' => $group->slug,
+            'activity' => $activity->id,
+            'slot' => $slot->id,
+        ]), [
+            'expected_slot_state_token' => activity_slot_state_token($slot),
+        ]);
+
+    $response->assertOk()
+        ->assertJsonPath('slot.assigned_character_id', null);
+
+    $slot->refresh();
+    $assignment = ActivitySlotAssignment::query()
+        ->where('activity_id', $activity->id)
+        ->where('activity_slot_id', $slot->id)
+        ->where('character_id', $character->id)
+        ->latest('assigned_at')
+        ->first();
+    $auditLog = AuditLog::query()->where('action', 'group.activity.roster.manual_removed')->latest('id')->first();
+
+    expect($slot->assigned_character_id)->toBeNull()
+        ->and($slot->assigned_by_user_id)->toBeNull()
+        ->and($assignment)->not->toBeNull()
+        ->and($assignment?->ended_at)->not->toBeNull()
+        ->and($auditLog)->not->toBeNull()
+        ->and($auditLog?->actor_user_id)->toBe($user->id);
+});
+
+it('blocks banned members from viewing and self-assigning roster slots', function () {
     extract(createNonApplicationSelfAssignmentSetup());
 
     $group->bans()->create([
@@ -200,19 +220,8 @@ it('does not allow banned group members to view the attendee overview', function
             'activity' => $activity->id,
         ]))
         ->assertNotFound();
-});
-
-it('does not allow banned group members to self-assign roster slots', function () {
-    extract(createNonApplicationSelfAssignmentSetup());
 
     $slot = $mainSlots->first();
-
-    $group->bans()->create([
-        'user_id' => $user->id,
-        'banned_by_user_id' => $owner->id,
-        'reason' => 'Removed from the group.',
-    ]);
-
     $this->actingAs($user)
         ->postJson(route('groups.activities.self-assignments.store', [
             'group' => $group->slug,
@@ -317,55 +326,4 @@ it('does not allow a user to self-assign more than one slot in the same run', fu
         ->assertJsonValidationErrors(['slot']);
 
     expect($secondSlot->fresh()->assigned_character_id)->toBeNull();
-});
-
-it('allows a user to remove themselves from a non-application run slot', function () {
-    extract(createNonApplicationSelfAssignmentSetup());
-
-    $slot = $mainSlots->first();
-    $slot->update([
-        'assigned_character_id' => $character->id,
-        'assigned_by_user_id' => $user->id,
-    ]);
-
-    ActivitySlotAssignment::query()->create([
-        'activity_id' => $activity->id,
-        'group_id' => $group->id,
-        'activity_slot_id' => $slot->id,
-        'character_id' => $character->id,
-        'application_id' => null,
-        'assignment_source' => ActivitySlotAssignment::SOURCE_MANUAL,
-        'field_values_snapshot' => [],
-        'attendance_status' => ActivitySlotAssignment::STATUS_ASSIGNED,
-        'assigned_at' => now(),
-        'assigned_by_user_id' => $user->id,
-    ]);
-
-    $response = $this->actingAs($user)
-        ->deleteJson(route('groups.activities.self-assignments.destroy', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-            'slot' => $slot->id,
-        ]), [
-            'expected_slot_state_token' => activity_slot_state_token($slot),
-        ]);
-
-    $response->assertOk()
-        ->assertJsonPath('slot.assigned_character_id', null);
-
-    $slot->refresh();
-    $assignment = ActivitySlotAssignment::query()
-        ->where('activity_id', $activity->id)
-        ->where('activity_slot_id', $slot->id)
-        ->where('character_id', $character->id)
-        ->latest('assigned_at')
-        ->first();
-    $auditLog = AuditLog::query()->where('action', 'group.activity.roster.manual_removed')->latest('id')->first();
-
-    expect($slot->assigned_character_id)->toBeNull()
-        ->and($slot->assigned_by_user_id)->toBeNull()
-        ->and($assignment)->not->toBeNull()
-        ->and($assignment?->ended_at)->not->toBeNull()
-        ->and($auditLog)->not->toBeNull()
-        ->and($auditLog?->actor_user_id)->toBe($user->id);
 });

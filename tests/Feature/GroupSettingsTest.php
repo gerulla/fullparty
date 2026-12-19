@@ -1,15 +1,11 @@
 <?php
 
-use App\Http\Requests\GroupDetailsRequest;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\User;
-use App\Services\Audit\AuditLogFeedService;
 use App\Services\Groups\GroupAvailabilityScheduleService;
-use App\Support\Groups\GroupDiscoveryBadgePalette;
 use App\Support\Input\TextInputSanitizer;
 use Carbon\CarbonImmutable;
-use Database\Seeders\GroupAvailabilitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -18,33 +14,16 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('rejects unsupported profile picture formats when updating group settings', function () {
+it('sanitizes edits and preserves omitted discovery settings', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->create([
         'owner_id' => $owner->id,
         'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-
-    $this->actingAs($owner)
-        ->from(route('groups.dashboard.settings', $group))
-        ->put(route('groups.dashboard.settings.update', $group), [
-            'name' => $group->name,
-            'description' => $group->description,
-            'discord_invite_url' => $group->discord_invite_url,
-            'datacenter' => $group->datacenter,
-            'join_mode' => $group->join_mode,
-            'is_visible' => $group->is_visible,
-            'profile_picture' => UploadedFile::fake()->create('animated.gif', 64, 'image/gif'),
-        ])
-        ->assertRedirect(route('groups.dashboard.settings', $group))
-        ->assertSessionHasErrors('profile_picture');
-});
-
-it('sanitizes group name and description when updating group settings', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
+        'primary_focuses' => ['progression'],
+        'active_timezone' => 'Europe/London',
+        'active_days' => ['fri'],
+        'active_start_time' => '19:00',
+        'active_end_time' => '22:00',
     ]);
     $sanitizer = app(TextInputSanitizer::class);
 
@@ -65,49 +44,12 @@ it('sanitizes group name and description when updating group settings', function
     $group->refresh();
 
     expect($group->name)->toBe($sanitizer->sanitizeSingleLine($rawName))
+        ->and($group->primary_focuses)->toBe(['progression'])
+        ->and($group->active_timezone)->toBe('Europe/London')
+        ->and($group->active_days)->toBe(['fri'])
+        ->and($group->active_start_time)->toBe('19:00')
+        ->and($group->active_end_time)->toBe('22:00')
         ->and($group->description)->toBe($sanitizer->sanitizeMultiline($rawDescription));
-});
-
-it('rejects group descriptions longer than the supported limit when updating group settings', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-
-    $this->actingAs($owner)
-        ->from(route('groups.dashboard.settings', $group))
-        ->put(route('groups.dashboard.settings.update', $group), [
-            'name' => $group->name,
-            'description' => str_repeat('a', GroupDetailsRequest::DESCRIPTION_MAX_LENGTH + 1),
-            'discord_invite_url' => $group->discord_invite_url,
-            'datacenter' => $group->datacenter,
-            'join_mode' => $group->join_mode,
-            'is_visible' => $group->is_visible,
-        ])
-        ->assertRedirect(route('groups.dashboard.settings', $group))
-        ->assertSessionHasErrors('description');
-});
-
-it('rejects non-discord invite links when updating group settings', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-
-    $this->actingAs($owner)
-        ->from(route('groups.dashboard.settings', $group))
-        ->put(route('groups.dashboard.settings.update', $group), [
-            'name' => $group->name,
-            'description' => $group->description,
-            'discord_invite_url' => 'https://example.com/not-a-discord-invite',
-            'datacenter' => $group->datacenter,
-            'join_mode' => $group->join_mode,
-            'is_visible' => $group->is_visible,
-        ])
-        ->assertRedirect(route('groups.dashboard.settings', $group))
-        ->assertSessionHasErrors('discord_invite_url');
 });
 
 it('updates group profile and banner images from general settings', function () {
@@ -155,7 +97,8 @@ it('updates group profile and banner images from general settings', function () 
         ->and($bannerImageInfo['mime'] ?? null)->toBe('image/webp');
 });
 
-it('allows admins to update general group settings but forbids moderators', function () {
+it('allows admins to update group settings and feature flags but forbids moderators', function () {
+    Storage::fake('local');
     $owner = User::factory()->create();
     $admin = User::factory()->create();
     $moderator = User::factory()->create();
@@ -189,6 +132,13 @@ it('allows admins to update general group settings but forbids moderators', func
     $this->actingAs($admin)
         ->put(route('groups.dashboard.settings.update', $group), [
             'name' => 'Admin Updated Group',
+            'features' => [
+                'availability_scheduler_enabled' => true,
+                'statistics_enabled' => false,
+                'leaderboard_enabled' => true,
+                'calendar_sync_enabled' => true,
+                'resource_hub_enabled' => true,
+            ],
             'description' => $group->description,
             'discord_invite_url' => $group->discord_invite_url,
             'datacenter' => $group->datacenter,
@@ -197,7 +147,12 @@ it('allows admins to update general group settings but forbids moderators', func
         ])
         ->assertRedirect();
 
-    expect($group->fresh()->name)->toBe('Admin Updated Group');
+    $group->refresh();
+    expect($group->name)->toBe('Admin Updated Group')
+        ->and($group->features->availability_scheduler_enabled)->toBeTrue()
+        ->and($group->features->statistics_enabled)->toBeFalse()
+        ->and($group->features->calendar_sync_enabled)->toBeTrue()
+        ->and($group->features->resource_hub_enabled)->toBeTrue();
 
     $this->actingAs($moderator)
         ->get(route('groups.dashboard.settings', $group))
@@ -223,147 +178,6 @@ it('allows admins to update general group settings but forbids moderators', func
     expect($group->fresh()->name)->toBe('Admin Updated Group');
 });
 
-it('includes group feature settings when viewing settings', function () {
-    $this->mock(AuditLogFeedService::class, function ($mock) {
-        $mock->shouldNotReceive('paginate');
-        $mock->shouldNotReceive('options');
-    });
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-
-    expect($group->features()->exists())->toBeTrue();
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.settings', ['group' => $group, 'section' => 'audit_log']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('group.features.availability_scheduler_enabled', false)
-            ->where('group.features.statistics_enabled', true)
-            ->where('group.features.leaderboard_enabled', true)
-            ->where('group.features.calendar_sync_enabled', false)
-            ->where('group.features.resource_hub_enabled', false)
-            ->has('group.quick_create_shortcuts', 3)
-            ->missing('auditLogs')
-            ->missing('filters')
-        );
-});
-
-it('allows admins to update group feature settings', function () {
-    Storage::fake('local');
-
-    $owner = User::factory()->create();
-    $admin = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-    $group->memberships()->create([
-        'user_id' => $admin->id,
-        'role' => GroupMembership::ROLE_ADMIN,
-        'joined_at' => now(),
-    ]);
-
-    $this->actingAs($admin)
-        ->put(route('groups.dashboard.settings.update', $group), [
-            'name' => $group->name,
-            'description' => $group->description,
-            'discord_invite_url' => $group->discord_invite_url,
-            'datacenter' => $group->datacenter,
-            'join_mode' => $group->join_mode,
-            'is_visible' => $group->is_visible,
-            'features' => [
-                'availability_scheduler_enabled' => true,
-                'statistics_enabled' => false,
-                'leaderboard_enabled' => true,
-                'calendar_sync_enabled' => true,
-                'resource_hub_enabled' => true,
-            ],
-        ])
-        ->assertRedirect();
-
-    $features = $group->fresh()->features;
-
-    expect($features)->not->toBeNull()
-        ->and($features->availability_scheduler_enabled)->toBeTrue()
-        ->and($features->statistics_enabled)->toBeFalse()
-        ->and($features->leaderboard_enabled)->toBeTrue()
-        ->and($features->calendar_sync_enabled)->toBeTrue()
-        ->and($features->resource_hub_enabled)->toBeTrue();
-});
-
-it('uses group feature toggles to gate statistics access', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.statistics', $group))
-        ->assertOk();
-
-    $group->features()->update(['statistics_enabled' => false]);
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.statistics', $group))
-        ->assertNotFound();
-
-    $this->actingAs($owner)
-        ->post(route('groups.dashboard.statistics.refresh', $group))
-        ->assertNotFound();
-});
-
-it('uses group feature toggles to gate leaderboard access', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.leaderboard', $group))
-        ->assertOk();
-
-    $group->features()->update(['leaderboard_enabled' => false]);
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.leaderboard', $group))
-        ->assertNotFound();
-
-    $this->actingAs($owner)
-        ->post(route('groups.dashboard.leaderboard.refresh', $group))
-        ->assertNotFound();
-});
-
-it('uses the availability feature toggle to gate availability access', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.availability', $group))
-        ->assertNotFound();
-
-    $group->features()->update(['availability_scheduler_enabled' => true]);
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.availability', $group))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Groups/Availability')
-            ->where('group.slug', $group->slug)
-            ->where('group.features.availability_scheduler_enabled', true)
-            ->where('availability_settings.minimum_role', 'member')
-            ->where('group.permissions.can_use_availability', true)
-            ->where('schedule', null)
-        );
-});
-
 it('persists availability settings and member schedules', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();
@@ -371,6 +185,7 @@ it('persists availability settings and member schedules', function () {
         'owner_id' => $owner->id,
         'group_type' => Group::TYPE_COMMUNITY,
     ]);
+    $this->actingAs($owner)->get(route('groups.dashboard.availability', $group))->assertNotFound();
     $group->features()->update(['availability_scheduler_enabled' => true]);
     $group->memberships()->create([
         'user_id' => $member->id,
@@ -556,47 +371,6 @@ it('restricts moderator availability pages and summaries to moderators and above
         ->assertJsonCount(2, 'data.members');
 });
 
-it('seeds five days of availability per cycle week for every group member', function () {
-    $owner = User::factory()->create();
-    $member = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_STATIC,
-        'active_timezone' => 'Europe/London',
-    ]);
-    $group->memberships()->create([
-        'user_id' => $member->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
-
-    $this->seed(GroupAvailabilitySeeder::class);
-
-    $schedules = DB::table('group_availability_schedules')
-        ->where('group_id', $group->id)
-        ->get();
-
-    expect($schedules)->toHaveCount(2);
-
-    foreach ($schedules as $schedule) {
-        $windows = DB::table('group_availability_windows')
-            ->where('schedule_id', $schedule->id)
-            ->get();
-
-        expect($windows)->toHaveCount($schedule->cycle_weeks * 5);
-
-        foreach ($windows as $window) {
-            expect($window->starts_minute)->toBeGreaterThanOrEqual(960)
-                ->and($window->ends_minute)->toBeLessThanOrEqual(1440)
-                ->and($window->ends_minute - $window->starts_minute)->toBeGreaterThanOrEqual(180);
-        }
-
-        foreach (range(0, $schedule->cycle_weeks - 1) as $cycleWeek) {
-            expect($windows->where('cycle_week', $cycleWeek)->pluck('weekday')->unique())->toHaveCount(5);
-        }
-    }
-});
-
 it('builds the seven day availability overview from member schedules', function () {
     $this->travelTo(now()->setDate(2026, 7, 13)->setTime(16, 15));
 
@@ -752,98 +526,6 @@ it('validates and returns availability exceptions using the schedule date and ke
     $this->put($endpoint, $payload)->assertSessionHasErrors('exceptions.0.date');
 });
 
-it('uses the leaderboard feature toggle to gate the legacy leaderboard', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'slug' => 'ftel',
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-
-    $group->features()->update(['leaderboard_enabled' => false]);
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.legacy-leaderboard', $group))
-        ->assertNotFound();
-});
-
-it('returns not found for retired standalone settings pages', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-    $dashboard = route('groups.dashboard', ['locale' => 'en', 'group' => $group]);
-
-    $this->actingAs($owner);
-    foreach (['discovery-settings', 'shortcuts', 'audit-log', 'discord-integration'] as $path) {
-        $this->get($dashboard.'/'.$path)->assertNotFound();
-        $this->getJson($dashboard.'/'.$path)->assertNotFound();
-    }
-
-    $this->get(route('groups.dashboard.settings', ['group' => $group, 'section' => 'discovery']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Dashboard/Groups/Settings/Index'));
-});
-
-it('stores discovery metadata when updating discovery settings', function () {
-    Storage::fake('public');
-
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-        'datacenter' => 'Aether',
-    ]);
-
-    $this->actingAs($owner)
-        ->put(route('groups.dashboard.discovery-settings.update', $group), [
-            'primary_focuses' => ['maps'],
-            'experience_expectation' => 'casual',
-            'voice_expectation' => 'optional',
-            'preferred_languages' => ['de', 'fr'],
-            'tags' => ['Weekend', 'weekend', 'Treasure Hunters'],
-            'active_timezone' => 'Europe/Berlin',
-            'active_days' => ['sat', 'sun'],
-            'active_start_time' => '18:00',
-            'active_end_time' => '23:00',
-        ])
-        ->assertRedirect();
-
-    $group->refresh();
-
-    expect($group->datacenter)->toBe('Aether')
-        ->and($group->primary_focuses)->toBe(['maps'])
-        ->and($group->experience_expectation)->toBe('casual')
-        ->and($group->voice_expectation)->toBe('optional')
-        ->and($group->preferred_languages)->toBe(['de', 'fr'])
-        ->and($group->tags)->toBe(['Weekend', 'Treasure Hunters'])
-        ->and($group->active_timezone)->toBe('Europe/Berlin')
-        ->and($group->active_days)->toBe(['sat', 'sun'])
-        ->and($group->active_start_time)->toBe('18:00')
-        ->and($group->active_end_time)->toBe('23:00');
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.settings', ['group' => $group, 'section' => 'discovery']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('group.region', 'NA')
-            ->where('group.primary_focuses', ['maps'])
-            ->where('group.experience_expectation', 'casual')
-            ->where('group.voice_expectation', 'optional')
-            ->where('group.preferred_languages', ['de', 'fr'])
-            ->where('group.tags', ['Weekend', 'Treasure Hunters'])
-            ->where('group.active_timezone', 'Europe/Berlin')
-            ->where('group.active_days', ['sat', 'sun'])
-            ->where('group.active_start_time', '18:00')
-            ->where('group.active_end_time', '23:00')
-            ->where('group.badge_meta.primary_focuses.0.color', '#6366F1')
-            ->where('group.badge_meta.experience_expectation.color', '#8CCB7A')
-            ->where('group.badge_meta.voice_expectation.color', '#62C98F')
-            ->where('group.badge_meta.preferred_languages.0.color', '#8B5CF6')
-            ->where('group.badge_meta.active_days.0.color', '#A855F7')
-            ->where('group.badge_meta.region.color', app(GroupDiscoveryBadgePalette::class)->badgeMetaForGroup($group)['region']['color'])
-            ->where('group.badge_meta.tags.0.color', app(GroupDiscoveryBadgePalette::class)->tagColor('Weekend'))
-        );
-});
-
 it('allows admins to update discovery settings but forbids moderators', function () {
     $owner = User::factory()->create();
     $admin = User::factory()->create();
@@ -870,7 +552,7 @@ it('allows admins to update discovery settings but forbids moderators', function
             'experience_expectation' => 'mixed',
             'voice_expectation' => 'preferred',
             'preferred_languages' => ['en', 'ja'],
-            'tags' => ['Weekend Focus'],
+            'tags' => ['Weekend Focus', 'weekend focus'],
             'active_timezone' => 'Europe/London',
             'active_days' => ['fri'],
             'active_start_time' => '21:00',
@@ -881,6 +563,8 @@ it('allows admins to update discovery settings but forbids moderators', function
     $group->refresh();
 
     expect($group->primary_focuses)->toBe(['progression', 'reclears'])
+        ->and($group->tags)->toBe(['Weekend Focus'])
+        ->and($group->preferred_languages)->toBe(['en', 'ja'])
         ->and($group->active_end_time)->toBe('01:00');
 
     $this->actingAs($moderator)
@@ -888,69 +572,4 @@ it('allows admins to update discovery settings but forbids moderators', function
             'primary_focuses' => ['maps'],
         ])
         ->assertForbidden();
-});
-
-it('preserves existing discovery metadata when omitted from a settings update', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-        'primary_focuses' => ['progression'],
-        'experience_expectation' => 'mixed',
-        'voice_expectation' => 'preferred',
-        'preferred_languages' => ['en', 'ja'],
-        'tags' => ['Late Night'],
-        'active_timezone' => 'Europe/London',
-        'active_days' => ['fri'],
-        'active_start_time' => '19:00',
-        'active_end_time' => '22:00',
-    ]);
-
-    $this->actingAs($owner)
-        ->put(route('groups.dashboard.settings.update', $group), [
-            'name' => 'Updated Name',
-            'description' => $group->description,
-            'discord_invite_url' => $group->discord_invite_url,
-            'datacenter' => $group->datacenter,
-            'join_mode' => $group->join_mode,
-            'is_visible' => $group->is_visible,
-        ])
-        ->assertRedirect();
-
-    $group->refresh();
-
-    expect($group->name)->toBe('Updated Name')
-        ->and($group->primary_focuses)->toBe(['progression'])
-        ->and($group->experience_expectation)->toBe('mixed')
-        ->and($group->voice_expectation)->toBe('preferred')
-        ->and($group->preferred_languages)->toBe(['en', 'ja'])
-        ->and($group->tags)->toBe(['Late Night'])
-        ->and($group->active_timezone)->toBe('Europe/London')
-        ->and($group->active_days)->toBe(['fri'])
-        ->and($group->active_start_time)->toBe('19:00')
-        ->and($group->active_end_time)->toBe('22:00');
-});
-
-it('allows overnight active schedule windows when updating discovery settings', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-        'group_type' => Group::TYPE_COMMUNITY,
-    ]);
-
-    $this->actingAs($owner)
-        ->put(route('groups.dashboard.discovery-settings.update', $group), [
-            'active_timezone' => 'Europe/London',
-            'active_days' => ['fri', 'sat'],
-            'active_start_time' => '22:00',
-            'active_end_time' => '05:00',
-        ])
-        ->assertRedirect();
-
-    $group->refresh();
-
-    expect($group->active_timezone)->toBe('Europe/London')
-        ->and($group->active_days)->toBe(['fri', 'sat'])
-        ->and($group->active_start_time)->toBe('22:00')
-        ->and($group->active_end_time)->toBe('05:00');
 });

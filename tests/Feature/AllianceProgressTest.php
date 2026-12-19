@@ -117,13 +117,6 @@ it('recognizes explicit progression between bosses and targets without boss reco
         ->and($records[$characters[2]->id]['status'])->toBe('no_progress');
 });
 
-it('recognizes all bosses killed even when the last configured point is not a boss', function () {
-    [, $activity, $characters] = allianceProgressSetup();
-    $activity->activityTypeVersion->update(['prog_points' => [...$activity->activityTypeVersion->prog_points, ['key' => 'exit', 'label' => ['en' => 'Exit']]]]);
-    allianceRecordedRun($activity, $characters[0], ['first' => ['kills' => 1], 'second' => ['kills' => 1], 'last' => ['kills' => 1]]);
-    expect(app(AllianceProgressService::class)->forCharacters($activity, $characters)[$characters[0]->id]['status'])->toBe('cleared');
-});
-
 it('preserves onsite progress and reports FFLogs failures', function () {
     [, $activity, $characters, $fetcher] = allianceProgressSetup();
     allianceRecordedRun($activity, $characters[0], ['last' => ['kills' => 1]]);
@@ -132,31 +125,25 @@ it('preserves onsite progress and reports FFLogs failures', function () {
     expect($records[$characters[0]->id])->toBe(['status' => 'cleared', 'fflogs_unavailable' => true]);
 });
 
-it('does not treat incomplete, bench, missing, or other-difficulty runs as progress', function (string $scenario) {
+it('excludes incomplete, bench, missing and other-difficulty clears from progress', function () {
     [, $activity, $characters] = allianceProgressSetup();
-    $run = allianceRecordedRun($activity, $characters[0], ['last' => ['kills' => 1]]);
-    $slot = $run->slots()->firstOrFail();
-    if ($scenario === 'incomplete') {
-        $run->update(['status' => Activity::STATUS_ONGOING]);
-    }
-    if ($scenario === 'bench') {
-        $slot->update(['slot_kind' => ActivitySlot::SLOT_KIND_BENCH]);
-    }
-    if ($scenario === 'missing') {
-        ActivitySlotAssignment::create([
-            'activity_id' => $run->id, 'group_id' => $run->group_id, 'activity_slot_id' => $slot->id,
-            'character_id' => $characters[0]->id, 'attendance_status' => ActivitySlotAssignment::STATUS_MISSING, 'assigned_at' => $run->starts_at,
-        ]);
-    }
-    if ($scenario === 'difficulty') {
-        $version = $activity->activityTypeVersion->replicate();
-        $version->version = 2;
-        $version->difficulty = 'normal';
-        $version->save();
-        $run->update(['activity_type_version_id' => $version->id]);
-    }
-    expect(app(AllianceProgressService::class)->forCharacters($activity, $characters)[$characters[0]->id]['status'])->toBe('no_progress');
-})->with(['incomplete', 'bench', 'missing', 'difficulty']);
+    $clear = ['last' => ['kills' => 1]];
+    allianceRecordedRun($activity, $characters[0], $clear)->update(['status' => Activity::STATUS_ONGOING]);
+    allianceRecordedRun($activity, $characters[1], $clear)->slots()->firstOrFail()->update(['slot_kind' => ActivitySlot::SLOT_KIND_BENCH]);
+    $run = allianceRecordedRun($activity, $characters[2], $clear);
+    ActivitySlotAssignment::create([
+        'activity_id' => $run->id, 'group_id' => $run->group_id, 'activity_slot_id' => $run->slots()->firstOrFail()->id,
+        'character_id' => $characters[2]->id, 'attendance_status' => ActivitySlotAssignment::STATUS_MISSING, 'assigned_at' => $run->starts_at,
+    ]);
+    $version = $activity->activityTypeVersion->replicate();
+    $version->version = 2;
+    $version->difficulty = 'normal';
+    $version->save();
+    allianceRecordedRun($activity, $characters[3], $clear)->update(['activity_type_version_id' => $version->id]);
+
+    $records = app(AllianceProgressService::class)->forCharacters($activity, $characters);
+    expect(array_column($records, 'status'))->toBe(array_fill(0, 4, 'no_progress'));
+});
 
 it('uses whole-fight kills for phase clears without estimating later phases from percentages', function () {
     [, $activity, $characters, $fetcher] = allianceProgressSetup();

@@ -95,6 +95,9 @@ it('omits members-only runs from public group summaries and run lists', function
 
     $this->get(route('groups.dashboard', $group))->assertOk()
         ->assertInertia(fn (Assert $page) => $page
+            ->where('group.current_user_role', null)
+            ->where('group.permissions.can_view_members', false)
+            ->where('group.permissions.can_manage_activities', false)
             ->has('group.upcoming_activities', 1)
             ->where('group.upcoming_activities.0.id', $activity->id));
     $this->get(route('groups.dashboard.activities.index', $group))->assertOk()
@@ -104,48 +107,12 @@ it('omits members-only runs from public group summaries and run lists', function
         ->assertInertia(fn (Assert $page) => $page->has('activities', 2));
 });
 
-it('allows guests and non members to view visible open-join group dashboards', function () {
-    extract(createAccessControlActivity());
-
-    $this->get(route('groups.dashboard', $group))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Groups/CommunityDashboard')
-            ->where('group.current_user_role', null)
-            ->where('group.permissions.can_view_members', false)
-            ->where('group.permissions.can_manage_activities', false)
-            ->where('group.permissions.can_join', true)
-            ->where('group.permissions.can_apply', false)
-            ->where('group.notifications.enabled', false)
-            ->has('group.members_preview', 0));
-
-    $this->actingAs(User::factory()->create())
-        ->get(route('groups.dashboard', $group))
-        ->assertOk();
-});
-
-it('preserves legacy dashboard visibility but disables the retired request action', function () {
-    extract(createAccessControlActivity([
-        'join_mode' => Group::JOIN_MODE_APPLICATION,
-        'is_visible' => true,
-    ]));
-
-    $this->get(route('groups.dashboard', $group))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('group.current_user_role', null)
-            ->where('group.membership_application.pending', false)
-            ->where('group.permissions.can_join', false)
-            ->where('group.permissions.can_apply', false));
-
-    $this->get(route('groups.dashboard.activities.index', $group))->assertOk();
-});
-
 it('keeps invite-only and hidden group dashboard read pages private', function (array $groupOverrides) {
     extract(createAccessControlActivity($groupOverrides));
 
     $this->get(route('groups.dashboard', $group))->assertNotFound();
     $this->get(route('groups.dashboard.activities.index', $group))->assertNotFound();
+    $this->get(route('groups.activities.overview', [$group, $activity]))->assertOk();
 })->with([
     'visible invite-only group' => [[
         'join_mode' => Group::JOIN_MODE_INVITE_ONLY,
@@ -192,21 +159,6 @@ it('returns not found for non member writes to dashboard endpoints', function ()
     expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 });
 
-it('allows public runs regardless of legacy group visibility', function () {
-    extract(createAccessControlActivity([
-        'is_visible' => false,
-    ], [
-        'is_public' => true,
-    ]));
-
-    $response = $this->get(route('groups.activities.overview', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]));
-
-    $response->assertOk();
-});
-
 it('only exposes draft activity overviews to moderators', function () {
     extract(createAccessControlActivity([], [
         'status' => Activity::STATUS_DRAFT,
@@ -243,34 +195,6 @@ it('only exposes draft activity overviews to moderators', function () {
     $memberResponse->assertNotFound();
     $ownerResponse->assertOk();
 });
-
-it('keeps complete and cancelled public activity overviews visible', function (string $status) {
-    extract(createAccessControlActivity([], [
-        'status' => $status,
-        'is_public' => true,
-    ]));
-
-    $member = User::factory()->create();
-    $group->memberships()->create([
-        'user_id' => $member->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
-
-    $this->get(route('groups.activities.overview', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]))->assertOk();
-
-    $this->actingAs($member)
-        ->get(route('groups.activities.overview', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-        ]))->assertOk();
-})->with([
-    'complete' => [Activity::STATUS_COMPLETE],
-    'cancelled' => [Activity::STATUS_CANCELLED],
-]);
 
 it('hides members-only overviews and application pages from non-members', function () {
     extract(createAccessControlActivity([], [
@@ -334,7 +258,7 @@ it('lets group owners apply to members-only runs even without a membership row',
         ->assertJsonMissingPath('permissions.can_join_group');
 });
 
-it('lets owners apply to public application runs in hidden invite-only static groups', function () {
+it('lets owners apply in hidden groups before and after scheduling', function () {
     extract(createAccessControlActivity([
         'group_type' => Group::TYPE_STATIC,
         'join_mode' => Group::JOIN_MODE_INVITE_ONLY,
@@ -343,11 +267,14 @@ it('lets owners apply to public application runs in hidden invite-only static gr
         'is_public' => true,
         'needs_application' => true,
         'allow_guest_applications' => false,
-        'status' => Activity::STATUS_SCHEDULED,
+        'status' => Activity::STATUS_DRAFT,
     ]));
 
     $group->memberships()->where('user_id', $owner->id)->delete();
     $group->unsetRelation('memberships');
+    $this->actingAs($owner)->getJson(route('groups.activities.application', [$group, $activity]))
+        ->assertOk()->assertJsonPath('permissions.can_apply', true);
+    $activity->update(['status' => Activity::STATUS_SCHEDULED]);
 
     $this->actingAs($owner)
         ->getJson(route('groups.activities.application', [
@@ -393,46 +320,6 @@ it('lets run organizers apply to public application runs in hidden invite-only s
         ->assertJsonMissingPath('permissions.can_join_group');
 });
 
-it('lets owners apply to draft application runs in hidden invite-only static groups', function () {
-    extract(createAccessControlActivity([
-        'group_type' => Group::TYPE_STATIC,
-        'join_mode' => Group::JOIN_MODE_INVITE_ONLY,
-        'is_visible' => false,
-    ], [
-        'is_public' => true,
-        'needs_application' => true,
-        'allow_guest_applications' => false,
-        'status' => Activity::STATUS_DRAFT,
-    ]));
-
-    $this->actingAs($owner)
-        ->getJson(route('groups.activities.application', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-        ]))
-        ->assertOk()
-        ->assertJsonPath('permissions.can_apply', true)
-        ->assertJsonMissingPath('permissions.requires_group_membership')
-        ->assertJsonMissingPath('permissions.can_join_group');
-});
-
-it('does not offer retired group membership requests to non members', function () {
-    extract(createAccessControlActivity([
-        'join_mode' => Group::JOIN_MODE_APPLICATION,
-    ], [
-        'is_public' => false,
-    ]));
-
-    $outsider = User::factory()->create();
-
-    $this->actingAs($outsider)
-        ->get(route('groups.activities.application', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-        ]))
-        ->assertNotFound();
-});
-
 it('does not let guest application tokens bypass members-only activity membership requirements', function () {
     extract(createAccessControlActivity([], [
         'is_public' => false,
@@ -473,7 +360,7 @@ it('does not allow guest application tokens to be reused on another activity', f
     $response->assertNotFound();
 });
 
-it('returns forbidden when a regular member requests moderator management data', function () {
+it('denies access to moderator data and application decisions for regular members', function () {
     extract(createAccessControlActivity());
 
     $member = User::factory()->create();
@@ -491,24 +378,11 @@ it('returns forbidden when a regular member requests moderator management data',
     ]));
 
     $response->assertForbidden();
-});
-
-it('returns forbidden when a regular member tries to decline an application', function () {
-    extract(createAccessControlActivity());
-
-    $member = User::factory()->create();
-    $group->memberships()->create([
-        'user_id' => $member->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
 
     $application = ActivityApplication::factory()->create([
         'activity_id' => $activity->id,
         'status' => ActivityApplication::STATUS_PENDING,
     ]);
-
-    $this->actingAs($member);
 
     $response = $this->postJson(route('groups.dashboard.activities.application-declines.store', [
         'group' => $group->slug,

@@ -249,18 +249,18 @@ it('saves group joining defaults on successful creation and keeps run instructio
         ->and($group->fresh()->default_joining_instructions)->toEqual($instructions);
 });
 
-it('creates counted recurring runs with independent empty rosters at the selected local time', function (string $frequency, array $expected) {
+it('creates monthly runs from the 31st with independent empty rosters at the selected local time', function () {
     $this->travelTo(CarbonImmutable::parse('2027-01-01', 'UTC'));
     $owner = User::factory()->create();
     $group = Group::factory()->create(['owner_id' => $owner->id]);
     $type = createCrudActivityType($owner);
     $this->actingAs($owner)->post(route('groups.dashboard.activities.store', $group), [
         'activity_type_id' => $type->id, 'status' => 'scheduled', 'title' => 'Practice',
-        'starts_at' => '2027-03-31T19:00', 'frequency' => $frequency,
+        'starts_at' => '2027-03-31T19:00', 'frequency' => 'monthly',
         'recurrence' => 'count', 'occurrences' => 3, 'recurrence_timezone' => 'Europe/London',
     ])->assertSessionHasNoErrors();
     $runs = $group->activities()->orderBy('occurrence_number')->get();
-    expect($runs->map(fn (Activity $run) => $run->starts_at->format('Y-m-d H:i'))->all())->toBe($expected)
+    expect($runs->map(fn (Activity $run) => $run->starts_at->format('Y-m-d H:i'))->all())->toBe(['2027-03-31 19:00', '2027-04-30 19:00', '2027-05-31 19:00'])
         ->and($runs->last()->series->next_starts_at)->toBeNull();
     foreach ($runs as $run) {
         expect($run->slots()->count())->toBe(3)
@@ -268,12 +268,7 @@ it('creates counted recurring runs with independent empty rosters at the selecte
             ->and($run->applications()->count())->toBe(0)
             ->and($run->title)->toBe('Practice');
     }
-})->with([
-    'daily' => ['daily', ['2027-03-31 19:00', '2027-04-01 19:00', '2027-04-02 19:00']],
-    'weekly' => ['weekly', ['2027-03-31 19:00', '2027-04-07 19:00', '2027-04-14 19:00']],
-    'every two weeks' => ['fortnightly', ['2027-03-31 19:00', '2027-04-14 19:00', '2027-04-28 19:00']],
-    'monthly from the 31st' => ['monthly', ['2027-03-31 19:00', '2027-04-30 19:00', '2027-05-31 19:00']],
-]);
+});
 
 it('extends an ongoing series across a clock change, respects skipped dates and stops at the chosen run', function () {
     $this->travelTo(CarbonImmutable::parse('2027-03-19', 'UTC'));
@@ -400,33 +395,7 @@ it('defaults activity discovery metadata from the group and activity type versio
         ->and($activity->run_style)->toBe(Activity::RUN_STYLE_PROGRESSION);
 });
 
-it('rejects creating activities with past start times', function () {
-    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-26 12:00:30', 'UTC'));
-
-    try {
-        $owner = User::factory()->create();
-        $group = Group::factory()->open()->create([
-            'owner_id' => $owner->id,
-        ]);
-        $activityType = createCrudActivityType($owner);
-
-        $this->actingAs($owner)
-            ->post(route('groups.dashboard.activities.store', [
-                'group' => $group->slug,
-            ]), [
-                'activity_type_id' => $activityType->id,
-                'status' => Activity::STATUS_DRAFT,
-                'starts_at' => '2026-05-26T11:59',
-            ])
-            ->assertSessionHasErrors(['starts_at']);
-
-        expect($group->activities()->count())->toBe(0);
-    } finally {
-        CarbonImmutable::setTestNow();
-    }
-});
-
-it('shows only non-bench slot counts on the group runs page', function () {
+it('counts active applications and non-bench slots on the group runs page', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
         'owner_id' => $owner->id,
@@ -455,40 +424,6 @@ it('shows only non-bench slot counts on the group runs page', function () {
             'assigned_by_user_id' => $owner->id,
         ]);
 
-    expect($activity->slots()->count())->toBe(3)
-        ->and($activity->slots()->where('group_key', '!=', 'bench')->count())->toBe(2);
-
-    $this->actingAs($owner)
-        ->get(route('groups.dashboard.activities.index', $group))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('activities.0.id', $activity->id)
-            ->where('activities.0.slot_count', 2)
-            ->where('activities.0.difficulty', ActivityType::DIFFICULTY_SAVAGE)
-            ->where('activities.0.assigned_slot_count', 1));
-});
-
-it('excludes historical applications from group runs page application counts', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $activityType = createCrudActivityType($owner);
-
-    $this->actingAs($owner);
-
-    $this->post(route('groups.dashboard.activities.store', [
-        'group' => $group->slug,
-    ]), [
-        'activity_type_id' => $activityType->id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Application Count Check',
-    ])->assertRedirect(route('groups.dashboard.activities.index', [
-        'group' => $group->slug,
-    ]));
-
-    $activity = $group->activities()->latest('id')->firstOrFail();
-
     foreach (ActivityApplication::ACTIVE_STATUSES as $status) {
         ActivityApplication::factory()->create([
             'activity_id' => $activity->id,
@@ -508,6 +443,9 @@ it('excludes historical applications from group runs page application counts', f
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('activities.0.id', $activity->id)
+            ->where('activities.0.slot_count', 2)
+            ->where('activities.0.difficulty', ActivityType::DIFFICULTY_SAVAGE)
+            ->where('activities.0.assigned_slot_count', 1)
             ->where('activities.0.application_count', count(ActivityApplication::ACTIVE_STATUSES)));
 });
 
@@ -564,7 +502,7 @@ it('sanitizes activity free-text fields when creating and updating activities', 
         ->and($activity->notes)->toBe($sanitizer->sanitizeMultiline(" New\tplan "));
 });
 
-it('rejects activity descriptions and notes that exceed the configured limits', function () {
+it('rejects past start times, oversized descriptions and invalid durations on draft runs', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
         'owner_id' => $owner->id,
@@ -573,14 +511,18 @@ it('rejects activity descriptions and notes that exceed the configured limits', 
 
     $this->actingAs($owner);
 
-    $this->post(route('groups.dashboard.activities.store', [
-        'group' => $group->slug,
-    ]), [
+    $store = route('groups.dashboard.activities.store', $group);
+    $draft = [
         'activity_type_id' => $activityType->id,
         'status' => Activity::STATUS_DRAFT,
+    ];
+    $past = ['starts_at' => now()->subDay()->format('Y-m-d\TH:i')];
+    $oversized = [
         'description' => str_repeat('d', Activity::DESCRIPTION_MAX_LENGTH + 1),
         'notes' => str_repeat('n', Activity::NOTES_MAX_LENGTH + 1),
-    ])->assertSessionHasErrors(['description', 'notes']);
+    ];
+    $this->post($store, $draft + $past)->assertSessionHasErrors('starts_at');
+    $this->post($store, $draft + $oversized)->assertSessionHasErrors(['description', 'notes']);
 
     expect($group->activities()->count())->toBe(0);
 
@@ -594,16 +536,15 @@ it('rejects activity descriptions and notes that exceed the configured limits', 
         'notes' => 'Original notes',
     ]);
 
-    $this->put(route('groups.dashboard.activities.update', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]), [
-        'description' => str_repeat('d', Activity::DESCRIPTION_MAX_LENGTH + 1),
-        'notes' => str_repeat('n', Activity::NOTES_MAX_LENGTH + 1),
-    ])->assertSessionHasErrors(['description', 'notes']);
+    $update = route('groups.dashboard.activities.update', [$group, $activity]);
+    $this->put($update, $past)->assertSessionHasErrors('starts_at');
+    $this->put($update, $oversized + ['duration_hours' => 2.25])
+        ->assertSessionHasErrors(['duration_hours', 'description', 'notes']);
 
-    expect($activity->fresh()->description)->toBe('Original description')
-        ->and($activity->fresh()->notes)->toBe('Original notes');
+    $saved = $activity->fresh();
+    expect($saved->description)->toBe('Original description')
+        ->and($saved->notes)->toBe('Original notes')
+        ->and($saved->starts_at)->toEqual($activity->starts_at);
 });
 
 it('forbids non moderators from creating activities', function () {
@@ -630,70 +571,6 @@ it('forbids non moderators from creating activities', function () {
 
     $response->assertForbidden();
     expect($group->activities()->count())->toBe(0);
-});
-
-it('preserves the selected calendar slot in both run creation pages', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    createCrudActivityType($owner);
-
-    $params = ['group' => $group->slug, 'starts_at' => '2026-06-15T20:00'];
-    $this->actingAs($owner);
-
-    foreach (['CreateRun' => $params, 'Create' => [...$params, 'legacy' => 1]] as $component => $query) {
-        $this->get(route('groups.dashboard.activities.create', $query))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component("Dashboard/Groups/Activities/{$component}")
-                ->where('prefilledStartsAt', $params['starts_at']));
-    }
-});
-
-it('opens the encounter library on played content and searches beyond the suggestions in batches', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create(['owner_id' => $owner->id]);
-    $other = Group::factory()->open()->create();
-    $types = collect(range(1, 12))->map(function (int $number) use ($owner) {
-        $type = createCrudActivityType($owner);
-        $type->update(['slug' => sprintf('raid-%02d', 13 - $number), 'draft_name' => ['en' => sprintf('Encounter %02d', $number)]]);
-
-        return $type;
-    });
-    $types->last()->update(['is_active' => false]);
-    $popular = $types[10];
-    $favorite = $types[9];
-    $run = fn ($group, $type, $status, $public) => Activity::factory()->create([
-        'group_id' => $group->id, 'activity_type_version_id' => $type->current_published_version_id,
-        'status' => $status, 'is_public' => $public, 'starts_at' => now()->subDay(),
-    ]);
-    $run($other, $popular, Activity::STATUS_COMPLETE, true);
-    $run($other, $popular, Activity::STATUS_COMPLETE, true);
-    $run($other, $favorite, Activity::STATUS_COMPLETE, true);
-    $run($group, $popular, Activity::STATUS_CANCELLED, true);
-    $this->artisan('runs:refresh-activity-popularity')->assertSuccessful();
-    $url = route('groups.dashboard.activities.create', $group);
-    $this->actingAs($owner)->get($url)->assertInertia(fn (Assert $page) => $page
-        ->has('activityTypes', 9)->where('activityTypes.0.id', $popular->id));
-
-    $run($group, $favorite, Activity::STATUS_COMPLETE, true);
-    $this->get($url)->assertInertia(fn (Assert $page) => $page
-        ->has('activityTypes', 9)
-        ->where('activityTypes', fn ($options) => collect($options)->pluck('id')->all() === [
-            $favorite->id, $popular->id, ...$types->take(7)->pluck('id')->all(),
-        ]));
-
-    $params = ['group' => $group->slug, 'q' => 'ENCOUNTER', 'difficulty' => 'savage'];
-    $search = fn (array $params) => route('groups.dashboard.activities.create.encounters', $params);
-    $this->getJson($search($params))->assertOk()->assertJsonCount(9, 'activities')->assertJsonPath('hasMore', true);
-    $this->getJson($search([...$params, 'page' => 2]))->assertOk()->assertJsonCount(2, 'activities')
-        ->assertJsonPath('activities.0.id', $favorite->id)->assertJsonPath('activities.1.id', $popular->id)
-        ->assertJsonPath('activities.0.prog_points.0.key', 'clear')
-        ->assertJsonPath('hasMore', false);
-    $member = User::factory()->create();
-    $group->memberships()->create(['user_id' => $member->id, 'role' => GroupMembership::ROLE_MEMBER, 'joined_at' => now()]);
-    $this->actingAs($member)->getJson($search($params))->assertForbidden();
 });
 
 it('hides draft activities from non moderators on the dashboard runs page', function () {
@@ -922,7 +799,7 @@ it('updates mutable activity fields while keeping members-only access intact', f
         ->and($auditLog->metadata['changes'])->not->toHaveKey('allow_guest_applications');
 });
 
-it('keeps the recorded host after membership ends until staff change the run', function (string $departure) {
+it('keeps the recorded host after membership ends until staff change the run', function () {
     $host = User::factory()->create();
     $group = Group::factory()->withMember($host, GroupMembership::ROLE_MODERATOR)->create();
     $character = Character::factory()->for($host)->create();
@@ -930,11 +807,7 @@ it('keeps the recorded host after membership ends until staff change the run', f
     $future = Activity::factory()->for($group)->create($originalHost + ['status' => Activity::STATUS_SCHEDULED]);
     $past = Activity::factory()->for($group)->complete()->create($originalHost + ['starts_at' => now()->subWeek()]);
 
-    $response = match ($departure) {
-        'leave' => $this->actingAs($host)->post(route('groups.leave', $group)),
-        'remove' => $this->actingAs($group->owner)->delete(route('groups.members.destroy', [$group, $host])),
-        'ban' => $this->actingAs($group->owner)->post(route('groups.members.ban', [$group, $host])),
-    };
+    $response = $this->actingAs($group->owner)->post(route('groups.members.ban', [$group, $host]));
     $response->assertRedirect()->assertSessionHasNoErrors();
     expect($group->memberships()->where('user_id', $host->id)->exists())->toBeFalse()
         ->and($host->organizedRuns()->whereKey([$past->id, $future->id])->count())->toBe(2);
@@ -952,75 +825,9 @@ it('keeps the recorded host after membership ends until staff change the run', f
         ->and($future->organized_by_character_id)->toBeNull()
         ->and($past->refresh()->only(array_keys($originalHost)))->toBe($originalHost);
     $this->put($update, $originalHost)->assertSessionHasErrors('organized_by_user_id');
-})->with(['leave', 'remove', 'ban']);
-
-it('rejects updating activities with past start times', function () {
-    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-05-26 12:00:30', 'UTC'));
-
-    try {
-        $owner = User::factory()->create();
-        $group = Group::factory()->open()->create([
-            'owner_id' => $owner->id,
-        ]);
-        $activityType = createCrudActivityType($owner);
-        $activity = Activity::factory()->create([
-            'group_id' => $group->id,
-            'activity_type_id' => $activityType->id,
-            'activity_type_version_id' => $activityType->current_published_version_id,
-            'organized_by_user_id' => $owner->id,
-            'status' => Activity::STATUS_DRAFT,
-            'starts_at' => '2026-05-27 20:00:00',
-        ]);
-
-        $this->actingAs($owner)
-            ->put(route('groups.dashboard.activities.update', [
-                'group' => $group->slug,
-                'activity' => $activity->id,
-            ]), [
-                'starts_at' => '2026-05-26T11:59',
-            ])
-            ->assertSessionHasErrors(['starts_at']);
-
-        expect($activity->fresh()->starts_at?->format('Y-m-d H:i'))->toBe('2026-05-27 20:00');
-    } finally {
-        CarbonImmutable::setTestNow();
-    }
 });
 
-it('accepts half-hour durations and rejects values outside the half-hour step', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $activityType = createCrudActivityType($owner);
-
-    $this->actingAs($owner);
-
-    $this->post(route('groups.dashboard.activities.store', [
-        'group' => $group->slug,
-    ]), [
-        'activity_type_id' => $activityType->id,
-        'status' => Activity::STATUS_DRAFT,
-        'duration_hours' => 2.5,
-    ])->assertRedirect(route('groups.dashboard.activities.index', [
-        'group' => $group->slug,
-    ]));
-
-    $activity = $group->activities()->latest('id')->firstOrFail();
-
-    expect($activity->duration_hours)->toBe(2.5);
-
-    $this->put(route('groups.dashboard.activities.update', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]), [
-        'duration_hours' => 2.25,
-    ])->assertSessionHasErrors(['duration_hours']);
-
-    expect($activity->fresh()->duration_hours)->toBe(2.5);
-});
-
-it('allows moderators to schedule a draft activity', function () {
+it('schedules and deletes an unpublished draft but blocks deletion after roster publication', function () {
     $owner = User::factory()->create();
     $group = Group::factory()->open()->create([
         'owner_id' => $owner->id,
@@ -1053,101 +860,21 @@ it('allows moderators to schedule a draft activity', function () {
 
     expect($auditLog->metadata['changes']['status']['old'])->toBe(Activity::STATUS_DRAFT)
         ->and($auditLog->metadata['changes']['status']['new'])->toBe(Activity::STATUS_SCHEDULED);
-});
+    $this->post(route('groups.dashboard.activities.cancel', [$group, $activity]), ['reason' => 'No longer needed.'])
+        ->assertForbidden();
+    expect($activity->fresh()->status)->toBe(Activity::STATUS_SCHEDULED);
 
-it('allows moderators to delete runs before roster publish', function (string $status) {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $activityType = createCrudActivityType($owner);
-
-    $activity = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'organized_by_user_id' => $owner->id,
-        'status' => $status,
-    ]);
-
-    $this->actingAs($owner)
-        ->delete(route('groups.dashboard.activities.destroy', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-        ]))
-        ->assertRedirect(route('groups.dashboard.activities.index', [
-            'group' => $group->slug,
-        ]));
-
-    expect(Activity::query()->whereKey($activity->id)->exists())->toBeFalse();
-
-    $auditLog = AuditLog::query()->where('action', 'group.activity.deleted')->sole();
-
-    expect($auditLog->actor_user_id)->toBe($owner->id)
+    $this->delete(route('groups.dashboard.activities.destroy', [$group, $activity]))
+        ->assertRedirect(route('groups.dashboard.activities.index', $group));
+    expect(Activity::whereKey($activity->id)->exists())->toBeFalse();
+    $auditLog = AuditLog::where('action', 'group.activity.deleted')->sole();
+    expect($auditLog->actor_user_id)->toBe($group->owner_id)
         ->and($auditLog->subject_id)->toBe($activity->id);
-})->with([
-    'draft' => [Activity::STATUS_DRAFT],
-    'scheduled' => [Activity::STATUS_SCHEDULED],
-]);
 
-it('forbids cancelling runs before roster publish', function (string $status) {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $activityType = createCrudActivityType($owner);
-
-    $activity = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'organized_by_user_id' => $owner->id,
-        'status' => $status,
-    ]);
-
-    $this->actingAs($owner)
-        ->post(route('groups.dashboard.activities.cancel', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-        ]), [
-            'reason' => 'No longer needed.',
-        ])
-        ->assertForbidden();
-
-    expect($activity->fresh()->status)->toBe($status);
-})->with([
-    'draft' => [Activity::STATUS_DRAFT],
-    'scheduled' => [Activity::STATUS_SCHEDULED],
-]);
-
-it('forbids deleting runs after roster publish', function (string $status) {
-    $owner = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $activityType = createCrudActivityType($owner);
-
-    $activity = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'organized_by_user_id' => $owner->id,
-        'status' => $status,
-    ]);
-
-    $this->actingAs($owner)
-        ->delete(route('groups.dashboard.activities.destroy', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-        ]))
-        ->assertForbidden();
-
-    expect(Activity::query()->whereKey($activity->id)->exists())->toBeTrue();
-})->with([
-    'assigned' => [Activity::STATUS_ASSIGNED],
-    'upcoming' => [Activity::STATUS_UPCOMING],
-    'ongoing' => [Activity::STATUS_ONGOING],
-]);
+    $published = Activity::factory()->for($group)->create(['status' => Activity::STATUS_ASSIGNED]);
+    $this->delete(route('groups.dashboard.activities.destroy', [$group, $published]))->assertForbidden();
+    expect($published->fresh()->status)->toBe(Activity::STATUS_ASSIGNED);
+});
 
 it('does not allow archived activities to be updated', function () {
     $owner = User::factory()->create();

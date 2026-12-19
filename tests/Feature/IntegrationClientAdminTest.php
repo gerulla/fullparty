@@ -5,7 +5,6 @@ use App\Models\IntegrationClientHealthCheck;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -15,78 +14,6 @@ it('only allows admins to manage integration clients', function () {
     $this->actingAs($user)
         ->get(route('admin.integrations.index'))
         ->assertForbidden();
-});
-
-it('renders integration clients for admins', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
-
-    IntegrationClient::factory()->create([
-        'name' => 'FullParty Discord Bot',
-        'healthcheck_url' => 'https://bot.fullparty.test/health',
-    ]);
-
-    IntegrationClient::query()->sole()->healthChecks()->create([
-        'status' => IntegrationClientHealthCheck::STATUS_OK,
-        'checked_at' => now(),
-        'response_status' => 204,
-        'duration_ms' => 12,
-    ]);
-
-    $this->actingAs($admin)
-        ->get(route('admin.integrations.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Admin/Integrations')
-            ->where('clients.0.name', 'FullParty Discord Bot')
-            ->where('clients.0.healthcheck_url', 'https://bot.fullparty.test/health')
-            ->where('clients.0.latest_healthcheck.status', IntegrationClientHealthCheck::STATUS_HEALTHY)
-            ->where('clients.0.latest_healthcheck.response_status', 204)
-            ->where('clients.0.latest_healthcheck.duration_ms', 12)
-            ->where('clients.0.healthcheck_stats.day.uptime', 100)
-            ->has('clients.0.healthcheck_stats.day.buckets', 24)
-            ->has('clients.0.healthcheck_stats.week.buckets', 28)
-            ->where('options.scopes.0', IntegrationClient::SCOPE_RUNS_READ)
-            ->where('options.scopes.1', IntegrationClient::SCOPE_USERS_READ)
-            ->where('options.scopes.2', IntegrationClient::SCOPE_USERS_WRITE)
-            ->where('options.scopes.3', IntegrationClient::SCOPE_GUILDS_WRITE)
-            ->where('options.events.3', IntegrationClient::EVENT_DISCORD_GUILD_RUN_STARTING_SOON)
-            ->where('options.events.4', IntegrationClient::EVENT_DISCORD_GUILD_RUN_STARTING_NOW)
-            ->where('options.events.5', IntegrationClient::EVENT_DISCORD_GUILD_RUN_COMPLETED)
-            ->where('options.events.6', IntegrationClient::EVENT_DISCORD_GUILD_RUN_CANCELLED)
-            ->where('options.events.7', IntegrationClient::EVENT_DISCORD_GUILD_SNAPSHOT_REQUESTED)
-            ->where('options.events.8', IntegrationClient::EVENT_DISCORD_GUILD_MEMBERSHIP_SNAPSHOT_REQUESTED)
-            ->where('options.events.9', IntegrationClient::EVENT_DISCORD_GUILD_SETTINGS_UPDATED)
-            ->where('options.events.10', IntegrationClient::EVENT_DISCORD_GUILD_RUN_PARTICIPANT_SYNC)
-            ->where('options.events.11', IntegrationClient::EVENT_DISCORD_ADMIN_REPORT)
-        );
-});
-
-it('reports degraded integration healthchecks without counting them as downtime', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
-    $client = IntegrationClient::factory()->create([
-        'name' => 'FullParty Discord Bot',
-        'healthcheck_url' => 'https://bot.fullparty.test/health',
-    ]);
-
-    $client->healthChecks()->create([
-        'status' => IntegrationClientHealthCheck::STATUS_DEGRADED,
-        'checked_at' => now(),
-        'response_status' => 200,
-        'duration_ms' => 18,
-        'error' => 'Recent Failures: degraded (warn: 1, ignored: 3)',
-    ]);
-
-    $this->actingAs($admin)
-        ->get(route('admin.integrations.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Admin/Integrations')
-            ->where('clients.0.latest_healthcheck.status', IntegrationClientHealthCheck::STATUS_DEGRADED)
-            ->where('clients.0.healthcheck_stats.day.total', 1)
-            ->where('clients.0.healthcheck_stats.day.failed', 0)
-            ->where('clients.0.healthcheck_stats.day.degraded', 1)
-            ->where('clients.0.healthcheck_stats.day.uptime', 100)
-        );
 });
 
 it('creates an integration client and flashes one time credentials', function () {

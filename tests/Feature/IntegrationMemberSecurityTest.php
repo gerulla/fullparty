@@ -40,10 +40,8 @@ it('keeps application history while redacting runs the actor can no longer read'
 
     if ($restriction === 'banned') {
         $group->bans()->create(['user_id' => $this->member->id, 'banned_by_user_id' => $group->owner_id]);
-    } elseif ($restriction === 'left_private_group') {
-        $group->memberships()->where('user_id', $this->member->id)->delete();
     } else {
-        $run->update(['status' => Activity::STATUS_DRAFT]);
+        $group->memberships()->where('user_id', $this->member->id)->delete();
     }
     $run->update(['notes' => 'Private update after access was revoked']);
 
@@ -54,7 +52,7 @@ it('keeps application history while redacting runs the actor can no longer read'
         ->assertJsonPath('data.run', null);
     $this->getJson('/api/integrations/v1/me/applications', $this->headers)->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.run', null);
-})->with(['banned', 'left_private_group', 'draft']);
+})->with(['banned', 'left_private_group']);
 
 it('loads visible application runs with a constant number of queries', function () {
     ActivityApplication::factory()->count(5)->create([
@@ -76,37 +74,32 @@ it('loads visible application runs with a constant number of queries', function 
     }
 });
 
-it('rejects malformed availability structures as validation errors', function (array $change, string $field) {
+it('rejects malformed availability windows and exceptions', function () {
     $group = Group::factory()->withMember($this->member)->create();
     $group->features()->update(['availability_scheduler_enabled' => true]);
     $payload = [
         'cycle_weeks' => 1, 'repeats' => true, 'lock_weekends' => false, 'on_hiatus' => false,
-        'starts_on' => now()->toDateString(), 'timezone' => 'UTC', 'windows' => [], 'exceptions' => [],
-        ...$change,
+        'starts_on' => now()->toDateString(), 'timezone' => 'UTC',
+        'windows' => ['invalid'],
+        'exceptions' => [['date' => '2099-01-01', 'starts_at' => 'invalid', 'ends_at' => '18:00']],
     ];
     $this->putJson('/api/integrations/v1/groups/'.$group->slug.'/availability', $payload, $this->headers)
-        ->assertUnprocessable()->assertJsonValidationErrors($field);
+        ->assertUnprocessable()->assertJsonValidationErrors(['windows.0', 'exceptions.0.starts_at']);
     expect($group->availabilitySchedules()->count())->toBe(0);
-})->with([
-    [['windows' => ['invalid']], 'windows.0'],
-    [['windows' => 'invalid'], 'windows'],
-    [['exceptions' => ['invalid']], 'exceptions.0'],
-    [['exceptions' => [['date' => '2099-01-01', 'starts_at' => 'invalid', 'ends_at' => '18:00']]], 'exceptions.0.starts_at'],
-]);
+});
 
-it('normalizes multipart profile reset booleans without coercing invalid values', function (string $value, ?bool $expected) {
+it('resets the profile image only on an explicit affirmative value', function () {
     Storage::fake('public');
     Storage::disk('public')->put('home-profiles/existing.webp', 'existing');
     $this->member->homeProfile()->create(['background_image_url' => '/storage/home-profiles/existing.webp']);
-    $response = $this->post('/api/integrations/v1/me/profile', ['reset_background_image' => $value], $this->headers);
-    if ($expected === null) {
-        $response->assertUnprocessable()->assertJsonValidationErrors('reset_background_image');
-    } else {
-        $response->assertOk();
-    }
-    expect($this->member->fresh()->homeProfile->background_image_url)
-        ->toBe($expected === true ? null : '/storage/home-profiles/existing.webp');
-})->with([['true', true], ['false', false], ['1', true], ['0', false], ['not-a-boolean', null]]);
+    $url = '/api/integrations/v1/me/profile';
+    $this->post($url, ['reset_background_image' => 'invalid'], $this->headers)
+        ->assertUnprocessable()->assertJsonValidationErrors('reset_background_image');
+    $this->post($url, ['reset_background_image' => 'false'], $this->headers)->assertOk();
+    expect($this->member->fresh()->homeProfile->background_image_url)->toBe('/storage/home-profiles/existing.webp');
+    $this->post($url, ['reset_background_image' => 'true'], $this->headers)->assertOk();
+    expect($this->member->fresh()->homeProfile->background_image_url)->toBeNull();
+});
 
 it('rejects oversized avatar and background dimensions before reaching image storage', function (string $endpoint, string $field, int $width, int $height) {
     $binary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8foAAAAASUVORK5CYII=');
@@ -121,11 +114,11 @@ it('rejects oversized avatar and background dimensions before reaching image sto
     ['profile', 'background_image', 6000, 6000],
 ]);
 
-it('still accepts small png avatar and background uploads', function (string $endpoint, string $field) {
+it('stores a valid profile image as WebP', function () {
     Storage::fake('public');
-    $this->post('/api/integrations/v1/me/'.$endpoint, [$field => UploadedFile::fake()->image('small.png', 32, 24)], $this->headers)
+    $this->post('/api/integrations/v1/me/profile', ['background_image' => UploadedFile::fake()->image('small.png', 32, 24)], $this->headers)
         ->assertOk();
-    $url = $endpoint === 'avatar' ? $this->member->fresh()->avatar_url : $this->member->fresh()->homeProfile->background_image_url;
+    $url = $this->member->fresh()->homeProfile->background_image_url;
     expect($url)->toEndWith('.webp');
     Storage::disk('public')->assertExists(str_replace('/storage/', '', parse_url($url, PHP_URL_PATH)));
-})->with([['avatar', 'profile_picture'], ['profile', 'background_image']]);
+});

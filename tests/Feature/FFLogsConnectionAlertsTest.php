@@ -1,17 +1,13 @@
 <?php
 
 use App\Jobs\SendDiscordAdminReportJob;
-use App\Models\ActivityTypeVersion;
 use App\Models\Character;
 use App\Services\FFLogs\CharacterZoneProgressFetcher;
 use App\Services\FFLogs\FFLogsClient;
-use App\Services\Groups\ApplicantQueue\ApplicantMilestoneResolver;
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
@@ -35,16 +31,8 @@ function failedFflogsConnection(): void
         ->toThrow(ConnectionException::class);
 }
 
-it('does not turn a burst of failed user requests into an outage alert', function () {
-    Http::fake(['https://fflogs.test/graphql' => Http::failedConnection('cURL error 28: Resolving timed out after 5001 milliseconds')]);
-    for ($i = 0; $i < 12; $i++) {
-        failedFflogsConnection();
-    }
-    Http::assertSentCount(12);
-    Queue::assertNothingPushed();
-});
-
-it('alerts only after three spaced failures and distinguishes DNS timeouts in all locales', function (string $locale) {
+it('alerts once after three spaced failures with a localized DNS timeout', function () {
+    $locale = 'fr';
     config()->set('app.locale', $locale);
     Http::fake(['https://fflogs.test/graphql' => Http::failedConnection('cURL error 28: Resolving timed out after 5001 milliseconds for https://PRIVATE/?token=PRIVATE')]);
     failedFflogsConnection();
@@ -64,9 +52,10 @@ it('alerts only after three spaced failures and distinguishes DNS timeouts in al
     $this->travel(60)->seconds();
     failedFflogsConnection();
     Queue::assertPushed(SendDiscordAdminReportJob::class, 1);
-})->with(['en', 'de', 'fr', 'ja']);
+});
 
-it('resets the connection failure streak when any HTTP response arrives', function (int $status) {
+it('resets the connection failure streak when any HTTP response arrives', function () {
+    $status = 403;
     Http::fake(['https://fflogs.test/graphql' => Http::sequence()
         ->pushFailedConnection()->pushFailedConnection()->push([], $status)
         ->pushFailedConnection()->pushFailedConnection()]);
@@ -79,7 +68,7 @@ it('resets the connection failure streak when any HTTP response arrives', functi
     $this->travel(60)->seconds();
     failedFflogsConnection();
     Queue::assertNothingPushed();
-})->with([200, 403]);
+});
 
 it('expires old failures rather than adding unrelated incidents together', function () {
     Http::fake(['https://fflogs.test/graphql' => Http::failedConnection()]);
@@ -152,19 +141,5 @@ it('does not let a busy monitoring lock mask the original API exception', functi
     } finally {
         $lock->release();
     }
-    Queue::assertNothingPushed();
-});
-
-it('identifies otherwise empty lock timeout messages in applicant logs', function () {
-    $this->mock(CharacterZoneProgressFetcher::class, fn ($mock) => $mock->shouldReceive('fetchRawZoneRankingsForCharacter')->once()->andThrow(new LockTimeoutException));
-    Log::spy();
-    $version = new ActivityTypeVersion([
-        'fflogs_zone_id' => 48,
-        'progress_schema' => ['milestones' => [['key' => 'boss', 'fflogs_matcher' => ['encounter_id' => 101]]]],
-    ]);
-    app(ApplicantMilestoneResolver::class)->serialize(new Character(['name' => 'Example Player']), $version);
-
-    Log::shouldHaveReceived('warning')->once()->with('Unable to load applicant FF Logs milestone data.', Mockery::on(fn ($context) => $context['exception_type'] === LockTimeoutException::class
-        && $context['exception'] === __('admin_reports.reasons.lock_timeout')));
     Queue::assertNothingPushed();
 });

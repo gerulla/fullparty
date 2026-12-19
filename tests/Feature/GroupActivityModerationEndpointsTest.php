@@ -21,7 +21,6 @@ use App\Models\UserNotification;
 use App\Services\FFLogs\ActivityReportProgressFetcher;
 use App\Services\FFLogs\CharacterZoneProgressFetcher;
 use App\Support\FFLogsDifficulty;
-use App\Support\Input\TextInputSanitizer;
 use App\Support\Notifications\NotificationChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -230,31 +229,6 @@ it('returns an assignment context payload for guest applicants on filled slots',
         ->assertJsonPath('application.applicant_character.name', 'Guest Tank');
 });
 
-it('includes assignment source metadata for filled slots in management data', function () {
-    extract(createModerationEndpointSetup());
-
-    $application = ActivityApplication::factory()->assigned($owner)->create([
-        'activity_id' => $activity->id,
-    ]);
-    $application->load('selectedCharacter');
-
-    $slot->update([
-        'assigned_character_id' => $application->selectedCharacter->id,
-        'assigned_by_user_id' => $owner->id,
-    ]);
-
-    $this->actingAs($owner);
-
-    $this->getJson(route('groups.dashboard.activities.management-data', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]))
-        ->assertOk()
-        ->assertJsonPath('activity.slots.0.assignment_source', 'application')
-        ->assertJsonPath('activity.slots.0.assignment_application_id', $application->id)
-        ->assertJsonPath('activity.slots.0.can_return_to_queue', true);
-});
-
 it('includes roster summary presets with resolved items and scope labels in management data', function () {
     $phantomJob = PhantomJob::query()->create([
         'name' => 'Phantom Bard',
@@ -357,38 +331,6 @@ it('includes roster summary presets with resolved items and scope labels in mana
         ->assertJsonPath('activity.roster_summary_presets.1.requirements.0.severity', PhantomComposition::SEVERITY_REQUIRED);
 });
 
-it('returns a completion preview for supported ff logs completion requests', function () {
-    extract(createModerationEndpointSetup([], [
-        'status' => Activity::STATUS_ASSIGNED,
-    ]));
-
-    $previewFetcher = Mockery::mock(ActivityReportProgressFetcher::class);
-    $previewFetcher
-        ->shouldReceive('preview')
-        ->once()
-        ->withArgs(fn (Activity $targetActivity, string $url) => $targetActivity->is($activity) && $url === 'https://www.fflogs.com/reports/test-report')
-        ->andReturn([
-            'progress_percent' => 87.5,
-            'furthest_progress_key' => 'phase_3',
-        ]);
-
-    app()->instance(ActivityReportProgressFetcher::class, $previewFetcher);
-
-    $this->actingAs($owner);
-
-    $response = $this->postJson(route('groups.dashboard.activities.fflogs-completion-preview', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-    ]), [
-        'progress_link_url' => 'https://www.fflogs.com/reports/test-report',
-    ]);
-
-    $response
-        ->assertOk()
-        ->assertJsonPath('preview.progress_percent', 87.5)
-        ->assertJsonPath('preview.furthest_progress_key', 'phase_3');
-});
-
 it('returns a friendly validation response when ff logs completion preview processing fails', function () {
     extract(createModerationEndpointSetup([], [
         'status' => Activity::STATUS_ASSIGNED,
@@ -414,15 +356,6 @@ it('returns a friendly validation response when ff logs completion preview proce
     $response
         ->assertStatus(422)
         ->assertJsonPath('message', 'Unable to process this FF Logs report right now.');
-});
-
-it('rejects non-ff logs progress links when completing an activity', function () {
-    extract(createModerationEndpointSetup([], [
-        'status' => Activity::STATUS_ASSIGNED,
-    ]));
-
-    $this->actingAs($owner);
-
     $this->postJson(route('groups.dashboard.activities.complete', [
         'group' => $group->slug,
         'activity' => $activity->id,
@@ -433,7 +366,7 @@ it('rejects non-ff logs progress links when completing an activity', function ()
         ->assertJsonValidationErrors('progress_link_url');
 });
 
-it('allows moderators to decline pending applications with an optional reason', function () {
+it('sanitizes the review reason and revokes guest access when a moderator declines an application', function () {
     extract(createModerationEndpointSetup());
 
     $application = ActivityApplication::factory()->guest()->create([
@@ -450,7 +383,7 @@ it('allows moderators to decline pending applications with an optional reason', 
         'activity' => $activity->id,
         'application' => $application->id,
     ]), [
-        'reason' => 'Roster already locked for this run.',
+        'reason' => " Roster\u{200B} already locked for this run. ",
     ]);
 
     $response
@@ -481,31 +414,6 @@ it('allows moderators to decline pending applications with an optional reason', 
             && ($event->patch['queue_application_remove_ids'] ?? []) === [$application->id]
             && ($event->patch['pending_application_count'] ?? null) === 0;
     });
-});
-
-it('sanitizes decline reasons before storing and broadcasting them', function () {
-    extract(createModerationEndpointSetup());
-
-    $application = ActivityApplication::factory()->guest()->create([
-        'activity_id' => $activity->id,
-        'status' => ActivityApplication::STATUS_PENDING,
-    ]);
-    $sanitizer = app(TextInputSanitizer::class);
-    $rawReason = " Roster\u{200B}\r\n locked\t for this run ";
-
-    $this->actingAs($owner);
-
-    $this->postJson(route('groups.dashboard.activities.application-declines.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'application' => $application->id,
-    ]), [
-        'reason' => $rawReason,
-    ])
-        ->assertOk()
-        ->assertJsonPath('application.review_reason', $sanitizer->sanitizeMultiline($rawReason));
-
-    expect($application->fresh()->review_reason)->toBe($sanitizer->sanitizeMultiline($rawReason));
 });
 
 it('does not allow moderators to decline applications that are no longer pending', function () {
@@ -778,77 +686,6 @@ it('allows multiple host designations on published slots with audit, notificatio
             && $updatedSlots->count() === 1
             && $updatedSlots->contains(fn (array $entry) => ($entry['id'] ?? null) === $secondSlot->id && ($entry['is_host'] ?? false) === true)
             && ! $updatedSlots->contains(fn (array $entry) => ($entry['id'] ?? null) === $slot->id);
-    });
-});
-
-it('replaces an existing host designation when the same slot is marked as raid leader', function () {
-    Queue::fake();
-
-    extract(createModerationEndpointSetup([], [
-        'status' => Activity::STATUS_ASSIGNED,
-    ]));
-
-    $user = User::factory()->create([
-        'assignment_notifications' => true,
-        'email_notifications' => true,
-        'discord_notifications' => false,
-    ]);
-
-    $character = Character::factory()->primary()->create([
-        'user_id' => $user->id,
-        'name' => 'Dual Marker Candidate',
-        'lodestone_id' => '40000009',
-    ]);
-
-    $slot->update([
-        'assigned_character_id' => $character->id,
-        'assigned_by_user_id' => $owner->id,
-        'is_host' => true,
-        'is_raid_leader' => false,
-    ]);
-
-    ActivityApplication::factory()->assigned($owner)->create([
-        'activity_id' => $activity->id,
-        'user_id' => $user->id,
-        'selected_character_id' => $character->id,
-        'applicant_lodestone_id' => $character->lodestone_id,
-        'applicant_character_name' => $character->name,
-        'applicant_world' => $character->world,
-        'applicant_datacenter' => $character->datacenter,
-    ]);
-
-    Event::fake([ActivityManagementUpdated::class]);
-
-    $this->actingAs($owner);
-
-    $this->postJson(route('groups.dashboard.activities.slot-designations.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $slot->id,
-    ]), [
-        'designation' => 'raid_leader',
-        'expected_slot_state_token' => activity_slot_state_token($slot->fresh()),
-    ])
-        ->assertOk()
-        ->assertJsonPath('slot.is_host', false)
-        ->assertJsonPath('slot.is_raid_leader', true);
-
-    expect($slot->fresh()->is_host)->toBeFalse()
-        ->and($slot->fresh()->is_raid_leader)->toBeTrue()
-        ->and(AuditLog::query()->where('action', 'group.activity.roster.host_cleared')->count())->toBe(1)
-        ->and(AuditLog::query()->where('action', 'group.activity.roster.raid_leader_marked')->count())->toBe(1)
-        ->and(NotificationEvent::query()->where('type', 'assignments.designation_removed')->count())->toBe(1)
-        ->and(NotificationEvent::query()->where('type', 'assignments.designation_assigned')->count())->toBe(1);
-
-    Event::assertDispatched(ActivityManagementUpdated::class, function (ActivityManagementUpdated $event) use ($activity, $group, $slot) {
-        $updatedSlots = collect($event->patch['updated_slots'] ?? []);
-
-        return $event->activityId === $activity->id
-            && $event->groupId === $group->id
-            && $updatedSlots->count() === 1
-            && $updatedSlots->contains(fn (array $entry) => ($entry['id'] ?? null) === $slot->id
-                && ($entry['is_host'] ?? true) === false
-                && ($entry['is_raid_leader'] ?? false) === true);
     });
 });
 

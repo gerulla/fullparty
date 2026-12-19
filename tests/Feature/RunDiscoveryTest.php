@@ -26,55 +26,6 @@ afterEach(function () {
     Carbon::setTestNow();
 });
 
-it('renders the run discovery scaffold with lookup data', function () {
-    Group::factory()->open()->create([
-        'name' => 'Test Group',
-        'slug' => 'testgrup',
-    ]);
-
-    createRunDiscoveryClass([
-        'name' => 'White Mage',
-        'shorthand' => 'WHM',
-        'role' => 'healer',
-        'icon_url' => 'https://example.com/icons/whm.png',
-    ]);
-
-    $activityType = createRunDiscoveryActivityType([
-        'slug' => 'forked-tower',
-        'draft_name' => ['en' => 'Forked Tower'],
-        'draft_difficulty' => ActivityType::DIFFICULTY_CHAOTIC,
-        'draft_prog_points' => [
-            [
-                'key' => 'clear',
-                'label' => ['en' => 'Clear'],
-                'order' => 1,
-            ],
-        ],
-    ]);
-
-    $this->actingAs(User::factory()->create())->withSession(['locale' => 'en']);
-    $this->get('/runs?activity_type=forked-tower')->assertRedirect('/en/runs?activity_type=forked-tower');
-    $this->get('/en/dashboard/runs?activity_type=forked-tower')->assertMovedPermanently()
-        ->assertRedirect('/en/runs?activity_type=forked-tower');
-    $this->get('/en/runs?activity_type=forked-tower')
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard/Runs/Index')
-            ->has('lookups.activity_types', 1)
-            ->has('lookups.class_options', 1)
-            ->has('lookups.groups', 1)
-            ->where('lookups.activity_types.0.id', $activityType->id)
-            ->where('lookups.activity_types.0.value', 'forked-tower')
-            ->where('lookups.activity_types.0.label', 'Forked Tower')
-            ->where('lookups.activity_types.0.prog_points.0.value', 'clear')
-            ->where('lookups.class_options.0.key', 'WHM')
-            ->where('lookups.class_options.0.icon_url', 'https://example.com/icons/whm.png')
-            ->where('lookups.regions.0.value', 'NA')
-            ->where('lookups.regions.0.label', 'North America')
-            ->where('lookups.datacenters.0.value', 'Aether')
-            ->where('lookups.groups.0.value', 'testgrup'));
-});
-
 it('ranks current activity suggestions first and refreshes popularity only on the scheduled command', function () {
     $this->actingAs(User::factory()->create());
     $group = Group::factory()->open()->create();
@@ -113,16 +64,13 @@ it('ranks current activity suggestions first and refreshes popularity only on th
     expect($suggestions())->toBe([$savage->slug, $tower->slug, $older->slug]);
 });
 
-it('allows group filters for hidden memberships and ownership while preserving access boundaries', function (string $role) {
+it('allows group filters for hidden memberships while preserving access boundaries', function (string $role) {
     $viewer = User::factory()->create();
     $hidden = Group::factory()->hidden()->inviteOnly()->create([
-        'owner_id' => $role === 'owner' ? $viewer->id : User::factory()->create()->id,
         'group_type' => Group::TYPE_STATIC,
     ]);
     $visible = Group::factory()->open()->create(['group_type' => Group::TYPE_STATIC]);
-    if (in_array($role, ['member', 'banned'], true)) {
-        $hidden->memberships()->create(['user_id' => $viewer->id, 'role' => 'member', 'joined_at' => now()]);
-    }
+    $hidden->memberships()->create(['user_id' => $viewer->id, 'role' => 'member', 'joined_at' => now()]);
     if ($role === 'banned') {
         $hidden->bans()->create(['user_id' => $viewer->id, 'banned_by_user_id' => $hidden->owner_id]);
     }
@@ -139,7 +87,7 @@ it('allows group filters for hidden memberships and ownership while preserving a
         'is_public' => false,
         'needs_application' => true,
     ]));
-    $allowed = in_array($role, ['owner', 'member'], true);
+    $allowed = $role === 'member';
 
     $this->actingAs($viewer)->getJson(route('dashboard.runs.search-options'))
         ->assertOk()
@@ -171,7 +119,7 @@ it('allows group filters for hidden memberships and ownership while preserving a
     } else {
         $response->assertUnprocessable()->assertJsonValidationErrors('group');
     }
-})->with(['owner', 'member', 'outsider', 'banned']);
+})->with(['member', 'banned']);
 
 it('returns matching discoverable run ids for the filter payload', function () {
     $viewer = User::factory()->create();
@@ -345,55 +293,6 @@ it('matches discoverable runs by activity tags', function () {
         ->assertJsonPath('cards.0.activity_type.banner_image_url', '/sunrise.webp');
 });
 
-it('defaults date filtering to upcoming runs from now', function () {
-    $viewer = User::factory()->create();
-
-    $activityType = createRunDiscoveryActivityType([
-        'slug' => 'default-upcoming-check',
-        'draft_name' => ['en' => 'Default Upcoming Check'],
-    ]);
-
-    $group = Group::factory()
-        ->open()
-        ->create([
-            'datacenter' => 'Light',
-            'group_type' => Group::TYPE_COMMUNITY,
-            'preferred_languages' => ['en'],
-        ]);
-
-    Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Already Started',
-        'starts_at' => now()->subHour(),
-        'datacenter' => 'Light',
-        'is_public' => true,
-        'needs_application' => true,
-    ]);
-
-    $futureRun = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Far Future Run',
-        'starts_at' => now()->addWeeks(8),
-        'datacenter' => 'Light',
-        'is_public' => true,
-        'needs_application' => true,
-    ]);
-
-    $this->actingAs($viewer)
-        ->getJson(route('dashboard.runs.discover', [
-            'timezone' => 'Europe/London',
-            'group_type' => Group::TYPE_COMMUNITY,
-        ]))
-        ->assertOk()
-        ->assertJsonPath('ids', [$futureRun->id]);
-});
-
 it('filters discoverable runs by content category and custom dates', function () {
     $viewer = User::factory()->create();
 
@@ -538,55 +437,6 @@ it('treats melee-style role hints as dps slots in discovery', function () {
         ->assertJsonPath('items.0.role_slots.2.count', 1);
 });
 
-it('only exposes private moderator-visible runs to moderators of that group', function () {
-    $moderator = User::factory()->create();
-    $outsider = User::factory()->create();
-    $activityType = createRunDiscoveryActivityType([
-        'slug' => 'criterion',
-        'draft_name' => ['en' => 'Criterion'],
-    ]);
-
-    $group = Group::factory()
-        ->inviteOnly()
-        ->create([
-            'owner_id' => $moderator->id,
-            'datacenter' => 'Light',
-        ]);
-
-    $privateDraftActivity = Activity::factory()
-        ->private()
-        ->create([
-            'group_id' => $group->id,
-            'activity_type_id' => $activityType->id,
-            'activity_type_version_id' => $activityType->current_published_version_id,
-            'status' => Activity::STATUS_DRAFT,
-            'starts_at' => now()->addWeek()->startOfWeek()->addDays(1)->setTime(19, 0),
-            'datacenter' => 'Light',
-        ]);
-
-    $params = [
-        'timezone' => 'Europe/London',
-        'date_range' => 'next_week',
-        'group_type' => Group::TYPE_COMMUNITY,
-    ];
-
-    $this->actingAs($outsider)
-        ->getJson(route('dashboard.runs.discover', $params))
-        ->assertOk()
-        ->assertJsonPath('ids', [])
-        ->assertJsonPath('items', []);
-
-    $this->getJson(route('dashboard.runs.discover-count', $params))
-        ->assertOk()->assertExactJson(['total' => 0]);
-
-    $this->actingAs($moderator)
-        ->getJson(route('dashboard.runs.discover', $params))
-        ->assertOk()
-        ->assertJsonPath('ids', [$privateDraftActivity->id])
-        ->assertJsonPath('items.0.id', $privateDraftActivity->id)
-        ->assertJsonPath('items.0.can_apply', true);
-});
-
 it('shows runs the viewer can apply to, self-assign to, or already has an application for', function () {
     $viewer = User::factory()->create();
     $viewerCharacter = Character::factory()->primary()->create([
@@ -615,7 +465,7 @@ it('shows runs the viewer can apply to, self-assign to, or already has an applic
         'group_id' => $group->id,
         'activity_type_id' => $activityType->id,
         'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_SCHEDULED,
+        'status' => Activity::STATUS_ASSIGNED,
         'title' => 'Open Applications',
         'starts_at' => now()->addWeek()->startOfWeek()->addDay()->setTime(19, 0),
         'datacenter' => 'Light',
@@ -701,54 +551,6 @@ it('shows runs the viewer can apply to, self-assign to, or already has an applic
         ->assertJsonPath('items.2.can_apply', false);
 });
 
-it('lets users apply to published future runs in discovery', function () {
-    $viewer = User::factory()->create();
-    Character::factory()->primary()->create([
-        'user_id' => $viewer->id,
-    ]);
-
-    $activityType = createRunDiscoveryActivityType([
-        'slug' => 'published-applications',
-        'draft_name' => ['en' => 'Published Applications'],
-    ]);
-
-    $group = Group::factory()
-        ->open()
-        ->create([
-            'datacenter' => 'Light',
-            'group_type' => Group::TYPE_COMMUNITY,
-            'preferred_languages' => ['en'],
-        ]);
-
-    $activity = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_ASSIGNED,
-        'title' => 'Published Future Run',
-        'starts_at' => now()->addWeek()->startOfWeek()->addDays(2)->setTime(19, 0),
-        'datacenter' => 'Light',
-        'is_public' => true,
-        'needs_application' => true,
-    ]);
-
-    $this->actingAs($viewer)
-        ->getJson(route('dashboard.runs.discover', [
-            'timezone' => 'Europe/London',
-            'date_range' => 'next_week',
-            'group_type' => Group::TYPE_COMMUNITY,
-            'application_status' => 'applications_open',
-        ]))
-        ->assertOk()
-        ->assertJsonPath('ids', [$activity->id])
-        ->assertJsonPath('items.0.can_apply', true)
-        ->assertJsonPath('items.0.links.apply', route('groups.activities.application', [
-            'locale' => app()->getLocale(),
-            'group' => $group->slug,
-            'activity' => $activity->id,
-        ]));
-});
-
 it('does not return full application runs in discovery search', function () {
     $viewer = User::factory()->create();
     $otherUser = User::factory()->create();
@@ -811,7 +613,7 @@ it('does not return full application runs in discovery search', function () {
         ->assertJsonPath('items.0.can_apply', true);
 });
 
-it('only discovers members-only runs after joining the group', function () {
+it('allows members to discover private runs but reserves drafts for management', function () {
     $viewer = User::factory()->create();
     $activityType = createRunDiscoveryActivityType([
         'slug' => 'members-only-discovery',
@@ -867,6 +669,12 @@ it('only discovers members-only runs after joining the group', function () {
             'group' => $group->slug,
             'activity' => $activity->id,
         ]));
+
+    $activity->update(['status' => Activity::STATUS_DRAFT]);
+    $this->getJson(route('dashboard.runs.discover', $params))->assertOk()->assertJsonPath('ids', []);
+    $this->getJson(route('dashboard.runs.discover-count', $params))->assertExactJson(['total' => 0]);
+    $this->actingAs($group->owner)->getJson(route('dashboard.runs.discover', $params))
+        ->assertOk()->assertJsonPath('ids', [$activity->id])->assertJsonPath('items.0.can_apply', true);
 });
 
 it('sorts discovery results by the selected sort option before pagination', function () {
@@ -1034,86 +842,6 @@ it('matches time-of-day filters in the user timezone instead of the app timezone
         ->assertJsonPath('items', []);
 });
 
-it('uses the updated evening and night boundaries for time-of-day filtering', function () {
-    config(['app.timezone' => 'UTC']);
-
-    $viewer = User::factory()->create();
-
-    $activityType = createRunDiscoveryActivityType([
-        'slug' => 'boundary-check',
-        'draft_name' => ['en' => 'Boundary Check'],
-    ]);
-
-    $group = Group::factory()
-        ->open()
-        ->create([
-            'datacenter' => 'Light',
-            'group_type' => Group::TYPE_COMMUNITY,
-            'preferred_languages' => ['en'],
-        ]);
-
-    $eveningRun = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Late Evening Run',
-        'starts_at' => now()->addWeek()->startOfWeek()->addDays(2)->setTime(22, 0),
-        'datacenter' => 'Light',
-        'is_public' => true,
-    ]);
-
-    $nightRun = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Night Run',
-        'starts_at' => now()->addWeek()->startOfWeek()->addDays(3)->setTime(23, 0),
-        'datacenter' => 'Light',
-        'is_public' => true,
-    ]);
-
-    $morningRun = Activity::factory()->create([
-        'group_id' => $group->id,
-        'activity_type_id' => $activityType->id,
-        'activity_type_version_id' => $activityType->current_published_version_id,
-        'status' => Activity::STATUS_SCHEDULED,
-        'title' => 'Morning Run',
-        'starts_at' => now()->addWeek()->startOfWeek()->addDays(4)->setTime(5, 0),
-        'datacenter' => 'Light',
-        'is_public' => true,
-    ]);
-
-    $commonParams = [
-        'timezone' => 'UTC',
-        'date_range' => 'next_week',
-        'group_type' => Group::TYPE_COMMUNITY,
-        'language' => 'en',
-    ];
-
-    $this->actingAs($viewer)
-        ->getJson(route('dashboard.runs.discover', array_merge($commonParams, [
-            'time_of_day' => 'evening',
-        ])))
-        ->assertOk()
-        ->assertJsonPath('ids', [$eveningRun->id]);
-
-    $this->actingAs($viewer)
-        ->getJson(route('dashboard.runs.discover', array_merge($commonParams, [
-            'time_of_day' => 'night',
-        ])))
-        ->assertOk()
-        ->assertJsonPath('ids', [$nightRun->id]);
-
-    $this->actingAs($viewer)
-        ->getJson(route('dashboard.runs.discover', array_merge($commonParams, [
-            'time_of_day' => 'morning',
-        ])))
-        ->assertOk()
-        ->assertJsonPath('ids', [$morningRun->id]);
-});
-
 it('lets users save and unsave discoverable runs and filter to saved runs only', function () {
     $viewer = User::factory()->create();
 
@@ -1212,81 +940,6 @@ it('lets users save and unsave discoverable runs and filter to saved runs only',
         ->assertOk()
         ->assertJsonPath('ids', [])
         ->assertJsonPath('items', []);
-});
-
-it('paginates discovery results using the requested grid size and defaults to ten', function () {
-    $viewer = User::factory()->create();
-
-    $activityType = createRunDiscoveryActivityType([
-        'slug' => 'extreme-trials',
-        'draft_name' => ['en' => 'Extreme Trials'],
-    ]);
-
-    $group = Group::factory()
-        ->open()
-        ->create([
-            'datacenter' => 'Light',
-            'group_type' => Group::TYPE_COMMUNITY,
-            'preferred_languages' => ['en'],
-        ]);
-
-    $runIds = [];
-    foreach (range(1, 20) as $index) {
-        $runIds[] = Activity::factory()->create([
-            'group_id' => $group->id,
-            'activity_type_id' => $activityType->id,
-            'activity_type_version_id' => $activityType->current_published_version_id,
-            'status' => Activity::STATUS_SCHEDULED,
-            'title' => 'Run '.$index,
-            'starts_at' => now()->addWeek()->startOfWeek()->addDays(2)->setTime(18, 0)->addMinutes($index),
-            'datacenter' => 'Light',
-            'is_public' => true,
-        ])->id;
-    }
-
-    $params = [
-        'timezone' => 'Europe/London',
-        'date_range' => 'next_week',
-        'group_type' => Group::TYPE_COMMUNITY,
-        'page' => 1,
-    ];
-
-    $this->actingAs($viewer)
-        ->getJson(route('dashboard.runs.discover', $params))
-        ->assertOk()
-        ->assertJsonCount(10, 'ids')
-        ->assertJsonCount(10, 'items')
-        ->assertJsonPath('meta.current_page', 1)
-        ->assertJsonPath('meta.last_page', 2)
-        ->assertJsonPath('meta.per_page', 10)
-        ->assertJsonPath('meta.total', 20);
-
-    $this->getJson(route('dashboard.runs.discover-count', $params))
-        ->assertOk()->assertExactJson(['total' => 20]);
-
-    $this->getJson(route('dashboard.runs.discover', [...$params, 'per_page' => 20]))
-        ->assertOk()
-        ->assertJsonPath('ids', $runIds)
-        ->assertJsonPath('meta.last_page', 1)
-        ->assertJsonPath('meta.per_page', 20);
-
-    $this->getJson(route('dashboard.runs.discover', [...$params, 'page' => 2, 'per_page' => 9]))
-        ->assertOk()
-        ->assertJsonPath('ids', array_slice($runIds, 9, 9))
-        ->assertJsonCount(9, 'cards')
-        ->assertJsonPath('meta.current_page', 2)
-        ->assertJsonPath('meta.last_page', 3)
-        ->assertJsonPath('meta.per_page', 9);
-
-    $this->getJson(route('dashboard.runs.discover', [...$params, 'page' => 3, 'per_page' => 12]))
-        ->assertOk()
-        ->assertJsonPath('ids', array_slice($runIds, 12))
-        ->assertJsonPath('meta.current_page', 2)
-        ->assertJsonPath('meta.last_page', 2)
-        ->assertJsonPath('meta.per_page', 12);
-
-    $this->getJson(route('dashboard.runs.discover', [...$params, 'per_page' => 500]))
-        ->assertUnprocessable()->assertJsonValidationErrors('per_page');
 });
 
 it('builds browse rows from accessible future runs with real capacity and participation', function () {

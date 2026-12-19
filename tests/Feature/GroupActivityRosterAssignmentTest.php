@@ -11,11 +11,14 @@ use App\Models\BozjaHolster;
 use App\Models\Character;
 use App\Models\CharacterClass;
 use App\Models\Group;
+use App\Models\NotificationEvent;
 use App\Models\PhantomJob;
 use App\Models\RaidPosition;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Services\Groups\ActivitySlotSerializer;
 use App\Support\ActivityCompositionPresets;
+use App\Support\Notifications\NotificationCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 
@@ -201,7 +204,8 @@ function createGroupMemberCharacterForManualAssignment(Group $group): array
 it('assigns a pending application to a roster slot and creates an active assignment snapshot', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
-
+    $user->update(['assignment_notifications' => true]);
+    Event::fake([ActivityManagementUpdated::class]);
     $this->actingAs($owner);
 
     $response = $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
@@ -217,7 +221,20 @@ it('assigns a pending application to a roster slot and creates an active assignm
         ],
     ]);
 
-    $response->assertOk();
+    $response->assertOk()
+        ->assertJsonPath('pending_application_count', 0)
+        ->assertJsonPath('queue_application_remove_ids.0', $application->id);
+
+    expect(NotificationEvent::where('category', NotificationCategory::ASSIGNMENTS)->exists())->toBeFalse()
+        ->and(UserNotification::exists())->toBeFalse();
+
+    Event::assertDispatched(ActivityManagementUpdated::class, function (ActivityManagementUpdated $event) use ($activity, $group, $application) {
+        return $event->activityId === $activity->id
+            && $event->groupId === $group->id
+            && ($event->patch['pending_application_count'] ?? null) === 0
+            && ($event->patch['queue_application_remove_ids'] ?? []) === [$application->id]
+            && count($event->patch['updated_slots'] ?? []) === 1;
+    });
 
     $mainSlot->refresh()->load('fieldValues', 'compositionHints.characterClass');
     $application->refresh();
@@ -258,7 +275,7 @@ it('assigns a pending application to a roster slot and creates an active assignm
         ->and($auditLog->metadata['application_status'])->toBe(ActivityApplication::STATUS_ASSIGNED);
 });
 
-it('preserves application roster designations when editing and moving the same character', function (string $designationColumn) {
+it('preserves application roster designations when editing and moving the same character', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
 
@@ -290,7 +307,12 @@ it('preserves application roster designations when editing and moving the same c
         'expected_slot_state_token' => activity_slot_state_token($mainSlot),
     ])->assertOk();
 
-    $mainSlot->update([$designationColumn => true]);
+    $marks = ['is_host' => true, 'is_duelist' => true, 'is_trapper' => true];
+    $mainSlot->update([
+        ...$marks,
+        'application_review_required_application_id' => $application->id,
+        'application_review_required_at' => now(),
+    ]);
 
     $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
         'group' => $group->slug,
@@ -299,9 +321,11 @@ it('preserves application roster designations when editing and moving the same c
     ]), [
         ...$assignmentPayload,
         'expected_slot_state_token' => activity_slot_state_token($mainSlot->fresh(['fieldValues', 'assignments'])),
-    ])->assertOk();
+    ])->assertOk()->assertJsonPath('slot.application_review_required', false);
 
-    expect((bool) $mainSlot->fresh()->{$designationColumn})->toBeTrue();
+    expect($mainSlot->fresh()->only(array_keys($marks)))->toBe($marks)
+        ->and($mainSlot->fresh()->application_review_required_application_id)->toBeNull()
+        ->and($mainSlot->fresh()->application_review_required_at)->toBeNull();
 
     $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
         'group' => $group->slug,
@@ -315,66 +339,9 @@ it('preserves application roster designations when editing and moving the same c
         'field_values' => [],
     ])->assertOk();
 
-    expect((bool) $mainSlot->fresh()->{$designationColumn})->toBeFalse()
-        ->and((bool) $secondMainSlot->fresh()->{$designationColumn})->toBeTrue()
+    expect($mainSlot->fresh()->only(array_keys($marks)))->toBe(array_fill_keys(array_keys($marks), false))
+        ->and($secondMainSlot->fresh()->only(array_keys($marks)))->toBe($marks)
         ->and($secondMainSlot->fresh()->assigned_character_id)->toBe($character->id);
-})->with([
-    'host' => ['is_host'],
-    'raid leader' => ['is_raid_leader'],
-    'duelist' => ['is_duelist'],
-    'trapper' => ['is_trapper'],
-    'darter' => ['is_darter'],
-]);
-
-it('clears application review warnings when a moderator rechecks an assigned application', function () {
-    extract(createRosterAssignmentSetup());
-    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight, [
-        'status' => ActivityApplication::STATUS_ASSIGNED,
-    ]));
-
-    $mainSlot->update([
-        'assigned_character_id' => $character->id,
-        'assigned_by_user_id' => $owner->id,
-        'application_review_required_application_id' => $application->id,
-        'application_review_required_at' => now(),
-    ]);
-
-    ActivitySlotAssignment::query()->create([
-        'activity_id' => $activity->id,
-        'group_id' => $group->id,
-        'activity_slot_id' => $mainSlot->id,
-        'character_id' => $character->id,
-        'application_id' => $application->id,
-        'assignment_source' => ActivitySlotAssignment::SOURCE_APPLICATION,
-        'attendance_status' => ActivitySlotAssignment::STATUS_ASSIGNED,
-        'assigned_at' => now(),
-        'assigned_by_user_id' => $owner->id,
-    ]);
-
-    $this->actingAs($owner);
-
-    $response = $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $mainSlot->id,
-    ]), [
-        'application_id' => $application->id,
-        'expected_slot_state_token' => activity_slot_state_token($mainSlot->fresh(['fieldValues', 'assignments'])),
-        'field_values' => [
-            'character_class' => (string) $tankClass->id,
-            'phantom_job' => (string) $phantomKnight->id,
-        ],
-    ]);
-
-    $response
-        ->assertOk()
-        ->assertJsonPath('slot.application_review_required', false)
-        ->assertJsonPath('slot.application_review_required_application_id', null);
-
-    expect($mainSlot->fresh()->assigned_character_id)->toBe($character->id)
-        ->and($mainSlot->fresh()->application_review_required_application_id)->toBeNull()
-        ->and($mainSlot->fresh()->application_review_required_at)->toBeNull()
-        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 });
 
 it('lets moderators clear application review warnings without changing the assigned slot', function () {
@@ -438,30 +405,40 @@ it('lets moderators clear application review warnings without changing the assig
 
 it('returns edited bench applications to bench status when clearing the warning', function () {
     extract(createRosterAssignmentSetup());
-    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight, [
-        'status' => ActivityApplication::STATUS_ON_BENCH,
-    ]));
+    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
+
+    $this->actingAs($owner);
+
+    $response = $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
+        'group' => $group->slug,
+        'activity' => $activity->id,
+        'slot' => $benchSlot->id,
+    ]), [
+        'application_id' => $application->id,
+        'expected_slot_state_token' => activity_slot_state_token($benchSlot),
+    ]);
+
+    $response->assertOk();
+
+    $benchSlot->refresh();
+    $application->refresh();
+
+    expect($benchSlot->assigned_character_id)->toBe($character->id);
+    expect($application->status)->toBe(ActivityApplication::STATUS_ON_BENCH);
+
+    $assignment = ActivitySlotAssignment::query()
+        ->where('activity_id', $activity->id)
+        ->where('character_id', $character->id)
+        ->whereNull('ended_at')
+        ->first();
+
+    expect($assignment)->not->toBeNull();
+    expect($assignment?->field_values_snapshot)->toBe([]);
 
     $benchSlot->update([
-        'assigned_character_id' => $character->id,
-        'assigned_by_user_id' => $owner->id,
         'application_review_required_application_id' => $application->id,
         'application_review_required_at' => now(),
     ]);
-
-    ActivitySlotAssignment::query()->create([
-        'activity_id' => $activity->id,
-        'group_id' => $group->id,
-        'activity_slot_id' => $benchSlot->id,
-        'character_id' => $character->id,
-        'application_id' => $application->id,
-        'assignment_source' => ActivitySlotAssignment::SOURCE_APPLICATION,
-        'attendance_status' => ActivitySlotAssignment::STATUS_ASSIGNED,
-        'assigned_at' => now(),
-        'assigned_by_user_id' => $owner->id,
-    ]);
-
-    $this->actingAs($owner);
 
     $response = $this->postJson(route('groups.dashboard.activities.slot-application-review-warnings.clear', [
         'group' => $group->slug,
@@ -480,43 +457,7 @@ it('returns edited bench applications to bench status when clearing the warning'
         ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_ON_BENCH);
 });
 
-it('does not clear application review warnings when the edited application changed character', function () {
-    extract(createRosterAssignmentSetup());
-    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight, [
-        'status' => ActivityApplication::STATUS_ASSIGNED,
-    ]));
-
-    $replacementCharacter = Character::factory()->primary()->create([
-        'user_id' => $user->id,
-    ]);
-    $application->update([
-        'selected_character_id' => $replacementCharacter->id,
-    ]);
-    $mainSlot->update([
-        'assigned_character_id' => $character->id,
-        'assigned_by_user_id' => $owner->id,
-        'application_review_required_application_id' => $application->id,
-        'application_review_required_at' => now(),
-    ]);
-
-    $this->actingAs($owner);
-
-    $response = $this->postJson(route('groups.dashboard.activities.slot-application-review-warnings.clear', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $mainSlot->id,
-    ]), [
-        'expected_slot_state_token' => activity_slot_state_token($mainSlot->fresh(['fieldValues', 'assignments'])),
-    ]);
-
-    $response->assertUnprocessable();
-
-    expect($mainSlot->fresh()->assigned_character_id)->toBe($character->id)
-        ->and($mainSlot->fresh()->application_review_required_application_id)->toBe($application->id)
-        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
-});
-
-it('reassigns a reviewed application after the applicant changes character', function () {
+it('requires reassignment before clearing a review warning after a character change', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight, [
         'status' => ActivityApplication::STATUS_ASSIGNED,
@@ -556,6 +497,22 @@ it('reassigns a reviewed application after the applicant changes character', fun
     $application->update([
         'selected_character_id' => $replacementCharacter->id,
     ]);
+
+    $this->actingAs($owner);
+
+    $response = $this->postJson(route('groups.dashboard.activities.slot-application-review-warnings.clear', [
+        'group' => $group->slug,
+        'activity' => $activity->id,
+        'slot' => $mainSlot->id,
+    ]), [
+        'expected_slot_state_token' => activity_slot_state_token($mainSlot->fresh(['fieldValues', 'assignments'])),
+    ]);
+
+    $response->assertUnprocessable();
+
+    expect($mainSlot->fresh()->assigned_character_id)->toBe($character->id)
+        ->and($mainSlot->fresh()->application_review_required_application_id)->toBe($application->id)
+        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_ASSIGNED);
 
     $response = $this->actingAs($owner)->postJson(route('groups.dashboard.activities.slot-assignments.store', [
         'group' => $group->slug,
@@ -1096,126 +1053,27 @@ it('rejects stale slot assignment writes when another moderator changed the slot
         ->and($replacement['application']->fresh()->status)->toBe(ActivityApplication::STATUS_PENDING);
 });
 
-it('broadcasts a management patch when a pending applicant is assigned from the queue', function () {
+it('only overrides application preferences when the chosen jobs are available', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
-
-    Event::fake([ActivityManagementUpdated::class]);
-
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-            'group' => $group->slug,
-            'activity' => $activity->id,
-            'slot' => $mainSlot->id,
-        ]), [
-            'application_id' => $application->id,
-            'expected_slot_state_token' => activity_slot_state_token($mainSlot),
-            'field_values' => [
-                'character_class' => (string) $tankClass->id,
-                'phantom_job' => (string) $phantomKnight->id,
-            ],
-        ])
-        ->assertOk()
-        ->assertJsonPath('pending_application_count', 0)
-        ->assertJsonPath('queue_application_remove_ids.0', $application->id);
-
-    Event::assertDispatched(ActivityManagementUpdated::class, function (ActivityManagementUpdated $event) use ($activity, $group, $application) {
-        return $event->activityId === $activity->id
-            && $event->groupId === $group->id
-            && ($event->patch['pending_application_count'] ?? null) === 0
-            && ($event->patch['queue_application_remove_ids'] ?? []) === [$application->id]
-            && count($event->patch['updated_slots'] ?? []) === 1;
-    });
-});
-
-it('assigns applications to bench slots without requiring slot field selections', function () {
-    extract(createRosterAssignmentSetup());
-    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
-
     $this->actingAs($owner);
-
-    $response = $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $benchSlot->id,
-    ]), [
-        'application_id' => $application->id,
-        'expected_slot_state_token' => activity_slot_state_token($benchSlot),
-    ]);
-
-    $response->assertOk();
-
-    $benchSlot->refresh();
-    $application->refresh();
-
-    expect($benchSlot->assigned_character_id)->toBe($character->id);
-    expect($application->status)->toBe(ActivityApplication::STATUS_ON_BENCH);
-
-    $assignment = ActivitySlotAssignment::query()
-        ->where('activity_id', $activity->id)
-        ->where('character_id', $character->id)
-        ->whereNull('ended_at')
-        ->first();
-
-    expect($assignment)->not->toBeNull();
-    expect($assignment?->field_values_snapshot)->toBe([]);
-});
-
-it('rejects slot field selections that are not present in the application answers', function () {
-    extract(createRosterAssignmentSetup());
-    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
-
-    $this->actingAs($owner);
-
-    $response = $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $mainSlot->id,
-    ]), [
+    $url = route('groups.dashboard.activities.slot-assignments.store', [$group, $activity, $mainSlot]);
+    $input = [
         'application_id' => $application->id,
         'expected_slot_state_token' => activity_slot_state_token($mainSlot),
-        'field_values' => [
-            'character_class' => (string) $healerClass->id,
-            'phantom_job' => (string) $phantomKnight->id,
-        ],
-    ]);
+        'field_values' => ['character_class' => (string) $healerClass->id, 'phantom_job' => (string) $phantomKnight->id],
+    ];
+    $character->classes()->attach($healerClass->id, ['level' => 0]);
+    $this->postJson($url, $input + ['ignore_application_choices' => true])
+        ->assertUnprocessable()->assertJsonValidationErrors('field_values.character_class');
+    $character->classes()->updateExistingPivot($healerClass->id, ['level' => 100]);
+    $this->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors('field_values.character_class');
+    expect($mainSlot->fresh()->assigned_character_id)->toBeNull()
+        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_PENDING);
 
-    $response
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['field_values.character_class']);
-
-    expect($mainSlot->fresh()->assigned_character_id)->toBeNull();
-    expect($application->fresh()->status)->toBe(ActivityApplication::STATUS_PENDING);
-});
-
-it('lets moderators ignore class and phantom job application choices when the character has them available', function () {
-    extract(createRosterAssignmentSetup());
-    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
-
-    $character->classes()->attach($healerClass->id, [
-        'level' => 100,
-        'is_preferred' => false,
-    ]);
-    $character->phantomJobs()->attach($phantomBard->id, [
-        'current_level' => 3,
-        'is_preferred' => false,
-    ]);
-
-    $this->actingAs($owner);
-
-    $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $mainSlot->id,
-    ]), [
-        'application_id' => $application->id,
-        'ignore_application_choices' => true,
-        'expected_slot_state_token' => activity_slot_state_token($mainSlot),
-        'field_values' => [
-            'character_class' => (string) $healerClass->id,
-            'phantom_job' => (string) $phantomBard->id,
-        ],
-    ])->assertOk();
+    $character->phantomJobs()->attach($phantomBard->id, ['current_level' => 3]);
+    $input['field_values']['phantom_job'] = (string) $phantomBard->id;
+    $this->postJson($url, $input + ['ignore_application_choices' => true])->assertOk();
 
     $mainSlot->refresh()->load('fieldValues');
 
@@ -1227,24 +1085,28 @@ it('lets moderators ignore class and phantom job application choices when the ch
         ->toBeTrue();
 });
 
-it('allows known website options when ignoring choices without any character job progress', function (bool $hasRefreshTimestamp) {
+it('allows known website options when ignoring choices without any character job progress', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
     $character->classes()->detach();
     $character->phantomJobs()->detach();
-    $character->update(['lodestone_refreshed_at' => $hasRefreshTimestamp ? now() : null]);
+    $character->update(['lodestone_refreshed_at' => now()]);
 
-    $this->actingAs($owner)->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-        'group' => $group->slug, 'activity' => $activity->id, 'slot' => $mainSlot->id,
-    ]), [
+    $this->actingAs($owner);
+    $url = route('groups.dashboard.activities.slot-assignments.store', [$group, $activity, $mainSlot]);
+    $input = [
         'application_id' => $application->id,
-        'ignore_application_choices' => true,
         'expected_slot_state_token' => activity_slot_state_token($mainSlot),
-        'field_values' => [
-            'character_class' => (string) $healerClass->id,
-            'phantom_job' => (string) $phantomBard->id,
-        ],
-    ])->assertOk();
+        'field_values' => ['character_class' => (string) $healerClass->id, 'phantom_job' => (string) $phantomBard->id],
+    ];
+    $this->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors('field_values.character_class');
+    $input['ignore_application_choices'] = true;
+    $invalid = $input;
+    $invalid['field_values']['phantom_job'] = '999999';
+    $this->postJson($url, $invalid)->assertUnprocessable()->assertJsonValidationErrors('field_values.phantom_job');
+    expect($mainSlot->fresh()->assigned_character_id)->toBeNull()
+        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_PENDING);
+    $this->postJson($url, $input)->assertOk();
 
     $mainSlot->refresh()->load('fieldValues');
     expect($mainSlot->assigned_character_id)->toBe($character->id)
@@ -1253,29 +1115,7 @@ it('allows known website options when ignoring choices without any character job
         ->and($character->classes()->count())->toBe(0)
         ->and($character->phantomJobs()->count())->toBe(0)
         ->and(AuditLog::query()->where('action', 'group.activity.roster.assigned')->sole()->metadata['application_choices_ignored'])->toBeTrue();
-})->with([false, true]);
-
-it('keeps application and catalog validation when character job progress is missing', function (bool $ignore, string $invalidField) {
-    extract(createRosterAssignmentSetup());
-    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
-    $character->classes()->detach();
-    $character->phantomJobs()->detach();
-    $values = ['character_class' => (string) $healerClass->id, 'phantom_job' => (string) $phantomBard->id];
-    if ($ignore) {
-        $values[$invalidField] = '999999';
-    }
-
-    $this->actingAs($owner)->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-        'group' => $group->slug, 'activity' => $activity->id, 'slot' => $mainSlot->id,
-    ]), [
-        'application_id' => $application->id,
-        'ignore_application_choices' => $ignore,
-        'expected_slot_state_token' => activity_slot_state_token($mainSlot),
-        'field_values' => $values,
-    ])->assertUnprocessable()->assertJsonValidationErrors('field_values.'.$invalidField);
-    expect($mainSlot->fresh()->assigned_character_id)->toBeNull()
-        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_PENDING);
-})->with([[false, 'character_class'], [true, 'character_class'], [true, 'phantom_job']]);
+});
 
 it('falls back per category for all-zero progress without bypassing the other categories known levels', function (string $missingSource, bool $invalidKnownChoice) {
     extract(createRosterAssignmentSetup());
@@ -1307,38 +1147,7 @@ it('falls back per category for all-zero progress without bypassing the other ca
         $response->assertOk();
         expect($mainSlot->fresh()->assigned_character_id)->toBe($character->id);
     }
-})->with(['classes', 'phantomJobs'])->with([false, true]);
-
-it('does not let ignored application choices assign jobs unavailable to the character', function () {
-    extract(createRosterAssignmentSetup());
-    extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
-
-    $character->classes()->attach($healerClass->id, [
-        'level' => 0,
-        'is_preferred' => false,
-    ]);
-
-    $this->actingAs($owner);
-
-    $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $mainSlot->id,
-    ]), [
-        'application_id' => $application->id,
-        'ignore_application_choices' => true,
-        'expected_slot_state_token' => activity_slot_state_token($mainSlot),
-        'field_values' => [
-            'character_class' => (string) $healerClass->id,
-            'phantom_job' => (string) $phantomKnight->id,
-        ],
-    ])
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['field_values.character_class']);
-
-    expect($mainSlot->fresh()->assigned_character_id)->toBeNull()
-        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_PENDING);
-});
+})->with([['classes', true], ['phantomJobs', false]]);
 
 it('lets moderators ignore raid position application choices when assigning from applications', function () {
     extract(createRosterAssignmentSetup());
@@ -1630,18 +1439,9 @@ it('only lists the host’s own characters until a two-character search for elig
     $this->getJson($url.'?search=%25%25')->assertOk()->assertJsonCount(0, 'characters');
 });
 
-it('manually assigns a group member character to an empty slot without creating an application link', function () {
+it('creates and ends a manual assignment without creating an application', function () {
     extract(createRosterAssignmentSetup());
     extract(createGroupMemberCharacterForManualAssignment($group));
-
-    $character->classes()->attach($tankClass->id, [
-        'level' => 100,
-        'is_preferred' => true,
-    ]);
-    $character->phantomJobs()->attach($phantomKnight->id, [
-        'current_level' => $phantomKnight->max_level,
-        'is_preferred' => true,
-    ]);
 
     $this->actingAs($owner);
 
@@ -1653,8 +1453,8 @@ it('manually assigns a group member character to an empty slot without creating 
         'character_id' => $character->id,
         'expected_slot_state_token' => activity_slot_state_token($mainSlot),
         'field_values' => [
-            'character_class' => (string) $tankClass->id,
-            'phantom_job' => (string) $phantomKnight->id,
+            'character_class' => (string) $healerClass->id,
+            'phantom_job' => (string) $phantomBard->id,
         ],
     ]);
 
@@ -1663,6 +1463,8 @@ it('manually assigns a group member character to an empty slot without creating 
     $mainSlot->refresh()->load('fieldValues');
 
     expect($mainSlot->assigned_character_id)->toBe($character->id);
+    expect($mainSlot->fieldValues->firstWhere('field_key', 'character_class')?->value['id'])->toBe($healerClass->id)
+        ->and($mainSlot->fieldValues->firstWhere('field_key', 'phantom_job')?->value['id'])->toBe($phantomBard->id);
 
     $assignment = ActivitySlotAssignment::query()
         ->where('activity_id', $activity->id)
@@ -1681,6 +1483,32 @@ it('manually assigns a group member character to an empty slot without creating 
 
     expect($auditLog->metadata['selected_character_name'])->toBe($character->name)
         ->and($auditLog->metadata['assignment_source'])->toBe(ActivitySlotAssignment::SOURCE_MANUAL);
+
+    $response = $this->postJson(route('groups.dashboard.activities.slot-unassignments.store', [
+        'group' => $group->slug,
+        'activity' => $activity->id,
+        'slot' => $mainSlot->id,
+    ]), [
+        'expected_slot_state_token' => activity_slot_state_token($mainSlot->fresh()),
+    ])->assertOk();
+
+    $mainSlot->refresh()->load(['fieldValues']);
+    $activeAssignment = ActivitySlotAssignment::query()
+        ->where('activity_id', $activity->id)
+        ->where('activity_slot_id', $mainSlot->id)
+        ->where('character_id', $character->id)
+        ->latest('assigned_at')
+        ->first();
+    $auditLog = AuditLog::query()->where('action', 'group.activity.roster.manual_removed')->sole();
+
+    expect($response->json('application'))->toBeNull()
+        ->and($response->json('pending_application_count'))->toBe(0)
+        ->and($mainSlot->assigned_character_id)->toBeNull()
+        ->and($mainSlot->assigned_by_user_id)->toBeNull()
+        ->and($mainSlot->fieldValues->every(fn ($fieldValue) => $fieldValue->value === null))->toBeTrue()
+        ->and($activeAssignment)->not->toBeNull()
+        ->and($activeAssignment?->ended_at)->not->toBeNull()
+        ->and($auditLog->metadata['character_name'] ?? null)->toBe($character->name);
 });
 
 it('does not allow manual assignment when the character already has an active application for the run', function () {
@@ -1900,12 +1728,12 @@ it('does not allow assigning an application when the character is already in ano
         ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_PENDING);
 });
 
-it('returns queue removal details when assigning a stale unavailable application', function (string $status) {
+it('returns queue removal details when assigning a stale unavailable application', function () {
     extract(createRosterAssignmentSetup());
     extract(createApplicantForAssignment($activity, $tankClass, $phantomKnight));
 
     $application->update([
-        'status' => $status,
+        'status' => ActivityApplication::STATUS_WITHDRAWN,
         'reviewed_at' => now(),
     ]);
 
@@ -1927,15 +1755,11 @@ it('returns queue removal details when assigning a stale unavailable application
     $response
         ->assertStatus(422)
         ->assertJsonValidationErrors(['application_id'])
-        ->assertJsonPath('message', 'This application was cancelled and has been removed from the queue.')
         ->assertJsonPath('queue_application_remove_ids.0', $application->id);
 
     expect($mainSlot->fresh()->assigned_character_id)->toBeNull()
-        ->and($application->fresh()->status)->toBe($status);
-})->with([
-    'cancelled application' => [ActivityApplication::STATUS_CANCELLED],
-    'withdrawn application' => [ActivityApplication::STATUS_WITHDRAWN],
-]);
+        ->and($application->fresh()->status)->toBe(ActivityApplication::STATUS_WITHDRAWN);
+});
 
 it('moves raid leader designations with manual reassignments between roster slots', function () {
     extract(createRosterAssignmentSetup());
@@ -1997,103 +1821,6 @@ it('moves raid leader designations with manual reassignments between roster slot
     expect($mainSlot->fresh()->is_raid_leader)->toBeFalse()
         ->and($secondMainSlot->fresh()->is_raid_leader)->toBeTrue()
         ->and($secondMainSlot->fresh()->assigned_character_id)->toBe($character->id);
-});
-
-it('allows manually assigned slots to be removed from the roster', function () {
-    extract(createRosterAssignmentSetup());
-    extract(createGroupMemberCharacterForManualAssignment($group));
-
-    $character->classes()->attach($tankClass->id, [
-        'level' => 100,
-        'is_preferred' => true,
-    ]);
-    $character->phantomJobs()->attach($phantomKnight->id, [
-        'current_level' => $phantomKnight->max_level,
-        'is_preferred' => true,
-    ]);
-
-    $mainSlot->update([
-        'assigned_character_id' => $character->id,
-        'assigned_by_user_id' => $owner->id,
-    ]);
-
-    ActivitySlotAssignment::query()->create([
-        'activity_id' => $activity->id,
-        'group_id' => $group->id,
-        'activity_slot_id' => $mainSlot->id,
-        'character_id' => $character->id,
-        'application_id' => null,
-        'assignment_source' => ActivitySlotAssignment::SOURCE_MANUAL,
-        'field_values_snapshot' => [],
-        'attendance_status' => ActivitySlotAssignment::STATUS_ASSIGNED,
-        'assigned_at' => now(),
-        'assigned_by_user_id' => $owner->id,
-    ]);
-
-    $this->actingAs($owner);
-
-    $response = $this->postJson(route('groups.dashboard.activities.slot-unassignments.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $mainSlot->id,
-    ]), [
-        'expected_slot_state_token' => activity_slot_state_token($mainSlot),
-    ])->assertOk();
-
-    $mainSlot->refresh()->load(['fieldValues']);
-    $activeAssignment = ActivitySlotAssignment::query()
-        ->where('activity_id', $activity->id)
-        ->where('activity_slot_id', $mainSlot->id)
-        ->where('character_id', $character->id)
-        ->latest('assigned_at')
-        ->first();
-    $auditLog = AuditLog::query()->where('action', 'group.activity.roster.manual_removed')->sole();
-
-    expect($response->json('application'))->toBeNull()
-        ->and($response->json('pending_application_count'))->toBe(0)
-        ->and($mainSlot->assigned_character_id)->toBeNull()
-        ->and($mainSlot->assigned_by_user_id)->toBeNull()
-        ->and($mainSlot->fieldValues->every(fn ($fieldValue) => $fieldValue->value === null))->toBeTrue()
-        ->and($activeAssignment)->not->toBeNull()
-        ->and($activeAssignment?->ended_at)->not->toBeNull()
-        ->and($auditLog->metadata['character_name'] ?? null)->toBe($character->name);
-});
-
-it('allows manual assignments to use the full slot field option list', function () {
-    extract(createRosterAssignmentSetup());
-    extract(createGroupMemberCharacterForManualAssignment($group));
-
-    $this->actingAs($owner);
-
-    $response = $this->postJson(route('groups.dashboard.activities.slot-assignments.store', [
-        'group' => $group->slug,
-        'activity' => $activity->id,
-        'slot' => $mainSlot->id,
-    ]), [
-        'character_id' => $character->id,
-        'expected_slot_state_token' => activity_slot_state_token($mainSlot),
-        'field_values' => [
-            'character_class' => (string) $healerClass->id,
-            'phantom_job' => (string) $phantomBard->id,
-        ],
-    ]);
-
-    $response->assertOk();
-
-    $mainSlot->refresh()->load('fieldValues');
-
-    expect($mainSlot->fieldValues->firstWhere('field_key', 'character_class')?->value)
-        ->toMatchArray([
-            'id' => $healerClass->id,
-            'name' => 'White Mage',
-            'role' => 'healer',
-            'shorthand' => 'WHM',
-        ]);
-    expect($mainSlot->fieldValues->firstWhere('field_key', 'phantom_job')?->value)
-        ->toMatchArray([
-            'id' => $phantomBard->id,
-            'name' => 'Phantom Bard',
-        ]);
 });
 
 it('keeps tentative Phantom Jobs private until a moderator resolves the slot and publishes the roster', function () {

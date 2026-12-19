@@ -6,18 +6,24 @@ use App\Models\CalculatorPotion;
 use App\Models\CalculatorTrait;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
-it('imports the tracked calculator data', function () {
-    $this->artisan('calculator:import-data')
-        ->expectsOutput('Imported 1233 calculator actions, 429 calculator traits, 466 calculator buffs, and 20 calculator potions.')
-        ->assertSuccessful();
-
-    expect(CalculatorAction::query()->count())->toBe(1233)
-        ->and(CalculatorTrait::query()->count())->toBe(429)
-        ->and(CalculatorBuff::query()->count())->toBe(466)
-        ->and(CalculatorPotion::query()->count())->toBe(20);
+it('imports localized calculator data and serves it in the catalog', function () {
+    $public = Storage::fake('calculator');
+    foreach ([
+        'Tank/Warrior/Abilities/Heavy Swing',
+        'Tank/Warrior/Traits/Tank Mastery',
+        'Buffs/Technical Finish',
+        'Potions/Grade 1 Gemdraught of Dexterity',
+    ] as $folder) {
+        $path = 'CalculatorData/'.$folder;
+        File::copyDirectory(public_path($path), $public->path($path));
+    }
+    app()->usePublicPath($public->path(''));
+    $this->artisan('calculator:import-data')->assertSuccessful();
 
     $heavySwing = CalculatorAction::query()
         ->where('source_id', 31)
@@ -69,69 +75,7 @@ it('imports the tracked calculator data', function () {
         ->and($dexterityPotion->primary_stat_normal_value)->toBe(8)
         ->and($dexterityPotion->primary_stat_high_quality_cap)->toBe(351)
         ->and($dexterityPotion->localizedPrimaryStatName('fr'))->not->toBeEmpty();
-});
 
-it('keeps missing calculator records inactive instead of deleting them', function () {
-    CalculatorAction::query()->create([
-        'key' => 'ability:stale:999:999',
-        'source_path' => 'CalculatorData/Stale/info.json',
-        'source_hash' => str_repeat('0', 64),
-        'source_id' => 999,
-        'kind' => 'ability',
-        'name' => 'Stale Action',
-        'effects' => [],
-        'role' => 'Stale',
-        'job_id' => 999,
-        'job_name' => 'Stale',
-        'job_abbreviation' => 'STL',
-        'unlock_level' => 1,
-        'source_payload' => [],
-        'is_active' => true,
-    ]);
-
-    CalculatorBuff::query()->create([
-        'key' => 'combat_status:999999',
-        'source_path' => 'CalculatorData/Stale/Buff/info.json',
-        'source_hash' => str_repeat('1', 64),
-        'source_id' => 999999,
-        'kind' => 'combat_status',
-        'name' => 'Stale Buff',
-        'effects' => [],
-        'classification' => 'buff',
-        'max_stacks' => 0,
-        'party_list_priority' => 0,
-        'source_abilities' => [],
-        'source_payload' => [],
-        'is_active' => true,
-    ]);
-
-    CalculatorPotion::query()->create([
-        'key' => 'combat_potion:999999',
-        'source_path' => 'CalculatorData/Stale/Potion/info.json',
-        'source_hash' => str_repeat('2', 64),
-        'source_id' => 999999,
-        'kind' => 'combat_potion',
-        'name' => 'Stale Potion',
-        'effects' => [],
-        'use_raw_data' => [],
-        'use_raw_data_high_quality' => [],
-        'stats' => [],
-        'source_payload' => [],
-        'is_active' => true,
-    ]);
-
-    $this->artisan('calculator:import-data')->assertSuccessful();
-
-    expect(CalculatorAction::query()->where('key', 'ability:stale:999:999')->sole()->is_active)
-        ->toBeFalse()
-        ->and(CalculatorBuff::query()->where('key', 'combat_status:999999')->sole()->is_active)
-        ->toBeFalse()
-        ->and(CalculatorPotion::query()->where('key', 'combat_potion:999999')->sole()->is_active)
-        ->toBeFalse();
-});
-
-it('serves calculator catalog and details from imported database rows', function () {
-    $this->artisan('calculator:import-data')->assertSuccessful();
     $admin = User::factory()->admin()->create();
 
     $catalog = $this->actingAs($admin)
@@ -141,10 +85,6 @@ it('serves calculator catalog and details from imported database rows', function
 
     $warrior = collect($catalog['jobs'])
         ->firstWhere('abbreviation', 'WAR');
-    $heavySwing = CalculatorAction::query()
-        ->where('source_id', 31)
-        ->where('job_abbreviation', 'WAR')
-        ->sole();
     $catalogHeavySwing = collect($warrior['actions'])
         ->firstWhere('sourceId', 31);
 
@@ -166,11 +106,6 @@ it('serves calculator catalog and details from imported database rows', function
         ->assertJsonPath('range.target_yalms', -1)
         ->assertJsonPath('job.abbreviation', 'WAR');
 
-    $tankMastery = CalculatorTrait::query()
-        ->where('source_id', 318)
-        ->where('job_abbreviation', 'WAR')
-        ->sole();
-
     $this->actingAs($admin)
         ->get(route('calculator.traits.show', [
             'calculatorTrait' => $tankMastery,
@@ -181,4 +116,10 @@ it('serves calculator catalog and details from imported database rows', function
         ->assertJsonPath('source_id', 318)
         ->assertJsonPath('job.abbreviation', 'WAR')
         ->assertJsonPath('value', -20);
+
+    $this->artisan('calculator:import-data', ['--path' => public_path('CalculatorData/Buffs')])->assertSuccessful();
+    expect($technicalFinish->fresh()->is_active)->toBeTrue()
+        ->and($heavySwing->fresh()->is_active)->toBeFalse()
+        ->and($tankMastery->fresh()->is_active)->toBeFalse()
+        ->and($dexterityPotion->fresh()->is_active)->toBeFalse();
 });

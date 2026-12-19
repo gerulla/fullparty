@@ -15,15 +15,12 @@ beforeEach(function () {
     $this->holster = BozjaHolster::create(['group_id' => $this->group->id, 'name' => ['en' => 'Progression'], 'guide' => "# Ready\n\n- [x] Gear\n- [ ] Food\n\n![Map](https://example.com/map.png)\n\n| Party | Side |\n| --- | :---: |\n| A | West |"]);
 });
 
-it('defaults to a read-only conversion check', function () {
+it('backs up original guides and converts once without changing timestamps', function () {
     $original = $this->holster->getRawOriginal('guide');
     $this->artisan('holsters:convert-guides')->assertSuccessful();
     expect($this->holster->fresh()->guide)->toBe($original)
         ->and(Storage::disk('local')->allFiles())->toBe([]);
-});
 
-it('backs up original guides and converts once without changing timestamps', function () {
-    $original = $this->holster->getRawOriginal('guide');
     $updated = $this->holster->updated_at;
     $this->artisan('holsters:convert-guides --apply')->assertSuccessful();
     $converted = $this->holster->fresh();

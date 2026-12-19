@@ -95,7 +95,7 @@ it('reloads assignment history instead of recreating it from a stale activity re
     expect($activity->slotAssignments()->whereNull('ended_at')->count())->toBe(1);
 });
 
-it('rejects stale attendance mutations instead of changing a replacement player', function (string $method) {
+it('rejects stale attendance mutations instead of changing a replacement player', function () {
     [$activity, $slot] = createRosterSecurityFixture();
     $first = Character::factory()->create();
     $second = Character::factory()->create();
@@ -103,11 +103,15 @@ it('rejects stale attendance mutations instead of changing a replacement player'
     $staleSlot = $slot->fresh(['activity', 'fieldValues', 'assignments']);
     $slot->update(['assigned_character_id' => $second->id]);
 
-    expect(fn () => app(ActivitySlotAttendanceService::class)->{$method}($staleSlot, $activity->organized_by_user_id))
-        ->toThrow(ConflictHttpException::class);
+    $attendance = app(ActivitySlotAttendanceService::class);
+    $actor = $activity->organized_by_user_id;
+    // The roster lock refreshes its argument even when it rejects the mutation.
+    expect(fn () => $attendance->checkInSlot(clone $staleSlot, $actor))->toThrow(ConflictHttpException::class);
+    expect(fn () => $attendance->markLateSlot(clone $staleSlot, $actor))->toThrow(ConflictHttpException::class);
+    expect(fn () => $attendance->markMissing(clone $staleSlot, $actor))->toThrow(ConflictHttpException::class);
     expect($slot->fresh()->assigned_character_id)->toBe($second->id)
         ->and($activity->slotAssignments()->count())->toBe(0);
-})->with(['checkInSlot', 'markLateSlot', 'markMissing']);
+});
 
 it('withdraws the current application character without clearing its former slot occupant', function () {
     [$activity, $firstSlot, $secondSlot] = createRosterSecurityFixture();
@@ -187,28 +191,23 @@ it('refreshes route-bound slots and rolls back rendered error responses includin
         ->and($activity->fresh()->title)->toBe($originalTitle);
 })->with([false, true]);
 
-it('does not broadcast roster changes from a rolled-back transaction', function () {
+it('only broadcasts roster changes and dispatches Discord deliveries after commit', function () {
     Event::fake([ActivityManagementUpdated::class]);
-
-    expect(fn () => DB::transaction(function (): void {
-        ActivityManagementUpdated::dispatch(1, 1, ['reload' => true]);
-        throw new RuntimeException('Abort mutation');
-    }))->toThrow(RuntimeException::class);
-
-    Event::assertNotDispatched(ActivityManagementUpdated::class);
-    DB::transaction(fn () => ActivityManagementUpdated::dispatch(1, 1, ['reload' => true]));
-    Event::assertDispatchedTimes(ActivityManagementUpdated::class, 1);
-});
-
-it('defers Discord delivery until commit and discards delivery on rollback', function () {
     $discord = Mockery::mock(DiscordNotificationDeliveryService::class);
     $delivery = new NotificationDelivery(['channel' => 'discord']);
     $discord->shouldReceive('send')->once()->with($delivery);
     $dispatcher = new NotificationDeliveryDispatcher($discord);
 
-    expect(fn () => DB::transaction(function () use ($dispatcher, $delivery): void {
+    $publish = function () use ($dispatcher, $delivery): void {
+        ActivityManagementUpdated::dispatch(1, 1, ['reload' => true]);
         $dispatcher->dispatch($delivery);
-        throw new RuntimeException('Abort notification');
+    };
+    expect(fn () => DB::transaction(function () use ($publish): void {
+        $publish();
+        throw new RuntimeException('Abort mutation');
     }))->toThrow(RuntimeException::class);
-    DB::transaction(fn () => $dispatcher->dispatch($delivery));
+    Event::assertNotDispatched(ActivityManagementUpdated::class);
+
+    DB::transaction($publish);
+    Event::assertDispatchedTimes(ActivityManagementUpdated::class, 1);
 });

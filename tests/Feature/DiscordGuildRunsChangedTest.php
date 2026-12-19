@@ -46,7 +46,7 @@ beforeEach(function () {
     $this->actingAs($this->owner);
 });
 
-it('queues visible run creation but excludes drafts for public and members-only runs', function (string $status, bool $public) {
+it('only queues visible runs on creation, edit and deletion', function (string $status, bool $public) {
     $this->post(route('groups.dashboard.activities.store', $this->group), [
         'activity_type_id' => $this->version->activity_type_id,
         'organized_by_user_id' => $this->owner->id, 'organized_by_character_id' => $this->character->id,
@@ -54,12 +54,9 @@ it('queues visible run creation but excludes drafts for public and members-only 
         'starts_at' => now()->addDays(2)->format('Y-m-d\TH:i'),
     ])->assertSessionHasNoErrors()->assertRedirect();
 
-    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, $status === Activity::STATUS_DRAFT ? 0 : 1);
-    Http::assertNothingSent();
-})->with([Activity::STATUS_DRAFT, Activity::STATUS_SCHEDULED])->with([true, false]);
-
-it('queues edits only for visible runs without changing their audience', function (string $status, bool $public) {
-    $activity = ($this->makeActivity)(['status' => $status, 'is_public' => $public]);
+    $visible = $status !== Activity::STATUS_DRAFT;
+    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, $visible ? 1 : 0);
+    $activity = $this->group->activities()->where('title', 'New run')->sole();
     $this->put(route('groups.dashboard.activities.update', [$this->group, $activity]), [
         'title' => 'Changed run', 'is_public' => $public,
         'starts_at' => now()->addDays(3)->format('Y-m-d\TH:i'),
@@ -67,12 +64,13 @@ it('queues edits only for visible runs without changing their audience', functio
 
     expect($activity->fresh()->title)->toBe('Changed run')
         ->and($activity->fresh()->is_public)->toBe($public);
-    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, $status === Activity::STATUS_DRAFT ? 0 : 1);
-})->with([
-    [Activity::STATUS_DRAFT, false],
-    [Activity::STATUS_SCHEDULED, true],
-    [Activity::STATUS_ASSIGNED, false],
-]);
+    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, $visible ? 2 : 0);
+
+    $this->delete(route('groups.dashboard.activities.destroy', [$this->group, $activity]))
+        ->assertSessionHasNoErrors()->assertRedirect();
+    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, $visible ? 3 : 0);
+    Http::assertNothingSent();
+})->with([[Activity::STATUS_DRAFT, true], [Activity::STATUS_SCHEDULED, false]]);
 
 it('does not send refreshes for unchanged saves or failed validation', function () {
     $activity = ($this->makeActivity)(['is_public' => true]);
@@ -83,50 +81,42 @@ it('does not send refreshes for unchanged saves or failed validation', function 
     Queue::assertNotPushed(SendDiscordGuildRunsChangedJob::class);
 });
 
-it('queues publication and roster publication after their status changes', function (string $action, string $before, string $after) {
-    $activity = ($this->makeActivity)(['status' => $before]);
-    $this->post(route('groups.dashboard.activities.'.$action, [$this->group, $activity]))
+it('queues each run publication and cancellation after the status changes', function () {
+    $activity = ($this->makeActivity)(['status' => Activity::STATUS_DRAFT]);
+    $this->post(route('groups.dashboard.activities.schedule', [$this->group, $activity]))
         ->assertSessionHasNoErrors()->assertRedirect();
-    expect($activity->fresh()->status)->toBe($after);
+    expect($activity->fresh()->status)->toBe(Activity::STATUS_SCHEDULED);
     Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, 1);
-})->with([
-    ['schedule', Activity::STATUS_DRAFT, Activity::STATUS_SCHEDULED],
-    ['publish-roster', Activity::STATUS_SCHEDULED, Activity::STATUS_ASSIGNED],
-]);
 
-it('queues cancellation of a visible run', function () {
-    $activity = ($this->makeActivity)(['status' => Activity::STATUS_ASSIGNED]);
+    $this->post(route('groups.dashboard.activities.publish-roster', [$this->group, $activity]))
+        ->assertSessionHasNoErrors()->assertRedirect();
+    expect($activity->fresh()->status)->toBe(Activity::STATUS_ASSIGNED);
+    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, 2);
+
     $this->post(route('groups.dashboard.activities.cancel', [$this->group, $activity]), ['reason' => 'Rescheduling'])
         ->assertSessionHasNoErrors()->assertRedirect();
     expect($activity->fresh()->status)->toBe(Activity::STATUS_CANCELLED);
-    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, 1);
+    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, 3);
 });
 
-it('queues completion so the bot can remove the run from its upcoming list', function () {
+it('announces completion and only announces a duplicate once visible', function () {
     $activity = ($this->makeActivity)(['status' => Activity::STATUS_ASSIGNED]);
     $this->postJson(route('groups.dashboard.activities.complete', [$this->group, $activity]), [])->assertOk();
     expect($activity->fresh()->status)->toBe(Activity::STATUS_COMPLETE);
     Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, 1);
+
+    $source = $activity->fresh();
+    app(ActivityDuplicationService::class)->duplicate($source, $this->owner, 'Duplicate run', CarbonImmutable::now()->addDays(4), Activity::STATUS_DRAFT, false, false);
+    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, 1);
+    app(ActivityDuplicationService::class)->duplicate($source, $this->owner, 'Scheduled copy', CarbonImmutable::now()->addDays(4), Activity::STATUS_SCHEDULED, false, false);
+    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, 2);
 });
 
-it('queues deletion only for a visible run', function (string $status) {
-    $activity = ($this->makeActivity)(['status' => $status]);
-    $this->delete(route('groups.dashboard.activities.destroy', [$this->group, $activity]))
-        ->assertSessionHasNoErrors()->assertRedirect();
-    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, $status === Activity::STATUS_DRAFT ? 0 : 1);
-})->with([Activity::STATUS_DRAFT, Activity::STATUS_SCHEDULED]);
-
-it('queues duplication only when the new run is visible', function (string $status) {
-    $source = ($this->makeActivity)(['status' => Activity::STATUS_COMPLETE]);
-    app(ActivityDuplicationService::class)->duplicate($source, $this->owner, 'Duplicate run', CarbonImmutable::now()->addDays(4), $status, false, false);
-    Queue::assertPushed(SendDiscordGuildRunsChangedJob::class, $status === Activity::STATUS_DRAFT ? 0 : 1);
-})->with([Activity::STATUS_DRAFT, Activity::STATUS_SCHEDULED]);
-
-it('does not queue an event when no active guild is linked', function (bool $removed) {
-    $this->guild->update($removed ? ['removed_at' => now()] : ['group_id' => null]);
+it('does not queue an event for a removed guild', function () {
+    $this->guild->update(['removed_at' => now()]);
     app(DiscordGuildRunsChangedService::class)->notifyChanged(($this->makeActivity)());
     Queue::assertNotPushed(SendDiscordGuildRunsChangedJob::class);
-})->with([true, false]);
+});
 
 it('waits for the save transaction to commit and drops notifications on rollback', function (bool $commit) {
     config()->set('queue.default', 'database');
@@ -187,19 +177,19 @@ it('skips delivery if the guild was unlinked while the job was queued', function
     IntegrationClient::factory()->create();
     $job = new SendDiscordGuildRunsChangedJob($this->guild->id, $this->group->id, $this->guild->discord_guild_id);
     $this->guild->update(['group_id' => null]);
+    app(DiscordGuildRunsChangedService::class)->notifyChanged(($this->makeActivity)());
+    Queue::assertNotPushed(SendDiscordGuildRunsChangedJob::class);
     $job->handle(app(IntegrationWebhookDispatcher::class));
     Http::assertNothingSent();
 });
 
-it('respects the event capability and paused integration clients', function (bool $paused) {
-    IntegrationClient::factory()->create([
-        'status' => $paused ? IntegrationClient::STATUS_PAUSED : IntegrationClient::STATUS_ACTIVE,
-        'allowed_events' => $paused ? [IntegrationClient::EVENT_DISCORD_GUILD_RUNS_CHANGED] : [],
-    ]);
+it('skips clients that are paused or lack the event capability', function () {
+    IntegrationClient::factory()->create(['status' => IntegrationClient::STATUS_PAUSED, 'allowed_events' => [IntegrationClient::EVENT_DISCORD_GUILD_RUNS_CHANGED]]);
+    IntegrationClient::factory()->create(['status' => IntegrationClient::STATUS_ACTIVE, 'allowed_events' => []]);
     (new SendDiscordGuildRunsChangedJob($this->guild->id, $this->group->id, $this->guild->discord_guild_id))
         ->handle(app(IntegrationWebhookDispatcher::class));
     Http::assertNothingSent();
-})->with([true, false]);
+});
 
 it('adds the event to existing Runs capabilities while preserving other permission choices', function () {
     $migration = require database_path('migrations/2026_10_10_000002_enable_discord_runs_changed_event.php');

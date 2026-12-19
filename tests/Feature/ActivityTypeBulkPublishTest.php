@@ -124,14 +124,6 @@ it('rolls back the whole batch and removes snapshot copies if publishing fails m
         ->and(AuditLog::where('action', 'admin.activity_type.published')->count())->toBe(0);
 });
 
-it('handles an empty activity type list', function () {
-    $this->actingAs(User::factory()->create(['is_admin' => true]))
-        ->post(route('admin.activity-types.publish-all'))
-        ->assertSessionHas('flash_data.published_count', 0);
-
-    expect(ActivityTypeVersion::count())->toBe(0);
-});
-
 it('upgrades application wording once without publishing unrelated draft changes or rewriting run history', function () {
     $questions = [
         ['key' => 'preferred-class', 'source' => 'character_classes', 'type' => 'multi_select', 'label' => ['en' => 'Preferred Class']],

@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 
 uses(RefreshDatabase::class);
 
@@ -70,6 +71,7 @@ it('backs off failed lookups and pauses other uncached lookups during API outage
 });
 
 it('does not issue duplicate API requests while the same identity is already being fetched', function () {
+    Sleep::fake(syncWithCarbon: true);
     $character = cachedFflogsSetup();
     $fetcher = app(CharacterZoneProgressFetcher::class);
     $duplicateBlocked = false;

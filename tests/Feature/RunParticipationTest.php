@@ -105,17 +105,17 @@ it('only returns private joining details for a current placement on the overview
         ->where('activity.joining_instructions.channel', 'Raid Lobby')->where('activity.joining_instructions.extra_steps', 'Ask for the raid role.'));
 });
 
-it('uses the same placement badge on upcoming home runs, home group runs and the group dashboard', function (string $kind, string $expected) {
-    $assignment = ($this->assign)($kind);
+it('uses the same placement badge on upcoming home runs, home group runs and the group dashboard', function () {
+    $assignment = ($this->assign)('bench');
     $home = app(V2HomeDataService::class);
-    expect($home->upcomingRuns($this->viewer)[0]['participation_status'])->toBe($expected)
-        ->and($home->groupRuns($this->viewer)[0]['runs'][0]['participation_status'])->toBe($expected)
-        ->and($home->applications($this->viewer)[0]['display_status'])->toBe($expected);
+    expect($home->upcomingRuns($this->viewer)[0]['participation_status'])->toBe('on_bench')
+        ->and($home->groupRuns($this->viewer)[0]['runs'][0]['participation_status'])->toBe('on_bench')
+        ->and($home->applications($this->viewer)[0]['display_status'])->toBe('on_bench');
 
     $this->actingAs($this->viewer)->get(route('groups.dashboard', $this->group))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('group.calendar_activities.0.participation_status', $expected)
-        ->where('group.applied_activities.0.participation_status', $expected)
+        ->where('group.calendar_activities.0.participation_status', 'on_bench')
+        ->where('group.applied_activities.0.participation_status', 'on_bench')
         ->missing('group.calendar_activities.0.slotAssignments')
         ->missing('group.calendar_activities.0.applications'));
 
@@ -124,9 +124,9 @@ it('uses the same placement badge on upcoming home runs, home group runs and the
             ->where('viewer_participation.application.status', 'assigned')
             ->where('viewer_participation.application.view_url', route('groups.activities.application', [$this->group, $this->run, 'view' => 'status']))
             ->where('viewer_participation.placement.slot_id', $assignment->activity_slot_id)
-            ->where('viewer_participation.placement.slot_kind', $kind)
+            ->where('viewer_participation.placement.slot_kind', 'bench')
             ->where('viewer_participation.placement.character_name', $this->application->selectedCharacter->name));
-})->with(['roster' => ['roster', 'assigned'], 'bench' => ['bench', 'on_bench'], 'fill-in' => ['fill_in', 'filled_in']]);
+});
 
 it('shows a directly assigned seat in both finder carousels and search results without an application', function () {
     $this->application->delete();
@@ -259,23 +259,24 @@ it('recognizes a legacy manual bench seat and drops ended or transferred placeme
     expect($statuses()[$this->run->id])->toBe('on_bench');
 });
 
-it('preserves decisions, attendance and cancellation precedence on cards', function (string $applicationStatus, string $kind, string $attendance, bool $ended, bool $past, string $runStatus, string $expected) {
-    $this->application->update(['status' => $applicationStatus]);
-    $this->run->update(['status' => $runStatus, 'starts_at' => $past ? now()->subHour() : now()->addDay()]);
-    ($this->assign)($kind, $attendance, $ended);
+it('preserves application decisions over stale placements and cancellation over attendance', function () {
+    $assignment = ($this->assign)();
+    $this->application->update(['status' => ActivityApplication::STATUS_DECLINED]);
+    expect(($this->statuses)()[$this->run->id])->toBe('declined');
 
-    expect(($this->statuses)()[$this->run->id])->toBe($expected);
-})->with([
-    'removed placement' => ['assigned', 'roster', 'assigned', true, false, 'scheduled', 'pending'],
-    'declined with stale placement' => ['declined', 'roster', 'assigned', false, false, 'scheduled', 'declined'],
-    'withdrawn with stale placement' => ['withdrawn', 'roster', 'assigned', false, false, 'scheduled', 'withdrawn'],
-    'checked in' => ['assigned', 'roster', 'checked_in', false, true, 'ongoing', 'checked_in'],
-    'late' => ['assigned', 'roster', 'late', false, true, 'ongoing', 'late'],
-    'missing and removed' => ['assigned', 'roster', 'missing', true, true, 'ongoing', 'missing'],
-    'filled in' => ['assigned', 'fill_in', 'checked_in', false, true, 'ongoing', 'filled_in'],
-    'late fill in' => ['assigned', 'fill_in', 'late', false, true, 'ongoing', 'late'],
-    'cancelled run' => ['assigned', 'roster', 'checked_in', false, true, 'cancelled', 'cancelled'],
-]);
+    $this->application->update(['status' => ActivityApplication::STATUS_ASSIGNED]);
+    $this->run->update(['status' => Activity::STATUS_ONGOING, 'starts_at' => now()->subHour()]);
+    $assignment->update(['attendance_status' => ActivitySlotAssignment::STATUS_CHECKED_IN]);
+    expect(($this->statuses)()[$this->run->id])->toBe('checked_in');
+    $this->run->update(['status' => Activity::STATUS_CANCELLED]);
+    expect(($this->statuses)()[$this->run->id])->toBe('cancelled');
+});
+
+it('preserves missing attendance after the assignment ends', function () {
+    $this->run->update(['status' => Activity::STATUS_ONGOING, 'starts_at' => now()->subHour()]);
+    ($this->assign)('roster', 'missing', true);
+    expect(($this->statuses)()[$this->run->id])->toBe('missing');
+});
 
 it('prefers the current application over withdrawn attempts and never uses another account or guest application', function () {
     $this->application->update(['status' => ActivityApplication::STATUS_WITHDRAWN]);

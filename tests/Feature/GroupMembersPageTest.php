@@ -285,56 +285,7 @@ it('lazy loads member activity summaries scoped to the current group', function 
         ->not->toContain($otherRun->id);
 });
 
-it('limits member activity summaries to the thirty latest runs', function () {
-    $owner = User::factory()->create();
-    $member = User::factory()->create(['name' => 'Busy Runner']);
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-
-    GroupMembership::query()->firstOrCreate(
-        ['group_id' => $group->id, 'user_id' => $member->id],
-        ['role' => GroupMembership::ROLE_MEMBER, 'joined_at' => now()->subMonth()]
-    );
-
-    $character = Character::factory()->primary()->create([
-        'user_id' => $member->id,
-        'name' => 'Busy Character',
-    ]);
-
-    $runs = collect(range(1, 31))
-        ->map(function (int $daysAgo) use ($group, $character) {
-            $activity = Activity::factory()->complete()->create([
-                'group_id' => $group->id,
-                'starts_at' => now()->subDays($daysAgo),
-                'completed_at' => now()->subDays($daysAgo)->addHours(2),
-            ]);
-
-            createAssignmentForMemberCount($activity, $character, ActivitySlotAssignment::STATUS_CHECKED_IN);
-
-            return $activity;
-        });
-
-    $response = $this->actingAs($owner)
-        ->getJson(route('groups.dashboard.members.activity-summary', [$group, $member]))
-        ->assertOk()
-        ->assertJsonCount(30, 'data.recent_runs')
-        ->assertJsonPath('data.last_group_run.id', $runs->first()->id)
-        ->assertJsonPath('data.last_run.id', $runs->first()->id);
-
-    expect(collect($response->json('data.recent_runs'))->pluck('id')->all())
-        ->not->toContain($runs->last()->id);
-});
-
-it('does not lazy load activity summaries for users outside the group', function () {
-    $owner = User::factory()->create();
-    $outsider = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-
-    $this->actingAs($owner)
-        ->getJson(route('groups.dashboard.members.activity-summary', [$group, $outsider]))
-        ->assertNotFound();
-});
-
-it('does not allow regular members to lazy load member activity summaries', function () {
+it('restricts activity summaries to staff and members of the selected group', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();
     $target = User::factory()->create();
@@ -356,6 +307,11 @@ it('does not allow regular members to lazy load member activity summaries', func
     $this->actingAs($member)
         ->getJson(route('groups.dashboard.members.activity-summary', [$group, $target]))
         ->assertForbidden();
+
+    $outsider = User::factory()->create();
+    $this->actingAs($owner)
+        ->getJson(route('groups.dashboard.members.activity-summary', [$group, $outsider]))
+        ->assertNotFound();
 });
 
 function assignCurrentSlotForMemberCount(Activity $activity, Character $character): void

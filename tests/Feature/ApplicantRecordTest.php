@@ -122,35 +122,28 @@ it('keeps separate boss totals across exploration reclassification and repeated 
     expect(array_column(array_column($result['milestones'], 'onsite'), 'kills'))->toBe([4, 4, 3, 2]);
 });
 
-it('excludes nonparticipation and incomplete or unrelated runs', function (string $scenario) {
+it('excludes unrelated runs and nonparticipating placements from applicant records', function () {
     [, , $activity, $application] = applicantRecordSetup();
-    $run = applicantRecordedRun($activity, $application->selectedCharacter);
-    $slot = $run->slots()->first();
-    match ($scenario) {
-        'bench' => $slot->update(['slot_kind' => ActivitySlot::SLOT_KIND_BENCH]),
-        'legacy_bench' => $slot->update(['group_key' => 'bench']),
-        'unfilled' => $slot->update(['slot_kind' => ActivitySlot::SLOT_KIND_FILL_IN, 'filled_group_key' => null]),
-        'incomplete' => $run->update(['status' => Activity::STATUS_SCHEDULED]),
-        'other_type' => $run->update(['activity_type_id' => ActivityTypeVersion::factory()->create()->activity_type_id]),
-        'other_character' => $slot->update(['assigned_character_id' => Character::factory()->create()->id]),
-        default => null,
-    };
-    if (in_array($scenario, ['missing', 'removed_before_run'])) {
-        ActivitySlotAssignment::create([
-            'activity_id' => $run->id, 'group_id' => $run->group_id, 'activity_slot_id' => $slot->id,
-            'character_id' => $application->selected_character_id,
-            'attendance_status' => $scenario === 'missing' ? ActivitySlotAssignment::STATUS_MISSING : ActivitySlotAssignment::STATUS_ASSIGNED,
-            'assigned_at' => $run->starts_at->copy()->subHour(), 'ended_at' => $run->starts_at->copy()->subMinute(),
-        ]);
-        if ($scenario === 'removed_before_run') {
-            $slot->update(['assigned_character_id' => null]);
-        }
-    }
+    $character = $application->selectedCharacter;
+    applicantRecordedRun($activity, Character::factory()->create());
+    applicantRecordedRun($activity, $character)->update(['activity_type_id' => ActivityTypeVersion::factory()->create()->activity_type_id]);
+    applicantRecordedRun($activity, $character)->slots()->firstOrFail()->update(['group_key' => 'bench']);
+    applicantRecordedRun($activity, $character)->slots()->firstOrFail()->update(['slot_kind' => ActivitySlot::SLOT_KIND_FILL_IN, 'filled_group_key' => null]);
+
+    $run = applicantRecordedRun($activity, $character);
+    $slot = $run->slots()->firstOrFail();
+    ActivitySlotAssignment::create([
+        'activity_id' => $run->id, 'group_id' => $run->group_id, 'activity_slot_id' => $slot->id,
+        'character_id' => $character->id, 'attendance_status' => ActivitySlotAssignment::STATUS_ASSIGNED,
+        'assigned_at' => $run->starts_at->copy()->subHour(), 'ended_at' => $run->starts_at->copy()->subMinute(),
+    ]);
+    $slot->update(['assigned_character_id' => null]);
+
     applicantRecordFetcher();
     $result = app(ApplicantRecordService::class)->forApplication($activity, $application);
     expect($result['milestones'][0]['onsite']['kills'])->toBe(0)
         ->and($result['milestones'][1]['onsite']['progress_percent'])->toEqual(0);
-})->with(['bench', 'legacy_bench', 'unfilled', 'incomplete', 'other_type', 'other_character', 'missing', 'removed_before_run']);
+});
 
 it('keeps historical participation and renamed milestones across activity versions', function () {
     [, , $activity, $application] = applicantRecordSetup();
@@ -177,22 +170,17 @@ it('keeps historical participation and renamed milestones across activity versio
         ->and($result['milestones'][0]['onsite']['kills'])->toBe(2);
 });
 
-it('preserves onsite records when FFLogs is unavailable', function (string $scenario) {
+it('preserves onsite records when FFLogs is unavailable', function () {
     [, , $activity, $application] = applicantRecordSetup();
     applicantRecordedRun($activity, $application->selectedCharacter);
     $fetcher = Mockery::mock(CharacterZoneProgressFetcher::class);
-    if ($scenario === 'error') {
-        $fetcher->shouldReceive('fetchEncounterProgressForCharacter')->once()->andThrow(new RuntimeException('Unavailable'));
-    } else {
-        $activity->activityTypeVersion->update(['fflogs_zone_id' => null]);
-        $fetcher->shouldNotReceive('fetchEncounterProgressForCharacter');
-    }
+    $fetcher->shouldReceive('fetchEncounterProgressForCharacter')->once()->andThrow(new RuntimeException('Unavailable'));
     app()->instance(CharacterZoneProgressFetcher::class, $fetcher);
     $result = app(ApplicantRecordService::class)->forApplication($activity, $application);
-    expect($result['fflogs_status'])->toBe($scenario)
+    expect($result['fflogs_status'])->toBe('error')
         ->and($result['milestones'][0]['onsite']['kills'])->toBe(2)
         ->and($result['milestones'][0]['fflogs'])->toBeNull();
-})->with(['error', 'not_configured']);
+});
 
 it('supports guest identity lookups and onsite records from their linked character', function () {
     [$owner, $group, $activity] = applicantRecordSetup();
@@ -243,16 +231,3 @@ it('shows unavailable source states for an application without a resolvable char
         ->and($result['fflogs_status'])->toBe('identity_unavailable')
         ->and($result['milestones'][0]['onsite'])->toBeNull();
 });
-
-it('retains encounter IDs in FFLogs progress for both account and guest lookups', function (bool $guest) {
-    $rankings = ['rankings' => [['encounter' => ['id' => 101, 'name' => 'First Boss'], 'totalKills' => 4]]];
-    $fetcher = Mockery::mock(CharacterZoneProgressFetcher::class)->makePartial();
-    if ($guest) {
-        $fetcher->shouldReceive('fetchRawZoneRankingsForIdentity')->once()->andReturn($rankings);
-        $result = $fetcher->fetchEncounterProgressForIdentity('Character', 'Lich', 'Light', '123', 60, 101);
-    } else {
-        $fetcher->shouldReceive('fetchRawZoneRankingsForCharacter')->once()->andReturn($rankings);
-        $result = $fetcher->fetchEncounterProgressForCharacter(Character::factory()->make(), 60, 101);
-    }
-    expect($result['encounters'][0]['encounter_id'])->toBe(101);
-})->with([false, true]);

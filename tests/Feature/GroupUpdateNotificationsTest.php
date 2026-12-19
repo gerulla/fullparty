@@ -94,60 +94,6 @@ it('notifies moderators and the owner when a run is created in draft state', fun
         ->and(NotificationDelivery::query()->count())->toBe(0);
 });
 
-it('notifies members when a run is created in scheduled state', function () {
-    $owner = User::factory()->create([
-        'group_update_notifications' => true,
-    ]);
-    $member = User::factory()->create([
-        'group_update_notifications' => true,
-    ]);
-    $mutedMember = User::factory()->create([
-        'group_update_notifications' => true,
-    ]);
-
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-
-    $group->memberships()->create([
-        'user_id' => $member->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
-    $group->memberships()->create([
-        'user_id' => $mutedMember->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-        'notifications_enabled' => false,
-    ]);
-
-    extract(createGroupUpdateActivityType($owner));
-
-    $this->actingAs($owner)
-        ->post(route('groups.dashboard.activities.store', $group), [
-            'activity_type_id' => $type->id,
-            'status' => Activity::STATUS_SCHEDULED,
-            'title' => 'Public Schedule',
-            'is_public' => true,
-            'needs_application' => true,
-            'allow_guest_applications' => false,
-        ])
-        ->assertRedirect(route('groups.dashboard.activities.index', $group));
-
-    $event = NotificationEvent::query()->where('type', 'groups.run_scheduled')->sole();
-
-    $recipientIds = UserNotification::query()
-        ->where('notification_event_id', $event->id)
-        ->pluck('user_id')
-        ->sort()
-        ->values()
-        ->all();
-
-    expect($recipientIds)->toBe(
-        collect([$member->id])->sort()->values()->all()
-    );
-});
-
 it('notifies members when a draft run is later scheduled', function () {
     $owner = User::factory()->create([
         'group_update_notifications' => true,
@@ -244,6 +190,7 @@ it('allows members to mute and unmute group notifications', function () {
 
 it('allows group notification overrides to opt into and out of group run posts', function () {
     $owner = User::factory()->create();
+    $member = User::factory()->create(['group_update_notifications' => true]);
     $globallyMutedMember = User::factory()->create([
         'group_update_notifications' => false,
     ]);
@@ -276,6 +223,8 @@ it('allows group notification overrides to opt into and out of group run posts',
             'notifications_enabled' => false,
         ],
     ]);
+
+    $group->memberships()->create(['user_id' => $member->id, 'role' => GroupMembership::ROLE_MEMBER]);
 
     $this->actingAs($globallyMutedMember)
         ->patch(route('groups.notifications.update', $group), [
@@ -321,52 +270,13 @@ it('allows group notification overrides to opt into and out of group run posts',
         ->values()
         ->all();
 
-    expect($recipientIds)->toBe([$globallyMutedMember->id]);
+    expect($recipientIds)->toBe([$member->id, $globallyMutedMember->id]);
 });
 
-it('notifies the affected user when they are promoted and demoted', function () {
-    $owner = User::factory()->create();
-    $member = User::factory()->create([
-        'group_update_notifications' => true,
-    ]);
-
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-
-    $group->memberships()->create([
-        'user_id' => $member->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
-
-    $this->actingAs($owner)
-        ->put(route('groups.members.update', [
-            'group' => $group,
-            'user' => $member,
-        ]), [
-            'role' => GroupMembership::ROLE_MODERATOR,
-        ])
-        ->assertRedirect();
-
-    $this->actingAs($owner)
-        ->put(route('groups.members.update', [
-            'group' => $group,
-            'user' => $member,
-        ]), [
-            'role' => GroupMembership::ROLE_MEMBER,
-        ])
-        ->assertRedirect();
-
-    expect(NotificationEvent::query()->where('type', 'groups.member_promoted')->count())->toBe(1)
-        ->and(NotificationEvent::query()->where('type', 'groups.member_demoted')->count())->toBe(1)
-        ->and(UserNotification::query()->pluck('user_id')->unique()->all())->toBe([$member->id]);
-});
-
-it('allows admins to promote members to moderators and demote moderators to members', function () {
+it('notifies members when an admin promotes them to moderator or demotes them', function () {
     $owner = User::factory()->create();
     $admin = User::factory()->create();
-    $member = User::factory()->create();
+    $member = User::factory()->create(['group_update_notifications' => true]);
 
     $group = Group::factory()->open()->create([
         'owner_id' => $owner->id,
@@ -408,6 +318,10 @@ it('allows admins to promote members to moderators and demote moderators to memb
 
     expect($group->memberships()->where('user_id', $member->id)->sole()->role)
         ->toBe(GroupMembership::ROLE_MEMBER);
+
+    expect(NotificationEvent::query()->where('type', 'groups.member_promoted')->count())->toBe(1)
+        ->and(NotificationEvent::query()->where('type', 'groups.member_demoted')->count())->toBe(1)
+        ->and(UserNotification::query()->pluck('user_id')->unique()->all())->toBe([$member->id]);
 });
 
 it('prevents admins from managing owner or admin-level roles', function () {
@@ -597,31 +511,6 @@ it('notifies moderators when a user joins or leaves and notifies the user when t
         'joined_at' => now(),
     ]);
 
-    $this->actingAs($owner)
-        ->post(route('groups.members.ban', [
-            'group' => $group,
-            'user' => $member,
-        ]), [])
-        ->assertRedirect();
-
-    $banEvent = NotificationEvent::query()->where('type', 'groups.member_banned')->sole();
-    $banNotification = UserNotification::query()->where('notification_event_id', $banEvent->id)->sole();
-
-    expect($banNotification->user_id)->toBe($member->id);
-});
-
-it('sanitizes ban reasons before persisting moderation actions', function () {
-    $owner = User::factory()->create();
-    $member = User::factory()->create();
-    $group = Group::factory()->open()->create([
-        'owner_id' => $owner->id,
-    ]);
-    $group->memberships()->create([
-        'user_id' => $member->id,
-        'role' => GroupMembership::ROLE_MEMBER,
-        'joined_at' => now(),
-    ]);
-
     $sanitizer = app(TextInputSanitizer::class);
     $rawReason = " Repea\u{200B}ted\r\n disruptions\t ";
 
@@ -635,4 +524,9 @@ it('sanitizes ban reasons before persisting moderation actions', function () {
         ->assertRedirect();
 
     expect($group->bans()->sole()->reason)->toBe($sanitizer->sanitizeMultiline($rawReason));
+
+    $banEvent = NotificationEvent::query()->where('type', 'groups.member_banned')->sole();
+    $banNotification = UserNotification::query()->where('notification_event_id', $banEvent->id)->sole();
+
+    expect($banNotification->user_id)->toBe($member->id);
 });

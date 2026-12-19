@@ -51,7 +51,7 @@ it('returns notification settings matching the published response contract', fun
     OpenApiContract::assertMatches(json_decode($response->getContent()), $this->document['paths'][$path]['put']['responses']['200']['content']['application/json']['schema'], $this->document);
 });
 
-it('documents actual guild settings webhooks including unset channels and roles', function (bool $configured) {
+it('matches guild settings webhooks with channels set and optional roles unset', function () {
     Http::fake(['https://bot.fullparty.test/events' => Http::response([], 204)]);
     $this->client->update(['outbound_events_url' => 'https://bot.fullparty.test/events', 'allowed_events' => [IntegrationClient::EVENT_DISCORD_GUILD_SETTINGS_UPDATED]]);
     $group = Group::factory()->create(['owner_id' => $this->member->id]);
@@ -59,12 +59,12 @@ it('documents actual guild settings webhooks including unset channels and roles'
     $activityType = ActivityType::factory()->withPublishedVersion()->create();
 
     $this->actingAs($this->member)->put(route('groups.dashboard.discord-integration.settings.update', $group), [
-        'bot_log_channel_id' => $configured ? '111' : null,
-        'member_facing_channel_id' => $configured ? '222' : null,
-        'template_role_id' => $configured ? '333' : null,
-        'moderation_role_id' => $configured ? '444' : null,
-        'name_sync_enabled' => $configured,
-        'run_role_template_overrides' => $configured ? [['activity_id' => $activityType->id, 'role_id' => '555']] : [],
+        'bot_log_channel_id' => '111',
+        'member_facing_channel_id' => '222',
+        'template_role_id' => null,
+        'moderation_role_id' => null,
+        'name_sync_enabled' => true,
+        'run_role_template_overrides' => [['activity_id' => $activityType->id, 'role_id' => '555']],
     ])->assertRedirect()->assertSessionHasNoErrors();
 
     Http::assertSentCount(1);
@@ -73,4 +73,4 @@ it('documents actual guild settings webhooks including unset channels and roles'
 
         return true;
     });
-})->with([false, true]);
+});

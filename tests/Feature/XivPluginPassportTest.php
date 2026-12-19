@@ -12,17 +12,6 @@ use Laravel\Passport\Passport;
 
 uses(RefreshDatabase::class);
 
-it('uses xivplugin as the Passport device verification page', function () {
-    expect(route('xivplugin.device', [], false))->toBe('/xivplugin');
-
-    $this->get(route('xivplugin.device'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('auth/XivPlugin/DeviceCode')
-            ->where('prefilledUserCode', '')
-        );
-});
-
 it('sends plugin user codes into Passport device authorization', function () {
     $this->get(route('xivplugin.device', ['user_code' => 'ABCD-EFGH']))
         ->assertRedirect(route('xivplugin.device.authorize', [

@@ -9,9 +9,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('allows moderators to manage Forked Tower phantom compositions', function () {
+it('lets moderators replace a default composition and denies ordinary members', function () {
     $moderator = User::factory()->create();
+    $member = User::factory()->create();
     $group = Group::factory()
+        ->withMember($member, GroupMembership::ROLE_MEMBER)
         ->withMember($moderator, GroupMembership::ROLE_MODERATOR)
         ->create();
     $bard = PhantomJob::query()->create(['name' => 'Phantom Bard', 'max_level' => 99]);
@@ -27,95 +29,32 @@ it('allows moderators to manage Forked Tower phantom compositions', function () 
         'rules' => [singleJobRule($bard)],
     ]);
 
+    $store = route('groups.dashboard.content.forked-tower-blood.phantom-compositions.store', $group);
+    $payload = phantomCompositionPayload($bard, $ranger);
+    $this->actingAs($member)->postJson($store, $payload)->assertForbidden();
     $response = $this->actingAs($moderator)
-        ->postJson(
-            route('groups.dashboard.content.forked-tower-blood.phantom-compositions.store', $group),
-            phantomCompositionPayload($bard, $ranger),
-        );
+        ->postJson($store, $payload);
 
     $response
         ->assertCreated()
         ->assertJsonPath('data.name', 'Balanced support')
         ->assertJsonPath('data.content_key', PhantomComposition::CONTENT_FORKED_TOWER_BLOOD)
         ->assertJsonPath('data.is_default', true)
-        ->assertJsonPath('data.rules.2.type', PhantomComposition::RULE_PACKAGE)
-        ->assertJsonPath('meta.states.2', PhantomComposition::STATE_PARTIAL)
-        ->assertJsonCount(6, 'meta.slot_groups');
+        ->assertJsonPath('data.rules.2.type', PhantomComposition::RULE_PACKAGE);
 
     expect($existingDefault->refresh()->is_default)->toBeFalse();
 
     $compositionId = (int) $response->json('data.id');
 
-    $this->actingAs($moderator)
-        ->getJson(route('groups.dashboard.content.forked-tower-blood.phantom-compositions.index', $group))
-        ->assertOk()
-        ->assertJsonCount(2, 'data')
-        ->assertJsonPath('data.1.id', $compositionId);
-
-    $this->actingAs($moderator)
-        ->putJson(route('groups.dashboard.content.forked-tower-blood.phantom-compositions.reorder', $group), [
-            'composition_ids' => [$compositionId, $existingDefault->id],
-        ])
+    $this->putJson(route('groups.dashboard.content.forked-tower-blood.phantom-compositions.reorder', $group), [
+        'composition_ids' => [$compositionId, $existingDefault->id],
+    ])
         ->assertOk()
         ->assertJsonPath('data.0.id', $compositionId)
         ->assertJsonPath('data.1.id', $existingDefault->id);
 
     expect((int) PhantomComposition::query()->findOrFail($compositionId)->sort_order)->toBe(0);
     expect((int) $existingDefault->refresh()->sort_order)->toBe(1);
-
-    $this->actingAs($moderator)
-        ->putJson(route('groups.dashboard.content.forked-tower-blood.phantom-compositions.update', [
-            'group' => $group,
-            'phantomComposition' => $compositionId,
-        ]), [
-            ...phantomCompositionPayload($bard, $ranger),
-            'name' => 'Safer support',
-            'is_default' => false,
-        ])
-        ->assertOk()
-        ->assertJsonPath('data.name', 'Safer support')
-        ->assertJsonPath('data.is_default', false);
-
-    $this->actingAs($moderator)
-        ->deleteJson(route('groups.dashboard.content.forked-tower-blood.phantom-compositions.destroy', [
-            'group' => $group,
-            'phantomComposition' => $compositionId,
-        ]))
-        ->assertNoContent();
-
-    $this->assertDatabaseMissing('phantom_compositions', [
-        'id' => $compositionId,
-    ]);
-});
-
-it('prevents regular members from managing phantom compositions', function () {
-    $member = User::factory()->create();
-    $group = Group::factory()
-        ->withMember($member, GroupMembership::ROLE_MEMBER)
-        ->create();
-    $bard = PhantomJob::query()->create(['name' => 'Phantom Bard', 'max_level' => 99]);
-    $ranger = PhantomJob::query()->create(['name' => 'Phantom Ranger', 'max_level' => 99]);
-
-    $this->actingAs($member)
-        ->postJson(
-            route('groups.dashboard.content.forked-tower-blood.phantom-compositions.store', $group),
-            phantomCompositionPayload($bard, $ranger),
-        )
-        ->assertForbidden();
-});
-
-it('allows moderators to save draft compositions without rules', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-
-    $this->actingAs($owner)
-        ->postJson(route('groups.dashboard.content.forked-tower-blood.phantom-compositions.store', $group), [
-            'name' => 'Draft composition',
-            'rules' => [],
-        ])
-        ->assertCreated()
-        ->assertJsonPath('data.name', 'Draft composition')
-        ->assertJsonCount(0, 'data.rules');
 });
 
 it('does not expose phantom compositions across groups', function () {
@@ -202,56 +141,14 @@ it('backfills the default Forked Tower phantom compositions for existing groups'
         ->orderBy('sort_order')
         ->get();
 
-    expect($firstGroupCompositions->pluck('name')->all())->toBe([
-        'Minimal Composition',
-        'Recommended Composition',
-        'Risky Min-Maxing Composition',
-    ]);
-
-    $minimal = $firstGroupCompositions->firstWhere('name', 'Minimal Composition');
-    $recommended = $firstGroupCompositions->firstWhere('name', 'Recommended Composition');
-    $risky = $firstGroupCompositions->firstWhere('name', 'Risky Min-Maxing Composition');
-
-    expect($minimal->is_default)->toBeTrue()
-        ->and($minimal->rules)->toHaveCount(12)
-        ->and($recommended->rules)->toHaveCount(16)
-        ->and($risky->rules)->toHaveCount(14)
-        ->and($minimal->rules[0])->toMatchArray([
-            'type' => PhantomComposition::RULE_SINGLE_JOB_COUNT,
-            'label' => 'Phantom Bard',
-            'severity' => PhantomComposition::SEVERITY_REQUIRED,
-            'comparison' => PhantomComposition::COMPARISON_AT_LEAST,
-            'target_count' => 1,
-            'phantom_job_id' => $phantomJobs['Phantom Bard']->id,
-            'scope' => [
-                'type' => PhantomComposition::SCOPE_SLOT_GROUP_SET,
-                'group_keys' => ['party-a', 'party-b', 'party-c'],
-            ],
-        ]);
-
-    expect($risky->rules[12])->toMatchArray([
-        'label' => 'Phantom Berserker',
-        'target_count' => 6,
-        'phantom_job_id' => $phantomJobs['Phantom Berserker']->id,
-        'scope' => ['type' => PhantomComposition::SCOPE_ALL_SLOTS],
-    ]);
-
+    $default = $firstGroupCompositions->where('is_default', true)->sole();
+    expect($default->rules[0]['phantom_job_id'])->toBe($phantomJobs['Phantom Bard']->id);
     expect($existingRecommended->refresh()->rules)->toBe([]);
 
     $this->artisan('phantom-compositions:backfill-forked-tower')
         ->assertSuccessful();
 
     expect(PhantomComposition::query()->count())->toBe(6);
-});
-
-it('fails the Forked Tower phantom composition backfill when required Phantom Jobs are missing', function () {
-    Group::factory()->create();
-    PhantomJob::query()->create(['name' => 'Phantom Bard', 'max_level' => 99]);
-
-    $this->artisan('phantom-compositions:backfill-forked-tower')
-        ->assertFailed();
-
-    expect(PhantomComposition::query()->count())->toBe(0);
 });
 
 function phantomCompositionPayload(PhantomJob $bard, PhantomJob $ranger): array

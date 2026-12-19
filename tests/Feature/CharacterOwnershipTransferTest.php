@@ -58,8 +58,8 @@ function beginTransferClaim($test): string
         ->assertJsonPath('context', 'transfer')->json('code');
 }
 
-it('transfers unclaimed characters with fresh XIVAuth proof and records both accounts', function (bool $verified) {
-    $this->character->update(['verified_at' => $verified ? now()->subMonth() : null]);
+it('transfers participation-verified characters with fresh XIVAuth proof and records both accounts', function () {
+    $this->character->update(['verified_at' => now()->subMonth()]);
     transferProvider($this->user);
     $payload = ['method' => 'xivauth', 'lodestone_id' => '12345678'];
     $this->postJson(route('characters.onboarding.store'), $payload)->assertOk()
@@ -73,14 +73,26 @@ it('transfers unclaimed characters with fresh XIVAuth proof and records both acc
     expect($audit->metadata)->toMatchArray([
         'from_user_id' => $this->owner->id, 'from_user_name' => 'Original Account',
         'to_user_id' => $this->user->id, 'to_user_name' => 'Receiving Account',
-        'previous_status' => $verified ? 'verified' : 'unverified', 'verification_method' => 'xivauth',
+        'previous_status' => 'verified', 'verification_method' => 'xivauth',
     ]);
     $this->assertDatabaseHas('notification_events', ['type' => 'characters.unclaimed']);
     $this->assertDatabaseHas('notification_events', ['type' => 'characters.added']);
     $this->postJson(route('characters.onboarding.store'), $payload)->assertOk()->assertJsonPath('transferred', false);
     expect(AuditLog::where('action', 'character.transferred')->count())->toBe(1);
     Http::assertSentCount(1);
-})->with([true, false]);
+
+    $url = route('admin.audit-log', ['locale' => 'en', 'action' => 'character.transferred']);
+    $this->getJson($url)->assertForbidden();
+    $logId = $this->actingAs(User::factory()->create(['is_admin' => true]))->getJson($url)
+        ->assertOk()->assertJsonCount(1, 'auditLogs')->json('auditLogs.0.id');
+    $response = $this->getJson(route('admin.audit-log.show', ['locale' => 'en', 'auditLog' => $logId]))
+        ->assertOk()->assertJsonPath('event.scope.type', 'character');
+    $facts = collect($response->json('event.facts'))->pluck('value.value', 'key');
+    expect($facts['from_user_id'])->toBe('#'.$this->owner->id)
+        ->and($facts['from_user_name'])->toBe('Original Account')
+        ->and($facts['to_user_id'])->toBe('#'.$this->user->id)
+        ->and($facts['to_user_name'])->toBe('Receiving Account');
+});
 
 it('never transfers through XIVAuth without fresh verified provider data', function () {
     transferProvider($this->user, verified: false);
@@ -110,11 +122,11 @@ it('blocks claimed characters for either method and provides the Discord help sc
     expect(AuditLog::where('action', 'character.transferred')->exists())->toBeFalse();
 })->with(['xivauth', 'lodestone']);
 
-it('keeps the character with its owner until Lodestone proof succeeds and shows the correct context', function (bool $verified) {
-    $this->character->update(['verified_at' => $verified ? now()->subMonth() : null]);
+it('keeps the character with its owner until Lodestone proof succeeds', function () {
+    $this->character->update(['verified_at' => null]);
     $code = beginTransferClaim($this);
     $this->get(route('characters.claim', $this->character))->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('context', 'transfer')->where('character.status', $verified ? 'verified' : 'unverified')
+        ->where('context', 'transfer')->where('character.status', 'unverified')
         ->missing('character.user_id')->missing('character.token'));
     expect($this->character->fresh()->user_id)->toBe($this->owner->id)
         ->and($this->character->fresh()->token)->toBe('FP-PRIVATE-OWNER-CODE');
@@ -130,7 +142,7 @@ it('keeps the character with its owner until Lodestone proof succeeds and shows 
     $this->postJson(route('characters.claim.verify', $this->character), ['code' => $code])->assertOk();
     expect(AuditLog::where('action', 'character.transferred')->count())->toBe(1);
     $this->assertDatabaseCount('notification_events', 2);
-})->with([true, false]);
+});
 
 it('requires an account-scoped grant for foreign claim routes and keeps refresh owner-only', function () {
     $this->get(route('characters.claim', $this->character))->assertNotFound();
@@ -230,22 +242,6 @@ it('preserves primary selections and keeps account applications with their origi
         ->and($oldApplication->fresh()->user_id)->toBe($this->owner->id)
         ->and($guest->fresh()->user_id)->toBeNull()
         ->and(ActivityApplication::where('activity_id', $ownApplication->activity_id)->where('user_id', $this->user->id)->count())->toBe(1);
-});
-
-it('shows the previous and new account names and IDs in the admin audit feed', function () {
-    transferProvider($this->user);
-    $this->postJson(route('characters.onboarding.store'), ['method' => 'xivauth', 'lodestone_id' => '12345678'])->assertOk();
-    $url = route('admin.audit-log', ['locale' => 'en', 'action' => 'character.transferred']);
-    $this->getJson($url)->assertForbidden();
-    $logId = $this->actingAs(User::factory()->create(['is_admin' => true]))->getJson($url)
-        ->assertOk()->assertJsonCount(1, 'auditLogs')->json('auditLogs.0.id');
-    $response = $this->getJson(route('admin.audit-log.show', ['locale' => 'en', 'auditLog' => $logId]))
-        ->assertOk()->assertJsonPath('event.scope.type', 'character');
-    $facts = collect($response->json('event.facts'))->pluck('value.value', 'key');
-    expect($facts['from_user_id'])->toBe('#'.$this->owner->id)
-        ->and($facts['from_user_name'])->toBe('Original Account')
-        ->and($facts['to_user_id'])->toBe('#'.$this->user->id)
-        ->and($facts['to_user_name'])->toBe('Receiving Account');
 });
 
 it('does not overwrite a claim made while XIVAuth ownership proof is loading', function () {

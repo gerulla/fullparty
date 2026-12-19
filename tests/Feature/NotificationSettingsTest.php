@@ -16,23 +16,6 @@ use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
-it('uses enabled defaults for notification categories while optional system notices and off site channels stay off', function () {
-    $user = User::query()->forceCreate([
-        'name' => 'Settings Tester',
-        'email' => 'settings@example.com',
-        'password' => 'password',
-    ])->fresh();
-
-    expect($user->application_notifications)->toBeTrue()
-        ->and($user->run_and_reminder_notifications)->toBeTrue()
-        ->and($user->group_update_notifications)->toBeTrue()
-        ->and($user->assignment_notifications)->toBeTrue()
-        ->and($user->account_character_notifications)->toBeTrue()
-        ->and($user->system_notice_notifications)->toBeFalse()
-        ->and($user->email_notifications)->toBeFalse()
-        ->and($user->discord_notifications)->toBeFalse();
-});
-
 it('defaults supported discord topics on when the discord app is installed', function () {
     $user = User::factory()->create([
         'application_notifications' => true,

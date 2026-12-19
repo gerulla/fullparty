@@ -8,7 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 
 // Competing connections need committed rows, and content migrations cannot be rolled back.
-uses(DatabaseTruncation::class);
+uses(DatabaseTruncation::class)->group('postgres-concurrency');
 
 afterEach(function () {
     $this->truncateDatabaseTables();

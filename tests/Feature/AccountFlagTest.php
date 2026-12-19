@@ -53,21 +53,19 @@ it('persists after viewing and reloading but disappears when choices are saved',
     $this->getJson(route('account.flags.index'))->assertJsonCount(1, 'flags');
     expect($this->transfer->fresh()->completed_at)->toBeNull();
 
-    $this->postJson(route('characters.transfer.complete', $this->transfer), [
-        'history' => 'discard', 'upcoming' => 'discard',
-    ])->assertOk();
-    $this->getJson(route('account.flags.index'))->assertExactJson(['flags' => []]);
-    $this->get(route('characters.claim', $this->character))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('account_flags', []));
-});
-
-it('shares current flags even on partial Inertia reloads', function () {
     $this->actingAs($this->user)->get(route('characters.claim', $this->character), [
         'X-Inertia' => 'true',
         'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()) ?? '',
         'X-Inertia-Partial-Component' => 'V2/Characters/Claim',
         'X-Inertia-Partial-Data' => 'character',
     ])->assertOk()->assertJsonCount(1, 'props.account_flags');
+
+    $this->postJson(route('characters.transfer.complete', $this->transfer), [
+        'history' => 'discard', 'upcoming' => 'discard',
+    ])->assertOk();
+    $this->getJson(route('account.flags.index'))->assertExactJson(['flags' => []]);
+    $this->get(route('characters.claim', $this->character))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('account_flags', []));
 });
 
 it('does not show completed, superseded or deleted character issues', function () {

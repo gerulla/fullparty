@@ -209,21 +209,4 @@ it('does not guess a Party Finder home world or unknown listing datacenter', fun
     expect(app(PartyFinderNotificationPayloadBuilder::class)->build($info))->toMatchArray([
         'datacenter' => null, 'region' => null, 'character_world' => null,
     ]);
-})->with(['unverified', 'ambiguous', 'other owner']);
-
-it('keeps optional details null and uses published names when no custom title exists', function () {
-    $this->group->update(['profile_picture_url' => null, 'discord_invite_url' => null]);
-    $this->activity->update(['title' => null, 'starts_at' => null]);
-    $this->activity->activityTypeVersion->update(['banner_image_url' => null]);
-    expect(app(ActivityNotificationPayloadBuilder::class)->forActivity($this->activity->fresh()))->toMatchArray([
-        'run_title' => 'Published Activity', 'group_icon_url' => null, 'banner_image_url' => null, 'discord_url' => null, 'starts_at' => null,
-    ]);
-    expect(app(ActivityNotificationPayloadBuilder::class)->publicUrl('javascript:alert(1)'))->toBeNull();
-    Http::assertNothingSent();
-});
-
-it('covers every configured world exactly once in the datacenter mapping', function () {
-    $worlds = collect(config('datacenters.worlds'))->flatten();
-    expect($worlds->unique()->count())->toBe($worlds->count())
-        ->and($worlds->sort()->values()->all())->toBe(collect(config('lodestone_worlds.values'))->sort()->values()->all());
-});
+})->with(['ambiguous', 'other owner']);

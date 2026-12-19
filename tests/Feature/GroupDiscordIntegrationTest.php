@@ -16,7 +16,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-it('loads discord integration settings for group owners only', function () {
+it('limits Discord settings to owners and stores a hash of the issued link token', function () {
     $owner = User::factory()->create();
     $moderator = User::factory()->create();
     $group = Group::factory()->create([
@@ -43,13 +43,6 @@ it('loads discord integration settings for group owners only', function () {
         ->assertJsonPath('group.permissions.can_manage_group', true)
         ->assertJsonPath('integration', null)
         ->assertJsonPath('inviteUrl', route('discord-app.guild.redirect'));
-});
-
-it('lets group owners generate a short lived discord link token', function () {
-    $owner = User::factory()->create();
-    $group = Group::factory()->create([
-        'owner_id' => $owner->id,
-    ]);
 
     $response = $this->actingAs($owner)
         ->post(route('groups.dashboard.discord-integration.link-token', $group))
@@ -453,7 +446,7 @@ it('links an installed discord guild to the group matching the generated token',
 
     $group = Group::factory()->create([
         'name' => 'Token Group',
-        'discord_link_token_hash' => hash('sha256', 'TOKEN-1234'),
+        'discord_link_token_hash' => hash('sha256', 'ABCDEFGH-IJKLMNPQ'),
         'discord_link_token_expires_at' => now()->addMinutes(10),
     ]);
     $integration = DiscordGuildIntegration::query()->create([
@@ -464,7 +457,7 @@ it('links an installed discord guild to the group matching the generated token',
 
     $this->postJson(route('api.integrations.discord-guilds.link'), [
         'discord_guild_id' => '223456789012345678',
-        'token' => 'TOKEN-1234',
+        'token' => '`abcdefgh ijklmnpq`',
         'name' => 'Raid Server',
         'icon_url' => 'https://cdn.discordapp.com/icons/223456789012345678/icon.png',
         'permissions' => '123456',
@@ -483,67 +476,7 @@ it('links an installed discord guild to the group matching the generated token',
         ->and($group->fresh()->discord_link_token_expires_at)->toBeNull();
 });
 
-it('normalizes discord guild link tokens submitted by the bot', function () {
-    $apiToken = IntegrationClient::makePlainApiToken();
-    IntegrationClient::factory()
-        ->withApiToken($apiToken)
-        ->create([
-            'scopes' => [
-                IntegrationClient::SCOPE_GUILDS_WRITE,
-            ],
-        ]);
-
-    $group = Group::factory()->create([
-        'name' => 'Normalized Token Group',
-        'discord_link_token_hash' => hash('sha256', 'ABCDEFGH-IJKLMNPQ'),
-        'discord_link_token_expires_at' => now()->addMinutes(10),
-    ]);
-
-    DiscordGuildIntegration::query()->create([
-        'discord_guild_id' => '623456789012345678',
-        'installed_by_discord_user_id' => '723456789012345678',
-        'guild_installed_at' => now()->subMinute(),
-    ]);
-
-    $this->postJson(route('api.integrations.discord-guilds.link'), [
-        'discord_guild_id' => '623456789012345678',
-        'token' => '`abcdefgh ijklmnpq`',
-        'name' => 'Normalized Raid Server',
-    ], [
-        'Authorization' => 'Bearer '.$apiToken,
-    ])
-        ->assertOk()
-        ->assertJsonPath('data.linked', true)
-        ->assertJsonPath('data.group.slug', $group->slug)
-        ->assertJsonPath('data.guild.discord_guild_id', '623456789012345678');
-
-    expect($group->fresh()->activeDiscordGuildIntegration?->discord_guild_id)->toBe('623456789012345678');
-});
-
-it('reports incomplete discord guild link payloads separately from invalid tokens', function () {
-    $apiToken = IntegrationClient::makePlainApiToken();
-    IntegrationClient::factory()
-        ->withApiToken($apiToken)
-        ->create([
-            'scopes' => [
-                IntegrationClient::SCOPE_GUILDS_WRITE,
-            ],
-        ]);
-
-    $this->postJson(route('api.integrations.discord-guilds.link'), [
-        'token' => 'TOKEN-1234',
-    ], [
-        'Authorization' => 'Bearer '.$apiToken,
-    ])
-        ->assertUnprocessable()
-        ->assertJsonPath('message', 'discord_guild_link_payload_invalid')
-        ->assertJsonPath('errors.discord_guild_id.0', 'discord_guild_link_payload_invalid')
-        ->assertJsonMissing([
-            'token' => ['discord_guild_link_token_invalid'],
-        ]);
-});
-
-it('rejects expired or unknown discord guild link tokens', function () {
+it('distinguishes expired Discord guild link tokens from missing guild IDs', function () {
     $apiToken = IntegrationClient::makePlainApiToken();
     IntegrationClient::factory()
         ->withApiToken($apiToken)
@@ -566,6 +499,18 @@ it('rejects expired or unknown discord guild link tokens', function () {
     ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('token');
+
+    $this->postJson(route('api.integrations.discord-guilds.link'), [
+        'token' => 'TOKEN-1234',
+    ], [
+        'Authorization' => 'Bearer '.$apiToken,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'discord_guild_link_payload_invalid')
+        ->assertJsonPath('errors.discord_guild_id.0', 'discord_guild_link_payload_invalid')
+        ->assertJsonMissing([
+            'token' => ['discord_guild_link_token_invalid'],
+        ]);
 });
 
 it('does not let a discord guild link to multiple groups', function () {

@@ -16,7 +16,7 @@ const { t } = useI18n()
 const hasHome = computed(() => Boolean(page.props.auth?.user || page.props.guestAccount))
 const { currentLocale } = usePersistentLocale()
 const { isDark } = useAppearance()
-const { onFindRuns, draft, appliedSearch, lookups, optionsLoading, optionsFailed, loadOptions, submit, backToBrowse } = useGlobalRunSearch()
+const { onFindRuns, calendarView, toggleCalendar, draft, appliedSearch, lookups, optionsLoading, optionsFailed, loadOptions, submit, backToBrowse } = useGlobalRunSearch()
 const desktopPickerOpen = ref(false)
 const { step: tourStep } = useMedasTour()
 const tourField = computed(() => {
@@ -53,6 +53,16 @@ watch(() => page.url, () => searchBar.value?.close())
                     :pinned="onFindRuns" :applied-search="appliedSearch" :lookups="lookups"
                     :options-loading="optionsLoading" :options-failed="optionsFailed" class="min-w-0 flex-1" :class="{ 'max-w-[850px]': onFindRuns }"
                     @open="loadOptions" @retry-options="loadOptions" @search="submit" @update:expanded="desktopPickerOpen = $event" />
+                <UButton v-if="onFindRuns" type="button" icon="i-lucide-calendar-days"
+                    :aria-pressed="calendarView" :aria-label="t('runs.search.calendar')"
+                    :color="calendarView ? 'primary' : 'neutral'" :variant="calendarView ? 'solid' : 'ghost'"
+                    class="h-11 min-w-11 shrink-0 cursor-pointer justify-center gap-2 rounded-full font-semibold md:shadow-md lg:px-4 dark:md:shadow-black/45"
+                    :class="calendarView
+                        ? 'bg-brand-700 text-white hover:bg-brand-600 dark:bg-brand-400 dark:text-neutral-950 dark:hover:bg-brand-300'
+                        : 'text-highlighted hover:bg-elevation-2 md:bg-elevation-1 dark:hover:bg-elevation-5 dark:md:bg-elevation-4'"
+                    @click="toggleCalendar">
+                    <span class="hidden lg:inline">{{ t('runs.search.calendar') }}</span>
+                </UButton>
                 <div id="run-search-filters-trigger" class="shrink-0 empty:hidden" />
             </div>
             <FinderNavigation v-if="onFindRuns" />

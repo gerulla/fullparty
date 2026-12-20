@@ -1084,6 +1084,19 @@ it('prioritizes guest-friendly public runs and keeps private runs and personal a
     $this->getJson(route('dashboard.runs.discover', [...$filters, 'page' => 2]))
         ->assertJsonPath('cards.2.guest_access', 'allowed')
         ->assertJsonPath('cards.3.id', $locked->id);
+
+    // The fourth Sunday in Los Angeles ends on Monday morning in UTC.
+    $calendar = [...$filters, 'calendar_start' => '2026-05-25', 'calendar_timezone' => 'America/Los_Angeles'];
+    $last = $runs->create(['starts_at' => '2026-06-22 06:59:00']);
+    $next = $runs->create(['starts_at' => '2026-06-22 07:00:00']);
+    $matches = $this->getJson(route('dashboard.runs.calendar', $calendar))->assertOk()
+        ->assertJsonCount(16, 'activities')->assertJsonMissingPath('activities.0.organized_by_character.user_id')
+        ->json('activities');
+    expect(array_column($matches, 'id'))->toContain($last->id)->not->toContain($next->id);
+    $this->getJson(route('dashboard.runs.discover-count', $calendar))->assertExactJson(['total' => 16]);
+    $this->getJson(route('dashboard.runs.calendar', [...$calendar, 'calendar_start' => '2026-06-15', 'calendar_weeks' => 1]))
+        ->assertJsonCount(1, 'activities')->assertJsonPath('activities.0.id', $last->id);
+
     $this->actingAs(User::factory()->unverified()->create())
         ->getJson(route('dashboard.runs.discover'))->assertForbidden();
 });

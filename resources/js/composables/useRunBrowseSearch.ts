@@ -3,11 +3,13 @@ import { router, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import { route } from 'ziggy-js'
 import { useDateTimeFormat } from '@/composables/useDateTimeFormat'
+import { useRunFinderView } from '@/composables/useRunFinderView'
 import { copyRunSearch, emptyRunSearch, hasRunSearch, readRunSearch, readRunSearchTimezone, runSearchParams } from '@/utils/runBrowseSearch'
 import type { RunDiscoveryDiscoverResponse, RunDiscoveryLookups, RunSearchFilters, RunSearchResultSort, RunSearchState } from '@/Types/RunDiscovery'
 
 export function useRunBrowseSearch(lookups: () => RunDiscoveryLookups, perPage: () => number) {
     const page = usePage()
+    const { calendarView, finderUrl } = useRunFinderView()
     const { displayTimeZone } = useDateTimeFormat()
     const currentDisplayTimezone = () => displayTimeZone.value ?? Intl.DateTimeFormat().resolvedOptions().timeZone
     const searchTimezone = ref('UTC')
@@ -47,7 +49,7 @@ export function useRunBrowseSearch(lookups: () => RunDiscoveryLookups, perPage: 
         applied.value = readRunSearch(params, lookups())
         active.value = hasRunSearch(params, applied.value)
         currentPage.value = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1)
-        if (active.value) void fetchResults()
+        if (active.value && !calendarView.value) void fetchResults()
         else {
             request?.abort()
             request = null
@@ -58,11 +60,11 @@ export function useRunBrowseSearch(lookups: () => RunDiscoveryLookups, perPage: 
     }
 
     function visit(state: RunSearchState, number = 1, timezone = searchTimezone.value) {
-        const url = `${route('dashboard.runs.index', {}, false)}?${runSearchParams(state, timezone, number)}`
+        const url = finderUrl(runSearchParams(state, timezone, number))
         if (url === page.url) {
             applied.value = copyRunSearch(state)
             currentPage.value = number
-            void fetchResults()
+            if (!calendarView.value) void fetchResults()
         } else {
             router.push({ url, preserveScroll: true, preserveState: true })
         }
@@ -98,7 +100,7 @@ export function useRunBrowseSearch(lookups: () => RunDiscoveryLookups, perPage: 
     }
 
     function clear() {
-        router.push({ url: route('dashboard.runs.index', {}, false), preserveScroll: true, preserveState: true })
+        router.push({ url: finderUrl(), preserveScroll: true, preserveState: true })
     }
 
     watch([() => page.url, perPage], ([url, size], [previousUrl, previousSize]) => {
@@ -106,7 +108,7 @@ export function useRunBrowseSearch(lookups: () => RunDiscoveryLookups, perPage: 
             readLocation()
             return
         }
-        if (!active.value) return
+        if (!active.value || calendarView.value) return
 
         // Keep the first run from the previous page in view when the grid changes.
         const meta = result.value?.meta
@@ -116,9 +118,9 @@ export function useRunBrowseSearch(lookups: () => RunDiscoveryLookups, perPage: 
             void fetchResults()
         } else {
             const params = runSearchParams(applied.value, searchTimezone.value, nextPage)
-            router.replace({ url: `${route('dashboard.runs.index', {}, false)}?${params}`, preserveScroll: true, preserveState: true })
+            router.replace({ url: finderUrl(params), preserveScroll: true, preserveState: true })
         }
     }, { immediate: true })
     onBeforeUnmount(() => request?.abort())
-    return { active, applied, searchTimezone, loading, failed, result, selectActivity, applyFilters, setSort, goToPage, bookmarkChanged, clear, retry: fetchResults }
+    return { active, calendarView, applied, searchTimezone, loading, failed, result, selectActivity, applyFilters, setSort, goToPage, bookmarkChanged, clear, retry: fetchResults }
 }

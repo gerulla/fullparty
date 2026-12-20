@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { computed, defineAsyncComponent, watch } from 'vue'
+import { Head, router } from '@inertiajs/vue3'
 import { useBreakpoints, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import V2Layout from '@/Layouts/V2Layout.vue'
@@ -14,14 +14,20 @@ import { localizedValue } from '@/utils/localizedValue'
 
 defineOptions({ layout: V2Layout })
 
+const RunFinderCalendar = defineAsyncComponent(() => import('@/components/Runs/RunFinderCalendar.vue'))
 const props = defineProps<RunDiscoveryPageProps>()
 const { t, locale } = useI18n()
 const gridBreakpoints = useBreakpoints({ sm: '40rem', lg: '64rem', xl: '80rem', '2xl': '96rem' }).current()
 const resultColumns = computed(() => 1 + gridBreakpoints.value.length)
 const wideDesktop = useMediaQuery('(min-width: 120rem)')
 const resultsPerPage = computed(() => wideDesktop.value ? 20 : resultColumns.value * Math.round(10 / resultColumns.value))
-const { active: searching, applied, searchTimezone, applyFilters, setSort, loading: searchLoading, failed, result, selectActivity, goToPage, bookmarkChanged, clear, retry } = useRunBrowseSearch(() => props.lookups, () => resultsPerPage.value)
-const loading = computed(() => props.browseSections === undefined)
+const { active: searching, calendarView, applied, searchTimezone, applyFilters, setSort, loading: searchLoading, failed, result, selectActivity, goToPage, bookmarkChanged, clear, retry } = useRunBrowseSearch(() => props.lookups, () => resultsPerPage.value)
+const loading = computed(() => props.browseSections == null)
+// A direct calendar visit skips the deferred browse requests until the player switches back.
+watch(() => !calendarView.value && !searching.value && props.browseSections === null, needsBrowse => {
+    if (needsBrowse) router.reload({ only: ['browseSections', 'trendingActivities'] })
+}, { immediate: true, flush: 'post' })
+
 const sections = computed<BrowseSection[]>(() => props.browseSections ?? [
     { id: 'recommended', title_key: 'recommended', runs: [] },
     { id: 'recently-posted', title_key: 'recently_posted', runs: [] },
@@ -42,7 +48,9 @@ function sectionTitle(section: BrowseSection): string {
     <div class="run-browse mx-auto w-full min-w-0 max-w-[116rem] space-y-10 pb-6 sm:space-y-12">
         <h1 class="sr-only">{{ t('runs.browse.title') }}</h1>
 
-        <template v-if="searching">
+        <RunFinderCalendar v-if="calendarView" :search="applied" :searching="searching" :timezone="searchTimezone" :lookups="lookups"
+            @apply="applyFilters" @clear="clear" />
+        <template v-else-if="searching">
             <RunSearchFilters :search="applied" :timezone="searchTimezone" :lookups="lookups" @apply="applyFilters" />
             <RunSearchResults :result="result" :loading="searchLoading" :failed="failed"
                 :columns="resultColumns" :per-page="resultsPerPage" :sort="applied.sort"

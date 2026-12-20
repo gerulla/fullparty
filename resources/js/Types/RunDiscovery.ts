@@ -84,7 +84,7 @@ export type RunDiscoveryLookups = {
 
 export type RunDiscoveryPageProps = {
 	lookups: RunDiscoveryLookups
-    browseSections?: RunBrowseSection[]
+    browseSections?: RunBrowseSection[] | null
     trendingActivities?: TrendingRunActivity[]
 }
 
@@ -110,6 +110,12 @@ export type RunSearchFilters = Pick<RunDiscoveryFilterState,
     'saved_only' | 'beginner_friendly' | 'application_status' | 'role_category' | 'time_of_day'
     | 'region' | 'datacenter' | 'language' | 'run_style' | 'intensity'
 >
+
+export type RunFinderCalendarRange = {
+    start: string
+    weeks: 1 | 4
+    timezone: string
+}
 
 export type RunSearchState = {
     activity: string

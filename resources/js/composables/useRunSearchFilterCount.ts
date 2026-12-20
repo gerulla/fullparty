@@ -2,20 +2,21 @@ import { computed, ref, watch } from 'vue'
 import axios from 'axios'
 import { route } from 'ziggy-js'
 import { runSearchParams } from '@/utils/runBrowseSearch'
-import type { RunSearchFilters, RunSearchState } from '@/Types/RunDiscovery'
+import type { RunFinderCalendarRange, RunSearchFilters, RunSearchState } from '@/Types/RunDiscovery'
 
 export function useRunSearchFilterCount(
     isOpen: () => boolean,
     appliedSearch: () => RunSearchState | null,
     draftFilters: () => RunSearchFilters | null | undefined,
     searchTimezone: () => string,
+    calendar: () => RunFinderCalendarRange | undefined,
 ) {
     const previewTotal = ref<number | null>(null)
     const previewLoading = ref(false)
     const query = computed(() => {
         const search = isOpen() && appliedSearch()
         if (!search) return null
-        return runSearchParams({ ...search, filters: draftFilters() ?? search.filters }, searchTimezone()).toString()
+        return runSearchParams({ ...search, filters: draftFilters() ?? search.filters }, searchTimezone(), 1, calendar()).toString()
     })
 
     watch(query, (queryString, previous, onCleanup) => {

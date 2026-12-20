@@ -20,12 +20,16 @@ class RunDiscoveryController extends Controller
         private readonly ServerMeta $serverMeta,
     ) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $browse = $request->query('view') === 'calendar' ? ['browseSections' => null] : [
+            'browseSections' => Inertia::defer(fn () => $this->runBrowseService->sections($request->user())),
+            'trendingActivities' => Inertia::defer(fn () => $this->runBrowseService->trendingActivities($request->user())),
+        ];
+
         return Inertia::render('Dashboard/Runs/Index', [
-            'lookups' => $this->runDiscoveryService->buildLookups(request()->user()),
-            'browseSections' => Inertia::defer(fn () => $this->runBrowseService->sections(request()->user())),
-            'trendingActivities' => Inertia::defer(fn () => $this->runBrowseService->trendingActivities(request()->user())),
+            'lookups' => fn () => $this->runDiscoveryService->buildLookups($request->user()),
+            ...$browse,
         ])->withViewData('serverMeta', $this->serverMeta->runDiscovery());
     }
 
@@ -42,6 +46,13 @@ class RunDiscoveryController extends Controller
                 $request->validated(),
             )
         );
+    }
+
+    public function calendar(RunDiscoveryFilterRequest $request): JsonResponse
+    {
+        return response()->json([
+            'activities' => $this->runDiscoveryService->calendarForUser($request->user(), $request->validated()),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function count(RunDiscoveryFilterRequest $request): JsonResponse

@@ -1,6 +1,6 @@
 import { parseDate } from '@internationalized/date'
 import { runSearchResultSorts } from '../Types/RunDiscovery'
-import type { RunDiscoveryLookups, RunSearchFilters, RunSearchLookups, RunSearchState } from '../Types/RunDiscovery'
+import type { RunDiscoveryLookups, RunFinderCalendarRange, RunSearchFilters, RunSearchLookups, RunSearchState } from '../Types/RunDiscovery'
 
 export function emptyRunSearchFilters(): RunSearchFilters {
     return {
@@ -87,8 +87,13 @@ export function readRunSearch(params: URLSearchParams, lookups: RunSearchLookups
     return state
 }
 
-export function runSearchParams(state: RunSearchState, timezone: string, page = 1): URLSearchParams {
+export function runSearchParams(state: RunSearchState, timezone: string, page = 1, calendar?: RunFinderCalendarRange): URLSearchParams {
     const params = new URLSearchParams({ search: '1', timezone, page: String(page) })
+    if (calendar) {
+        params.set('calendar_start', calendar.start)
+        params.set('calendar_weeks', String(calendar.weeks))
+        params.set('calendar_timezone', calendar.timezone)
+    }
     if (state.activity) params.set('activity_type', state.activity)
     if (state.group) params.set('group', state.group)
     if (state.sort !== 'starting_soonest') params.set('sort', state.sort)

@@ -33,6 +33,7 @@ export type ActivityProgressPoint = {
 
 export interface ActivityIndexItem {
     calendarBadge?: CalendarRunBadge
+    guest_access?: 'allowed' | 'sign_in_required' | null
     is_recurring: boolean
     is_external?: boolean
     is_following?: boolean
@@ -75,8 +76,8 @@ export interface ActivityIndexItem {
 		avatar_url: string | null
 	} | null
 	organized_by_character: {
-		id: number
-		user_id: number
+		id?: number
+		user_id?: number
 		name: string
 		avatar_url: string | null
 		world: string | null

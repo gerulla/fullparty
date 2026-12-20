@@ -34,6 +34,15 @@ final class RunCardPresenter
         ]);
     }
 
+    public function guestAccess(Activity $activity, ?int $userId): ?string
+    {
+        if ($userId !== null || $activity->isExternal()) {
+            return null;
+        }
+
+        return $activity->allow_guest_applications ? 'allowed' : 'sign_in_required';
+    }
+
     /** @return array<string, mixed> */
     private function card(Activity $activity, ?string $participation, ?int $userId): array
     {
@@ -52,7 +61,7 @@ final class RunCardPresenter
             'beginner_friendly' => (bool) $activity->beginner_friendly,
             'is_recurring' => $activity->activity_series_id !== null,
             'is_external' => $activity->isExternal(),
-            'guest_access' => $userId === null && ! $activity->isExternal() ? ($activity->allow_guest_applications ? 'allowed' : 'sign_in_required') : null,
+            'guest_access' => $this->guestAccess($activity, $userId),
             ...RunBookmarkState::forVisibleRun($activity, $userId),
             'participation_status' => $participation,
             'host_name' => $activity->organizerCharacter?->name,

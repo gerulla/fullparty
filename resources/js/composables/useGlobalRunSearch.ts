@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import { route } from 'ziggy-js'
 import { useDateTimeFormat } from '@/composables/useDateTimeFormat'
+import { useRunFinderView } from '@/composables/useRunFinderView'
 import { copyRunSearch, emptyRunSearch, hasRunSearch, readRunSearch, runSearchParams } from '@/utils/runBrowseSearch'
 import type { RunDiscoveryLookups, RunSearchLookups } from '@/Types/RunDiscovery'
 
@@ -15,7 +16,7 @@ export function useGlobalRunSearch() {
         lookups?: RunDiscoveryLookups
     }>()
     const { displayTimeZone } = useDateTimeFormat()
-    const onFindRuns = computed(() => page.component === 'Dashboard/Runs/Index')
+    const { onFindRuns, calendarView, toggleCalendar, finderUrl } = useRunFinderView()
     const pageLookups = computed(() => onFindRuns.value ? page.props.lookups : undefined)
     const appliedSearch = computed(() => {
         if (!pageLookups.value) return null
@@ -68,7 +69,7 @@ export function useGlobalRunSearch() {
             sort: appliedSearch.value?.sort ?? draft.value.sort,
         }
         const timezone = displayTimeZone.value ?? Intl.DateTimeFormat().resolvedOptions().timeZone
-        const url = `${route('dashboard.runs.index', {}, false)}?${runSearchParams(state, timezone)}`
+        const url = finderUrl(runSearchParams(state, timezone))
         if (onFindRuns.value) {
             // Repeating a search refreshes results, even when the URL watcher has no change to observe.
             router.push({ url, preserveState: url !== page.url, preserveScroll: false })
@@ -79,10 +80,10 @@ export function useGlobalRunSearch() {
 
     function backToBrowse() {
         if (appliedSearch.value) {
-            router.push({ url: route('dashboard.runs.index', {}, false), preserveState: true, preserveScroll: false })
+            router.push({ url: finderUrl(), preserveState: true, preserveScroll: false })
         }
     }
 
     onBeforeUnmount(() => request?.abort())
-    return { onFindRuns, draft, appliedSearch, lookups, optionsLoading, optionsFailed, loadOptions, submit, backToBrowse }
+    return { onFindRuns, calendarView, toggleCalendar, draft, appliedSearch, lookups, optionsLoading, optionsFailed, loadOptions, submit, backToBrowse }
 }

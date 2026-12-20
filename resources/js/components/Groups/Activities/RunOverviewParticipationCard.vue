@@ -92,7 +92,8 @@ const canApply = computed(() => applicationsOpen.value && (props.previewState !=
 const loginRequired = computed(() => props.previewState === 'live' && props.permissions.requires_login && !archived.value && (!props.activity.needs_application || applicationsOpen.value))
 const showApplicationForm = computed(() => canApply.value
     || (applyRequested.value && applicationsOpen.value && loginRequired.value && !hasParticipation.value))
-const showApplicationCount = computed(() => !hasParticipation.value && props.activity.needs_application && (canApply.value || loginRequired.value))
+const showApplicationCount = computed(() => props.activity.needs_application && !props.activity.external_signup_url
+    && !archived.value && (hasParticipation.value || canApply.value || loginRequired.value))
 const needsCharacter = computed(() => !props.activity.needs_application && props.permissions.can_self_assign && !archived.value
     && !props.hasSelfAssignmentCharacters && !placement.value)
 const chooseSlot = computed(() => !props.activity.needs_application && !archived.value && (props.permissions.can_self_assign || props.permissions.can_self_assign_as_guest)
@@ -151,7 +152,7 @@ const badge = computed(() => {
             </div>
 
             <div class="mt-3 space-y-3">
-                <p v-if="showApplicationCount && !activity.external_signup_url" class="flex items-center gap-3 text-sm font-semibold text-highlighted">
+                <p v-if="showApplicationCount" class="flex items-center gap-3 text-sm font-semibold text-highlighted">
                     <UIcon name="i-lucide-users-round" class="size-5 shrink-0 text-muted" />
                     {{ t('groups.activities.overview.participation.pending_count', activity.pending_application_count) }}
                 </p>
@@ -168,7 +169,7 @@ const badge = computed(() => {
                     </dt>
                     <dd class="font-medium text-toned">{{ activity.datacenter || '—' }}</dd>
                 </dl>
-                <p v-if="showApplicationCount && activity.allow_guest_applications" class="flex items-center gap-3 text-sm text-toned">
+                <p v-if="showApplicationCount && !hasParticipation && activity.allow_guest_applications" class="flex items-center gap-3 text-sm text-toned">
                     <UIcon name="i-lucide-circle-check" class="size-5 shrink-0 text-muted" />
                     {{ t('groups.activities.overview.participation.guest_welcome') }}
                 </p>

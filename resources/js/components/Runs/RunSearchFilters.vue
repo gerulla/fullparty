@@ -2,11 +2,11 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRunSearchFilterCount } from '@/composables/useRunSearchFilterCount'
-import type { RunDiscoveryLookups, RunSearchFilters, RunSearchState } from '@/Types/RunDiscovery'
+import type { RunDiscoveryLookups, RunFinderCalendarRange, RunSearchFilters, RunSearchState } from '@/Types/RunDiscovery'
 import { activeRunFilterCount } from '@/utils/runBrowseSearch'
 
 const RunSearchFiltersModal = defineAsyncComponent(() => import('./RunSearchFiltersModal.vue'))
-const props = defineProps<{ search: RunSearchState; lookups: RunDiscoveryLookups; timezone: string }>()
+const props = defineProps<{ search: RunSearchState; lookups: RunDiscoveryLookups; timezone: string; calendar?: RunFinderCalendarRange }>()
 const emit = defineEmits<{ apply: [filters: RunSearchFilters] }>()
 const { t, n } = useI18n()
 const trigger = ref<HTMLButtonElement | null>(null)
@@ -15,7 +15,7 @@ const open = ref(false)
 const previewFilters = ref<RunSearchFilters | null>(null)
 const count = computed(() => activeRunFilterCount(props.search.filters))
 const { previewTotal, previewLoading } = useRunSearchFilterCount(
-    () => open.value, () => props.search, () => previewFilters.value, () => props.timezone,
+    () => open.value, () => props.search, () => previewFilters.value, () => props.timezone, () => props.calendar,
 )
 
 function showFilters() {

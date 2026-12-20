@@ -10,9 +10,11 @@ use App\Models\ActivityType;
 use App\Models\CharacterClass;
 use App\Models\Group;
 use App\Models\User;
+use App\Services\Groups\ActivityIndexItemSerializer;
 use App\Services\Groups\ActivitySlotKind;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as ActivityCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -28,6 +30,8 @@ final class RunDiscoveryService
         private readonly RunAccessService $access,
         private readonly RunCardPresenter $cards,
         private readonly RunSearchActivityRanking $activityRanking,
+        private readonly ActivityIndexItemSerializer $calendarItems,
+        private readonly RunParticipationService $participation,
     ) {}
 
     private const SUPPORTED_LOCALES = ['en', 'de', 'fr', 'ja'];
@@ -107,7 +111,7 @@ final class RunDiscoveryService
         $activities = $this->discoverActivitiesForUser($user, $filters);
         $filterTimezone = $this->resolveFilterTimezone($filters);
         $paginator = $this->paginateActivities($activities, $filters);
-        $pageActivities = new \Illuminate\Database\Eloquent\Collection($paginator->items());
+        $pageActivities = new ActivityCollection($paginator->items());
         $pageActivities->loadMissing($this->discoveryRelationsForUser($user?->id));
 
         return [
@@ -127,6 +131,37 @@ final class RunDiscoveryService
                 'total' => $paginator->total(),
             ],
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function calendarForUser(?User $user, array $filters): array
+    {
+        $userId = $user?->id;
+        $items = [];
+        foreach ($this->matchingActivitiesForUser($user, $filters)->chunk(200) as $chunk) {
+            $runs = new ActivityCollection($chunk->all());
+            $runs->loadMissing(Arr::only($this->discoveryRelationsForUser($userId), [
+                'activityType', 'activityTypeVersion', 'organizerCharacter',
+            ]));
+            // Discovery loads only the viewer's applications. Count the rest without loading applicants.
+            $runs->loadCount([
+                'applications as active_applications_count' => fn (Builder $query) => $query->whereIn('status', ActivityApplication::ACTIVE_STATUSES),
+                'progressMilestones',
+            ]);
+            if ($userId !== null) {
+                $runs->loadExists(RunBookmarkState::existsRelations($userId));
+            }
+            $statuses = $this->participation->statusesFor($runs, $userId);
+            foreach ($runs as $run) {
+                $items[] = [
+                    ...$this->calendarItems->serialize($run, $userId, canManageActivities: false, forFinder: true),
+                    'guest_access' => $this->cards->guestAccess($run, $userId),
+                    'participation_status' => $statuses[$run->id] ?? null,
+                ];
+            }
+        }
+
+        return $items;
     }
 
     public function canUserInteractWithDiscoveryActivity(Activity $activity, User $user): bool
@@ -210,6 +245,15 @@ final class RunDiscoveryService
                     ->orWhereHas('slots', fn (Builder $slots) => ActivitySlotKind::mainRosterQuery($slots)->whereNull('assigned_character_id'))))
             ->whereNotNull('starts_at')
             ->whereNotIn('status', Activity::ARCHIVED_STATUSES);
+        if (isset($filters['calendar_start'])) {
+            // Bound both the calendar and its filter preview before loading rosters. The display
+            // timezone can change independently of the timezone used to submit the search.
+            $start = CarbonImmutable::parse($filters['calendar_start'], $filters['calendar_timezone'])
+                ->startOfWeek(CarbonImmutable::MONDAY);
+            $end = $start->addWeeks((int) ($filters['calendar_weeks'] ?? 4));
+            $query->where('starts_at', '>=', $start->utc())
+                ->where('starts_at', '<', $end->utc());
+        }
         if (filled($filters['activity_type'] ?? null)) {
             $query->whereHas('activityType', fn (Builder $types) => $types->where('slug', $filters['activity_type']));
         }
@@ -252,6 +296,7 @@ final class RunDiscoveryService
                 'discord_invite_url',
                 'datacenter',
                 'is_visible',
+                'join_mode',
                 'group_type',
                 'voice_expectation',
                 'preferred_languages',
@@ -293,6 +338,7 @@ final class RunDiscoveryService
                 'id',
                 'name',
                 'world',
+                'datacenter',
                 'avatar_url',
             ]),
             'slots' => fn ($query) => $query->select([

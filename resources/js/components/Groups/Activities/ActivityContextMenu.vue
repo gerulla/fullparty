@@ -146,7 +146,7 @@ const durationLabel = computed(() => (
 ));
 
 const hostLabel = computed(() => (
-	props.activity.organized_by?.name || t("groups.activities.cards.no_organizer")
+	props.activity.organized_by?.name || props.activity.organized_by_character?.name || t("groups.activities.cards.no_organizer")
 ));
 
 const activityInfoSummary = computed(() => ([

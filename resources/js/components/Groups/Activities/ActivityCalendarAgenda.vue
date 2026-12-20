@@ -13,6 +13,7 @@ import { formatCalendarDate } from '@/utils/dateTimeFormat';
 const props = defineProps<{
     dateKey: string
     activities: ActivityIndexItem[]
+    finder?: boolean
     groupSlug?: string
     canManageActivities?: boolean
 }>();
@@ -31,6 +32,7 @@ const runs = computed(() => sortActivitiesByStart(props.activities).map(activity
         canManage,
         card: {
             ...groupRunCard(activity, activity.group ?? { name: groupSlug, profile_picture_url: null }),
+            guest_access: activity.guest_access,
             calendarBadge: activity.calendarBadge,
             is_bookmark_only: activity.is_bookmark_only,
             href: canManage && !activity.is_external
@@ -51,7 +53,7 @@ const runs = computed(() => sortActivitiesByStart(props.activities).map(activity
             <ActivityContextMenu v-for="run in runs" :key="`${dateKey}:${run.activity.id}`"
                 :activity="run.activity" :group-slug="run.groupSlug" :can-manage-activities="run.canManage">
                 <div class="min-w-0">
-                    <LazyRunCard :run="run.card" type="date" class="mx-auto" @bookmark-changed="emit('bookmarkChanged')" />
+                    <LazyRunCard :run="run.card" :type="finder ? 'finder' : 'date'" class="mx-auto" @bookmark-changed="emit('bookmarkChanged')" />
                     <RunVerificationBadge v-if="run.activity.verification_status" :status="run.activity.verification_status" class="mt-1" />
                 </div>
             </ActivityContextMenu>

@@ -3,18 +3,20 @@ import { useRemember } from '@inertiajs/vue3'
 import { addCalendarDays, createDateFromLocalKey, createMonthStart, startOfCalendarWeek, toLocalDateKey } from '@/utils/activityCalendar'
 
 export function useRunCalendarRange(
-    options: { fourWeeks?: boolean; groupSlug?: string; initialDate?: string; selectedDateKey?: string | null },
+    options: { fourWeeks?: boolean; finder?: boolean; groupSlug?: string; initialDate?: string; selectedDateKey?: string | null },
     today: Readonly<Ref<string>>,
     compact: Readonly<Ref<boolean>>,
     select: (key: string | null) => void,
 ) {
     const startFor = options.fourWeeks ? startOfCalendarWeek : createMonthStart
     const initialDay = options.initialDate ?? today.value
+    const historyKey = options.finder ? 'run-finder.four-week-range'
+        : options.fourWeeks ? 'my-calendar.four-week-range' : `group-calendar.${options.groupSlug}.range`
     const state = unref(useRemember({
         monthKey: toLocalDateKey(startFor(createDateFromLocalKey(initialDay))),
         agendaDateKey: options.selectedDateKey ?? initialDay,
-        monthExpanded: false,
-    }, options.fourWeeks ? 'my-calendar.four-week-range' : `group-calendar.${options.groupSlug}.range`))
+        monthExpanded: Boolean(options.finder),
+    }, historyKey))
     // Group pages already store these fields in Inertia history.
     const { monthKey: startKey, agendaDateKey, monthExpanded: expanded } = toRefs(state)
     const start = computed(() => createDateFromLocalKey(startKey.value))

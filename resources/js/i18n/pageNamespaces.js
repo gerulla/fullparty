@@ -59,7 +59,7 @@ const features = {
     'Dashboard/Groups/Settings/Sharing': ['groups/settings'],
     'Dashboard/Groups/StaticDashboard': ['groups/common', 'groups/notifications'],
     'Dashboard/Groups/Statistics': ['groups/statistics'],
-    'Dashboard/Runs/Index': ['groups/activities', 'runs'],
+    'Dashboard/Runs/Index': ['groups/activities', 'my_runs', 'runs'],
     'Dashboard/Account/MyCalendar': ['calendar', 'groups/activities', 'groups/shortcuts', 'my_runs', 'runs'],
     'Dashboard/Settings/Index': [],
     'Groups/Activities/Application': ['groups/activities'],

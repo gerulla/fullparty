@@ -262,6 +262,7 @@ Route::prefix('{locale?}')
                 Route::get('/', 'index')->name('index');
                 Route::get('/search-options', 'searchOptions')->name('search-options');
                 Route::get('/discovery', 'discover')->name('discover');
+                Route::get('/discovery/calendar', 'calendar')->name('calendar');
                 Route::get('/discovery/count', 'count')->name('discover-count');
             });
 

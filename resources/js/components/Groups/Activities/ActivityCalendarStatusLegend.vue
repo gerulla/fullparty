@@ -5,7 +5,7 @@ import type { ActivityStatus, CalendarRunBadge } from '@/Types/ActivityCore';
 import { BOOKMARKED_RUN_META, FOLLOWING_RUN_META, calendarStatusColor, getActivityStatusMeta, participationBadge } from '@/utils/activityStatusMeta';
 
 const { t } = useI18n();
-const props = defineProps<{ dots?: boolean; personalBadges?: CalendarRunBadge[] }>();
+const props = defineProps<{ dots?: boolean; personalBadges?: CalendarRunBadge[]; visibleStatuses?: string[] }>();
 const activityStatuses: ActivityStatus[] = ['draft', 'scheduled', 'upcoming', 'assigned', 'ongoing', 'complete', 'cancelled'];
 const primaryBadges = (['pending', 'assigned', 'on_bench'] as const).map(participationBadge);
 const items = computed(() => {
@@ -13,9 +13,11 @@ const items = computed(() => {
         const badges = [...primaryBadges, FOLLOWING_RUN_META, BOOKMARKED_RUN_META, ...props.personalBadges];
         return [...new Map(badges.map(badge => [badge.labelKey, badge])).values()];
     }
-    return [...activityStatuses.map(status => ({
+    const statuses = activityStatuses.filter(status => !props.visibleStatuses || props.visibleStatuses.includes(status));
+    const badges = statuses.map(status => ({
         ...getActivityStatusMeta(status), labelKey: `groups.activities.statuses.${status}`,
-    })), ...primaryBadges];
+    }));
+    return props.visibleStatuses ? badges : [...badges, ...primaryBadges];
 });
 </script>
 

@@ -20,6 +20,7 @@ const props = defineProps<{
 	canManageActivities?: boolean
 	quickCreateShortcuts: GroupQuickCreateShortcut[]
 	groupColors?: Record<number, string>
+	showGroupBadge?: boolean
 	expandSelected?: boolean
 }>();
 
@@ -159,7 +160,7 @@ const dayContextMenuItems = computed<ContextMenuItem[][]>(() => (
 						:style="{ borderLeftColor: activityBorderColor(activity, status.color) }"
 						tabindex="0"
 						aria-haspopup="dialog"
-						:aria-label="activityLabel(activity)"
+						:aria-label="showGroupBadge && activity.group ? `${activityLabel(activity)} · ${activity.group.name} · ${activityTime(activity)}` : activityLabel(activity)"
 						@pointerenter="previewActivity(activity, $event)"
 						@pointerleave="emit('leavePreview')"
 						@focus="previewActivity(activity, $event)"
@@ -204,6 +205,8 @@ const dayContextMenuItems = computed<ContextMenuItem[][]>(() => (
                                     <UIcon name="i-lucide-repeat-2" class="size-3.5 text-muted" /><span class="sr-only">{{ t('groups.activities.repeats.title') }}</span>
                                 </span>
                                 <span :title="activityLabel(activity)">{{ activityLabel(activity) }}</span>
+                                <span v-if="showGroupBadge && activity.group" class="block truncate text-xs font-normal text-muted"
+                                    :title="activity.group.name">{{ activity.group.name }}</span>
                             </template>
 						</UUser>
 

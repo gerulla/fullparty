@@ -16,7 +16,7 @@ final class ActivityIndexItemSerializer
     ) {}
 
     /** @return array<string, mixed> */
-    public function serialize(Activity $activity, ?int $viewerUserId, bool $canManageActivities): array
+    public function serialize(Activity $activity, ?int $viewerUserId, bool $canManageActivities, bool $forFinder = false): array
     {
         $mainSlots = $activity->slots
             ->filter(fn (ActivitySlot $slot): bool => $this->slotKind->isMainRoster($slot));
@@ -38,7 +38,7 @@ final class ActivityIndexItemSerializer
                 'slug' => $activity->group->slug,
                 'href' => $activity->group->profileUrlFor($viewerUserId),
                 'profile_picture_url' => $activity->group->profile_picture_url,
-                'discord_invite_url' => $activity->group->discord_invite_url,
+                'discord_invite_url' => $forFinder ? null : $activity->group->discord_invite_url,
                 'group_type' => $activity->group->group_type,
                 'voice_expectation' => $activity->group->voice_expectation,
                 'can_manage_activities' => $canManageActivities,
@@ -46,7 +46,7 @@ final class ActivityIndexItemSerializer
             'activity_type' => [
                 'id' => $activity->activityType?->id,
                 'slug' => $activity->activityType?->slug,
-                'draft_name' => $activity->activityType?->draft_name,
+                'draft_name' => $forFinder ? $activity->activityTypeVersion?->name : $activity->activityType?->draft_name,
             ],
             'activity_type_version_id' => $activity->activity_type_version_id,
             'title' => $activity->title,
@@ -61,7 +61,7 @@ final class ActivityIndexItemSerializer
             'difficulty' => $activity->activityTypeVersion?->difficulty,
             'target_prog_point_key' => $activity->target_prog_point_key,
             'target_prog_point_label' => $this->resolveTargetProgPointLabel($activity),
-            'notes' => $activity->notes,
+            'notes' => $forFinder ? null : $activity->notes,
             'furthest_progress_key' => $activity->furthest_progress_key,
             'datacenter' => $activity->datacenter,
             'intensity' => $activity->intensity,
@@ -72,14 +72,16 @@ final class ActivityIndexItemSerializer
             'secret_key' => null,
             'needs_application' => $activity->needs_application,
             'allow_guest_applications' => $activity->allow_guest_applications,
-            'organized_by' => $activity->organizer ? [
+            'organized_by' => ! $forFinder && $activity->organizer ? [
                 'id' => $activity->organizer->id,
                 'name' => $activity->organizer->name,
                 'avatar_url' => $activity->organizer->avatar_url,
             ] : null,
             'organized_by_character' => $activity->organizerCharacter ? [
-                'id' => $activity->organizerCharacter->id,
-                'user_id' => $activity->organizerCharacter->user_id,
+                ...($forFinder ? [] : [
+                    'id' => $activity->organizerCharacter->id,
+                    'user_id' => $activity->organizerCharacter->user_id,
+                ]),
                 'name' => $activity->organizerCharacter->name,
                 'avatar_url' => $activity->organizerCharacter->avatar_url,
                 'world' => $activity->organizerCharacter->world,
@@ -89,7 +91,7 @@ final class ActivityIndexItemSerializer
             'assigned_slot_count' => $mainSlots
                 ->filter(fn (ActivitySlot $slot): bool => $slot->assigned_character_id !== null)
                 ->count(),
-            'application_count' => $activity->applications
+            'application_count' => $activity->active_applications_count ?? $activity->applications
                 ->whereIn('status', ActivityApplication::ACTIVE_STATUSES)
                 ->count(),
             'has_existing_application' => $hasExistingApplication,
@@ -106,7 +108,7 @@ final class ActivityIndexItemSerializer
                     'activity' => $activity->id,
                 ]) : null,
             ],
-            'progress_milestone_count' => $activity->progressMilestones->count(),
+            'progress_milestone_count' => $activity->progress_milestones_count ?? $activity->progressMilestones->count(),
             'created_at' => $activity->created_at?->toIso8601String(),
             'updated_at' => $activity->updated_at?->toIso8601String(),
         ];

@@ -180,6 +180,7 @@ class GroupPhantomCompositionController extends Controller
             'is_active' => (bool) $validated['is_active'],
             'sort_order' => (int) $validated['sort_order'],
             'rules' => array_values($validated['rules']),
+            'editor_layout' => $validated['editor_layout'] ?? null,
         ];
     }
 
@@ -207,6 +208,7 @@ class GroupPhantomCompositionController extends Controller
             'is_active' => $composition->is_active,
             'sort_order' => $composition->sort_order,
             'rules' => $composition->rules ?? [],
+            'editor_layout' => $composition->editor_layout,
             'created_at' => $composition->created_at?->toIso8601String(),
             'updated_at' => $composition->updated_at?->toIso8601String(),
         ];

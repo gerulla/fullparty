@@ -5,11 +5,11 @@ import type {
 	PhantomCompositionRulePlaceholder,
 	PhantomJobOption,
 } from '@/Types/PhantomComposition'
-import type { TableColumn } from '@nuxt/ui'
+import { usePhantomRuleFolders } from '@/composables/usePhantomRuleFolders'
 import { usePhantomRulePresentation } from '@/composables/usePhantomRulePresentation'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import PhantomRuleInbox from './PhantomRuleInbox.vue'
-import PhantomRuleFields from './PhantomRuleFields.vue'
+import PhantomRuleTable from './PhantomRuleTable.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PhantomCompositionMetadataForm from './PhantomCompositionMetadataForm.vue'
@@ -34,17 +34,18 @@ const selectedTab = ref<'metadata' | 'rules' | 'summary'>('metadata')
 const isDesktop = useBreakpoints(breakpointsTailwind).greaterOrEqual('xl')
 const ruleInbox = ref<InstanceType<typeof PhantomRuleInbox> | null>(null)
 const newRuleId = ref<number | null>(null)
-const { phantomJobOptions, hasPhantomJobs, comparisonOptions, severityOptions, severityDisplay, selectedPhantomJob, targetJobLabel, comparisonLabel, comparisonShortLabel, ruleScopeParties, ruleScopeSummary, ruleScopePlainText } = usePhantomRulePresentation(() => props.phantomJobs)
+const { phantomJobOptions, hasPhantomJobs, severityDisplay, selectedPhantomJob, targetJobLabel, comparisonLabel, comparisonShortLabel, ruleScopeParties, ruleScopeSummary, ruleScopePlainText } = usePhantomRulePresentation(() => props.phantomJobs)
 const expandedRules = ref<Record<string, boolean>>({})
-const draggedRuleId = ref<number | null>(null)
-const dragOverRuleId = ref<number | null>(null)
 const draft = reactive<PhantomCompositionEditorPayload>({
 	name: '',
 	description: '',
 	is_active: true,
 	is_default: false,
 	rules: [],
+	originalRules: [],
+	editor_layout: null,
 })
+const folders = usePhantomRuleFolders(() => draft.rules, () => !!props.isSaving)
 
 const cloneRule = (rule: PhantomCompositionRulePlaceholder): PhantomCompositionRulePlaceholder => ({
 	...rule,
@@ -59,6 +60,8 @@ const resetDraft = () => {
 	draft.rules = props.isCreating
 		? []
 		: (props.composition?.rules ?? []).map(cloneRule)
+	draft.originalRules = props.composition?.originalRules ?? []
+	folders.reset(props.composition?.editor_layout ?? null)
 	expandedRules.value = {}
 	newRuleId.value = null
 	selectedTab.value = props.separateMetadata ? 'rules' : 'metadata'
@@ -101,108 +104,6 @@ const editorTabs = computed(() => [
 		icon: 'i-lucide-chart-no-axes-column',
 	},
 ])
-
-const ruleColumns = computed<TableColumn<PhantomCompositionRulePlaceholder>[]>(() => [
-	{
-		id: 'drag',
-		header: '',
-		meta: {
-			class: {
-				th: 'w-10',
-				td: 'w-10',
-			},
-		},
-	},
-	{
-		id: 'order',
-		header: '#',
-		meta: {
-			class: {
-				th: 'w-12 text-center',
-				td: 'w-12 text-center',
-			},
-		},
-	},
-	{
-		id: 'expand',
-		header: '',
-		meta: {
-			class: {
-				th: 'w-10',
-				td: 'w-10',
-			},
-		},
-	},
-	{
-		accessorKey: 'label',
-		header: t('groups.index.content.forked_tower_blood.compositions.editor.fields.rule_label'),
-	},
-	{
-		accessorKey: 'severity',
-		header: t('groups.index.content.forked_tower_blood.compositions.editor.fields.severity'),
-		meta: {
-			class: {
-				th: 'w-44',
-				td: 'w-44',
-			},
-		},
-	},
-	{
-		accessorKey: 'target_id',
-		header: t('groups.index.content.forked_tower_blood.compositions.editor.fields.target_job'),
-	},
-	{
-		accessorKey: 'comparison',
-		header: t('groups.index.content.forked_tower_blood.compositions.editor.fields.comparison'),
-		meta: {
-			class: {
-				th: 'w-40',
-				td: 'w-40',
-			},
-		},
-	},
-	{
-		accessorKey: 'target_count',
-		header: t('groups.index.content.forked_tower_blood.compositions.editor.fields.target_count'),
-		meta: {
-			class: {
-				th: 'w-32 text-right',
-				td: 'w-32 text-right',
-			},
-		},
-	},
-	{
-		id: 'actions',
-		header: '',
-		meta: {
-			class: {
-				th: 'w-24',
-				td: 'w-24',
-			},
-		},
-	},
-])
-
-const ruleTableMeta = computed(() => ({
-	class: {
-		tr: (row: { original: PhantomCompositionRulePlaceholder }) => (
-			row.original.id === dragOverRuleId.value ? 'bg-primary/5' : ''
-		),
-	},
-}))
-
-const ruleRowId = (rule: PhantomCompositionRulePlaceholder) => String(rule.id)
-
-const severityMenuItems = (rule: PhantomCompositionRulePlaceholder) => [
-	severityOptions.value.map(option => ({
-		label: option.label,
-		icon: option.icon,
-		color: option.color,
-		onSelect: () => {
-			rule.severity = option.value
-		},
-	})),
-]
 
 const summaryRequirementRows = computed(() => draft.rules.map((rule) => {
 	const parties = ruleScopeParties(rule)
@@ -256,7 +157,7 @@ const groupedSummaryRequirementRows = computed(() => {
 
 const nextAvailableRuleId = () => Math.max(props.nextRuleId, ...draft.rules.map(rule => rule.id + 1))
 
-const addPlaceholderRule = () => {
+const addPlaceholderRule = (section = 0) => {
 	if (props.isSaving) return
 	const firstPhantomJob = phantomJobOptions.value[0]
 
@@ -278,6 +179,7 @@ const addPlaceholderRule = () => {
 	}
 
 	draft.rules.push(rule)
+	folders.place(rule.id, section)
 	expandedRules.value = { ...expandedRules.value, [String(ruleId)]: true }
 	newRuleId.value = ruleId
 	void nextTick(() => ruleInbox.value?.openRule(ruleId))
@@ -291,8 +193,9 @@ const duplicateRule = (rule: PhantomCompositionRulePlaceholder) => {
 	draft.rules.push({
 		...cloneRule(rule),
 		id,
-		label: t('groups.index.content.forked_tower_blood.compositions.editor.copy_label', { label: rule.label }),
+		label: t('groups.index.content.forked_tower_blood.compositions.editor.copy_label', { label: rule.label }).slice(0, 120),
 	})
+	folders.place(id, folders.sectionOf(rule.id), rule.id, true)
 	void nextTick(() => ruleInbox.value?.openRule(id))
 
 	emit('addRule')
@@ -300,6 +203,7 @@ const duplicateRule = (rule: PhantomCompositionRulePlaceholder) => {
 
 const removeRule = (ruleId: number) => {
 	if (props.isSaving) return
+	folders.detach(ruleId)
 	draft.rules = draft.rules.filter(rule => rule.id !== ruleId)
 	delete expandedRules.value[String(ruleId)]
 	if (newRuleId.value === ruleId) newRuleId.value = null
@@ -310,56 +214,6 @@ const updateRule = (rule: PhantomCompositionRulePlaceholder) => {
     const index = draft.rules.findIndex(item => item.id === rule.id)
     if (index !== -1) draft.rules[index] = cloneRule(rule)
     if (newRuleId.value === rule.id) newRuleId.value = null
-}
-
-const moveRule = (id: number, direction: -1 | 1) => {
-    if (props.isSaving) return
-    const index = draft.rules.findIndex(rule => rule.id === id)
-    const target = index + direction
-    if (index < 0 || target < 0 || target >= draft.rules.length) return
-    const [rule] = draft.rules.splice(index, 1)
-    draft.rules.splice(target, 0, rule)
-}
-
-const trackRuleDrag = (ruleId: number) => {
-	if (draggedRuleId.value !== null && draggedRuleId.value !== ruleId) {
-		dragOverRuleId.value = ruleId
-	}
-}
-
-const startRuleDrag = (ruleId: number, event: DragEvent) => {
-	draggedRuleId.value = ruleId
-	dragOverRuleId.value = null
-	event.dataTransfer?.setData('text/plain', String(ruleId))
-
-	if (event.dataTransfer) {
-		event.dataTransfer.effectAllowed = 'move'
-	}
-}
-
-const clearRuleDrag = () => {
-	draggedRuleId.value = null
-	dragOverRuleId.value = null
-}
-
-const dropRule = () => {
-	const draggedId = draggedRuleId.value
-	const targetId = dragOverRuleId.value
-	clearRuleDrag()
-
-	if (draggedId === null || targetId === null || draggedId === targetId) {
-		return
-	}
-
-	const fromIndex = draft.rules.findIndex(rule => rule.id === draggedId)
-	const toIndex = draft.rules.findIndex(rule => rule.id === targetId)
-
-	if (fromIndex === -1 || toIndex === -1) {
-		return
-	}
-
-	const [rule] = draft.rules.splice(fromIndex, 1)
-	draft.rules.splice(toIndex, 0, rule)
 }
 
 const save = () => {
@@ -373,6 +227,8 @@ const save = () => {
 		is_active: draft.is_active,
 		is_default: draft.is_default,
 		rules: draft.rules.map(cloneRule),
+		originalRules: draft.originalRules,
+		editor_layout: folders.layout(),
 	})
 }
 </script>
@@ -447,8 +303,8 @@ const save = () => {
 				</section>
 
                 <section v-else-if="selectedTab === 'rules' && !isDesktop" class="p-3 sm:p-5">
-                    <PhantomRuleInbox ref="ruleInbox" :key="isCreating ? 'new' : composition?.id" :rules="draft.rules" :phantom-jobs="phantomJobs" :disabled="isSaving" :new-rule-id="newRuleId"
-                        @add="addPlaceholderRule" @update="updateRule" @duplicate="duplicateRule" @remove="removeRule" @move="moveRule" />
+                    <PhantomRuleInbox ref="ruleInbox" :key="isCreating ? 'new' : composition?.id" :rules="folders.orderedRules" :folders="folders" :phantom-jobs="phantomJobs" :disabled="isSaving" :new-rule-id="newRuleId"
+                        @add="addPlaceholderRule" @update="updateRule" @duplicate="duplicateRule" @remove="removeRule" />
                 </section>
 				<section v-else-if="selectedTab === 'rules'" class="space-y-5 p-5">
 					<div class="flex flex-wrap items-start justify-between gap-3">
@@ -461,186 +317,19 @@ const save = () => {
 							</p>
 						</div>
 
-						<UButton
-							color="neutral"
-							variant="subtle"
-							icon="i-lucide-plus"
-							:label="t('groups.index.content.forked_tower_blood.compositions.editor.add_rule')"
-							:disabled="!hasPhantomJobs"
-							:ui="{ base: 'rounded-md' }"
-							@click="addPlaceholderRule"
-						/>
-					</div>
+                        <div class="flex flex-wrap gap-2">
+                            <UButton color="neutral" variant="outline" icon="i-lucide-folder-plus" class="rounded-md"
+                                :label="t('groups.index.content.forked_tower_blood.compositions.editor.folders.add')"
+                                :disabled="isSaving || folders.sections.length > 100" @click="folders.addFolder" />
+                            <UButton color="neutral" variant="subtle" icon="i-lucide-plus" class="rounded-md"
+                                :label="t('groups.index.content.forked_tower_blood.compositions.editor.add_rule')"
+                                :disabled="isSaving || !hasPhantomJobs" @click="addPlaceholderRule()" />
+                        </div>
+                    </div>
 
-					<div
-						v-if="draft.rules.length"
-						class="overflow-x-auto rounded-lg border border-default"
-						@dragover.prevent
-						@drop.prevent="dropRule"
-					>
-						<UTable
-							v-model:expanded="expandedRules"
-							:data="draft.rules"
-							:columns="ruleColumns"
-							:get-row-id="ruleRowId"
-							:meta="ruleTableMeta"
-							class="min-w-[62rem]"
-							:ui="{
-								base: 'rounded-md',
-								th: 'whitespace-nowrap',
-								td: 'align-middle',
-							}"
-						>
-							<template #drag-cell="{ row }">
-								<UButton
-									color="neutral"
-									variant="ghost"
-									icon="i-lucide-grip-vertical"
-									draggable="true"
-									:aria-label="t('groups.index.content.forked_tower_blood.compositions.editor.drag_rule')"
-									:ui="{ base: 'cursor-grab rounded-md active:cursor-grabbing' }"
-									@dragenter.prevent="trackRuleDrag(row.original.id)"
-									@dragover.prevent="trackRuleDrag(row.original.id)"
-									@dragstart.stop="startRuleDrag(row.original.id, $event)"
-									@dragend="clearRuleDrag"
-								/>
-							</template>
-
-							<template #order-cell="{ row }">
-								<span
-									class="text-xs font-semibold text-muted"
-									@dragenter.prevent="trackRuleDrag(row.original.id)"
-									@dragover.prevent="trackRuleDrag(row.original.id)"
-								>
-									{{ draft.rules.findIndex(rule => rule.id === row.original.id) + 1 }}
-								</span>
-							</template>
-
-							<template #expand-cell="{ row }">
-								<UButton
-									color="neutral"
-									variant="ghost"
-									:icon="row.getIsExpanded() ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
-									:aria-label="row.getIsExpanded()
-										? t('groups.index.content.forked_tower_blood.compositions.editor.collapse_rule')
-										: t('groups.index.content.forked_tower_blood.compositions.editor.expand_rule')"
-									:ui="{ base: 'rounded-md' }"
-									@dragenter.prevent="trackRuleDrag(row.original.id)"
-									@dragover.prevent="trackRuleDrag(row.original.id)"
-									@click="row.toggleExpanded()"
-								/>
-							</template>
-
-							<template #label-cell="{ row }">
-								<div
-									class="min-w-48"
-									@dragenter.prevent="trackRuleDrag(row.original.id)"
-									@dragover.prevent="trackRuleDrag(row.original.id)"
-								>
-									<p class="truncate font-semibold text-highlighted">
-										{{ row.original.label }}
-									</p>
-									<p class="mt-1 truncate text-xs text-muted">
-										{{ ruleScopeSummary(row.original).title }}
-									</p>
-								</div>
-							</template>
-
-							<template #severity-cell="{ row }">
-								<div
-									@dragenter.prevent="trackRuleDrag(row.original.id)"
-									@dragover.prevent="trackRuleDrag(row.original.id)"
-								>
-									<UDropdownMenu
-										:items="severityMenuItems(row.original)"
-										:content="{ align: 'start', class: 'w-44' }"
-									>
-										<UButton
-											:color="severityDisplay(row.original.severity).color"
-											variant="subtle"
-											:icon="severityDisplay(row.original.severity).icon"
-											trailing-icon="i-lucide-chevron-down"
-											:label="severityDisplay(row.original.severity).label"
-											class="w-full justify-between"
-											:ui="{ base: 'rounded-md' }"
-										/>
-									</UDropdownMenu>
-								</div>
-							</template>
-
-							<template #target_id-cell="{ row }">
-								<div
-									class="whitespace-nowrap text-sm font-medium"
-									@dragenter.prevent="trackRuleDrag(row.original.id)"
-									@dragover.prevent="trackRuleDrag(row.original.id)"
-								>
-									{{ targetJobLabel(row.original.target_id) }}
-								</div>
-							</template>
-
-							<template #comparison-cell="{ row }">
-								<div
-									@dragenter.prevent="trackRuleDrag(row.original.id)"
-									@dragover.prevent="trackRuleDrag(row.original.id)"
-								>
-									<USelect
-										v-model="row.original.comparison"
-										:items="comparisonOptions"
-										value-key="value"
-										class="w-full"
-										:ui="{ base: 'rounded-md' }"
-									/>
-								</div>
-							</template>
-
-							<template #target_count-cell="{ row }">
-								<div
-									@dragenter.prevent="trackRuleDrag(row.original.id)"
-									@dragover.prevent="trackRuleDrag(row.original.id)"
-								>
-									<UInput
-										v-model.number="row.original.target_count"
-										type="number"
-										:min="0"
-										:max="48"
-										class="ml-auto w-24"
-										:ui="{ base: 'rounded-md text-right font-mono' }"
-									/>
-								</div>
-							</template>
-
-							<template #actions-cell="{ row }">
-								<div
-									class="flex items-center justify-end gap-1"
-									@dragenter.prevent="trackRuleDrag(row.original.id)"
-									@dragover.prevent="trackRuleDrag(row.original.id)"
-								>
-									<UButton
-										color="neutral"
-										variant="ghost"
-										icon="i-lucide-copy"
-										:aria-label="t('groups.index.content.forked_tower_blood.compositions.editor.duplicate_rule')"
-										:ui="{ base: 'rounded-md' }"
-										@click="duplicateRule(row.original)"
-									/>
-									<UButton
-										color="neutral"
-										variant="ghost"
-										icon="i-lucide-trash-2"
-										:aria-label="t('groups.index.content.forked_tower_blood.compositions.editor.remove_rule')"
-										:ui="{ base: 'rounded-md' }"
-										@click="removeRule(row.original.id)"
-									/>
-								</div>
-							</template>
-
-                            <template #expanded="{ row }">
-                                <div class="whitespace-normal border-t border-default p-4">
-                                    <PhantomRuleFields :key="row.original.id" :rule="row.original" :phantom-jobs="phantomJobs" :disabled="isSaving" :initially-editing="newRuleId === row.original.id" @update="updateRule" />
-                                </div>
-                            </template>
-						</UTable>
-					</div>
+                    <PhantomRuleTable v-if="draft.rules.length || folders.hasFolders" v-model:expanded="expandedRules"
+                        :folders="folders" :phantom-jobs="phantomJobs" :disabled="isSaving" :new-rule-id="newRuleId"
+                        @add="addPlaceholderRule" @update="updateRule" @duplicate="duplicateRule" @remove="removeRule" />
 
 					<div v-else class="rounded-lg border border-dashed border-default px-4 py-8 text-center">
 						<p class="text-sm font-medium">

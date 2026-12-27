@@ -37,6 +37,9 @@ class PhantomCompositionRequest extends FormRequest
      */
     public function rules(): array
     {
+        // The layout references one-based positions in the flat list saved with it.
+        $position = ['integer:strict', 'min:1', 'max:'.count($this->array('rules')), 'distinct'];
+
         return [
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -44,6 +47,14 @@ class PhantomCompositionRequest extends FormRequest
             'is_active' => ['required', 'boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:65535'],
             'rules' => ['present', 'array', 'max:100'],
+            'editor_layout' => ['nullable', 'array:folders,ungrouped', 'required_array_keys:folders,ungrouped'],
+            'editor_layout.folders' => ['array', 'list', 'max:100'],
+            'editor_layout.folders.*' => ['array:name,rules'],
+            'editor_layout.folders.*.name' => ['required', 'string', 'max:120'],
+            'editor_layout.folders.*.rules' => ['present', 'array', 'list', 'max:100'],
+            'editor_layout.folders.*.rules.*' => $position,
+            'editor_layout.ungrouped' => ['array', 'list', 'max:100'],
+            'editor_layout.ungrouped.*' => $position,
         ];
     }
 
@@ -57,6 +68,13 @@ class PhantomCompositionRequest extends FormRequest
             }
 
             $this->validateRuleCollection($rules, 'rules', $validator);
+
+            if ($validator->errors()->isEmpty() && $this->filled('editor_layout')) {
+                $filed = collect($this->input('editor_layout.folders'))->pluck('rules')->flatten();
+                if ($filed->intersect($this->array('editor_layout.ungrouped'))->isNotEmpty()) {
+                    $validator->errors()->add('editor_layout', __('validation.distinct', ['attribute' => 'editor_layout']));
+                }
+            }
         });
     }
 

@@ -31,6 +31,10 @@ it('lets moderators replace a default composition and denies ordinary members', 
 
     $store = route('groups.dashboard.content.forked-tower-blood.phantom-compositions.store', $group);
     $payload = phantomCompositionPayload($bard, $ranger);
+    $payload['editor_layout'] = [
+        'folders' => [['name' => 'Bridges', 'rules' => [2, 1]], ['name' => 'Empty', 'rules' => []]],
+        'ungrouped' => [],
+    ];
     $this->actingAs($member)->postJson($store, $payload)->assertForbidden();
     $response = $this->actingAs($moderator)
         ->postJson($store, $payload);
@@ -40,6 +44,8 @@ it('lets moderators replace a default composition and denies ordinary members', 
         ->assertJsonPath('data.name', 'Balanced support')
         ->assertJsonPath('data.content_key', PhantomComposition::CONTENT_FORKED_TOWER_BLOOD)
         ->assertJsonPath('data.is_default', true)
+        ->assertJsonPath('data.editor_layout.folders.0.rules', [2, 1])
+        ->assertJsonPath('data.rules.0.phantom_job_id', $bard->id)
         ->assertJsonPath('data.rules.2.type', PhantomComposition::RULE_PACKAGE);
 
     expect($existingDefault->refresh()->is_default)->toBeFalse();
@@ -51,6 +57,7 @@ it('lets moderators replace a default composition and denies ordinary members', 
     ])
         ->assertOk()
         ->assertJsonPath('data.0.id', $compositionId)
+        ->assertJsonPath('data.0.editor_layout.folders.1.name', 'Empty')
         ->assertJsonPath('data.1.id', $existingDefault->id);
 
     expect((int) PhantomComposition::query()->findOrFail($compositionId)->sort_order)->toBe(0);
@@ -89,6 +96,10 @@ it('validates phantom job rules and Forked Tower scopes', function () {
     $this->actingAs($owner)
         ->postJson(route('groups.dashboard.content.forked-tower-blood.phantom-compositions.store', $group), [
             'name' => 'Invalid plan',
+            'editor_layout' => [
+                'folders' => [['name' => 'Nested', 'rules' => [1], 'folders' => []]],
+                'ungrouped' => [],
+            ],
             'rules' => [
                 [
                     'type' => PhantomComposition::RULE_SINGLE_JOB_COUNT,
@@ -105,6 +116,7 @@ it('validates phantom job rules and Forked Tower scopes', function () {
         ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors([
+            'editor_layout.folders.0',
             'rules.0.scope.group_keys.0',
             'rules.0.phantom_job_id',
         ]);

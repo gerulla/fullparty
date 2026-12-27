@@ -46,6 +46,7 @@ final class ActivityCompositionPresets
 
     private const FULL_PARTY_COMPOSITIONS = [
         'tthhdddd' => 'TTHHDDDD',
+        'thddthdd' => 'THDDTHDD',
         'tthddddd' => 'TTHDDDDD',
         'thhddddd' => 'THHDDDDD',
         'thdddddd' => 'THDDDDDD',

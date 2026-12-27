@@ -65,6 +65,7 @@ class PhantomComposition extends Model
         'is_active',
         'sort_order',
         'rules',
+        'editor_layout',
     ];
 
     protected function casts(): array
@@ -74,6 +75,7 @@ class PhantomComposition extends Model
             'is_active' => 'boolean',
             'sort_order' => 'integer',
             'rules' => 'array',
+            'editor_layout' => 'array',
         ];
     }
 

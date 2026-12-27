@@ -34,7 +34,7 @@ export function useRunCreation(props: RunWizardPage) {
     const host = props.organizerCharacters[0]
     const run = 'activity' in props ? props.activity : null
     const creation = 'prefilledStartsAt' in props ? props : null
-    const steps = run ? runCreationSteps.filter(key => key !== 'activity' && (key !== 'access' || run.status === 'draft' || !!run.external_signup_url)) : runCreationSteps
+    const steps = run ? runCreationSteps.filter(key => key !== 'activity') : runCreationSteps
     const form = useForm<RunCreationData>({
         joining_instructions: run ? run.joining_instructions : { ...(creation?.joiningDefaults ?? emptyJoiningInstructions()) },
         save_joining_defaults: false,

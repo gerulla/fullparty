@@ -108,33 +108,37 @@ final class RunAccessService
         ];
     }
 
-    /** Resolve partial audience edits against the locked run. A members-only draft always excludes guests. */
+    /** Resolve partial edits against the locked run. After scheduling, access can only widen. */
     public function accessUpdates(Activity $activity, array $input): array
     {
         $fields = array_intersect_key($input, array_flip(['is_public', 'allow_guest_applications']));
         if ($fields === []) {
             return [];
         }
-        if ($activity->status === Activity::STATUS_DRAFT) {
-            $public = (bool) ($fields['is_public'] ?? $activity->is_public);
 
+        $public = (bool) ($fields['is_public'] ?? $activity->is_public);
+        $guests = (bool) ($fields['allow_guest_applications'] ?? $activity->allow_guest_applications);
+        if ($activity->status === Activity::STATUS_DRAFT) {
             return [
                 'is_public' => $public,
-                'allow_guest_applications' => ! $activity->isExternal() && $public && ($fields['allow_guest_applications'] ?? $activity->allow_guest_applications),
+                'allow_guest_applications' => ! $activity->isExternal() && $public && $guests,
             ];
         }
 
         $errors = [];
-        foreach ($fields as $field => $value) {
-            if ((bool) $value !== (bool) $activity->{$field}) {
-                $errors[$field] = __('errors.run_access_settings_locked');
-            }
+        if ($activity->is_public && ! $public) {
+            $errors['is_public'] = __('errors.run_access_settings_locked');
+        }
+        if ($activity->allow_guest_applications && ! $guests) {
+            $errors['allow_guest_applications'] = __('errors.run_guest_access_locked');
+        } elseif (($fields['allow_guest_applications'] ?? false) && (! $public || $activity->isExternal())) {
+            $errors['allow_guest_applications'] = __('errors.run_guest_access_unavailable');
         }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
 
-        return [];
+        return $fields;
     }
 
     /**

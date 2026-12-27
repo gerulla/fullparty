@@ -231,7 +231,7 @@
             "finished": "Run preview complete"
         },
         "confirmation": {
-            "access_locks": "Scheduling adds the run to the group calendar and locks the audience and guest settings.",
+            "access_locks": "Scheduling adds this run to the group calendar. After that, you can open it to more players, but you can’t restrict access again.",
             "placement_notices": "Placement notifications",
             "empty_roster": "The roster is empty. You can publish it now, but nobody will receive a placement notice.",
             "after_publish": "Changes after publishing",
@@ -258,8 +258,8 @@
                 "caption": "Run created",
                 "host": "Choose the audience and whether guests can join before you schedule the run.",
                 "notice": "Creating a draft sends an in-app notice to the other group staff.",
-                "next_public": "Scheduling makes the overview public and locks the audience and guest settings.",
-                "next_members": "Scheduling opens the overview to group members and locks the audience and guest settings."
+                "next_public": "Once scheduled, this run will stay public.",
+                "next_members": "Group members can see the run once it’s scheduled. You can make it public later."
             },
             "scheduled": {
                 "caption": "On the calendar",
@@ -1189,7 +1189,14 @@
             "everyone": "Everyone",
             "everyone_help": "Players outside your group can join this run too.",
             "members_help": "Only players who belong to your group can join.",
-            "guests": "Allow guest applications",
+            "guests": "Allow guests",
+            "after_scheduling": "After scheduling",
+            "public_rule": "You can make this run public, but you can’t switch back to Members Only.",
+            "access_rules": "Public runs can’t go back to Members Only. Once you allow guests, guest access stays on for this run.",
+            "permanent_changes": "You can’t undo this after saving",
+            "make_public": "Anyone will be able to view this run. You won’t be able to switch back to Members Only.",
+            "enable_guests": "Players without a FullParty account will be able to sign up. Guest access will stay on for this run.",
+            "open_to_everyone_and_guests": "Anyone will be able to view this run and sign up without a FullParty account. Both settings will stay on.",
             "method": "How can players join?",
             "apply": "Apply for a spot",
             "apply_help": "Review applications before placing players on the roster.",

@@ -231,7 +231,7 @@
             "finished": "Run-Vorschau abgeschlossen"
         },
         "confirmation": {
-            "access_locks": "Beim Planen wird der Run in den Gruppenkalender eingetragen. Danach lassen sich Zielgruppe und Gastzugang nicht mehr ändern.",
+            "access_locks": "Beim Planen wird der Run in den Gruppenkalender eingetragen. Danach kannst du den Zugang erweitern, aber nicht mehr einschränken.",
             "placement_notices": "Benachrichtigungen zur Platzierung",
             "empty_roster": "Das Roster ist leer. Du kannst es jetzt veröffentlichen, aber niemand erhält eine Platzierungsnachricht.",
             "after_publish": "Änderungen nach der Veröffentlichung",
@@ -258,8 +258,8 @@
                 "caption": "Run erstellt",
                 "host": "Lege vor dem Ansetzen fest, wer den Run sehen und ob Gäste teilnehmen dürfen.",
                 "notice": "Beim Erstellen erhalten die anderen Mitglieder des Gruppenteams eine In-App-Mitteilung.",
-                "next_public": "Beim Ansetzen wird die Übersicht öffentlich. Zielgruppe und Gastzugang stehen dann fest.",
-                "next_members": "Beim Ansetzen können Gruppenmitglieder die Übersicht öffnen. Zielgruppe und Gastzugang stehen dann fest."
+                "next_public": "Sobald der Run geplant ist, bleibt er öffentlich.",
+                "next_members": "Sobald der Run geplant ist, können Gruppenmitglieder ihn sehen. Du kannst ihn später öffentlich machen."
             },
             "scheduled": {
                 "caption": "Im Kalender",
@@ -1189,7 +1189,14 @@
             "everyone": "Alle",
             "everyone_help": "Auch Spieler außerhalb deiner Gruppe können teilnehmen.",
             "members_help": "Nur Mitglieder deiner Gruppe können teilnehmen.",
-            "guests": "Gastanmeldungen erlauben",
+            "guests": "Gäste zulassen",
+            "after_scheduling": "Nach dem Planen",
+            "public_rule": "Du kannst den Run öffentlich machen, aber nicht mehr zu „Nur Mitglieder“ zurückwechseln.",
+            "access_rules": "Öffentliche Runs kannst du nicht mehr auf „Nur Mitglieder“ umstellen. Sobald du Gäste zulässt, bleibt der Gastzugang für diesen Run aktiv.",
+            "permanent_changes": "Nach dem Speichern kannst du das nicht mehr rückgängig machen",
+            "make_public": "Alle können diesen Run sehen. Du kannst nicht mehr zu „Nur Mitglieder“ zurückwechseln.",
+            "enable_guests": "Spieler können sich ohne FullParty-Konto anmelden. Der Gastzugang bleibt für diesen Run aktiv.",
+            "open_to_everyone_and_guests": "Alle können diesen Run sehen und sich ohne FullParty-Konto anmelden. Beide Einstellungen bleiben aktiviert.",
             "method": "Wie melden sich Spieler an?",
             "apply": "Um einen Platz bewerben",
             "apply_help": "Prüfe Bewerbungen, bevor du Plätze im Kader vergibst.",

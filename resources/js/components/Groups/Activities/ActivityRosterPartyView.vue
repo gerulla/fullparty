@@ -68,9 +68,9 @@ const { t } = useI18n();
 const slotGroups = useRosterParties(() => props.slots, () => props.numberedSecondaryParties);
 const sideBySide = computed(() => props.allianceWall && !props.stackedParties);
 
-const mainSlotGroups = computed(() => slotGroups.value.filter((group) => group.key !== "bench"));
-const firstMainSlotGroupKey = computed(() => mainSlotGroups.value[0]?.key ?? null);
-const hasMultipleMainSlotGroups = computed(() => mainSlotGroups.value.length > 1);
+const hasCompatibleParty = (groupKey: string, partySize: number) => (
+	slotGroups.value.some(group => group.key !== groupKey && group.slots.length === partySize)
+);
 const benchGroup = computed(() => {
 	const benchSlots = [...props.slots]
 		.filter((slot) => slot.is_bench)
@@ -103,7 +103,7 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 		>
 			<RosterWallPartyHeader v-if="allianceWall" :label="group.label" :group-key="group.key" :slots="group.slots" :stacked="stackedParties"
                 :group-slug="groupSlug" :activity-id="activityId" :can-edit="!!canReturnToQueue && !isSwapPending"
-                :can-check-in="!!canCheckIn && !isSwapPending" :can-apply-to-all="group.key === firstMainSlotGroupKey && hasMultipleMainSlotGroups"
+                :can-check-in="!!canCheckIn && !isSwapPending" :can-apply-to-all="hasCompatibleParty(group.key, group.slots.length)"
                 @slots-updated="emit('slotsUpdated', $event)" @check-in="emit('checkInGroup', group.key)" />
             <header v-else class="border-b border-default px-5 py-4">
 				<div class="flex items-center justify-between gap-3">
@@ -134,7 +134,7 @@ const hasRosterSections = computed(() => slotGroups.value.length > 0 || canShowF
 							/>
 
 							<ActivityPartyCompositionApplyAllButton
-								v-if="group.key === firstMainSlotGroupKey && hasMultipleMainSlotGroups"
+								v-if="hasCompatibleParty(group.key, group.slots.length)"
 								:group-slug="groupSlug"
 								:activity-id="activityId"
 								:source-group-key="group.key"

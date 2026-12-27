@@ -56,6 +56,19 @@ export type PhantomCompositionApiRule = {
 	children?: PhantomCompositionApiRule[]
 }
 
+// Rule references are editor IDs while editing and one-based rule positions on the wire.
+export type PhantomRuleLayout = {
+    folders: Array<{ name: string; rules: number[] }>
+    ungrouped: number[]
+}
+
+export type PhantomRuleSection = {
+    id: number
+    name: string
+    rules: PhantomCompositionRulePlaceholder[]
+    collapsed: boolean
+}
+
 export type PhantomCompositionApi = {
 	id: number
 	group_id: number
@@ -66,6 +79,7 @@ export type PhantomCompositionApi = {
 	is_active: boolean
 	sort_order: number
 	rules: PhantomCompositionApiRule[]
+	editor_layout: PhantomRuleLayout | null
 	created_at: string | null
 	updated_at: string | null
 }
@@ -110,16 +124,11 @@ export type PhantomCompositionRulePlaceholder = {
 	target_id: number
 }
 
-export type PhantomCompositionPlaceholder = {
+export type PhantomCompositionPlaceholder = PhantomCompositionEditorPayload & {
 	id: number
-	name: string
-	description: string
-	is_active: boolean
-	is_default: boolean
 	sort_order: number
 	updated_at: string | null
 	updated_label: string
-	rules: PhantomCompositionRulePlaceholder[]
 }
 
 export type PhantomCompositionEditorPayload = {
@@ -128,6 +137,8 @@ export type PhantomCompositionEditorPayload = {
 	is_active: boolean
 	is_default: boolean
 	rules: PhantomCompositionRulePlaceholder[]
+	originalRules: PhantomCompositionApiRule[]
+	editor_layout: PhantomRuleLayout | null
 }
 
 export type PhantomJobOption = {

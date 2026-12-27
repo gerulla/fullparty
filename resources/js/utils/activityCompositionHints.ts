@@ -51,6 +51,12 @@ export const compositionPresets: CompositionPreset[] = [
 		roles: ["tank", "tank", "healer", "healer", "dps", "dps", "dps", "dps"],
 	},
 	{
+		key: "thddthdd",
+		shorthand: "THDDTHDD",
+		partySize: 8,
+		roles: ["tank", "healer", "dps", "dps", "tank", "healer", "dps", "dps"],
+	},
+	{
 		key: "tthddddd",
 		shorthand: "TTHDDDDD",
 		partySize: 8,

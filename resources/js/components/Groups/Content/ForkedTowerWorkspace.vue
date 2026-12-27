@@ -258,6 +258,8 @@ const apiCompositionToEditorComposition = (composition: PhantomCompositionApi): 
 	sort_order: composition.sort_order,
 	updated_at: composition.updated_at,
 	updated_label: formatUpdatedLabel(composition.updated_at),
+	originalRules: composition.rules ?? [],
+	editor_layout: composition.editor_layout ?? null,
 	rules: (composition.rules ?? [])
 		.map(apiRuleToEditorRule)
 		.filter((rule): rule is PhantomCompositionRulePlaceholder => rule !== null),
@@ -273,17 +275,45 @@ const editorRuleToApiRule = (rule: PhantomCompositionRulePlaceholder): PhantomCo
 	phantom_job_id: rule.target_id,
 })
 
-const editorPayloadToApiPayload = (
-	payload: PhantomCompositionEditorPayload,
-	sortOrder: number,
-) => ({
-	name: payload.name,
-	description: payload.description || null,
-	is_default: payload.is_default,
-	is_active: payload.is_active,
-	sort_order: sortOrder,
-	rules: payload.rules.map(editorRuleToApiRule),
-})
+function editorPayloadToApiPayload(payload: PhantomCompositionEditorPayload, sortOrder: number) {
+    // Keep roster order independent of the editor. Some older rules and scopes
+    // cannot be represented in the picker, so don't rebuild them on folder edits.
+    const rules: PhantomCompositionApiRule[] = []
+    const positions = new Map<number, number>()
+    const byId = new Map(payload.rules.map(rule => [rule.id, rule]))
+    payload.originalRules.forEach((original, index) => {
+        const previous = apiRuleToEditorRule(original, index)
+        if (!previous) {
+            rules.push(original)
+            return
+        }
+        const current = byId.get(previous.id)
+        if (!current) return
+        const unchanged = JSON.stringify(previous) === JSON.stringify(current)
+        rules.push(unchanged ? original : editorRuleToApiRule(current))
+        positions.set(current.id, rules.length)
+    })
+    for (const rule of payload.rules) {
+        if (positions.has(rule.id)) continue
+        rules.push(editorRuleToApiRule(rule))
+        positions.set(rule.id, rules.length)
+    }
+
+    const toPositions = (ids: number[]) => ids.map(id => positions.get(id)!)
+    const layout = payload.editor_layout
+    return {
+        name: payload.name,
+        description: payload.description || null,
+        is_default: payload.is_default,
+        is_active: payload.is_active,
+        sort_order: sortOrder,
+        rules,
+        editor_layout: layout && {
+            folders: layout.folders.map(folder => ({ name: folder.name, rules: toPositions(folder.rules) })),
+            ungrouped: toPositions(layout.ungrouped),
+        },
+    }
+}
 
 const refreshCompositionsFromApi = (apiCompositions: PhantomCompositionApi[]) => {
 	const nextCompositions = apiCompositions.map(apiCompositionToEditorComposition)
@@ -420,13 +450,7 @@ const toggleCompositionActive = async (payload: { compositionId: number, isActiv
 				'groups.dashboard.content.forked-tower-blood.phantom-compositions.update',
 				compositionRouteParams(composition.id),
 			),
-			editorPayloadToApiPayload({
-				name: composition.name,
-				description: composition.description,
-				is_active: payload.isActive,
-				is_default: composition.is_default,
-				rules: composition.rules,
-			}, composition.sort_order),
+			editorPayloadToApiPayload(composition, composition.sort_order),
 		)
 
 		updateLocalComposition(apiCompositionToEditorComposition(response.data.data))

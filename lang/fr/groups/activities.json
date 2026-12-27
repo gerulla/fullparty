@@ -231,7 +231,7 @@
             "finished": "Aperçu du run terminé"
         },
         "confirmation": {
-            "access_locks": "La planification ajoute le run au calendrier du groupe et verrouille les réglages de visibilité et d’accès des invités.",
+            "access_locks": "La planification ajoute la sortie au calendrier du groupe. Vous pourrez ensuite élargir l’accès, mais plus le restreindre.",
             "placement_notices": "Notifications d’affectation",
             "empty_roster": "La composition est vide. Vous pouvez la publier maintenant, mais personne ne recevra de notification d’affectation.",
             "after_publish": "Modifications après publication",
@@ -258,8 +258,8 @@
                 "caption": "Run créé",
                 "host": "Avant de planifier la sortie, choisissez qui peut la voir et si les invités peuvent y participer.",
                 "notice": "La création du brouillon envoie une notification dans l’application aux autres responsables du groupe.",
-                "next_public": "La planification rend la sortie publique et verrouille les réglages de visibilité et d’accès des invités.",
-                "next_members": "La planification ouvre la sortie aux membres du groupe et verrouille les réglages de visibilité et d’accès des invités."
+                "next_public": "Une fois planifiée, la sortie restera publique.",
+                "next_members": "Les membres du groupe verront la sortie dès sa planification. Vous pourrez la rendre publique plus tard."
             },
             "scheduled": {
                 "caption": "Au calendrier",
@@ -1189,7 +1189,14 @@
             "everyone": "Tout le monde",
             "everyone_help": "Les joueurs extérieurs au groupe peuvent aussi participer.",
             "members_help": "Seuls les membres de votre groupe peuvent participer.",
-            "guests": "Autoriser les inscriptions des invités",
+            "guests": "Autoriser les invités",
+            "after_scheduling": "Après la planification",
+            "public_rule": "Vous pourrez rendre la sortie publique, mais vous ne pourrez plus revenir à « Membres uniquement ».",
+            "access_rules": "Une sortie publique ne peut plus être réservée aux membres. Une fois activé, l’accès des invités reste ouvert pour cette sortie.",
+            "permanent_changes": "Ce choix sera définitif dès l’enregistrement",
+            "make_public": "Tout le monde pourra voir cette sortie. Vous ne pourrez plus revenir à « Membres uniquement ».",
+            "enable_guests": "Les joueurs pourront s’inscrire sans compte FullParty. L’accès des invités restera ouvert pour cette sortie.",
+            "open_to_everyone_and_guests": "Tout le monde pourra voir cette sortie et s’inscrire sans compte FullParty. Les deux options resteront activées.",
             "method": "Comment les joueurs s’inscrivent-ils ?",
             "apply": "Postuler pour une place",
             "apply_help": "Examinez les candidatures avant d’attribuer les places.",

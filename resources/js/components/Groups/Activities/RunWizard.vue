@@ -7,6 +7,7 @@ import { route } from 'ziggy-js'
 import RunEncounterLibrary from '@/components/Groups/Activities/RunEncounterLibrary.vue'
 import RunCreationDetails from '@/components/Groups/Activities/RunCreationDetails.vue'
 import RunCreationAccess from '@/components/Groups/Activities/RunCreationAccess.vue'
+import RunAccessNotice from '@/components/Groups/Activities/RunAccessNotice.vue'
 import RunCreationRequirements from '@/components/Groups/Activities/RunCreationRequirements.vue'
 import RunCreationSchedule from '@/components/Groups/Activities/RunCreationSchedule.vue'
 import RunCreationJoining from '@/components/Groups/Activities/RunCreationJoining.vue'
@@ -73,6 +74,7 @@ watch(() => editor.step, async () => {
                 <RunCreationRequirements v-if="editor.activeStep === 'miscellaneous'" :editor="editor" :options="activityOptions" />
                 <section v-if="editor.isLastStep" :aria-label="t('groups.activities.create.library.summary')" class="rounded-2xl bg-elevation-1 p-5 shadow-sm sm:p-8 dark:bg-elevation-3">
                     <RunCreationSummary :editor="editor" full />
+                    <RunAccessNotice v-if="editor.run" :editor="editor" />
                     <div class="mt-6 flex flex-col gap-2 border-t border-default pt-5 sm:flex-row-reverse sm:items-center sm:gap-4">
                         <UButton :label="t(editor.run ? 'groups.activities.edit.submit' : 'groups.activities.create.submit')" :icon="editor.run ? 'i-lucide-save' : 'i-lucide-calendar-plus'" size="xl"
                             class="min-h-12 flex-1 justify-center rounded-lg" :loading="editor.form.processing" @click="editor.advance" />

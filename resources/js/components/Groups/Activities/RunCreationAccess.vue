@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { useI18n } from 'vue-i18n'
 import RunCreationChoiceSection from './RunCreationChoiceSection.vue'
+import RunAccessNotice from './RunAccessNotice.vue'
 import ExternalRunNotice from './ExternalRunNotice.vue'
 import type { RunCreationEditor } from '@/composables/useRunCreation'
 
@@ -12,6 +13,8 @@ const { t } = useI18n()
 const page = usePage()
 const discordUrl = computed(() => page.props.site_links?.discord)
 const copy = (key: string) => t(`groups.activities.create.choices.${key}`)
+// Only saved access is permanent. A host can still undo a selection before saving.
+const scheduledRun = computed(() => props.editor.run?.status === 'draft' ? null : props.editor.run)
 const audience = computed({
     get: () => form.is_public ? 'public' : 'members',
     set: value => props.editor.setPublic(value === 'public'),
@@ -26,7 +29,7 @@ const joinMethod = computed({
 })
 const audiences = computed(() => [
     { value: 'public', label: copy('everyone'), description: copy('everyone_help'), icon: 'i-lucide-globe' },
-    { value: 'members', label: t('groups.activities.create.fields.visibility.members_only'), description: copy('members_help'), icon: 'i-lucide-users-round' },
+    { value: 'members', label: t('groups.activities.create.fields.visibility.members_only'), description: copy('members_help'), icon: 'i-lucide-users-round', disabled: scheduledRun.value?.is_public },
 ])
 const methods = computed(() => [
     { value: 'apply', label: copy('apply'), description: copy('apply_help'), icon: 'i-lucide-file-check-2' },
@@ -53,15 +56,16 @@ const statuses = computed(() => [
                     size="sm" icon="i-lucide-message-circle" :label="t('external_runs.request_approval')" />
             </div>
         </section>
-        <RunCreationChoiceSection v-if="!editor.run || editor.run.status === 'draft'" v-model="audience" :title="copy('audience')" :options="audiences" :error="form.errors.is_public">
+        <RunCreationChoiceSection v-model="audience" :title="copy('audience')" :options="audiences" :error="form.errors.is_public">
             <div v-if="form.is_public && !form.externally_managed" class="relative mt-3 flex items-center gap-3 rounded-xl border border-default px-4 py-3.5">
                 <UIcon name="i-lucide-user-round-plus" class="size-6 shrink-0 text-muted" aria-hidden="true" />
-                <USwitch v-model="form.allow_guest_applications" :label="copy('guests')"
+                <USwitch v-model="form.allow_guest_applications" :label="copy('guests')" :disabled="scheduledRun?.allow_guest_applications"
                     :description="t('groups.activities.create.fields.allow_guest_applications.help')"
                     class="min-w-0 flex-1 flex-row-reverse items-center gap-3"
-                    :ui="{ wrapper: 'ms-0 flex-1', label: 'cursor-pointer font-semibold after:absolute after:inset-0', container: 'relative z-10 shrink-0' }" />
+                    :ui="{ wrapper: 'ms-0 flex-1', label: 'font-semibold after:absolute after:inset-0 ' + (scheduledRun?.allow_guest_applications ? 'cursor-not-allowed' : 'cursor-pointer'), container: 'relative z-10 shrink-0' }" />
             </div>
             <p v-if="form.is_public && form.errors.allow_guest_applications" role="alert" class="mt-2 text-sm text-error">{{ form.errors.allow_guest_applications }}</p>
+            <RunAccessNotice v-if="editor.run" :editor="editor" />
         </RunCreationChoiceSection>
         <template v-if="!editor.run">
             <RunCreationChoiceSection v-model="form.status" :title="t('groups.activities.create.fields.status.label')" :options="statuses" :error="form.errors.status" />
